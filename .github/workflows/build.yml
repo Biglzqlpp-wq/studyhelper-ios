@@ -3,6 +3,9 @@ name: build-app
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'capability-probe/**'
+      - '.github/workflows/capability-probe.yml'
   workflow_dispatch:
 
 jobs:
