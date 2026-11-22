@@ -6,20 +6,16 @@ import AlarmKit
 
 @MainActor
 final class AlarmKitProbe: ObservableObject {
-    @Published var frameworkLinked: Bool = Self.isFrameworkLinked
+    #if canImport(AlarmKit)
+    @Published var frameworkLinked: Bool = true
+    #else
+    @Published var frameworkLinked: Bool = false
+    #endif
     @Published var osSupported: Bool = ProcessInfo.processInfo.isOperatingSystemAtLeast(
         OperatingSystemVersion(majorVersion: 26, minorVersion: 0, patchVersion: 0)
     )
     @Published var status: String = "未检测"
     @Published var errorText: String?
-
-    private static var isFrameworkLinked: Bool {
-        #if canImport(AlarmKit)
-        return true
-        #else
-        return false
-        #endif
-    }
 
     func check() {
         #if canImport(AlarmKit)
