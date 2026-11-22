@@ -66,6 +66,10 @@ jobs:
           # 局域网 HTTP 必须放开 ATS，否则运行时一直接离线（-1022）。
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP/Info.plist" | grep -qi true
+          # 确认 AppIcon 真的编译进包里，不是默认占位图。
+          echo "--- AppIcon ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" || true
+          ls -1 "$APP" | grep -i "AppIcon" | head -10 || true
           /usr/bin/codesign -d --entitlements :- "$APP" || true
 
       - name: 打包 IPA（未签名 + ad-hoc）
