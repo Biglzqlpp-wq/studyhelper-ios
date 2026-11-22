@@ -163,7 +163,7 @@ struct CalendarPage: View {
                           spacing: 3) {
                     ForEach(monthCells.indices, id: \.self) { index in
                         if let date = monthCells[index] {
-                            dayCell(date)
+                            dayCell(date, marks: markerMap[EventDate.dayKey(date)] ?? [])
                         } else {
                             Color.clear.frame(height: 46)
                         }
@@ -173,12 +173,11 @@ struct CalendarPage: View {
         }
     }
 
-    private func dayCell(_ date: Date) -> some View {
+    private func dayCell(_ date: Date, marks: [Color]) -> some View {
         let key = EventDate.dayKey(date)
         let isToday = calendar.isDateInToday(date)
         let isSelected = calendar.isDate(date, inSameDayAs: selectedDay)
         let day = calendar.component(.day, from: date)
-        let marks = markerColors(for: key)
 
         return Button {
             withAnimation(.easeOut(duration: 0.15)) { selectedDay = date }
@@ -213,12 +212,38 @@ struct CalendarPage: View {
         .buttonStyle(.plain)
     }
 
-    private func markerColors(for key: String) -> [Color] {
-        var colors: [Color] = []
-        if !events.filter({ $0.dayKey == key }).isEmpty {
-            colors.append(contentsOf: events.filter { $0.dayKey == key }.map { CalendarKind.of($0.kind).color })
+    /// 每个月格要显示的圆点：事件按类型配色，未完成任务用强调色，学习记录用青色。
+    /// 每次刷新只算一遍，避免 42 个格子各自重复读存档。
+    private var markerMap: [String: [Color]] {
+        var map: [String: [Color]] = [:]
+
+        for event in events {
+            map[event.dayKey, default: []].append(CalendarKind.of(event.kind).color)
         }
-        return colors
+        for record in records {
+            map[record.dayKey, default: []].append(Color(hex: 0x3FB3A6))
+        }
+        for task in store.allTasks() where store.status(for: task.id) != "done" {
+            map[fullKey(fromTaskDate: task.date), default: []].append(DS.Palette.accent)
+        }
+
+        // 同一天同色只留一个，避免小圆点被挤没。
+        var deduped: [String: [Color]] = [:]
+        for (key, colors) in map {
+            var unique: [Color] = []
+            for color in colors where !unique.contains(color) {
+                unique.append(color)
+            }
+            deduped[key] = unique
+        }
+        return deduped
+    }
+
+    private func fullKey(fromTaskDate date: String) -> String {
+        let parts = date.split(separator: ".")
+        guard parts.count == 2, let month = Int(parts[0]), let day = Int(parts[1]) else { return date }
+        let year = Calendar.current.component(.year, from: Date())
+        return String(format: "%04d-%02d-%02d", year, month, day)
     }
 
     // MARK: - 当天清单
