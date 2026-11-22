@@ -77,17 +77,27 @@ final class FocusSessionEngine: ObservableObject {
         scheduleEndNotifications(seconds: clamped * 60, title: title)
     }
 
-    func pause() {
+    func pause(store: LocalStore? = nil) {
         guard var snap = snapshot, !snap.isPaused else { return }
-        snap.pausedRemaining = snap.remaining(at: Date())
+        let now = Date()
+        snap.pausedRemaining = snap.remaining(at: now)
         snap.endAt = nil
         snapshot = snap
         save()
         updateActivity(for: snap)
         cancelEndNotifications()
+
+        // 暂停即停表：任务用时不再按真实时间累计。
+        if let taskID = snap.taskID, let store {
+            let timer = store.timer(for: taskID)
+            store.writeTimer(id: taskID,
+                             status: "paused",
+                             elapsedMs: timer.elapsedMs(now: now),
+                             lastStart: nil)
+        }
     }
 
-    func resume() {
+    func resume(store: LocalStore? = nil) {
         guard var snap = snapshot, let remaining = snap.pausedRemaining else { return }
         let now = Date()
         snap.endAt = now.addingTimeInterval(TimeInterval(max(1, remaining)))
@@ -96,6 +106,14 @@ final class FocusSessionEngine: ObservableObject {
         save()
         updateActivity(for: snap)
         scheduleEndNotifications(seconds: max(1, remaining), title: snap.title)
+
+        if let taskID = snap.taskID, let store {
+            let timer = store.timer(for: taskID)
+            store.writeTimer(id: taskID,
+                             status: "running",
+                             elapsedMs: timer.elapsedMs(now: now),
+                             lastStart: Int(now.timeIntervalSince1970 * 1000))
+        }
     }
 
     /// 结束并结算。`completed == false` 表示提前放弃。

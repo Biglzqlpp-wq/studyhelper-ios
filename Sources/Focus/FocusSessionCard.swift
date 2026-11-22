@@ -40,14 +40,14 @@ struct FocusSessionCard: View {
                     HStack(spacing: 8) {
                         if snap.isPaused {
                             Button {
-                                engine.resume()
+                                engine.resume(store: store)
                             } label: {
                                 Text("继续").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(LSButtonStyle())
                         } else {
                             Button {
-                                engine.pause()
+                                engine.pause(store: store)
                             } label: {
                                 Text("暂停").frame(maxWidth: .infinity)
                             }
