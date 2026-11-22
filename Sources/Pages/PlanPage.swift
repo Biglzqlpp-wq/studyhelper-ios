@@ -1,0 +1,378 @@
+import SwiftUI
+import UIKit
+
+struct PlanPage: View {
+    @EnvironmentObject private var store: LocalStore
+    @State private var showAddSheet = false
+    @State private var selectedDate: String = TaskDate.taskKey(for: Date())
+
+    private var dates: [String] {
+        // 以今天为终点，展示最近 7 天；有计划的日期也能直接看见。
+        let calendar = Calendar.current
+        let today = Date()
+        var out: [String] = []
+        for offset in stride(from: -6, through: 0, by: 1) {
+            if let day = calendar.date(byAdding: .day, value: offset, to: today) {
+                out.append(TaskDate.taskKey(for: day))
+            }
+        }
+        return out
+    }
+
+    private var items: [PlanTask] {
+        store.tasks(onTaskDate: selectedDate)
+    }
+
+    private let slotOrder = ["上午", "下午", "晚上"]
+
+    var body: some View {
+        LSPage(no: "08", en: "PLAN", title: "计划",
+               subtitle: "今天只推进今天的事。",
+               sideTop: selectedDate.replacingOccurrences(of: ".", with: " / "),
+               sideBottom: "\(items.count) 项") {
+
+            dateStrip
+
+            if items.isEmpty {
+                EmptyStateView(icon: "calendar",
+                               title: "这一天还没有任务",
+                               message: "点下面的「添加任务」，或在电脑端排好后同步。")
+            } else {
+                ForEach(slotOrder, id: \.self) { slot in
+                    let slotItems = items.filter { $0.slot == slot }
+                    if !slotItems.isEmpty {
+                        LSSection(index: slotIndex(slot), title: slot, trailing: "\(slotItems.count) 项")
+                        ForEach(slotItems) { task in
+                            taskCard(task)
+                        }
+                    }
+                }
+
+                let other = items.filter { !slotOrder.contains($0.slot) }
+                if !other.isEmpty {
+                    LSSection(index: "04", title: "其他", trailing: "\(other.count) 项")
+                    ForEach(other) { task in
+                        taskCard(task)
+                    }
+                }
+            }
+
+            Button {
+                showAddSheet = true
+            } label: {
+                Text("＋ 添加任务")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+            .overlay {
+                CutCornerShape(cut: DS.Radius.cutSmall)
+                    .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .foregroundStyle(DS.Palette.hairline)
+                    .allowsHitTesting(false)
+            }
+            .padding(.top, 2)
+        }
+        .sheet(isPresented: $showAddSheet) {
+            AddTaskSheet(defaultDate: selectedDate)
+                .environmentObject(store)
+                .preferredColorScheme(.dark)
+        }
+    }
+
+    // MARK: - 周历
+
+    private var dateStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                ForEach(dates, id: \.self) { key in
+                    let active = key == selectedDate
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) { selectedDate = key }
+                    } label: {
+                        VStack(spacing: 5) {
+                            Text(weekday(of: key))
+                                .font(.system(size: 7, weight: .medium, design: .monospaced))
+                                .tracking(1)
+                                .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text5)
+                            Text(dayNumber(of: key))
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(active ? .white : DS.Palette.text3)
+                            Rectangle()
+                                .fill(active ? DS.Palette.accent : DS.Palette.text5)
+                                .frame(width: 3, height: 3)
+                                .rotationEffect(.degrees(45))
+                        }
+                        .frame(width: 40)
+                        .padding(.vertical, 8)
+                        .background(active ? DS.Palette.accentSoft : Color.white.opacity(0.015))
+                        .overlay {
+                            Rectangle()
+                                .stroke(active ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.bottom, 2)
+    }
+
+    // MARK: - 任务卡
+
+    @ViewBuilder
+    private func taskCard(_ task: PlanTask) -> some View {
+        let status = store.status(for: task.id)
+        let timer = store.timer(for: task.id)
+        DSCard(padding: 11) {
+            HStack(alignment: .top, spacing: 9) {
+                LSTaskTick(state: state(of: status))
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(task.name)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(status == "done" ? DS.Palette.text4 : DS.Palette.text1)
+                        .strikethrough(status == "done")
+                        .lineLimit(2)
+                    HStack(spacing: 5) {
+                        if let time = task.time, !time.isEmpty { Chip(text: time) }
+                        if let minutes = task.plannedMinutes { Chip(text: "\(minutes)m") }
+                        Chip(text: statusText(status), tint: statusColor(status))
+                    }
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 6) {
+                    if timer.elapsedMs > 0 {
+                        Text("\(timer.elapsedMs / 60_000)m")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.brass)
+                    }
+                    Button {
+                        store.removeTask(id: task.id)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 10))
+                            .foregroundStyle(DS.Palette.text5)
+                            .padding(4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .contextMenu {
+            Button(role: .destructive) {
+                store.removeTask(id: task.id)
+            } label: {
+                Label("删除任务", systemImage: "trash")
+            }
+        }
+    }
+
+    // MARK: - 工具
+
+    private func slotIndex(_ slot: String) -> String {
+        switch slot {
+        case "上午": return "01"
+        case "下午": return "02"
+        case "晚上": return "03"
+        default: return "04"
+        }
+    }
+
+    private func state(of status: String) -> LSTaskState {
+        switch status {
+        case "done": return .done
+        case "running", "paused": return .running
+        case "stopped": return .locked
+        default: return .todo
+        }
+    }
+
+    private func statusText(_ status: String) -> String {
+        switch status {
+        case "done": return "已完成"
+        case "stopped": return "已终止"
+        case "running": return "进行中"
+        case "paused": return "已暂停"
+        default: return "待办"
+        }
+    }
+
+    private func statusColor(_ status: String) -> Color {
+        switch status {
+        case "done": return DS.Palette.success
+        case "stopped": return DS.Palette.danger
+        case "running": return DS.Palette.accent
+        case "paused": return DS.Palette.warning
+        default: return DS.Palette.text3
+        }
+    }
+
+    private func dateValue(_ key: String) -> Date? {
+        let parts = key.split(separator: ".")
+        guard parts.count == 2,
+              let month = Int(parts[0]), let day = Int(parts[1]) else { return nil }
+        var comps = DateComponents()
+        comps.year = Calendar.current.component(.year, from: Date())
+        comps.month = month
+        comps.day = day
+        return Calendar.current.date(from: comps)
+    }
+
+    private func weekday(of key: String) -> String {
+        guard let date = dateValue(key) else { return "—" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "EEEEE"
+        return f.string(from: date)
+    }
+
+    private func dayNumber(of key: String) -> String {
+        key.split(separator: ".").last.map(String.init) ?? key
+    }
+}
+
+// MARK: - 新增任务
+
+private struct AddTaskSheet: View {
+    @EnvironmentObject private var store: LocalStore
+    @Environment(\.dismiss) private var dismiss
+
+    let defaultDate: String
+
+    @State private var date: String = ""
+    @State private var slot: String = "上午"
+    @State private var name: String = ""
+    @State private var type: String = "作业"
+    @State private var minutes: String = ""
+    @State private var floor: String = ""
+    @State private var time: String = ""
+
+    private let slots = ["上午", "下午", "晚上"]
+
+    var body: some View {
+        ZStack {
+            LSBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Button("取消") { dismiss() }
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text3)
+                        Spacer()
+                        Text("NEW TASK")
+                            .font(DS.Typography.label)
+                            .tracking(2)
+                            .foregroundStyle(DS.Palette.accent)
+                        Spacer()
+                        Button("保存") { save() }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(isValid ? DS.Palette.accent : DS.Palette.text5)
+                            .disabled(!isValid)
+                    }
+                    .padding(.top, 8)
+
+                    Text("新增任务")
+                        .font(.system(size: 25, weight: .bold))
+                        .foregroundStyle(DS.Palette.text1)
+
+                    Rectangle().fill(DS.Palette.separator).frame(height: 1)
+
+                    field("名称", text: $name, placeholder: "例：数学 · 导数压轴题整理")
+                    field("日期（MM.dd）", text: $date, placeholder: defaultDate)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("时段")
+                            .font(DS.Typography.label)
+                            .tracking(1.4)
+                            .foregroundStyle(DS.Palette.text4)
+                        HStack(spacing: 6) {
+                            ForEach(slots, id: \.self) { value in
+                                Button {
+                                    slot = value
+                                } label: {
+                                    Text(value)
+                                        .font(DS.Typography.label)
+                                        .tracking(1)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                        .foregroundStyle(slot == value ? .white : DS.Palette.text3)
+                                        .background(slot == value ? DS.Palette.accent : Color.white.opacity(0.02))
+                                        .overlay {
+                                            Rectangle().stroke(slot == value ? DS.Palette.accent : DS.Palette.separator,
+                                                               lineWidth: 1)
+                                        }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    field("类型（作业 / 教辅）", text: $type, placeholder: "作业")
+                    HStack(spacing: 10) {
+                        field("预计分钟", text: $minutes, placeholder: "45", keyboard: .numberPad)
+                        field("时间（HH:mm）", text: $time, placeholder: "18:30")
+                    }
+                    field("保底", text: $floor, placeholder: "至少完成前 5 题")
+
+                    HStack(spacing: 8) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Text("取消").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                        Button {
+                            save()
+                        } label: {
+                            Text("保存任务").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle())
+                        .disabled(!isValid)
+                        .opacity(isValid ? 1 : 0.4)
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 30)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .onAppear {
+            if date.isEmpty { date = defaultDate }
+        }
+    }
+
+    private var isValid: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    @ViewBuilder
+    private func field(_ label: String, text: Binding<String>, placeholder: String,
+                       keyboard: UIKeyboardType = .default) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(DS.Typography.label)
+                .tracking(1.4)
+                .foregroundStyle(DS.Palette.text4)
+            TextField(placeholder, text: text)
+                .font(DS.Typography.body)
+                .foregroundStyle(DS.Palette.text1)
+                .keyboardType(keyboard)
+                .padding(10)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        }
+    }
+
+    private func save() {
+        store.addTask(date: date.isEmpty ? defaultDate : date,
+                      slot: slot,
+                      name: name,
+                      type: type,
+                      minutes: Int(minutes),
+                      floor: floor,
+                      time: time)
+        dismiss()
+    }
+}

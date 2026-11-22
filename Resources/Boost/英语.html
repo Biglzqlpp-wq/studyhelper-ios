@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英语 · 提高专区</title>
+<link rel="stylesheet" href="boost-core.css">
+</head>
+<body data-subject="英语">
+<div class="boost-wrap">
+
+  <header class="b-page-h">
+    <span class="no">03 / ENGLISH</span>
+    <div><div class="en">BOOST · 提高专区</div><div class="tt">英语</div></div>
+    <div class="ds">
+      <div>高二下 · 新高考难度 · 题库 24 题</div>
+      <div><span id="bLevel" class="b-level">等级：未测</span></div>
+    </div>
+  </header>
+
+  <div class="b-progress"><div class="bar"><i id="bProgressBar"></i></div><span class="txt" id="bProgressTxt">0 / 8 提高题过关</span></div>
+
+  <div class="b-goal">
+    <div class="g"><b>阅读理解</b><span>4 篇 37.5 分，细节题定位准、主旨题看骨架，是提分最快的板块</span></div>
+    <div class="g"><b>读后续写</b><span>25 分，两个段首句就是情节地图；动作链写满，分数就稳</span></div>
+    <div class="g"><b>本页目标</b><span>阅读定位不再靠感觉，七选五看逻辑词，续写能写出动作与情感</span></div>
+  </div>
+
+  <section class="b-test" id="bTest">
+    <div class="b-sec-h"><span class="no">00</span><span class="tt">入门测评 · 定一下从哪开始</span><span class="ds" id="bTestDs">8 题 · 约 5 分钟</span></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.9;margin-bottom:4px;">先做 8 道小题，做错不扣什么。按正确率把你放进「基础 / 提高 / 挑战」：基础级先看零基础导学再做题；提高级直接做题；挑战级导学收起、直接上难题。</div>
+    <div class="b-test-body" id="bTestBody"></div>
+    <div class="b-test-foot">
+      <button class="cta" id="bTestStart">开始测评</button>
+      <button class="b-sol" id="bTestSkip">跳过，自己选等级</button>
+    </div>
+  </section>
+
+  <div class="b-levels" id="bLevels" hidden>
+    <button class="b-level-btn" data-lv="basic" type="button"><b>基础</b><span>零基础导学全部展开，从基础题开始，讲解最细</span></button>
+    <button class="b-level-btn" data-lv="boost" type="button"><b>提高</b><span>直接做提高题，导学可点开，讲解正常</span></button>
+    <button class="b-level-btn" data-lv="challenge" type="button"><b>挑战</b><span>导学收起，直接抽挑战题，练手感</span></button>
+  </div>
+
+  <section class="b-mind-wrap">
+    <div class="b-sec-h"><span class="no">MAP</span><span class="tt">本科思路图</span><span class="ds">点节点跳到对应模块</span></div>
+    <div class="b-mind" id="bMind"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">BOOK</span><span class="tt">按教材单元看知识点与考点</span><span class="ds">人教版 · 选册 → 选单元</span></div>
+    <div class="bb-sel" id="bBookSelects"></div>
+    <div id="bBookPanel"></div>
+  </section>
+
+  <!-- ================= 模块 01 阅读理解 ================= -->
+  <section class="b-mod" data-mod="阅读理解">
+    <div class="b-mod-h"><span class="no">01</span><span class="tt">阅读理解 · 定位与排错</span><span class="tag">阅读 A-D 篇 · 37.5 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>阅读理解不是「读懂全文」，是「找到答案在哪」。题目问什么，你就去原文找什么，找到再逐字比对。
+三种题三种打法：①<b>细节题</b>——题干里的词（专有名词、数字、动词）就是搜索键，回原文划出那句；②<b>主旨题</b>——看首段、尾段、每段第一句，拼起来就是主旨；③<b>推断题</b>——答案一定藏在原文里，只是换了说法，别用「我觉得」。
+记住：同义替换 = 正确答案的标志。选项里的词和原文不一模一样，但意思相同，往往就是它。
+<button class="b-say" data-speak="同学，阅读不是读懂全文，是找到答案在哪。细节题拿题干关键词回原文定位，主旨题看首段尾段和每段首句，推断题的答案一定藏在原文里。记住一条：同义替换是正确答案的标志。别用我觉得，用原文。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>细节理解：</b>题干关键词（人名、数字、动词）回原文定位，找到含关键词的句子并划出来，再和选项逐字比对。细节题的正确项一定是原文的「同义转述」，不是原文原句照抄。</div><button class="b-say" data-speak="细节题拿关键词回原文定位，找到那句话和选项逐字比对。正确项一般是同义转述，不是照抄原句。定位时先找专有名词和数字，最快。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>主旨大意：</b>首段定主题，尾段看结论，每段首句串起来。主旨题的正确项覆盖全文；只说某一段细节的选项，以偏概全。</div><button class="b-say" data-speak="主旨题看首段尾段和每段首句，串起来就是主旨。正确项覆盖全文，只讲某段细节的是以偏概全。四个选项里，谁管得最宽谁就是主旨。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>词义猜测：</b>看该词前后句的线索（并列、转折、举例、定义），或拆词根词缀。猜词题答案就在上下文里，别凭词汇量。</div><button class="b-say" data-speak="猜词看前后句线索：并列、转折、举例、定义都会告诉你意思。或者拆词根。猜词题的答案一定在上下文里，别凭自己的词汇量瞎猜。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>推理判断：</b>推理必须「有据可推」——原文给的事实 → 合理推论。没有原文依据的想象、常识、个人经验，都可能是陷阱。</div><button class="b-say" data-speak="推理题必须有原文依据，从事实推一步，不能推两步。没有原文依据的常识和个人经验都是陷阱。选项里出现原文没提的信息，先排除。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>标题选择：</b>标题要「概括全文 + 有吸引力」。太细（只覆盖一段）、太泛（和文章无关）、太绝对，都不选。</div><button class="b-say" data-speak="标题题两个标准：概括全文，有吸引力。太细只覆盖一段不行，太宽和文章无关不行，太绝对也不行。选覆盖全文的那个。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 以偏概全</b>：选项只说某段细节，<span class="x">当不了主旨</span>。</div>
+        <div class="item"><b>② 定位错段</b>：关键词可能出现在多段，要找「问的那件事」在哪段。</div>
+        <div class="item"><b>③ 把常识当答案</b>：常识对，但原文没写，就是错项。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 题文同序</b>：题目顺序与原文段落顺序基本一致，按顺序找。</div>
+        <div class="item"><b>② 同义替换</b>：<span class="v">原文换个说法</span>＝正确答案信号。</div>
+        <div class="item"><b>③ 先读题干</b>：读题干划关键词，再读文章，带着问题找。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="e1ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 细节题</span><span class="src">定位示范 · 4 min</span></div>
+      <div class="b-q"><span class="stem">短文（节选）：Good note-taking is not about copying every word. Instead, you should listen first and write down only the key ideas. The Cornell method divides the page into three parts: a narrow left column for questions, a wide right area for notes, and a bottom section for a summary. Studies show that reviewing notes within 24 hours helps move information from short-term memory to long-term memory. Colors can also help you find important points quickly.
+问题：According to the passage, what should students do first when taking notes?（　）</span><span class="opts"><span>A. Copy every word the teacher says</span><span>B. Listen first</span><span>C. Use colors</span><span>D. Write a summary</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="细节题先看题干，问学生记笔记时先做什么。回原文找 listen first，原句是 you should listen first and write down only the key ideas。选项 B 就是原文，选 B。A 与原文 not about copying every word 相反。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：B</span><b>老师提示：</b>题干关键词「first」→ 回原文定位「listen first」→ 直接对上 B。A 是原文明确否定的（not about copying every word），C、D 是后文内容不是「first」。
+<b>规律：</b>细节题问「first / best / main」时，优先级词就是定位锚点。</div>
+    </div>
+
+    <div class="b-ex" data-id="e1ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 主旨题</span><span class="src">主旨示范 · 3 min</span></div>
+      <div class="b-q"><span class="stem">根据例 1 短文，最合适的标题是（　）</span><span class="opts"><span>A. How to Take Notes Effectively</span><span>B. The History of the Cornell Method</span><span>C. Why Students Forget Things</span><span>D. Colors and Memory</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="主旨题看骨架：全文讲记笔记的方法，先听后写、康奈尔三栏、24 小时复习、颜色标记。A 完整覆盖。B 只提康奈尔还错说历史，C 是背景，D 是细节。以偏概全的选项同时出现，正好练范围小于全文即排除。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：A</span><b>老师提示：</b>标题题看骨架：主体是「记笔记的方法与习惯」。A 覆盖全部；B 只提康奈尔且「历史」原文没提；C 只是首段背景；D 只是第三段细节。
+<b>排除法：</b>范围小于全文即排除，与全文无关即排除。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="阅读理解"></div>
+  </section>
+
+  <!-- ================= 模块 02 七选五 + 完形 ================= -->
+  <section class="b-mod" data-mod="七选五与完形">
+    <div class="b-mod-h"><span class="no">02</span><span class="tt">七选五 + 完形 · 靠逻辑连接</span><span class="tag">七选五 12.5 分 · 完形 15 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>七选五和完形填空考的不是词汇，是「句子之间怎么接起来」。空白处永远缺的是「前后文关系」。
+三个工具：①<b>代词</b>——it、they、this 指谁，找它前面的词；②<b>连词</b>——but 转折、so 因果、also 并列，逻辑词决定方向；③<b>复现</b>——同一个词或近义词在前后文反复出现，空处往往接它。
+做题顺序：先看选项抓「标志词」（代词、连词、关键词），再回原文找对应。千万别通读全文再瞎猜。
+<button class="b-say" data-speak="同学，七选五和完形考的不是词汇，是句子怎么接。三个工具：代词找指代，连词定方向，复现词接上。先看选项抓标志词，再回原文找对应。别通读全文瞎猜。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>七选五逻辑连接：</b>代词指代（they/it/this 回指前文名词）、复现词（同词或近义词）、逻辑连词（however/therefore/also）。选项里出现 these reasons、this idea，必看前文。</div><button class="b-say" data-speak="七选五抓三样：代词指代、复现词、逻辑连词。选项里有 these reasons、this idea，就回去看前文支持它的是什么。连词决定句子方向，however 转折、therefore 因果。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>段首句功能：</b>段首句要么总起（概括本段），要么承上（连接上一段）。看它管的范围：管全段的选总起，管过渡的选承上。</div><button class="b-say" data-speak="段首句两种功能：总起或承上。看它管全段还是只承上。总起的概括本段内容，承上的连接上一段。选的时候看段落里剩下的句子支持哪种。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>完形上下文复现：</b>前后文反复出现的词、同义词、反义词，往往就是答案的线索。完形不是「四个词挑一个」，是「前文告诉你选哪个」。</div><button class="b-say" data-speak="完形空不是四选一瞎猜，是前文告诉你选哪个。前后反复出现的词、近义词、反义词都是线索。先通读一遍，把主线抓住，再回头选。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>完形情感线索：</b>文章有情感走向：积极或消极、紧张或放松。空处要填的词，方向和情感一致。happy 的段落里不会突然 lonely。</div><button class="b-say" data-speak="完形有情感线，整篇是积极还是消极、紧张还是放松。空处词的方向要和情感一致。高兴的段落不会突然出现孤独的词。先定情感，再选词。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>固定搭配：</b>动词+介词、形容词+介词、短语动词。完形里搭配是硬考，背短语表最有效。拿不准时先看介词。</div><button class="b-say" data-speak="完形的固定搭配是硬考点：动词加介词、形容词加介词、短语动词。背短语表最有效。四个选项拿不准时，先看介词配哪个。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 只看空格前后句</b>：关系可能跨段，要联系全文主线。</div>
+        <div class="item"><b>② 代词指代不清</b>：they 指谁？回前文找单复数一致的名词。</div>
+        <div class="item"><b>③ 忽略篇章逻辑</b>：七选五是「拼图」，每块都要和整图吻合。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先看选项再读文</b>：抓选项里的标志词，效率翻倍。</div>
+        <div class="item"><b>② 完形先通读</b>：一遍抓主线，第二遍再选。</div>
+        <div class="item"><b>③ 逻辑词优先</b>：<span class="v">but / so / also</span> 直接决定方向。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="e2ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 七选五</span><span class="src">标志词示范 · 4 min</span></div>
+      <div class="b-q"><span class="stem">原文：Many students want to improve their memory. ___ They try to remember everything at once, which rarely works. A better way is to review a little every day.
+选项：A. The problem is that most of them study the wrong way. B. This is why schools are changing. C. However, memory can be trained. D. So they buy many books.
+问题：空白处应填（　）</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先看空后一句：他们想一次记住所有东西，很少奏效。空处要引出这个问题的存在。看选项，A 说问题在于多数人用错了方法，正好承上启下。B 讲学校改革，C 讲记忆可训练方向反了，D 讲买书无关。选 A。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：A</span><b>老师提示：</b>七选五两步：①空前后句在说什么（学生想提高记忆→但一次背完不奏效）；②选项里找「承上启下」的那句。A「问题在于方法错」正好接住「不奏效」并引出「更好的方法」。
+<b>排除：</b>B 无关、C 方向反、D 无法承接。</div>
+    </div>
+
+    <div class="b-ex" data-id="e2ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 完形</span><span class="src">复现线索 · 3 min</span></div>
+      <div class="b-q"><span class="stem">原文：Tom's teacher noticed that he often forgot his homework. She decided to help him. First, she asked him to keep a small notebook and write down every task. This simple ___ changed his habit.
+选项：A. habit B. method C. book D. teacher
+问题：空白处应填（　）</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="空处后面是 changed his habit，空处要填的是导致改变的那个东西。前文是 teacher 让他用本子记任务，所以这个简单的方法就是 method。habit 是结果不是原因，book 太具体，teacher 是人。选 B。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：B</span><b>老师提示：</b>完形线索在后文：「changed his habit」说明空处是「方法」。前文「keep a notebook and write down tasks」就是一个方法。method 概括它；book 太具体、habit 是结果、teacher 是人，不搭配「simple ___」。
+<b>技巧：</b>空处前是形容词 simple，后接「changed」，要找能被形容词修饰、又导致改变的名词。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="七选五与完形"></div>
+  </section>
+
+  <!-- ================= 模块 03 语法填空 + 应用文 ================= -->
+  <section class="b-mod" data-mod="语法填空与应用文">
+    <div class="b-mod-h"><span class="no">03</span><span class="tt">语法填空 + 应用文 · 动词三考</span><span class="tag">语法填空 15 分 · 应用文 15 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>语法填空就是「给动词定三件事」：①<b>时态</b>——动作发生在什么时候；②<b>语态</b>——主动还是被动；③<b>非谓语</b>——如果句子里已经有谓语动词，第二个动词要用 -ing / -ed / to do。
+判断顺序：先看有没有谓语 → 有谓语就用非谓语 → 没谓语就填谓语（按时态语态变）。词性转换题看空格前后需要什么词性：形容词修饰名词、副词修饰动词。
+应用文三句话：开头说目的（I'm writing to…）、中间两点内容、结尾期待（I'm looking forward to…）。格式对了就有基础分。
+<button class="b-say" data-speak="语法填空先给动词定三件事：时态、语态、非谓语。一个句子里已经有谓语，第二个动词就用非谓语。没谓语就填谓语。词性转换看前后需要什么词性。应用文三句：开头目的，中间两点，结尾期待。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>非谓语三选一：</b>-ing（主动/进行）、-ed（被动/完成）、to do（目的/将来）。判断依据：逻辑主语和动词的关系——主动用 doing，被动用 done，表目的用 to do。</div><button class="b-say" data-speak="非谓语三选一：主动用 doing，被动用 done，表目的用 to do。判断看逻辑主语和动作关系：主语在做就用 doing，主语被做就用 done。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>时态看时间状语：</b>already/yet/just → 现在完成；yesterday/last week → 一般过去；every day → 一般现在；now → 现在进行。时间词就是时态的路标。</div><button class="b-say" data-speak="时态看时间词：already yet just 用完成时，yesterday last week 用过去时，every day 用一般现在，now 用进行时。时间词就是路标。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>主谓一致：</b>单复数看最近的真正主语，别被介词短语干扰。「The number of」用单数，「A number of」用复数。</div><button class="b-say" data-speak="主谓一致看真正的主语，别被介词短语骗了。the number of 用单数，a number of 用复数。这两个最常考。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>从句连接词：</b>定语从句——who/which/that（人/物）、whose（所属）、where（地点）、when（时间）；宾语从句——if/whether/that/who。先判断缺什么成分。</div><button class="b-say" data-speak="从句连接词先判断缺什么成分：缺人用 who，缺物用 which，缺所属用 whose，缺地点用 where。宾语从句 whether 和 if 都可但介词后只用 whether。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>应用文格式：</b>称呼 + 开头目的 + 主体两点 + 结尾期待 + 落款。邀请信、通知、书信各有固定句式，背三套模板就能应付。</div><button class="b-say" data-speak="应用文格式：称呼，开头说目的，主体写两点，结尾表期待，最后落款。邀请信通知书信各背一套模板，格式分就稳了。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 非谓语主被动不分</b>：主语是「被做」的还写 doing，全错。</div>
+        <div class="item"><b>② 时态前后不一致</b>：整段过去时里突然一个现在时。</div>
+        <div class="item"><b>③ 应用文格式错</b>：没有称呼、没有落款，直接扣格式分。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先判词性再变形</b>：空格需要名词还是形容词，先定词性。</div>
+        <div class="item"><b>② 时间词划出来</b>：每句的时间词就是时态答案。</div>
+        <div class="item"><b>③ 应用文套三句式</b>：<span class="v">目的—两点—期待</span>。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="e3ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 非谓语</span><span class="src">三选一示范 · 3 min</span></div>
+      <div class="b-q"><span class="stem">空格填空：The teacher stood at the door, ___ (watch) the students playing in the playground.</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先找谓语：stood 已经是谓语。第二个动词 watch 就用非谓语。再看逻辑主语：老师站着看，老师是主动看的，所以用 watching。如果是被 watch 就写 watched。这里是主动，填 watching。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：watching</span><b>老师提示：</b>三步：①找谓语——stood 已经是谓语；②确定非谓语——watch 只能作非谓语；③看主被动——teacher 主动「看」，用 -ing。
+<b>口诀：</b>有谓语，动词用非谓语；主动 doing，被动 done，目的 to do。</div>
+    </div>
+
+    <div class="b-ex" data-id="e3ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 应用文</span><span class="src">邀请信结构 · 4 min</span></div>
+      <div class="b-q"><span class="stem">写一封邀请信：邀请外教 Mr. Smith 参加学校英语演讲比赛。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="邀请信三句式：开头 I am writing to invite you to 直接说目的；中间写时间和地点两个点；结尾 I am looking forward to your reply 表期待。称呼用 Dear Mr. Smith，落款 Yours sincerely。格式分就是白拿的。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：Dear Mr. Smith, I am writing to invite you to attend our English speech contest, which will be held in the school hall at 3 p.m. next Friday. The contest will last about two hours, and we would be honored to have you as a judge. I am looking forward to your reply. Yours sincerely, Li Hua</span><b>老师提示：</b>结构：称呼→目的句→活动时间地点→活动内容→期待→落款。
+<b>亮点句：</b>「which will be held…」定语从句、「we would be honored to…」礼貌表达。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="语法填空与应用文"></div>
+  </section>
+
+  <!-- ================= 模块 04 读后续写 ================= -->
+  <section class="b-mod" data-mod="读后续写">
+    <div class="b-mod-h"><span class="no">04</span><span class="tt">读后续写 · 段首句是地图</span><span class="tag">写作 25 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>读后续写就是「接着写完一个故事」，题目给你原文和两句段首句。段首句是出题人给的地图——第二段必须从第一段结束的地方接着写，不能跳。
+写故事靠三个东西：①<b>动作链</b>——不要写「他很紧张」，写「他攥紧拳头、手心冒汗、说话发抖」；②<b>情感</b>——把情绪变成动作和表情（show not tell）；③<b>环境</b>——用天气、光线烘托气氛。
+五段式：承接（接上原文）→ 发展（人物开始行动）→ 冲突（遇到麻烦）→ 解决（化解）→ 升华（点题）。先保证情节通顺，再求语言漂亮。
+<button class="b-say" data-speak="同学，读后续写就是接着写完故事。两段段首句是地图，必须顺着写。动作链代替情绪词：别写紧张，写攥拳头手心冒汗。五段式：承接、发展、冲突、解决、升华。先情节通顺，再语言漂亮。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>情节预测：</b>两个段首句就是线索。第一段结尾要能衔接第二段开头；第二段要能回扣原文的伏笔。读原文时先圈出「已经出现的人物/物品/问题」，续写要把它们用上。</div><button class="b-say" data-speak="情节看段首句：第二段开头必须接住第一段结尾。读原文先圈人物、物品、问题，续写要把它们用上。伏笔就是你要回收的线索。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>动作链描写：</b>一个情绪用三个以上动作表现：他深吸一口气，攥紧拳头，慢慢抬起头。动作越具体，画面越强。</div><button class="b-say" data-speak="动作链：一个情绪用三个以上动作表现。深吸一口气、攥紧拳头、慢慢抬头，比直接写紧张强十倍。动作用动词串起来。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>Show not tell：</b>把「他很高兴」写成「他忍不住扬起嘴角，脚步都轻了」。情绪要能被看见、听见。</div><button class="b-say" data-speak="show not tell：把高兴写成他扬起嘴角脚步变轻，把害怕写成手心出汗声音发抖。情绪要有画面，读者能看见。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>环境烘托：</b>用天气、光线、声音烘托情绪：紧张的场面配「风声呼呼」，温暖的场面配「夕阳斜照」。</div><button class="b-say" data-speak="环境烘托：紧张时写风声呼啸、灯影摇晃，温暖时写夕阳斜照、炊烟升起。环境要和人物情绪同一个方向。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>升华句：</b>结尾点题，一句话讲清故事的意义（勇气、善意、成长）。别总结太多，一句点到即止。</div><button class="b-say" data-speak="升华句一句话点题：关于勇气、善意、成长。别总结太多，一句点到即止，多了反而像说教。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 情节与段首句矛盾</b>：第二段开头写「她笑了」，第一段结尾却还在哭，断裂。</div>
+        <div class="item"><b>② 记流水账</b>：一整天事无巨细全写，没有重点。</div>
+        <div class="item"><b>③ 结尾平淡</b>：「然后他们回家了」没升华，分数上限低。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 五段式</b>：<span class="v">承接—发展—冲突—解决—升华</span>，一段一个功能。</div>
+        <div class="item"><b>② 把「很高兴」写成动作</b>：嘴角、脚步、声音都能用。</div>
+        <div class="item"><b>③ 回扣原文元素</b>：原文的道具、人物、地点，续写里再出现一次。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="e4ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 情节设计</span><span class="src">续写思路 · 5 min</span></div>
+      <div class="b-q"><span class="stem">原文：The old man lost his wallet on the bus. He searched every pocket, but it was gone. A young girl sitting nearby noticed him. 段首句：Paragraph 1: The girl stood up and walked to him. Paragraph 2: The driver stopped the bus and turned around.</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="两个段首句给了地图：第一段女孩走向老人，第二段司机停车回头。情节要顺：第一段女孩安慰老人、提出帮忙；第二段司机让大家检查座位、钱包找到。再补动作链和环境：老人手抖、车厢安静、阳光从车窗照进来。最后升华：善意让陌生人之间有了温度。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案思路：P1——女孩走过去轻声安慰，老人着急得手发抖，女孩提议请大家帮忙找；P2——司机停车广播，乘客低头检查座位，最后钱包从座位缝里找到，老人连声道谢。升华：小小的善意，让陌生的车厢变得温暖。</span><b>老师提示：</b>续写三步：①段首句拆动作（stand up and walk → 走向他、蹲下、轻声说）；②补环境（车厢安静、阳光）；③结尾升华（善意、温暖）。
+<b>动作链示范：</b>The old man's hands were shaking; the girl bent down and spoke softly.</div>
+    </div>
+
+    <div class="b-ex" data-id="e4ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · show not tell</span><span class="src">情感描写 · 3 min</span></div>
+      <div class="b-q"><span class="stem">把「She was very happy.」改写成 show not tell 的句子。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="高兴不写出来，写成动作：她嘴角忍不住上扬，眼睛弯成月牙，走路都轻快起来。嘴角、眼睛、脚步三个动作传情绪。这就是 show not tell。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案示例：She couldn't stop smiling; her eyes curved into crescents, and she walked as if her feet barely touched the ground.</span><b>老师提示：</b>情绪→动作三步：①嘴角（smile）②眼睛（eyes curved）③脚步（feet barely touched the ground）。三处细节比一个 happy 强十倍。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="读后续写"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">MAT</span><span class="tt">资料绑定</span><span class="ds">AI 生成的讲解 / 归纳可挂到单元</span></div>
+    <div id="bMaterials"></div>
+  </section>
+
+  <div style="display:flex;justify-content:center;margin-top:26px;">
+    <button class="cta" id="bReroll">换一批题</button>
+  </div>
+
+  <footer class="b-foot">
+    <button class="btn" data-reset>重置本科进度与等级</button>
+    <span>题库 24 题 · 当前按等级抽题 · 进度只存本机浏览器 · 本模组可单独打开，也可在主站「提高专区」组合加载</span>
+  </footer>
+
+</div>
+
+<script>
+window.BOOST_MIND = {
+  center: '英语',
+  branches: [
+    { t: '阅读理解', mod: '阅读理解', leaves: ['细节定位', '主旨骨架', '猜词', '推理依据', '标题排除'] },
+    { t: '七选五+完形', mod: '七选五与完形', leaves: ['代词指代', '段首功能', '复现词', '情感线', '固定搭配'] },
+    { t: '语法填空+应用文', mod: '语法填空与应用文', leaves: ['非谓语', '时态', '主谓一致', '从句连接', '应用文格式'] },
+    { t: '读后续写', mod: '读后续写', leaves: ['情节地图', '动作链', 'show not tell', '环境烘托', '升华句'] }
+  ]
+};
+window.BOOST_BOOK = {
+  version: '人教版 · 2019',
+  books: [
+    { f: '必修第二册', units: [
+      { u: 'Unit 1 Cultural Heritage',
+        kp: ['relative clauses (who/which/that)', '词汇：heritage, preserve', '语篇：说明文'],
+        points: ['定语从句关系词', '非限制性定语从句'],
+        ex: [
+          { q: 'The book ___ I bought yesterday is very interesting.', opts: { A: 'who', B: 'which', C: 'where', D: 'when' }, ans: 'B', why: '先行词 the book 是物，从句缺宾语，用 which（或 that）。' },
+          { q: 'This is the house ___ we lived in last year.', opts: { A: 'which', B: 'who', C: 'where', D: 'what' }, ans: 'A', why: '从句缺宾语（in 的宾语），用 which；若从句是 we lived last year 才用 where。' }
+        ],
+        video: [{ up: '英语兔', kw: '定语从句 关系词' }] },
+      { u: 'Unit 3 The Internet',
+        kp: ['present perfect passive', '词汇：digital, access', '语篇：议论文'],
+        points: ['现在完成时被动语态', 'have been done'],
+        ex: [
+          { q: 'The project ___ by the team so far.', opts: { A: 'has completed', B: 'has been completed', C: 'was completed', D: 'is completed' }, ans: 'B', why: 'so far 提示现在完成时，project 是「被完成」——has been completed。' }
+        ],
+        video: [{ up: '英语兔', kw: '现在完成被动语态' }] }
+    ]},
+    { f: '必修第三册', units: [
+      { u: 'Unit 1 Festivals and Celebrations',
+        kp: ['名词性从句', '词汇：celebrate, custom', '语篇：说明文'],
+        points: ['宾语从句连接词', 'whether/if 区别'],
+        ex: [
+          { q: 'I wonder ___ he will come tomorrow.', opts: { A: 'that', B: 'whether', C: 'what', D: 'which' }, ans: 'B', why: 'wonder 后接「是否」用 whether（if 也可，但介词后只用 whether）。' }
+        ],
+        video: [{ up: '英语兔', kw: '宾语从句 whether if' }] },
+      { u: 'Unit 3 Diverse Cultures',
+        kp: ['非谓语作定语', '词汇：diverse, minority', '语篇：文化介绍'],
+        points: ['现在分词作定语', '过去分词作定语'],
+        ex: [
+          { q: 'The girl ___ in red is my sister.', opts: { A: 'dressed', B: 'dressing', C: 'dress', D: 'to dress' }, ans: 'A', why: 'girl 被「穿」——过去分词 dressed 作定语；dressing 是主动穿。' }
+        ],
+        video: [{ up: '英语兔', kw: '非谓语作定语' }] }
+    ]},
+    { f: '选择性必修第一册', units: [
+      { u: 'Unit 1 People of Achievement',
+        kp: ['名词性从句（主语从句）', '词汇：achieve, honour', '语篇：人物传记'],
+        points: ['主语从句 it 形式主语', 'that 从句作主语'],
+        ex: [
+          { q: '___ he won the prize made us proud.', opts: { A: 'That', B: 'What', C: 'Which', D: 'Whether' }, ans: 'A', why: '主语从句句意完整（他获奖这件事），用 that；what 需从句缺成分。' }
+        ],
+        video: [{ up: '英语兔', kw: '主语从句 that' }] },
+      { u: 'Unit 3 Fascinating Parks',
+        kp: ['定语从句（where/when/why）', '词汇：fascinating, landscape', '语篇：描写文'],
+        points: ['关系副词 where', '介词+which'],
+        ex: [
+          { q: 'This is the park ___ we often take photos.', opts: { A: 'which', B: 'where', C: 'that', D: 'when' }, ans: 'B', why: '从句不缺主宾（we take photos 完整），缺地点状语 → where。' }
+        ],
+        video: [{ up: '英语兔', kw: '关系副词 where' }] }
+    ]},
+    { f: '选择性必修第二册', units: [
+      { u: 'Unit 1 Science and Scientists',
+        kp: ['虚拟语气（if 从句）', '词汇：scientific, evidence', '语篇：科普说明'],
+        points: ['与现在事实相反的虚拟', 'were 的用法'],
+        ex: [
+          { q: 'If I ___ you, I would take the chance.', opts: { A: 'am', B: 'was', C: 'were', D: 'be' }, ans: 'C', why: '与现在事实相反，if 从句用 were（If I were you）。' }
+        ],
+        video: [{ up: '英语兔', kw: '虚拟语气 if' }] },
+      { u: 'Unit 3 Food and Culture',
+        kp: ['过去分词作状语', '词汇：cuisine, flavour', '语篇：文化对比'],
+        points: ['过去分词作状语', '独立主格'],
+        ex: [
+          { q: '___ from the top of the hill, the city looks beautiful.', opts: { A: 'Seen', B: 'Seeing', C: 'To see', D: 'See' }, ans: 'A', why: 'city 被「看」——过去分词 Seen 作状语（Viewed/Seen from…）。' }
+        ],
+        video: [{ up: '英语兔', kw: '过去分词作状语' }] }
+    ]}
+  ]
+};
+window.BOOST_BANK = {
+  '阅读理解': [
+    { lv: 'basic', q: '细节理解题最有效的定位方法是（　）', opts: { A: '通读全文再选', B: '用题干关键词回原文定位', C: '看选项猜意思', D: '背单词' }, ans: 'B', why: '题干关键词（人名、数字、动词）是搜索键，回原文定位到句子后逐字比对。' },
+    { lv: 'basic', q: '主旨大意题主要看文章的哪些部分？（　）', opts: { A: '首段、尾段、各段首句', B: '所有细节', C: '图表', D: '生词' }, ans: 'A', why: '首段定主题、尾段看结论、各段首句串起来，构成全文骨架。' },
+    { lv: 'boost', q: '词义猜测题的正确做法是（　）', opts: { A: '凭词汇量猜', B: '看该词前后句的线索', C: '查字典', D: '跳过' }, ans: 'B', why: '猜词答案就在上下文：并列、转折、举例、定义都是线索，也可拆词根词缀。' },
+    { lv: 'boost', q: '推理判断题的原则是（　）', opts: { A: '用常识推断', B: '忠于原文，推一步', C: '大胆想象', D: '选最长的选项' }, ans: 'B', why: '推理必须从原文事实出发，推一步；常识、想象、个人经验若无原文依据都是陷阱。' },
+    { lv: 'challenge', q: '标题选择题的正确标准是（　）', opts: { A: '越细越好', B: '概括全文且有吸引力', C: '越长越好', D: '和正文无关也行' }, ans: 'B', why: '标题要覆盖全文（不能只讲一段）且有吸引力；太细、太泛、太绝对都不选。' },
+    { lv: 'challenge', q: '阅读中「同义替换」通常意味着（　）', opts: { A: '错误选项', B: '正确答案信号', C: '无关信息', D: '生词' }, ans: 'B', why: '正确项常把原文换一种说法（同义转述），所以同义替换是答案的典型特征。' }
+  ],
+  '七选五与完形': [
+    { lv: 'basic', q: '七选五中，选项出现「these reasons」，应回前文找（　）', opts: { A: '原因', B: '人物', C: '地点', D: '时间' }, ans: 'A', why: 'these reasons 指代前文列举的原因，必须与前面内容对应。' },
+    { lv: 'basic', q: '完形填空「固定搭配」题，拿不准时先看（　）', opts: { A: '介词', B: '形容词', C: '标点', D: '首字母' }, ans: 'A', why: '动词/形容词与介词的搭配是高频考点，先定介词能排除错误项。' },
+    { lv: 'boost', q: '七选五段首句的主要功能是（　）', opts: { A: '总起本段或承上启下', B: '只举例', C: '只抒情', D: '只引用' }, ans: 'A', why: '段首句要么概括本段（总起），要么连接上一段（承上启下）。' },
+    { lv: 'boost', q: '完形填空中，but 一般提示（　）', opts: { A: '并列', B: '转折', C: '因果', D: '递进' }, ans: 'B', why: 'but 表转折，前后语义相反；so/therefore 表因果；also 表并列/递进。' },
+    { lv: 'challenge', q: '完形填空最可靠的线索是（　）', opts: { A: '前后文复现词和同义词', B: '选项长度', C: '生词', D: '语感' }, ans: 'A', why: '完形是「前文告诉你选哪个」：复现词、同义词、反义词是最稳的线索。' },
+    { lv: 'challenge', q: '七选五做全篇时，先做什么最省时？（　）', opts: { A: '通读全文', B: '先看选项抓标志词', C: '先背单词', D: '先翻译' }, ans: 'B', why: '先看选项抓代词、连词、关键词，再回原文找对应，比通读全文快得多。' }
+  ],
+  '语法填空与应用文': [
+    { lv: 'basic', q: 'The teacher stood at the door, ___ (watch) the students. 空格应填（　）', opts: { A: 'watched', B: 'watching', C: 'watch', D: 'to watch' }, ans: 'B', why: 'stood 已是谓语，watch 用非谓语；teacher 主动「看」，用 -ing。' },
+    { lv: 'basic', q: 'He ___ (finish) his homework already. 空格应填（　）', opts: { A: 'has finished', B: 'finished', C: 'finishes', D: 'is finishing' }, ans: 'A', why: 'already 提示现在完成时，主语 he 用 has finished。' },
+    { lv: 'boost', q: 'The number of students ___ (be) increasing. 空格应填（　）', opts: { A: 'are', B: 'is', C: 'were', D: 'be' }, ans: 'B', why: '「the number of」作主语时谓语用单数 is；「a number of」才用复数。' },
+    { lv: 'boost', q: '定语从句中先行词是人，关系词可用（　）', opts: { A: 'who/that', B: 'which', C: 'where', D: 'when' }, ans: 'A', why: '先行词是人：who（作主语/宾语）或 that；which 用于物，where/when 用于地点/时间。' },
+    { lv: 'challenge', q: 'If I ___ you, I would accept the offer. 空格应填（　）', opts: { A: 'am', B: 'was', C: 'were', D: 'be' }, ans: 'C', why: '与现在事实相反的虚拟语气用 were（If I were you）。' },
+    { lv: 'challenge', q: '应用文开头表达写信目的，最标准的句式是（　）', opts: { A: 'I am writing to…', B: 'I want…', C: 'You should…', D: 'Let me tell you…' }, ans: 'A', why: '「I am writing to + 动词」是应用文最标准的开头句式，正式且清晰。' }
+  ],
+  '读后续写': [
+    { lv: 'basic', q: '读后续写中，第二段开头必须（　）', opts: { A: '随意发挥', B: '接住第一段结尾', C: '重复原文', D: '写新人物' }, ans: 'B', why: '两个段首句合成完整情节，第二段开头必须与第一段结尾自然衔接。' },
+    { lv: 'basic', q: '动作链描写指的是（　）', opts: { A: '用连续动作表现情绪', B: '堆砌形容词', C: '只写心理', D: '抄原文' }, ans: 'A', why: '用一个情绪配三个以上具体动作（攥拳、深吸气、抬头）来表现。' },
+    { lv: 'boost', q: '「show not tell」的正确做法是（　）', opts: { A: '写 She was happy', B: '写动作表情表现高兴', C: '直接评论', D: '写生词' }, ans: 'B', why: '把情绪变成可被看见的动作和表情（嘴角上扬、脚步轻快），让读者自己感受到。' },
+    { lv: 'boost', q: '续写中环境描写的作用是（　）', opts: { A: '凑字数', B: '烘托情绪气氛', C: '介绍地理', D: '拖时间' }, ans: 'B', why: '天气、光线、声音用来烘托人物情绪：紧张配风声，温暖配夕阳。' },
+    { lv: 'challenge', q: '续写结尾的「升华句」应该（　）', opts: { A: '越长越好', B: '一句点题（成长/善意/勇气）', C: '重复故事', D: '不要结尾' }, ans: 'B', why: '升华句点到即止：用一句话点出故事意义，多了反而说教。' },
+    { lv: 'challenge', q: '续写的情节设计最忌讳（　）', opts: { A: '回扣原文元素', B: '情节与段首句矛盾', C: '动作描写', D: '环境烘托' }, ans: 'B', why: '段首句是出题人给的地图，情节必须顺着它走，矛盾就是硬伤。' }
+  ]
+};
+</script>
+<script src="boost-core.js"></script>
+</body>
+</html>

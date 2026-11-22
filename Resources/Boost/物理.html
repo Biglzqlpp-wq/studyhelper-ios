@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>物理 · 提高专区</title>
+<link rel="stylesheet" href="boost-core.css">
+</head>
+<body data-subject="物理">
+<div class="boost-wrap">
+
+  <header class="b-page-h">
+    <span class="no">04 / PHYSICS</span>
+    <div><div class="en">BOOST · 提高专区</div><div class="tt">物理</div></div>
+    <div class="ds">
+      <div>高二下 · 新高考难度 · 题库 24 题</div>
+      <div><span id="bLevel" class="b-level">等级：未测</span></div>
+    </div>
+  </header>
+
+  <div class="b-progress"><div class="bar"><i id="bProgressBar"></i></div><span class="txt" id="bProgressTxt">0 / 8 提高题过关</span></div>
+
+  <div class="b-goal">
+    <div class="g"><b>选择题</b><span>8 题 48 分（选考 100 分制），受力分析、电磁感应是必考</span></div>
+    <div class="g"><b>计算题</b><span>力学综合与电磁感应各 1 道大题，先写公式再代入</span></div>
+    <div class="g"><b>本页目标</b><span>受力不漏力，公式记得住，画图会分析，计算不跳步</span></div>
+  </div>
+
+  <section class="b-test" id="bTest">
+    <div class="b-sec-h"><span class="no">00</span><span class="tt">入门测评 · 定一下从哪开始</span><span class="ds" id="bTestDs">8 题 · 约 5 分钟</span></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.9;margin-bottom:4px;">先做 8 道小题，做错不扣什么。按正确率把你放进「基础 / 提高 / 挑战」：基础级先看零基础导学再做题；提高级直接做题；挑战级导学收起、直接上难题。</div>
+    <div class="b-test-body" id="bTestBody"></div>
+    <div class="b-test-foot">
+      <button class="cta" id="bTestStart">开始测评</button>
+      <button class="b-sol" id="bTestSkip">跳过，自己选等级</button>
+    </div>
+  </section>
+
+  <div class="b-levels" id="bLevels" hidden>
+    <button class="b-level-btn" data-lv="basic" type="button"><b>基础</b><span>零基础导学全部展开，从基础题开始，讲解最细</span></button>
+    <button class="b-level-btn" data-lv="boost" type="button"><b>提高</b><span>直接做提高题，导学可点开，讲解正常</span></button>
+    <button class="b-level-btn" data-lv="challenge" type="button"><b>挑战</b><span>导学收起，直接抽挑战题，练手感</span></button>
+  </div>
+
+  <section class="b-mind-wrap">
+    <div class="b-sec-h"><span class="no">MAP</span><span class="tt">本科思路图</span><span class="ds">点节点跳到对应模块</span></div>
+    <div class="b-mind" id="bMind"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">BOOK</span><span class="tt">按教材单元看知识点与考点</span><span class="ds">人教版 · 选册 → 选单元</span></div>
+    <div class="bb-sel" id="bBookSelects"></div>
+    <div id="bBookPanel"></div>
+  </section>
+
+  <!-- ================= 模块 01 力学综合 ================= -->
+  <section class="b-mod" data-mod="力学综合">
+    <div class="b-mod-h"><span class="no">01</span><span class="tt">力学综合 · 受力分析是根</span><span class="tag">必修一 · 计算题基础</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>力学题的第一步永远是「画受力图」，不是套公式。图上少画一个力，后面全错。
+画力有个固定顺序：<b>重力 → 弹力（支持力、绳拉力）→ 摩擦力 → 其他力（电场力、磁场力）</b>。按顺序画，不会漏。
+几个物块连着，先当整体求出加速度，再单独挑一个物块做隔离，这就是「整体法 + 隔离法」。临界问题抓住一句话：刚刚好要滑动或分离时，静摩擦力达到最大、弹力恰好为零。
+<button class="b-say" data-speak="同学，力学第一步永远画受力图，不是套公式。顺序：重力、弹力、摩擦力、其他力。几个物块连接，先整体求加速度，再隔离求内力。临界问题抓一句：刚要滑动时摩擦力最大，刚要分离时弹力为零。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>受力分析顺序：</b>重力→弹力→摩擦力→其他力。每画一个力问一句「谁给的」，找不到施力物体就是画多了。</div><button class="b-say" data-speak="受力分析按顺序：重力、弹力、摩擦力、其他力。每画一个力问自己谁给的，找不到施力物体就是画多了。顺序乱了就漏力。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>整体法 vs 隔离法：</b>求系统加速度用整体（内部作用力不出现）；求系统内某个力用隔离。先整体后隔离，是连接体题的标准路线。</div><button class="b-say" data-speak="求加速度用整体法，内部力互相抵消；求内力用隔离法。连接体题先整体再隔离，标准路线。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>临界问题：</b>「恰好滑动」静摩擦力取最大；「恰好分离」弹力为零；「恰好不脱离」支持力为零。临界点就是「一个力刚好消失」的那个瞬间。</div><button class="b-say" data-speak="临界问题找那个刚好消失的力：恰好滑动摩擦力最大，恰好分离弹力为零，恰好不脱离支持力为零。抓住刚好消失的力，列出临界方程。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>图像问题：</b>v-t 图斜率是加速度、面积是位移；F-t 图面积是冲量；a-t 图面积是速度变化。看图先看坐标轴单位与含义。</div><button class="b-say" data-speak="v-t 图斜率加速度、面积位移；F-t 图面积冲量；a-t 图面积速度变化。看图先看两轴是什么，再看斜率和面积。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>牛顿第二定律：</b>F合=ma。用的时候先选方向（沿加速度方向为正），再把力分解到这条线上，最后代入。合力方向永远指向加速度方向。</div><button class="b-say" data-speak="牛顿第二定律：合力等于质量乘加速度。先选正方向，沿加速度方向为正，把力分解到这条线，再代入。合力方向就是加速度方向。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 漏力</b>：尤其摩擦力方向，静摩擦要和运动趋势反向。</div>
+        <div class="item"><b>② 整体法误用</b>：有相对运动时不能整体。</div>
+        <div class="item"><b>③ 临界条件不清</b>：临界点没找对，方程列错。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先整体后隔离</b>：连接体标准路线，省时且不易错。</div>
+        <div class="item"><b>② 临界找「消失的力」</b>：弹力为零、摩擦力最大。</div>
+        <div class="item"><b>③ 画 v-t 图</b>：多过程运动题画图，位移一目了然。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="p1ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 连接体</span><span class="src">整体+隔离 · 5 min</span></div>
+      <div class="b-q"><span class="stem">光滑水平面上，m₁=2 kg 与 m₂=3 kg 用细绳相连，水平力 F=10 N 作用在 m₁ 上，求系统加速度与绳的张力。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先整体求加速度：整体质量五千克，F 十牛，加速度二米每二次方秒。再隔离 m 二，它只受绳张力，张力等于 m 二乘加速度，三乘二等于六牛。先整体后隔离，标准两步。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：a = 2 m/s²；T = 6 N</span><b>老师提示：</b>①整体：a=F/(m₁+m₂)=10/5=2 m/s²；②隔离 m₂：m₂ 只受绳的拉力 T（水平方向无摩擦），T=m₂a=3×2=6 N。
+<b>检查：</b>隔离 m₁：F−T=m₁a=2×2=4 N，T=10−4=6 N ✓ 两个方法结果一致。</div>
+    </div>
+
+    <div class="b-ex" data-id="p1ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 传送带</span><span class="src">运动学+受力 · 6 min</span></div>
+      <div class="b-q"><span class="stem">水平传送带以 v=2 m/s 匀速运行，将初速为 0 的物块轻放在传送带上，μ=0.1，g 取 10 m/s²。问物块达到与传送带同速需要多长时间？</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="物块先被摩擦力加速：加速度等于摩擦因数乘 g，一米每二次方秒。达到传送带速度二，需要两秒。之后没有相对滑动就一起匀速。这类题先算加速段，再看传送带够不够长。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：2 s（若传送带足够长）</span><b>老师提示：</b>加速阶段：a=μg=0.1×10=1 m/s²，达到 v=2 m/s 需 t=v/a=2 s。
+<b>提醒：</b>前提是传送带足够长。若传送带较短，物块可能还没达到共速就离开——题目必须给「传送带足够长」或具体长度，否则要分段讨论。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="力学综合"></div>
+  </section>
+
+  <!-- ================= 模块 02 能量与动量 ================= -->
+  <section class="b-mod" data-mod="能量与动量">
+    <div class="b-mod-h"><span class="no">02</span><span class="tt">能量与动量 · 两个守恒一条定理</span><span class="tag">必修二/选必一 · 综合题</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>能量和动量是解决「复杂过程」的两把万能钥匙。你不需要盯着每一时刻，只要看「开始」和「结束」。
+三个工具：①<b>动能定理</b>——合外力做功 = 动能变化，全程用比分段快；②<b>机械能守恒</b>——只有重力或弹力做功时，动能+势能不变；③<b>动量守恒</b>——系统合外力为零时，总动量不变（碰撞、爆炸、反冲）。
+用之前先判断「能不能用」：动能定理几乎永远能用；机械能守恒要查有没有摩擦；动量守恒要查合外力是不是为零（或近似为零）。
+<button class="b-say" data-speak="同学，能量和动量是解决复杂过程的两把钥匙，只看开始和结束。动能定理，合外力做功等于动能变化。机械能守恒要没有摩擦。动量守恒要合外力为零，碰撞爆炸反冲都适用。用之前先判断能不能用。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>动能定理：</b>W合 = ΔEk。全程用比分段用快得多，尤其是「先加速后减速」的多过程题。功有正负，摩擦力做负功。</div><button class="b-say" data-speak="动能定理：合外力做功等于动能变化。多过程全程用，比分段快。摩擦力做负功，功的正负号别丢。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>机械能守恒条件：</b>只有重力或弹力做功（可以有其他力，但其他力不做功）。有摩擦力、有拉力做功时，机械能不守恒，要用动能定理。</div><button class="b-say" data-speak="机械能守恒条件：只有重力和弹力做功。有其他力做功就不守恒。判断不了就用动能定理，更万能。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>动量守恒：</b>系统合外力为零（或碰撞瞬间内力远大于外力）。碰撞、爆炸、反冲、子弹打木块，全都用动量守恒。</div><button class="b-say" data-speak="动量守恒条件：系统合外力为零，或者碰撞瞬间内力远大于外力。碰撞、爆炸、反冲、子弹打木块，都先用动量守恒。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>碰撞分类：</b>弹性碰撞（动量、动能都守恒）、完全非弹性碰撞（碰后共速，动能损失最大）、一般碰撞（动量守恒，动能减少）。先判类型再列式。</div><button class="b-say" data-speak="碰撞三类：弹性碰撞动能也守恒，完全非弹性碰后共速动能损失最大，一般碰撞能量减少。先判类型再列式。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>功能关系：</b>摩擦生热 Q=f·s相对（用相对位移，不是对地位移）；电场力做功与电势能、重力做功与重力势能，一一对应。</div><button class="b-say" data-speak="摩擦生热，摩擦力乘相对位移，不是对地位移。电场力做功对应电势能，重力做功对应重力势能。成对记忆。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 动量守恒不判条件</b>：合外力不为零时硬用，全错。</div>
+        <div class="item"><b>② 弹性碰撞公式记错</b>：质量不等时结果不是简单的对称。</div>
+        <div class="item"><b>③ Q=f·s相对 用错</b>：用了对地位移，热量算大。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 碰撞先动量守恒</b>：再按类型补能量方程。</div>
+        <div class="item"><b>② 子弹打木块</b>：动量守恒求共速，能量求热，相对位移 = 木块长×穿出比例。</div>
+        <div class="item"><b>③ 全程动能定理</b>：多过程分段容易错，全程一次完成。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="p2ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 弹性碰撞</span><span class="src">动量+能量 · 5 min</span></div>
+      <div class="b-q"><span class="stem">质量 m 的小球以速度 v 与静止的 2m 小球发生弹性正碰，求碰后两球速度。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="弹性碰撞两条方程：动量守恒，动能守恒。解出来小球的碰后速度是负三分之 v，反向；大球是三分之二 v，同向。质量越大，被撞的球分到的速度越多，这是弹性碰撞的规律。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：v₁′ = −v/3（反向），v₂′ = 2v/3（同向）</span><b>老师提示：</b>弹性碰撞两式联立：mv = mv₁′ + 2mv₂′；½mv² = ½mv₁′² + ½(2m)v₂′²。
+解得 v₁′=(m−2m)/(m+2m)·v = −v/3，v₂′=2m/(m+2m)·v = 2v/3。
+<b>检验：</b>动量：mv = −mv/3 + 4mv/3 = mv ✓；动能：½mv² = ½m·v²/9 + ½·2m·4v²/9 = mv²/2 ✓</div>
+    </div>
+
+    <div class="b-ex" data-id="p2ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 子弹打木块</span><span class="src">动量+生热 · 6 min</span></div>
+      <div class="b-q"><span class="stem">m=10 g 的子弹以 v₀=400 m/s 射入静止在光滑水平面上的 M=990 g 木块并留在其中。求共同速度和系统产生的热量。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="动量守恒求共速：零点零一千克乘四百，等于一千克乘 v，共速四米每秒。能量损失等于初动能减末动能：八万焦减八千焦，等于七万九千二百焦。子弹打木块，动量守恒求速度，能量算生热。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：v = 4 m/s；Q = 792 J</span><b>老师提示：</b>动量守恒：mv₀=(m+M)v → v=0.01×400/1=4 m/s。
+能量：Q=½mv₀²−½(m+M)v²=½×0.01×160000−½×1×16=800−8=792 J。
+<b>注意：</b>Q=792 J 是「系统动能损失」，若问「摩擦生热」它等于 f·s相对，结果相同。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="能量与动量"></div>
+  </section>
+
+  <!-- ================= 模块 03 电磁感应 ================= -->
+  <section class="b-mod" data-mod="电磁感应">
+    <div class="b-mod-h"><span class="no">03</span><span class="tt">电磁感应 · 先判方向再算大小</span><span class="tag">选必二 · 压轴常客</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>电磁感应就是「磁通量变了，就生电」。磁通量 Φ=BS，B 变、S 变、角度变，只要有一个变，就有感应电动势。
+两句话搞定方向：<b>增反减同</b>（磁通量增加，感应电流的磁场方向和原磁场相反；减少则相同）、<b>来拒去留</b>（磁铁靠近被排斥、远离被吸引）。
+大小看两个公式：E=nΔΦ/Δt（法拉第电磁感应定律，整个回路的）、E=BLv（导体棒切割磁感线，动生的）。注意 E=BLv 要求 B、L、v 两两垂直。
+<button class="b-say" data-speak="同学，电磁感应就是磁通量变了就生电。方向两句话：增反减同，来拒去留。大小两个公式：法拉第的和 B L v 的。B L v 要求三者两两垂直。先判方向再算大小。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>楞次定律：</b>增反减同、来拒去留。判断步骤：磁通量怎么变 → 感应磁场方向 → 感应电流方向。别跳步，方向判错后面全错。</div><button class="b-say" data-speak="楞次定律：增反减同，来拒去留。判断三步：先看磁通量怎么变，再定感应磁场方向，最后定感应电流方向。别跳步。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>法拉第定律：</b>E=nΔΦ/Δt，注意是磁通量的变化率，不是磁通量本身。n 是线圈匝数。磁通量不变时电动势为零。</div><button class="b-say" data-speak="法拉第定律，电动势等于匝数乘磁通量变化率。看变化率不看磁通量大小。磁通量不变时电动势为零，匀速切割磁感线也是零。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>动生电动势：</b>E=BLv，要求 B、L、v 两两垂直。有夹角时取垂直分量。v 是导体棒相对磁场的速度。</div><button class="b-say" data-speak="动生电动势 B L v，要求三者两两垂直。有夹角取垂直分量。速度是导体棒相对磁场的速度，不是相对地面。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>单杆收尾：</b>导体棒在导轨上下滑，速度增大→电动势增大→安培力增大→加速度减小，最后加速度为零时速度最大（收尾速度）。能量上：重力势能减少 = 动能 + 焦耳热。</div><button class="b-say" data-speak="单杆下滑，速度越大安培力越大，加速度减小，最后加速度为零时速度最大，叫收尾速度。能量角度：重力势能减少等于动能加焦耳热。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>电量计算：</b>q=nΔΦ/R。这个公式不涉及时间，只要知道磁通量变化量就能算电量。选择题里很常见。</div><button class="b-say" data-speak="电量公式 q 等于匝数乘磁通量变化量除以电阻。不涉及时间，只要初末磁通量。选择题里很常见。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① E=BLv 三维不垂直</b>：有夹角要用分量，否则算大。</div>
+        <div class="item"><b>② 感生与动生混用</b>：B 变用 ΔΦ/Δt，S 变用 BLv，别混。</div>
+        <div class="item"><b>③ 有效切割长度</b>：棒在导轨上的实际投影长度才是 L。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先方向后大小</b>：楞次定律定方向，公式算大小。</div>
+        <div class="item"><b>② 能量角度求收尾</b>：重力做功 = 动能增加 + 热量。</div>
+        <div class="item"><b>③ 电量看 ΔΦ</b>：q=nΔΦ/R，一步出答案。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="p3ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 单杆收尾</span><span class="src">综合计算 · 7 min</span></div>
+      <div class="b-q"><span class="stem">长 L=0.5 m 的导体棒，质量 m=0.1 kg，电阻 R=2 Ω（导轨与棒的总电阻），沿倾角 θ=30° 的光滑导轨下滑，B=1 T 垂直导轨平面。g 取 10 m/s²。求棒的最大速度（收尾速度）。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="收尾时加速度为零，重力沿斜面的分力等于安培力：m g sinθ 等于 B I L。电流等于 B L v 除以 R。代入：零点一乘十乘零点五，等于一乘 B L v 除以 R 再乘 B L。解得 v 等于四米每秒。收尾速度就是安培力和重力平衡时的速度。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：v = 4 m/s</span><b>老师提示：</b>收尾条件：mgsinθ = BIL（沿斜面方向平衡）。I = BLv/R，代入：
+mgsinθ = B²L²v/R → v = mgRsinθ/(B²L²) = 0.1×10×2×0.5/(1²×0.5²) = 1/0.25 = 4 m/s。
+<b>检查：</b>单位：kg·m/s²×Ω/(T²·m²) = … = m/s ✓</div>
+    </div>
+
+    <div class="b-ex" data-id="p3ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 电量</span><span class="src">选择题高频 · 3 min</span></div>
+      <div class="b-q"><span class="stem">n=100 匝线圈，总电阻 R=10 Ω，磁通量在 Δt=0.1 s 内由 0.02 Wb 增到 0.07 Wb。求通过导线截面的电量。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="电量用 q 等于 n 乘磁通量变化量除以 R，不涉及时间。磁通量变化零点零五韦伯，乘一百除十，等于零点五库仑。这题如果算电流再乘时间就绕远了。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：q = 0.5 C</span><b>老师提示：</b>q = nΔΦ/R = 100×(0.07−0.02)/10 = 100×0.05/10 = 0.5 C。
+<b>提醒：</b>不要先算电流再乘时间（I=nΔΦ/(RΔt)，q=IΔt 结果相同但多一步）。电量公式与时间无关。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="电磁感应"></div>
+  </section>
+
+  <!-- ================= 模块 04 电场与恒定电流 ================= -->
+  <section class="b-mod" data-mod="电场与恒定电流">
+    <div class="b-mod-h"><span class="no">04</span><span class="tt">电场与电流 · 电容器与动态电路</span><span class="tag">选必三 · 选择必考</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>电场和电路是两块，但都有「固定套路」。
+电场：沿电场线方向电势一定降低；电场强度大不等于电势高（就像陡坡不一定高）。
+电容器要看它连没连电源：<b>连着电源，电压 U 不变</b>（像插着充电器）；<b>断开电源，电量 Q 不变</b>（像拔了充电器）。这个区分定了，后面 C、U、Q、E 谁变谁不变就清楚了。
+电路动态分析用四个字「<b>串反并同</b>」：滑动变阻器阻值变大时，和它串联的元件电流电压变小，和它并联的变大。
+<button class="b-say" data-speak="同学，电场两块固定套路。沿电场线电势降低，场强大不等于电势高。电容器看连没连电源：连着电压不变，断开电量不变。电路动态分析四个字：串反并同。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>场强与电势：</b>沿电场线方向电势降低；电场强度与电势没有必然大小关系（E 大处 φ 不一定高）。等势面与电场线垂直。</div><button class="b-say" data-speak="沿电场线电势降低，但场强大电势不一定高。等势面和电场线垂直。这两条是判断电势高低的基础。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>电容器动态：</b>与电源相连 U 不变；断开电源 Q 不变。然后看 C=εS/(4πkd) 与 U=Q/C、E=U/d 推导谁变谁不变。</div><button class="b-say" data-speak="电容器先看连没连电源：连着电压不变，断开电量不变。然后套公式 C 与 S、d 的关系，判断其他量怎么变。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>带电粒子偏转：</b>类平抛：垂直电场方向匀速、沿电场方向匀加速。偏移量 y=½at²，a=qU/(md)。先分解再合并。</div><button class="b-say" data-speak="带电粒子偏转是类平抛：垂直电场匀速，沿电场加速。偏移量二分之一 a t 方，加速度是 q U 除以 m d。先分解再合并。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>动态电路：</b>串反并同。滑动变阻器阻值变大：串联在它回路里的元件 I、U 变小；并联的元件 I、U 变大。先判断哪边是串联哪边是并联。</div><button class="b-say" data-speak="动态电路串反并同：变阻器变大，和它串联的电压电流变小，并联的变大。先分清串还是并。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>电源功率与效率：</b>总功率 P=EI，输出功率 P=UI，效率 η=U/E。外电阻等于内阻时输出功率最大。</div><button class="b-say" data-speak="电源总功率等于电动势乘电流，输出功率等于电压乘电流，效率是电压除以电动势。外电阻等于内阻时输出功率最大。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① E 大处 φ 一定高</b>：错误，两者没有必然关系。</div>
+        <div class="item"><b>② 串反并同用错对象</b>：先确定测量对象是串联还是并联。</div>
+        <div class="item"><b>③ 非纯电阻电路</b>：电动机不能用欧姆定律 U=IR。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 电容器先看连接方式</b>：连电源 U 不变，断开 Q 不变。</div>
+        <div class="item"><b>② 动态电路四字诀</b>：<span class="v">串反并同</span>，秒判变化方向。</div>
+        <div class="item"><b>③ 类平抛三步</b>：分解→算时间→算偏移。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="p4ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 电容器</span><span class="src">动态分析 · 4 min</span></div>
+      <div class="b-q"><span class="stem">平行板电容器与电源相连，保持板间距 d 不变，将两板错开减小正对面积 S。问：C、U、Q、E 如何变化？</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先判连接：连着电源，所以电压 U 不变。C 和正对面积成正比，面积减小电容减小。Q 等于 C U，U 不变电容小，电量减小。E 等于 U 除以 d，都不变所以场强不变。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：U 不变；C 减小；Q 减小；E 不变</span><b>老师提示：</b>①连着电源 → U 不变；②C=εS/(4πkd)，S 减小 → C 减小；③Q=CU，U 不变 → Q 减小；④E=U/d，U、d 都不变 → E 不变。
+<b>易错：</b>很多人以为 Q 变小 E 就变小——不对，E 只看 U 和 d。</div>
+    </div>
+
+    <div class="b-ex" data-id="p4ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 动态电路</span><span class="src">串反并同 · 4 min</span></div>
+      <div class="b-q"><span class="stem">电源与定值电阻 R₁、滑动变阻器 R₂ 串联，电压表测 R₁ 两端电压。将 R₂ 的阻值调大，电压表示数如何变化？</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="串反并同：变阻器 R 二变大，整个回路电流变小，所以串联的 R 一电压也变小，电压表示数变小。同向变化才叫串反。先判断电压表测的是串联元件。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：电压表示数变小</span><b>老师提示：</b>R₂ 增大 → 总电阻增大 → 总电流 I 减小 → 串联的 R₁ 电压 U₁=IR₁ 减小 → 电压表示数变小。
+<b>串反并同：</b>与变阻器串联的元件「反向」变化（变小），与它并联的元件「同向」变化（变大）。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="电场与恒定电流"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">MAT</span><span class="tt">资料绑定</span><span class="ds">AI 生成的讲解 / 归纳可挂到单元</span></div>
+    <div id="bMaterials"></div>
+  </section>
+
+  <div style="display:flex;justify-content:center;margin-top:26px;">
+    <button class="cta" id="bReroll">换一批题</button>
+  </div>
+
+  <footer class="b-foot">
+    <button class="btn" data-reset>重置本科进度与等级</button>
+    <span>题库 24 题 · 当前按等级抽题 · 进度只存本机浏览器 · 本模组可单独打开，也可在主站「提高专区」组合加载</span>
+  </footer>
+
+</div>
+
+<script>
+window.BOOST_MIND = {
+  center: '物理',
+  branches: [
+    { t: '力学综合', mod: '力学综合', leaves: ['受力顺序', '整体隔离', '临界', '图像', '牛顿第二定律'] },
+    { t: '能量与动量', mod: '能量与动量', leaves: ['动能定理', '机械能守恒', '动量守恒', '碰撞', '功能关系'] },
+    { t: '电磁感应', mod: '电磁感应', leaves: ['楞次定律', '法拉第', 'BLv', '单杆收尾', '电量'] },
+    { t: '电场与电流', mod: '电场与恒定电流', leaves: ['场强电势', '电容器', '偏转', '串反并同', '功率效率'] }
+  ]
+};
+window.BOOST_BOOK = {
+  version: '人教版 · 2019',
+  books: [
+    { f: '必修第二册', units: [
+      { u: '第六章 圆周运动',
+        kp: ['圆周运动描述', '向心力', '向心加速度', '生活中的圆周运动'],
+        points: ['向心力分析', '圆周运动临界问题'],
+        ex: [
+          { q: '质量 m 的小球在半径 R 的竖直圆轨道内侧最高点恰好不脱离，其速度 v 满足（　）', opts: { A: 'v=√(gR)', B: 'v=√(2gR)', C: 'v=0', D: 'v=√(gR/2)' }, ans: 'A', why: '最高点恰好不脱离：重力提供向心力 mg=mv²/R ⇒ v=√(gR)。' },
+          { q: '匀速圆周运动是（　）', opts: { A: '匀速运动', B: '变速运动', C: '匀变速运动', D: '直线运动' }, ans: 'B', why: '速度方向不断变化，是变速运动；加速度方向也变化，不是匀变速。' }
+        ],
+        video: [{ up: '一物儿', kw: '圆周运动 向心力' }] },
+      { u: '第八章 机械能守恒定律',
+        kp: ['功与功率', '动能定理', '重力势能', '机械能守恒', '功能关系'],
+        points: ['动能定理全程应用', '机械能守恒判断'],
+        ex: [
+          { q: '物体从高 h 处自由下落，落地时速度大小为（　）', opts: { A: '√(2gh)', B: '√(gh)', C: '2gh', D: 'gh' }, ans: 'A', why: 'mgh=½mv² ⇒ v=√(2gh)。' }
+        ],
+        video: [{ up: '一物儿', kw: '机械能守恒 动能定理' }] }
+    ]},
+    { f: '必修第三册', units: [
+      { u: '第九章 静电场及其应用',
+        kp: ['电荷与库仑定律', '电场强度', '电场线', '静电屏蔽'],
+        points: ['库仑定律计算', '场强叠加'],
+        ex: [
+          { q: '点电荷 Q 在距离 r 处的场强 E 为（　）', opts: { A: 'kQ/r', B: 'kQ/r²', C: 'kQ²/r', D: 'kQ/r³' }, ans: 'B', why: '点电荷场强 E=kQ/r²。' }
+        ],
+        video: [{ up: '一物儿', kw: '电场强度 库仑定律' }] },
+      { u: '第十三章 电磁感应与电磁波初步',
+        kp: ['磁通量', '电磁感应现象', '楞次定律', '法拉第电磁感应定律'],
+        points: ['感应电流方向判断', '感应电动势大小'],
+        ex: [
+          { q: '闭合线圈磁通量增加时，感应电流的磁场方向（　）', opts: { A: '与原磁场相同', B: '与原磁场相反', C: '垂直', D: '无关' }, ans: 'B', why: '楞次定律「增反减同」：磁通量增加时感应磁场与原磁场相反。' }
+        ],
+        video: [{ up: '一物儿', kw: '楞次定律 电磁感应' }] }
+    ]},
+    { f: '选择性必修第一册', units: [
+      { u: '第一章 动量守恒定律',
+        kp: ['动量定理', '动量守恒定律', '碰撞', '反冲'],
+        points: ['动量守恒条件', '碰撞计算', '动量定理应用'],
+        ex: [
+          { q: '两球碰撞过程中，系统动量守恒的条件是（　）', opts: { A: '合外力为零', B: '动能不变', C: '速度相同', D: '质量相等' }, ans: 'A', why: '合外力为零（或内力远大于外力）时系统动量守恒。' }
+        ],
+        video: [{ up: '一物儿', kw: '动量守恒 碰撞' }] },
+      { u: '第二章 机械振动',
+        kp: ['简谐运动', '单摆', '受迫振动与共振'],
+        points: ['简谐运动图像', '单摆周期公式'],
+        ex: [
+          { q: '单摆周期 T 与摆长 L 的关系是（　）', opts: { A: 'T∝√L', B: 'T∝L', C: 'T∝1/L', D: 'T∝L²' }, ans: 'A', why: 'T=2π√(L/g)，与摆长平方根成正比。' }
+        ],
+        video: [{ up: '一物儿', kw: '单摆 简谐运动' }] }
+    ]},
+    { f: '选择性必修第二册', units: [
+      { u: '第二章 电磁感应',
+        kp: ['楞次定律', '法拉第定律', '动生电动势', '自感'],
+        points: ['单杆收尾速度', '电量计算', '能量分析'],
+        ex: [
+          { q: '导体棒切割磁感线的电动势 E=（　）', opts: { A: 'BLv', B: 'nΔΦ/Δt', C: 'IR', D: 'U/d' }, ans: 'A', why: '动生电动势 E=BLv（B、L、v 两两垂直）。' }
+        ],
+        video: [{ up: '一物儿', kw: '电磁感应 单杆' }] },
+      { u: '第三章 交变电流',
+        kp: ['交变电流产生', '有效值', '变压器', '远距离输电'],
+        points: ['有效值计算', '变压器电压比'],
+        ex: [
+          { q: '理想变压器原副线圈电压比等于（　）', opts: { A: '匝数比', B: '匝数比的平方', C: '电流比', D: '电阻比' }, ans: 'A', why: 'U₁/U₂=n₁/n₂，电压比等于匝数比。' }
+        ],
+        video: [{ up: '一物儿', kw: '变压器 交变电流' }] }
+    ]}
+  ]
+};
+window.BOOST_BANK = {
+  '力学综合': [
+    { lv: 'basic', q: '光滑水平面上 m₁=2 kg、m₂=3 kg 绳连，F=10 N 拉 m₁，系统加速度为（　）', opts: { A: '2 m/s²', B: '5 m/s²', C: '10 m/s²', D: '3.3 m/s²' }, ans: 'A', why: '整体法：a=F/(m₁+m₂)=10/5=2 m/s²。' },
+    { lv: 'basic', q: '求连接体内部绳的张力，应该用（　）', opts: { A: '整体法', B: '隔离法', C: '动量守恒', D: '能量守恒' }, ans: 'B', why: '整体法求加速度，求系统内力（绳张力）用隔离法单独分析某个物体。' },
+    { lv: 'boost', q: 'm₁=2 kg、m₂=3 kg 绳连，F=10 N 拉 m₁，绳的张力为（　）', opts: { A: '4 N', B: '6 N', C: '10 N', D: '3 N' }, ans: 'B', why: 'a=2 m/s²，隔离 m₂：T=m₂a=3×2=6 N。' },
+    { lv: 'boost', q: '「恰好不发生相对滑动」的临界条件是（　）', opts: { A: '弹力为零', B: '静摩擦力达到最大值', C: '速度为 0', D: '加速度为 0' }, ans: 'B', why: '恰好滑动时静摩擦力达到最大静摩擦力；「恰好分离」才是弹力为零。' },
+    { lv: 'challenge', q: '水平传送带 v=2 m/s，物块初速 0，μ=0.1，g=10，物块达到共速需要（　）', opts: { A: '1 s', B: '2 s', C: '4 s', D: '0.5 s' }, ans: 'B', why: 'a=μg=1 m/s²，t=v/a=2 s（前提：传送带足够长）。' },
+    { lv: 'challenge', q: 'v-t 图像与横轴围成的面积表示（　）', opts: { A: '位移', B: '速度', C: '加速度', D: '力' }, ans: 'A', why: 'v-t 图面积是位移；斜率是加速度。' }
+  ],
+  '能量与动量': [
+    { lv: 'basic', q: '动能定理的表达式是（　）', opts: { A: 'W合=ΔEk', B: 'F=ma', C: 'p=mv', D: 'W=Fs' }, ans: 'A', why: '动能定理：合外力做的功等于动能的变化量。' },
+    { lv: 'basic', q: '机械能守恒的条件是（　）', opts: { A: '只有重力或弹力做功', B: '没有摩擦力', C: '速度不变', D: '合外力为零' }, ans: 'A', why: '只有重力或弹力做功时机械能守恒；有摩擦则机械能减少，用动能定理。' },
+    { lv: 'boost', q: '质量 m 以 v 与静止 2m 弹性正碰，碰后 m 的速度为（　）', opts: { A: 'v/3 同向', B: '−v/3 反向', C: '2v/3', D: '0' }, ans: 'B', why: '弹性碰撞 v₁′=(m−2m)/(m+2m)v=−v/3，反向。' },
+    { lv: 'boost', q: '10 g 子弹以 400 m/s 射入 990 g 木块并留在其中，共同速度为（　）', opts: { A: '4 m/s', B: '8 m/s', C: '40 m/s', D: '0.4 m/s' }, ans: 'A', why: '动量守恒：0.01×400=(1)v → v=4 m/s。' },
+    { lv: 'challenge', q: '动量守恒的条件是（　）', opts: { A: '系统合外力为零（或内力远大于外力）', B: '速度不变', C: '没有摩擦', D: '质量不变' }, ans: 'A', why: '合外力为零（或碰撞瞬间内力远大于外力）时系统总动量守恒。' },
+    { lv: 'challenge', q: '子弹打木块产生的热量 Q，正确的计算是（　）', opts: { A: 'Q=f·s对地', B: 'Q=f·s相对', C: 'Q=fs绝对', D: 'Q=Δp' }, ans: 'B', why: '摩擦生热等于摩擦力乘相对位移（s相对），不是对地位移。' }
+  ],
+  '电磁感应': [
+    { lv: 'basic', q: '导体棒切割磁感线的电动势公式是（　）', opts: { A: 'E=BLv', B: 'E=nΔΦ/Δt', C: 'E=IR', D: 'E=U/d' }, ans: 'A', why: '动生电动势 E=BLv（B、L、v 两两垂直时）。' },
+    { lv: 'basic', q: '楞次定律的「增反减同」中，感应电流的磁场方向（　）', opts: { A: '总与原磁场相同', B: '磁通量增加时与原磁场相反', C: '总与原磁场相反', D: '无关' }, ans: 'B', why: '磁通量增加时感应磁场与原磁场相反（增反），减少时相同（减同）。' },
+    { lv: 'boost', q: 'm=0.1 kg、L=0.5 m、R=2 Ω、B=1 T、θ=30° 单杆下滑收尾速度（g=10）（　）', opts: { A: '2 m/s', B: '4 m/s', C: '8 m/s', D: '1 m/s' }, ans: 'B', why: '收尾：mgsinθ=B²L²v/R ⇒ v=mgRsinθ/(B²L²)=0.1×10×2×0.5/0.25=4 m/s。' },
+    { lv: 'boost', q: 'n=100、R=10 Ω、ΔΦ=0.05 Wb，通过的电量为（　）', opts: { A: '0.5 C', B: '5 C', C: '0.05 C', D: '1 C' }, ans: 'A', why: 'q=nΔΦ/R=100×0.05/10=0.5 C。' },
+    { lv: 'challenge', q: '导体棒在磁场中匀速切割磁感线，产生的感应电动势（　）', opts: { A: '为零', B: '恒定', C: '增大', D: '减小' }, ans: 'B', why: '匀速切割 v 恒定，E=BLv 恒定；磁通量变化率恒定，并非磁通量本身。' },
+    { lv: 'challenge', q: '单杆下滑收尾时，能量转化关系是（　）', opts: { A: '重力势能全部转化为动能', B: '重力势能减少 = 动能 + 焦耳热', C: '只有焦耳热', D: '动能不变' }, ans: 'B', why: '收尾后速度恒定，重力势能减少转化为焦耳热，过程中还先转化为部分动能。' }
+  ],
+  '电场与恒定电流': [
+    { lv: 'basic', q: '沿电场线方向，电势（　）', opts: { A: '升高', B: '降低', C: '不变', D: '先升后降' }, ans: 'B', why: '沿电场线方向电势降低，这是电场最基本的性质。' },
+    { lv: 'basic', q: '电容器与电源相连时，保持不变的量是（　）', opts: { A: '电压 U', B: '电量 Q', C: '场强 E', D: '电容 C' }, ans: 'A', why: '与电源相连，电压 U 不变；断开电源才是电量 Q 不变。' },
+    { lv: 'boost', q: '平行板电容器（连电源）板间距 d 增大一倍，场强 E 变为原来的（　）', opts: { A: '2 倍', B: '1/2', C: '不变', D: '4 倍' }, ans: 'B', why: 'U 不变，E=U/d，d 加倍则 E 减半。' },
+    { lv: 'boost', q: '电子经 U₁ 加速后垂直进入偏转电场 U₂，偏转量与（　）成正比', opts: { A: 'U₂/U₁', B: 'U₁/U₂', C: 'U₁·U₂', D: 'U₂' }, ans: 'A', why: 'y=½at²，a=qU₂/(md)，v₀²=2qU₁/m，得 y∝U₂/U₁。' },
+    { lv: 'challenge', q: '滑动变阻器阻值增大时，与它串联的定值电阻的电压（　）', opts: { A: '变大', B: '变小', C: '不变', D: '先大后小' }, ans: 'B', why: '串反并同：变阻器变大，串联元件电压电流变小。' },
+    { lv: 'challenge', q: '电源输出功率最大时，外电阻（　）', opts: { A: '远大于内阻', B: '远小于内阻', C: '等于内阻', D: '为零' }, ans: 'C', why: '外电阻 R=r 时输出功率最大，P_out=E²/(4r)。' }
+  ]
+};
+</script>
+<script src="boost-core.js"></script>
+</body>
+</html>

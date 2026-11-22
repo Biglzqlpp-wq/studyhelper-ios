@@ -1,0 +1,938 @@
+import SwiftUI
+
+// =========================================================
+// 设计令牌 · 拉普兰德 / PRTS
+// 视觉基准：outputs/08-视觉样张-拉普兰德.html（V1）
+// 规则：页面只引用 DS 里的颜色/字号/间距/组件，不写裸值。
+// =========================================================
+
+enum DS {
+    enum Palette {
+        static let void = Color(hex: 0x05060A)
+        static let canvas = Color(hex: 0x080A0D)
+        static let card = Color(hex: 0x0C0E12)
+        static let card3 = Color(hex: 0x151920)
+        static let raised = Color(hex: 0x1A1F26)
+
+        static let accent = Color(hex: 0xC8102E)
+        static let accentDeep = Color(hex: 0x7C0A1C)
+        static let accentBright = Color(hex: 0xFF3B52)
+        static let accentSoft = Color(hex: 0xC8102E, opacity: 0.10)
+        static let rust = Color(hex: 0xA8492F)
+        static let rustSoft = Color(hex: 0xA8492F, opacity: 0.14)
+        static let brass = Color(hex: 0xE2C078)
+
+        static let success = Color(hex: 0x56D492)
+        static let warning = Color(hex: 0xE0A33E)
+        static let danger = Color(hex: 0xE2504B)
+        static let cold = Color(hex: 0x8FA3AD)
+
+        static let text1 = Color(hex: 0xF2F3F5)
+        static let text2 = Color(hex: 0xC4C8CE)
+        static let text3 = Color(hex: 0x8A9099)
+        static let text4 = Color(hex: 0x5A6068)
+        static let text5 = Color(hex: 0x373B42)
+
+        static let separator = Color.white.opacity(0.07)
+        static let hairline = Color.white.opacity(0.14)
+        static let grid = Color.white.opacity(0.022)
+
+        /// 六科配色（低饱和，标签专用）。
+        static func subject(_ name: String) -> Color {
+            switch name {
+            case "语文": return Color(hex: 0xD9534F)
+            case "数学": return Color(hex: 0x5F8FE0)
+            case "英语": return Color(hex: 0x3FB3A6)
+            case "物理": return Color(hex: 0x9A7FE0)
+            case "化学": return Color(hex: 0xE0A33E)
+            case "地理": return Color(hex: 0x69B56E)
+            default: return accent
+            }
+        }
+    }
+
+    enum Spacing {
+        static let xxs: CGFloat = 2
+        static let xs: CGFloat = 4
+        static let sm: CGFloat = 8
+        static let md: CGFloat = 12
+        static let lg: CGFloat = 16
+        static let xl: CGFloat = 24
+        static let page: CGFloat = 18
+    }
+
+    enum Radius {
+        static let card: CGFloat = 2
+        static let button: CGFloat = 2
+        static let chip: CGFloat = 0
+        static let cut: CGFloat = 14
+        static let cutSmall: CGFloat = 9
+    }
+
+    enum Typography {
+        static let pageTitle = Font.system(size: 27, weight: .bold)
+        static let cardTitle = Font.system(size: 19, weight: .bold)
+        static let heroTitle = Font.system(size: 21, weight: .bold)
+        static let sectionTitle = Font.system(size: 12, weight: .bold)
+        static let body = Font.system(size: 12, weight: .regular)
+        static let bodyStrong = Font.system(size: 12, weight: .medium)
+        static let caption = Font.system(size: 10.5, weight: .regular)
+        static let small = Font.system(size: 9.5, weight: .regular)
+        static let label = Font.system(size: 8.5, weight: .semibold, design: .monospaced)
+        static let tag = Font.system(size: 8, weight: .bold, design: .monospaced)
+        static let numeric = Font.system(size: 27, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let numericLarge = Font.system(size: 44, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let numericSmall = Font.system(size: 17, weight: .semibold, design: .monospaced).monospacedDigit()
+    }
+}
+
+extension Color {
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(.sRGB,
+                  red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255,
+                  opacity: opacity)
+    }
+}
+
+// MARK: - 形状
+
+/// 右下切角矩形：样张所有卡片的统一轮廓。
+struct CutCornerShape: Shape {
+    var cut: CGFloat = DS.Radius.cut
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - cut))
+        p.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// 告示牌斜切标签轮廓。
+struct ParallelogramShape: Shape {
+    var slant: CGFloat = 5
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + slant, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - slant, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+// MARK: - 背景
+
+/// 近黑底 + 26pt 细网格 + 顶部红晕 + 极淡扫描线。
+struct LSBackground: View {
+    var body: some View {
+        ZStack {
+            DS.Palette.canvas
+            Canvas { ctx, size in
+                var p = Path()
+                var x: CGFloat = 0
+                while x <= size.width {
+                    p.move(to: CGPoint(x: x, y: 0))
+                    p.addLine(to: CGPoint(x: x, y: size.height))
+                    x += 26
+                }
+                var y: CGFloat = 0
+                while y <= size.height {
+                    p.move(to: CGPoint(x: 0, y: y))
+                    p.addLine(to: CGPoint(x: size.width, y: y))
+                    y += 26
+                }
+                ctx.stroke(p, with: .color(DS.Palette.grid), lineWidth: 1)
+            }
+            RadialGradient(colors: [DS.Palette.accent.opacity(0.10), .clear],
+                           center: .topTrailing,
+                           startRadius: 8,
+                           endRadius: 430)
+            LinearGradient(colors: [Color.black.opacity(0.18), .clear, Color.black.opacity(0.28)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+// MARK: - 页面骨架
+
+struct LSPageHeader: View {
+    let no: String
+    let en: String
+    let title: String
+    var subtitle: String? = nil
+    var sideTop: String? = nil
+    var sideBottom: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Rectangle()
+                    .fill(DS.Palette.accent)
+                    .frame(width: 4, height: 4)
+                    .rotationEffect(.degrees(45))
+                Text("\(en) / \(no)")
+                    .font(DS.Typography.label)
+                    .tracking(2.2)
+                    .foregroundStyle(DS.Palette.accent)
+            }
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(title)
+                        .font(DS.Typography.pageTitle)
+                        .foregroundStyle(DS.Palette.text1)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.82)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(3)
+                    }
+                }
+                Spacer(minLength: 10)
+                if let sideTop {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(sideTop)
+                            .font(DS.Typography.label)
+                            .tracking(1.2)
+                            .foregroundStyle(DS.Palette.text4)
+                        if let sideBottom {
+                            Text(sideBottom)
+                                .font(DS.Typography.label)
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                    }
+                    .padding(.bottom, 2)
+                }
+            }
+            .padding(.top, 9)
+            Rectangle()
+                .fill(DS.Palette.separator)
+                .frame(height: 1)
+                .padding(.top, 13)
+        }
+        .padding(.bottom, 12)
+    }
+}
+
+/// 通用页面容器：背景 + 自定义标题 + 返回 + 内容。
+struct LSPage<Content: View>: View {
+    var no: String
+    var en: String
+    var title: String
+    var subtitle: String? = nil
+    var sideTop: String? = nil
+    var sideBottom: String? = nil
+    var back: Bool = true
+    @ViewBuilder var content: Content
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            LSBackground()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if back {
+                        HStack {
+                            Button {
+                                dismiss()
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "chevron.left")
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text("BACK")
+                                        .font(DS.Typography.label)
+                                        .tracking(1.6)
+                                }
+                                .foregroundStyle(DS.Palette.text3)
+                                .padding(.vertical, 6)
+                                .padding(.trailing, 8)
+                            }
+                            .buttonStyle(.plain)
+                            Spacer()
+                        }
+                        .padding(.top, 6)
+                    }
+                    LSPageHeader(no: no, en: en, title: title, subtitle: subtitle,
+                                 sideTop: sideTop, sideBottom: sideBottom)
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        content
+                    }
+                }
+                .padding(.horizontal, DS.Spacing.page)
+                .padding(.top, back ? 2 : 14)
+                .padding(.bottom, 30)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// 无标题的内页容器（供专注锁 / 健康页复用背景）。
+struct LSWrapped<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ZStack {
+            LSBackground()
+            content
+        }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+// MARK: - 卡片
+
+struct DSCard<Content: View>: View {
+    var padding: CGFloat = 14
+    var cut: CGFloat = DS.Radius.cut
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    CutCornerShape(cut: cut).fill(DS.Palette.card)
+                    CutCornerShape(cut: cut).fill(
+                        LinearGradient(colors: [Color.white.opacity(0.025), .clear],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                }
+            }
+            .overlay {
+                CutCornerShape(cut: cut).stroke(DS.Palette.separator, lineWidth: 1)
+            }
+            .overlay(alignment: .topLeading) {
+                CornerTick()
+            }
+            .clipShape(CutCornerShape(cut: cut))
+    }
+}
+
+struct CornerTick: View {
+    var body: some View {
+        Path { p in
+            p.move(to: CGPoint(x: 0, y: 15))
+            p.addLine(to: CGPoint(x: 0, y: 0))
+            p.addLine(to: CGPoint(x: 15, y: 0))
+        }
+        .stroke(DS.Palette.brass.opacity(0.55), lineWidth: 1)
+        .frame(width: 15, height: 15)
+    }
+}
+
+/// 带英文小标与右侧标记的卡内标题。
+struct LSCardHeader: View {
+    let kicker: String
+    var tag: String? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(kicker)
+                .font(DS.Typography.label)
+                .tracking(1.8)
+                .foregroundStyle(DS.Palette.text4)
+            Rectangle()
+                .fill(LinearGradient(colors: [DS.Palette.hairline, .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1)
+            if let tag {
+                Text(tag)
+                    .font(DS.Typography.label)
+                    .tracking(1)
+                    .foregroundStyle(DS.Palette.text4)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            }
+        }
+    }
+}
+
+// MARK: - 文字与标签
+
+struct LSSection: View {
+    let index: String
+    let title: String
+    var trailing: String? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(index)
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.accent)
+            Text(title)
+                .font(DS.Typography.sectionTitle)
+                .tracking(0.8)
+                .foregroundStyle(DS.Palette.text2)
+            Rectangle()
+                .fill(LinearGradient(colors: [DS.Palette.separator, .clear],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1)
+            if let trailing {
+                Text(trailing)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text4)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
+struct Chip: View {
+    let text: String
+    var tint: Color = DS.Palette.text3
+
+    var body: some View {
+        Text(text)
+            .font(DS.Typography.label)
+            .tracking(0.8)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .foregroundStyle(tint)
+            .background(tint.opacity(0.07))
+            .overlay {
+                Rectangle().stroke(tint.opacity(tint == DS.Palette.text3 ? 0.20 : 0.42), lineWidth: 1)
+            }
+    }
+}
+
+enum LSTagTone: Equatable {
+    case red, rust, cold, ghost
+
+    var fill: Color {
+        switch self {
+        case .red: return DS.Palette.accent
+        case .rust: return DS.Palette.rust
+        case .cold: return Color(hex: 0x2B3740)
+        case .ghost: return .clear
+        }
+    }
+
+    var text: Color {
+        switch self {
+        case .ghost: return DS.Palette.text3
+        default: return .white
+        }
+    }
+}
+
+struct LSTag: View {
+    let text: String
+    var tone: LSTagTone = .red
+
+    var body: some View {
+        Text(text)
+            .font(DS.Typography.tag)
+            .tracking(1.5)
+            .foregroundStyle(tone.text)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background { ParallelogramShape().fill(tone.fill) }
+            .overlay {
+                if tone == .ghost {
+                    ParallelogramShape().stroke(DS.Palette.hairline, lineWidth: 1)
+                }
+            }
+            .clipShape(ParallelogramShape())
+    }
+}
+
+// MARK: - 按钮
+
+enum LSButtonKind {
+    case primary, ghost, dark, danger
+
+    var background: Color {
+        switch self {
+        case .primary: return DS.Palette.accent
+        case .ghost: return .clear
+        case .dark: return DS.Palette.card3
+        case .danger: return DS.Palette.danger.opacity(0.16)
+        }
+    }
+
+    var foreground: Color {
+        switch self {
+        case .primary: return .white
+        case .ghost: return DS.Palette.text2
+        case .dark: return DS.Palette.text2
+        case .danger: return DS.Palette.danger
+        }
+    }
+
+    var border: Color {
+        switch self {
+        case .primary: return .clear
+        case .ghost: return DS.Palette.hairline
+        case .dark: return DS.Palette.separator
+        case .danger: return DS.Palette.danger.opacity(0.40)
+        }
+    }
+}
+
+struct LSButtonStyle: ButtonStyle {
+    var kind: LSButtonKind = .primary
+    var compact: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: compact ? 10.5 : 12, weight: .semibold))
+            .foregroundStyle(kind.foreground)
+            .padding(.horizontal, compact ? 10 : 14)
+            .padding(.vertical, compact ? 8 : 11)
+            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(kind.background) }
+            .overlay {
+                CutCornerShape(cut: DS.Radius.cutSmall).stroke(kind.border, lineWidth: 1)
+            }
+            .clipShape(CutCornerShape(cut: DS.Radius.cutSmall))
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+/// 禁用态样式（配对 `disabled` 使用）。
+struct LSDisabledButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(DS.Palette.text5)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(Color(hex: 0x20242B)) }
+            .overlay {
+                CutCornerShape(cut: DS.Radius.cutSmall).stroke(DS.Palette.separator, lineWidth: 1)
+            }
+            .clipShape(CutCornerShape(cut: DS.Radius.cutSmall))
+    }
+}
+
+// MARK: - 进度与指标
+
+struct LSProgressBar: View {
+    var value: Double
+    var tint: Color = DS.Palette.accent
+    var height: CGFloat = 3
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.white.opacity(0.07))
+                Rectangle()
+                    .fill(tint)
+                    .frame(width: max(0, min(1, value)) * geo.size.width)
+                    .shadow(color: tint.opacity(0.35), radius: 4, x: 0, y: 0)
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+struct LSProgressMeta: View {
+    let left: String
+    let right: String
+
+    var body: some View {
+        HStack {
+            Text(left)
+            Spacer()
+            Text(right).foregroundStyle(DS.Palette.text2)
+        }
+        .font(DS.Typography.label)
+        .tracking(0.8)
+        .foregroundStyle(DS.Palette.text4)
+    }
+}
+
+struct LSKPI: View {
+    let label: String
+    let value: String
+    var unit: String = ""
+    var hot: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Rectangle()
+                    .fill(hot ? DS.Palette.accent : DS.Palette.text4)
+                    .frame(width: 4, height: 4)
+                    .rotationEffect(.degrees(45))
+                Text(label)
+                    .font(DS.Typography.label)
+                    .tracking(1.2)
+                    .foregroundStyle(hot ? DS.Palette.accent : DS.Palette.text4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value)
+                    .font(DS.Typography.numeric)
+                    .foregroundStyle(hot ? .white : DS.Palette.text1)
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                CutCornerShape(cut: 10).fill(hot ? DS.Palette.accentSoft : DS.Palette.card)
+                if hot {
+                    CutCornerShape(cut: 10).fill(
+                        LinearGradient(colors: [DS.Palette.accent.opacity(0.10), .clear],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+            }
+        }
+        .overlay {
+            CutCornerShape(cut: 10)
+                .stroke(hot ? DS.Palette.accent.opacity(0.34) : DS.Palette.separator, lineWidth: 1)
+        }
+        .clipShape(CutCornerShape(cut: 10))
+    }
+}
+
+/// 三格统计条。
+struct LSStatStrip: View {
+    struct Item {
+        var value: String
+        var label: String
+        var hot: Bool = false
+    }
+
+    let items: [Item]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items.indices, id: \.self) { i in
+                VStack(spacing: 5) {
+                    Text(items[i].value)
+                        .font(DS.Typography.numericSmall)
+                        .foregroundStyle(items[i].hot ? DS.Palette.accent : DS.Palette.text1)
+                    Text(items[i].label)
+                        .font(DS.Typography.label)
+                        .tracking(1)
+                        .foregroundStyle(DS.Palette.text4)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                if i < items.count - 1 {
+                    Rectangle().fill(DS.Palette.separator).frame(width: 1)
+                }
+            }
+        }
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+}
+
+// MARK: - 列表
+
+enum LSTaskState: Equatable {
+    case todo, running, done, locked
+}
+
+struct LSTaskTick: View {
+    let state: LSTaskState
+
+    var body: some View {
+        Group {
+            switch state {
+            case .todo:
+                Rectangle().stroke(DS.Palette.hairline, lineWidth: 1)
+            case .running:
+                Rectangle()
+                    .stroke(DS.Palette.accent, lineWidth: 1)
+                    .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.18), lineWidth: 4).padding(1))
+            case .done:
+                ZStack {
+                    Rectangle().fill(DS.Palette.accent)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+            case .locked:
+                Rectangle().fill(Color(hex: 0x191D23))
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            }
+        }
+        .frame(width: 16, height: 16)
+    }
+}
+
+struct LSTaskRow: View {
+    let title: String
+    var chips: [(String, Color)] = []
+    var state: LSTaskState = .todo
+    var tail: String? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            LSTaskTick(state: state)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(state == .done ? DS.Palette.text4 : DS.Palette.text1)
+                    .strikethrough(state == .done)
+                    .lineLimit(2)
+                if !chips.isEmpty {
+                    HStack(spacing: 5) {
+                        ForEach(chips.indices, id: \.self) { i in
+                            Chip(text: chips[i].0, tint: chips[i].1)
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 4)
+            if let tail {
+                Text(tail)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(state == .running ? DS.Palette.brass : DS.Palette.text4)
+                    .padding(.top, 2)
+            }
+        }
+        .padding(.vertical, 9)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+        }
+    }
+}
+
+struct LSNavRow<Destination: View>: View {
+    let icon: String
+    let title: String
+    var subtitle: String? = nil
+    var trailing: String? = nil
+    @ViewBuilder var destination: Destination
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            HStack(spacing: 11) {
+                Text(icon)
+                    .font(.system(size: 15))
+                    .foregroundStyle(DS.Palette.accent)
+                    .frame(width: 26, height: 26)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text4)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                if let trailing {
+                    Text(trailing)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Text("›")
+                    .font(.system(size: 14))
+                    .foregroundStyle(DS.Palette.text5)
+            }
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct LSRouteRow<Destination: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    var value: String? = nil
+    @ViewBuilder var destination: Destination
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Palette.text2)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+                Spacer()
+                if let value {
+                    Text(value)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Text("›")
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.Palette.text5)
+            }
+            .padding(.vertical, 10)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(DS.Palette.separator).frame(height: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 旧组件兼容（Focus / Health / Sync 页仍在用）
+
+struct SectionHeader: View {
+    let title: String
+    var subtitle: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(DS.Typography.sectionTitle)
+                .tracking(0.8)
+                .foregroundStyle(DS.Palette.text2)
+            if let subtitle {
+                Text(subtitle)
+                    .font(DS.Typography.label)
+                    .tracking(1)
+                    .foregroundStyle(DS.Palette.text4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct StatTile: View {
+    let title: String
+    let value: String
+    var unit: String? = nil
+    var icon: String
+    var tint: Color = DS.Palette.accent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 9))
+                Text(title)
+                    .font(DS.Typography.label)
+                    .tracking(1)
+            }
+            .foregroundStyle(tint.opacity(0.9))
+
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).font(DS.Typography.numeric)
+                if let unit {
+                    Text(unit).font(DS.Typography.label).foregroundStyle(DS.Palette.text4)
+                }
+            }
+        }
+        .padding(11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+}
+
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    var message: String? = nil
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Rectangle()
+                    .stroke(DS.Palette.hairline, lineWidth: 1)
+                    .frame(width: 34, height: 34)
+                    .rotationEffect(.degrees(45))
+                Image(systemName: icon)
+                    .font(.system(size: 13))
+                    .foregroundStyle(DS.Palette.text4)
+            }
+            .padding(.bottom, 4)
+            Text(title)
+                .font(DS.Typography.bodyStrong)
+                .foregroundStyle(DS.Palette.text3)
+            if let message {
+                Text(message)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text5)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 26)
+        .overlay {
+            Rectangle()
+                .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                .foregroundStyle(DS.Palette.hairline.opacity(0.6))
+        }
+    }
+}
+
+struct ErrorBanner: View {
+    let message: String
+    var onRetry: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.danger)
+            Text(message)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let onRetry {
+                Button("重试", action: onRetry)
+                    .font(DS.Typography.label)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(DS.Palette.danger)
+            }
+        }
+        .padding(11)
+        .background(DS.Palette.danger.opacity(0.07))
+        .overlay(Rectangle().stroke(DS.Palette.danger.opacity(0.34), lineWidth: 1))
+    }
+}
+
+/// 未实现页的占位，保持旧签名。
+struct PhasePlaceholder: View {
+    let page: String
+    let icon: String
+    let phase: String
+    var note: String?
+
+    var body: some View {
+        LSPage(no: "—", en: "PLACEHOLDER", title: page, subtitle: note ?? "原生页面骨架已就位，功能按阶段落地。") {
+            EmptyStateView(icon: icon, title: page, message: note)
+            LSTag(text: phase, tone: .ghost)
+        }
+    }
+}

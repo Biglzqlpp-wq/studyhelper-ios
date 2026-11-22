@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语文 · 提高专区</title>
+<link rel="stylesheet" href="boost-core.css">
+</head>
+<body data-subject="语文">
+<div class="boost-wrap">
+
+  <header class="b-page-h">
+    <span class="no">02 / CHINESE</span>
+    <div><div class="en">BOOST · 提高专区</div><div class="tt">语文</div></div>
+    <div class="ds">
+      <div>高二下 · 新高考难度 · 题库 24 题</div>
+      <div><span id="bLevel" class="b-level">等级：未测</span></div>
+    </div>
+  </header>
+
+  <div class="b-progress"><div class="bar"><i id="bProgressBar"></i></div><span class="txt" id="bProgressTxt">0 / 8 提高题过关</span></div>
+
+  <div class="b-goal">
+    <div class="g"><b>现代文 + 古诗文</b><span>信息类文本与文言文合计 <em>35</em> 分，选择题靠排错，简答题靠模板</span></div>
+    <div class="g"><b>作文</b><span>60 分，审题立意定生死；结构清楚的二类文比跑题的一类文分高</span></div>
+    <div class="g"><b>本页目标</b><span>选择题看得出设错点，简答题写得出得分点，作文审题不跑偏</span></div>
+  </div>
+
+  <section class="b-test" id="bTest">
+    <div class="b-sec-h"><span class="no">00</span><span class="tt">入门测评 · 定一下从哪开始</span><span class="ds" id="bTestDs">8 题 · 约 5 分钟</span></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.9;margin-bottom:4px;">先做 8 道小题，做错不扣什么。按正确率把你放进「基础 / 提高 / 挑战」：基础级先看零基础导学再做题；提高级直接做题；挑战级导学收起、直接上难题。</div>
+    <div class="b-test-body" id="bTestBody"></div>
+    <div class="b-test-foot">
+      <button class="cta" id="bTestStart">开始测评</button>
+      <button class="b-sol" id="bTestSkip">跳过，自己选等级</button>
+    </div>
+  </section>
+
+  <div class="b-levels" id="bLevels" hidden>
+    <button class="b-level-btn" data-lv="basic" type="button"><b>基础</b><span>零基础导学全部展开，从基础题开始，讲解最细</span></button>
+    <button class="b-level-btn" data-lv="boost" type="button"><b>提高</b><span>直接做提高题，导学可点开，讲解正常</span></button>
+    <button class="b-level-btn" data-lv="challenge" type="button"><b>挑战</b><span>导学收起，直接抽挑战题，练手感</span></button>
+  </div>
+
+  <section class="b-mind-wrap">
+    <div class="b-sec-h"><span class="no">MAP</span><span class="tt">本科思路图</span><span class="ds">点节点跳到对应模块</span></div>
+    <div class="b-mind" id="bMind"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">BOOK</span><span class="tt">按教材单元看知识点与考点</span><span class="ds">统编版 · 选册 → 选单元</span></div>
+    <div class="bb-sel" id="bBookSelects"></div>
+    <div id="bBookPanel"></div>
+  </section>
+
+  <!-- ================= 模块 01 现代文阅读 ================= -->
+  <section class="b-mod" data-mod="现代文阅读">
+    <div class="b-mod-h"><span class="no">01</span><span class="tt">现代文阅读 · 看得出题人设的坑</span><span class="tag">信息类文本 · 选择题主场</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>信息类文本阅读就像「找不同」游戏。文本和选项摆在一起，出题人会在固定几个地方改字，让你以为一样、其实不一样。
+改的地方就四类：<b>换概念</b>（把「可能」说成「必然」）、<b>以偏概全</b>（把「一部分」说成「全部」）、<b>强加因果</b>（两件事没关系，硬说有关系）、<b>过于绝对</b>（加「都」「一定」「完全」）。
+做题顺序：先看题干问什么 → 回原文定位 → 逐字对比选项。别凭印象选，每个选项都要能在原文里找到「对得上的那句话」。
+<button class="b-say" data-speak="同学，信息类文本就像找不同游戏。出题人只在四个地方改字：换概念、以偏概全、强加因果、过于绝对。做题先看题干问什么，回原文定位，逐字比对。别凭印象，每个选项都要找到对得上的原句。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>论点与论据：</b>论点是一篇文章的「主张」，论据是「证据」。判断选项对不对，就看它有没有把论据和论点错配。文章开头或结尾常出现中心论点，段首句常是分论点。</div><button class="b-say" data-speak="论点是文章主张什么，论据是拿什么证明。判断选项对错，先看它是不是把证据和主张配错了。中心论点常在开头或结尾，分论点看段首句。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>论证方法：</b>举例论证（用事实增强说服力）、对比论证（突出观点）、比喻论证（化抽象为具体）、因果论证（揭示内在联系）。看到「比如」「例如」就是举例，看到「反之」就是对比。</div><button class="b-say" data-speak="论证方法四种：举例、对比、比喻、因果。看标志词：比如例如是举例，反之是像对比，像好比是比喻，因此是因为是因果。回答时要点名方法加分析效果。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>选择题设错四招：</b>偷换概念（换了说法）、以偏概全（部分当全部）、强加因果（无关说有关）、过于绝对（都、一定、永远）。每种错都有标志词，读选项时先扫这些词。</div><button class="b-say" data-speak="选择题设错四招：偷换概念、以偏概全、强加因果、过于绝对。选项里出现都、一定、永远这些词要警惕，出现因为所以要核对因果是否成立。扫一遍标志词再定位。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>论证思路答题模板：</b>「先提出……观点，接着用……（论据/方法）从……方面论证，最后总结/强调……」。按顺序分层写，每层一句话，别合并。</div><button class="b-say" data-speak="论证思路模板：先提出什么观点，接着用什么论据或方法从哪个方面论证，最后总结强调什么。分三层写，每层一句话，别合成一句。按分值定点数。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>下定义/概括：</b>下定义 = 被定义概念 = 属概念 + 种差。概括要点先找每段中心句，再用自己的话压缩，别抄原句整段。</div><button class="b-say" data-speak="下定义公式：被定义概念等于属概念加种差。概括要点先找每段中心句，再用自己的话压缩，别整段抄。简答题按分值写点数。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 选项与原文几乎一样只错一词</b>：<span class="x">未然/已然、或然/必然</span>，逐字读。</div>
+        <div class="item"><b>② 推断过度</b>：原文说「可能」，选项说「一定」，直接判错。</div>
+        <div class="item"><b>③ 忽视文本出处</b>：选文是「科普」还是「评论」，论证口吻不同。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先题后文</b>：先看题干问什么，再回原文定位，省一半时间。</div>
+        <div class="item"><b>② 圈画论点句</b>：每段首句、尾句、转折句后通常是关键句。</div>
+        <div class="item"><b>③ 简答题按分值定点数</b>：6 分题至少 3 点，每点一句话，写满不写空。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="y1ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 论证思路</span><span class="src">简答题模板 · 5 min</span></div>
+      <div class="b-q"><span class="stem">阅读一段关于「人工智能与人文精神」的论述：AI 能高效处理知识，但价值判断与情感共鸣仍需人来完成；若把判断权交给算法，人的主体性会被削弱。请简要分析这段文字的论证思路。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师带你看思路：这段先提出反差，AI 能处理知识，但价值判断和情感共鸣要人来。接着用假设推理，如果把判断权交给算法，主体性会被削弱。论证思路就按先提观点、再分析、最后得出结论来写。答题时分层：第一层提出什么，第二层怎么论证，第三层强调什么。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：先提出 AI 擅长处理知识、但价值与情感需人的观点；接着从反面假设（判断权交给算法）展开分析；最后强调人的主体性不可让渡。</span><b>老师提示：</b>论证思路题别复述原文，用「先……接着……最后……」三层套。每层抓住一个动作：提出观点→分析论证→得出结论。
+<b>模板句：</b>「文段先提出……，接着从……角度分析，最后强调……。」</div>
+    </div>
+
+    <div class="b-ex" data-id="y1ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 设错识别</span><span class="src">选择题陷阱 · 3 min</span></div>
+      <div class="b-q"><span class="stem">原文：多数研究认为，适度使用电子产品不会显著影响青少年的注意力。选项：研究表明，使用电子产品一定不会影响青少年注意力。该选项错在哪里？</span><span class="opts"><span>A. 偷换概念</span><span>B. 以偏概全</span><span>C. 过于绝对</span><span>D. 强加因果</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师带你对比：原文说多数研究，选项变成研究表明，范围扩大了；原文说适度使用不会显著影响，选项变成一定不会影响，语气绝对化。两个问题叠加，最突出的是把可能说成必然，属于过于绝对。范围扩大是附加错误。选 C。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：C（过于绝对）</span><b>老师提示：</b>两步走：①圈原文限定词「多数」「适度」「不会显著」；②对比选项「一定」「完全」。限定词被删掉或强化，就是设置错误。
+本题还叠加了以偏概全（「多数研究」→「研究表明」），但最直接的错误是绝对化表述，选 C。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="现代文阅读"></div>
+  </section>
+
+  <!-- ================= 模块 02 文言文 ================= -->
+  <section class="b-mod" data-mod="文言文">
+    <div class="b-mod-h"><span class="no">02</span><span class="tt">文言文 · 实词推断与断句</span><span class="tag">文言文阅读 · 35 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>文言文不是「外语」，是「古代汉语」。你认识的很多字，古义和今义不一样，这就是为什么读不懂。
+三个最常用的招：①<b>组词推断</b>——把单字扩展成双字词，比如「走」可组「行走」，但古义常是「跑」；②<b>语境推断</b>——前后文在说什么，它就跟什么有关；③<b>对称推断</b>——文言文爱用对仗，前后句结构一样，词义也相近。
+断句更简单：看到「曰」「云」「言」常常后面要断，看到「也」「矣」「乎」常常后面断。先读通大意，再断句，别一个字一个字抠。
+<button class="b-say" data-speak="同学，文言文不是外语，是古代汉语。字还是那些字，只是意思变了。三招推断：组词、看上下文、看对称句。断句看标志：曰云后常断，也矣乎后常断。先读通大意再断，别一个字一个字抠。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>实词推断六法：</b>字形分析（「贝」旁多与钱有关）、通假、语境推断、对称句式、成语印证（「不刊之论」的「刊」是删改）、语法位置（名词作动词）。考场先用语境，再对成语。</div><button class="b-say" data-speak="实词推断六法：看字形、看通假、看语境、看对称、用成语印证、看语法位置。考场上先用语境推，再拿成语对。别死背义项，先看这个字在句子里做什么成分。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>断句五标志：</b>对话词（曰、云、言）后断；句首发语词（夫、盖、唯）前断；句式对称处断；专名前后断；语气词（也、矣、乎、哉）后断。先通读再下手。</div><button class="b-say" data-speak="断句五个标志：曰云言后面断，夫盖唯前面断，对称句式中间断，人名地名前后断，也矣乎哉后面断。先通读一遍理解大意，再拿标志验证。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>翻译踩分点：</b>实词（一字一义要落实）、虚词（之、而、以、于）、特殊句式（判断、被动、倒装、省略）、语序调整。翻译先定句式，再逐字落实，最后读一遍通不通顺。</div><button class="b-say" data-speak="翻译踩分点：实词逐字落实，虚词译准，特殊句式要调语序，省略的要补出来。先定句式再逐字翻译，最后通读一遍检查。别只翻大意，得分点都是字词。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>文化常识：</b>官职调动（迁、徙、擢、贬）、科举（乡试、会试、殿试）、称谓（字、号、谥号）、礼俗（及冠、及笄）。考场上按「字面意思」猜多半错，记高频几类即可。</div><button class="b-say" data-speak="文化常识记高频：迁是调动，擢是提升，贬是降职；科举乡试会试殿试；古人字和号不同。考场上按字面猜常常错，记几类高频就够应付选择题。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>概括分析题：</b>先定位选项对应的原文段，逐句比对；人物+事件+结果，缺一个就是设错点。选项常把「谁做了什么」张冠李戴。</div><button class="b-say" data-speak="概括分析题，先定位选项对应的原文，逐句比对。看人物、事件、结果三个要素，张冠李戴或结果错位就是错项。别凭印象选。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 望文生义</b>：「走」不是走路，是<span class="x">跑</span>；「去」不是去，是<span class="x">离开</span>。</div>
+        <div class="item"><b>② 忽略省略</b>：文言文常省主语，翻译时补出来才通顺。</div>
+        <div class="item"><b>③ 古今异义按今义译</b>：「妻子」是妻子儿女，「卑鄙」是身份低微。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先看题再读文</b>：借助概括题选项快速理解大意，效率翻倍。</div>
+        <div class="item"><b>② 翻译先定句式</b>：判断句、被动句、倒装句先识别，再逐字落实。</div>
+        <div class="item"><b>③ 断句先读通</b>：读不懂就硬断，必错；先通读一遍再标点。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="y2ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 断句</span><span class="src">断句题演示 · 4 min</span></div>
+      <div class="b-q"><span class="stem">给下面句子断句：沛公军霸上未得与项羽相见沛公欲王关中使子婴为相珍宝尽有之</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师教你断：沛公军霸上，未得与项羽相见。沛公欲王关中，使子婴为相，珍宝尽有之。断点看标志：沛公重复出现是主语句，未得是谓语开头，欲王是新的主语加谓语。先读通大意再断。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：沛公军霸上／未得与项羽相见／沛公欲王关中／使子婴为相／珍宝尽有之</span><b>老师提示：</b>断句不是猜标点，是「切分句子成分」：主语一换就断（沛公…）→ 谓语一整段（未得…）→ 再换主语（沛公欲王…）→ 使令句另起（使子婴…）。
+「军」在这里是名词作动词「驻军」，「王」也是「称王」——词性变了，句子成分跟着变。</div>
+    </div>
+
+    <div class="b-ex" data-id="y2ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 翻译</span><span class="src">踩分点示范 · 5 min</span></div>
+      <div class="b-q"><span class="stem">翻译：所以遣将守关者，备他盗之出入与非常也。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="翻译分三步：先定句式，这是所以什么什么者的判断句。再逐字落实：所以是之所以，遣将派将领，守关把守关口，备防备，他盗其他盗贼，出入偏指出入，非常指意外变故。最后连起来读通。踩分点就是每个字词。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：（我）之所以派遣将领把守关口，是为了防备其他盗贼的出入和意外变故。</span><b>老师提示：</b>翻译有三步：①定句式（「所以……者，……也」判断句）；②落实字词（遣、备、出入、非常）；③补省略（主语「我」）并调语序。
+踩分点：「遣将」派将领、「守关」把守关口、「备」防备、「非常」意外变故——每个点 1 分。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="文言文"></div>
+  </section>
+
+  <!-- ================= 模块 03 古诗鉴赏 ================= -->
+  <section class="b-mod" data-mod="古诗鉴赏">
+    <div class="b-mod-h"><span class="no">03</span><span class="tt">古诗鉴赏 · 手法+情感两步走</span><span class="tag">古代诗歌 · 8-9 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>古诗鉴赏题只有两件事：<b>诗在写什么</b>（内容）和<b>诗人想表达什么</b>（情感）。手法是连接这两者的桥。
+答题三步：①逐句翻译成白话，读懂画面；②找情感词（愁、恨、喜、思），定基调；③点手法（借景抒情、对比、用典……）+结合诗句+说效果。
+分数永远落在「手法 + 分析 + 情感」三件事上。只写「表达了思乡之情」不给全分，要引用诗句证明。
+<button class="b-say" data-speak="同学，古诗鉴赏就两件事：诗在写什么，人想表达什么。答题三步：逐句翻译成白话，找情感词定基调，点手法结合诗句说效果。只写思乡之情拿不到全分，必须引用诗句证明。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>意象与情感：</b>月——思乡怀人；柳——离别挽留；雁——书信、羁旅；梧桐——孤寂；酒——愁绪。意象不是死记，是「这个物象在古诗词里反复和什么情绪绑定」。</div><button class="b-say" data-speak="意象记法：不是死背清单，是想它们和什么情绪绑定。月绑思乡，柳绑离别，雁绑书信，梧桐绑孤寂，酒绑愁。看到这些物象先往对应情绪上靠，再用诗句验证。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>情感把握四看：</b>看标题（送别？怀古？）、看作者与注释（注释往往直接给背景）、看意象、看尾句（诗人常把情绪放在结尾）。</div><button class="b-say" data-speak="情感把握四看：看标题定题材，看注释给背景，看意象定情绪方向，看尾句找落脚。注释很重要，出题人特意给的信息一定有用。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>手法题框架：</b>点明手法 → 结合诗句分析 → 说出效果与情感。三步一步不能少。借景抒情 vs 寓情于景：前者景和情分开写，后者情藏在景里。</div><button class="b-say" data-speak="手法题三步：点明手法，结合诗句分析，说效果和情感。借景抒情是景情分开，寓情于景是情藏在景里。答题时先答手法名，再抄原句，最后说表达效果。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>炼字题：</b>释义（字面意思）→ 描画面（放进诗句里写了什么画面）→ 析效果（生动、传神、突出）→ 表情感。炼字题按这四个动作作答。</div><button class="b-say" data-speak="炼字题四步：先解释这个字的字面意思，再把它放回诗句描画面，然后说表达效果，最后落到情感。顺序固定，按步写就有分。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>比较鉴赏：</b>先分别概括两首的「内容+情感+手法」，再答异同。题目问「异同」就分开写异、同两条，别只写同。</div><button class="b-say" data-speak="比较鉴赏先分别概括两首的内容、情感、手法，再答异同。问异同就分两条：相同点一条，不同点一条。别混在一起写。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 只答情感不引诗句</b>：<span class="x">不引诗句</span>的答案很难拿满分。</div>
+        <div class="item"><b>② 手法判断错</b>：借景抒情与寓情于景混淆，要看清景句里有没有「我」。</div>
+        <div class="item"><b>③ 忽略注释</b>：注释里藏着出题人递过来的答案（背景、身世）。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 三步走</b>：逐句翻译→定基调→找手法，顺序别乱。</div>
+        <div class="item"><b>② 情感词优先</b>：诗里的「愁」「恨」「喜」直接给你答案。</div>
+        <div class="item"><b>③ 每分一点</b>：8 分题写 4 个得分点，每点一句手法+一句诗句。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="y3ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 情感把握</span><span class="src">陆游《书愤》· 5 min</span></div>
+      <div class="b-q"><span class="stem">陆游《书愤》中「早岁那知世事艰，中原北望气如山」表达了怎样的思想感情？</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先看标题，书愤，写愤懑。再看诗句，早岁不知道世事艰难，北望中原意气如山，年轻时满怀收复失地的豪情。结合陆游生平，他一生想北伐但不得志。所以情感是：年轻时豪情壮志、渴望收复失地，与后来报国无门的悲愤形成对比。答题要用诗句作证。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：表达了诗人年轻时收复中原的豪情壮志，以及面对朝廷主和、报国无门的悲愤。</span><b>老师提示：</b>情感题四看：标题（「书愤」定基调）→ 诗句（「北望」「气如山」写豪情）→ 作者（陆游一生主战）→ 尾句/整体（愤懑在哪）。
+<b>写满分的句式：</b>「表达了……的……，其中『……』一句可见……」。必须引诗句。</div>
+    </div>
+
+    <div class="b-ex" data-id="y3ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 炼字</span><span class="src">炼字题示范 · 4 min</span></div>
+      <div class="b-q"><span class="stem">「红杏枝头春意闹」中的「闹」字好在哪里？</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="炼字四步：先解释闹的字面意思，热闹、繁盛。再放回诗句，红杏枝头春意浓得像在欢闹。然后说效果，用拟人把无声的春意写成有声有情，化静为动。最后落到情感，写出春天生机勃勃、诗人对春光的喜爱。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：「闹」本义热闹，这里把春意拟人化，写出红杏盛开、春意喧腾的动态画面，化静为动，突出春天的蓬勃生机与诗人的喜爱之情。</span><b>老师提示：</b>炼字题四步：释义 → 描画面 → 析效果（拟人/化静为动/以动写静）→ 表情感。四步齐全才满分。
+<b>常见效果词：</b>生动传神、化静为动、以动衬静、拟人化、境界全出。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="古诗鉴赏"></div>
+  </section>
+
+  <!-- ================= 模块 04 语言文字 + 作文 ================= -->
+  <section class="b-mod" data-mod="语言文字与作文">
+    <div class="b-mod-h"><span class="no">04</span><span class="tt">语言文字运用 + 作文 · 审题不跑偏</span><span class="tag">语用 + 作文 60 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>语言文字运用就是「用词准不准」——成语用错对象、病句缺胳膊少腿、句子接不上。这部分靠规则，不靠语感。
+作文先审题：把材料读三遍，圈出关键词，问自己「材料在说什么关系」。议论文结构就四步：开头亮观点（引）→ 中间分点论证（议）→ 联系现实举例（联）→ 结尾升华（结）。
+结构清楚的二类文，永远比跑题的一类文分高。别追求文采，先追求「说得清、站得住」。
+<button class="b-say" data-speak="同学，语用题考用词准不准，靠规则不靠语感。作文先审题：读三遍圈关键词，想材料在说什么关系。结构四步：开头亮观点，中间分点，联系现实，结尾升华。结构清楚的二类文比跑题的一类文分高。先求说得清，再求文采。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>成语三类错：</b>望文生义（「七月流火」是天气转凉不是热）、对象误用（「拳拳之心」只能对人）、褒贬误用（「处心积虑」是贬义）。抓住这三个维度扫一遍选项。</div><button class="b-say" data-speak="成语三类错：望文生义、对象误用、褒贬误用。七月流火是转凉不是热，拳拳之心只能对人用，处心积虑是贬义。每个成语先想意思，再看对象和感情色彩。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>病句六类：</b>语序不当、搭配不当、成分残缺或赘余、结构混乱、表意不明、不合逻辑。检查顺序：先抓主干（主谓宾），再查修饰语。</div><button class="b-say" data-speak="病句六类：语序、搭配、成分残缺赘余、结构混乱、表意不明、不合逻辑。检查先抓主干主谓宾，再看修饰语。主干不全或搭配不上，就是病。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>补写句子：</b>看位置（段首总起、段中承接、段尾总结）、看呼应（前文出现的词要回扣）、看逻辑词（因此、但是、所以）。补写的句子必须和上下文无缝衔接。</div><button class="b-say" data-speak="补写句子三看：看位置，段首总起、段中承接、段尾总结；看呼应，前文的词要回扣；看逻辑词，因此但是引出结论或转折。写完读一遍通不通。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>作文审题：</b>抓关键词（材料反复出现的词）、辨关系（材料两头是什么关系：正反、递进、因果）、定中心（一句话说清你的主张）。审题 5 分钟，比写偏了强。</div><button class="b-say" data-speak="作文审题三步：抓关键词，反复出现的词就是核心；辨关系，材料两头是正反、递进还是因果；定中心，一句话说清你的主张。审题五分钟，比写偏了强。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>议论文结构：</b>引（亮观点）→ 议（分论点+论据）→ 联（联系现实）→ 结（升华）。分论点之间并列或递进，别重复。</div><button class="b-say" data-speak="议论文四步：引，开头亮观点；议，分论点写论据；联，联系现实；结，结尾升华。分论点并列或递进，不能重复。先把骨架立住再填肉。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 病句只凭语感</b>：<span class="x">主干残缺</span>的句子读起来也通顺，要靠语法查。</div>
+        <div class="item"><b>② 作文偏题</b>：没审出材料关系，写着写着离题。</div>
+        <div class="item"><b>③ 补写超字数</b>：补写有字数限制，超了直接扣分。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 病句删减法</b>：去掉修饰语看主干还通不通，主干不通就是病。</div>
+        <div class="item"><b>② 作文先列提纲</b>：3 个分论点写纸上再动笔，不跑偏。</div>
+        <div class="item"><b>③ 关系型材料写两头</b>：材料给两个概念，就写它们如何统一，只写一头必偏。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="y4ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 病句</span><span class="src">语病修改 · 4 min</span></div>
+      <div class="b-q"><span class="stem">修改病句：通过这次活动，使我明白了团队合作的重要性。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师教你抓主干：去掉通过这次活动，也去掉使，剩下我明白了重要性，主谓宾齐全。原句把通过和使同时用，主语就被吞掉了。改法两种：删掉通过，或者删掉使。这类病句特点是两个介词框架叠在一起。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：这次活动使我明白了团队合作的重要性。（删去「通过」）或：通过这次活动，我明白了团队合作的重要性。（删去「使」）</span><b>老师提示：</b>「通过……使……」是经典病句，两个介词叠用导致主语缺失。删减法的步骤：去掉修饰成分看主干——主干「我明白了重要性」成立，说明问题在主语缺失。
+<b>同类：</b>「经过……使……」「由于……使……」「在……下，使……」都是一家子。</div>
+    </div>
+
+    <div class="b-ex" data-id="y4ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 审题立意</span><span class="src">作文示范 · 6 min</span></div>
+      <div class="b-q"><span class="stem">材料：有人说「速度是这个时代的通行证」，也有人说「慢下来才能看清脚下的路」。请就此写一篇不少于 800 字的议论文，谈谈你的看法。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="这是关系型材料，速度对慢。审题三步：抓关键词速度和慢，辨关系是正反对立，定中心要在两者之间找统一。立意方向：快的是行动效率，慢的是思考沉淀，快慢结合才能走得远。结构：开头亮观点，中间写快的好处、慢的必要、如何结合，最后升华。别只写一边。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：立意示例——「快是效率，慢是沉淀，真正的成长是快慢相济」。</span><b>老师提示：</b>关系型材料三步：①圈出两个概念（快与慢）；②判断关系（对立但可统一）；③定中心句（快慢相济）。
+结构示范：引——由时代现象引出快慢之争；议——分论点一「快是时代赋予的效率」，分论点二「慢是沉淀与自省」；联——举学习、成长中的实例（刷题要快，复盘要慢）；结——快慢相济方能行稳致远。
+<b>高分点：</b>不选边站，而是写出「关系」——这是关系型材料的核心。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="语言文字与作文"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">MAT</span><span class="tt">资料绑定</span><span class="ds">AI 生成的讲解 / 归纳可挂到单元</span></div>
+    <div id="bMaterials"></div>
+  </section>
+
+  <div style="display:flex;justify-content:center;margin-top:26px;">
+    <button class="cta" id="bReroll">换一批题</button>
+  </div>
+
+  <footer class="b-foot">
+    <button class="btn" data-reset>重置本科进度与等级</button>
+    <span>题库 24 题 · 当前按等级抽题 · 进度只存本机浏览器 · 本模组可单独打开，也可在主站「提高专区」组合加载</span>
+  </footer>
+
+</div>
+
+<script>
+window.BOOST_MIND = {
+  center: '语文',
+  branches: [
+    { t: '现代文阅读', mod: '现代文阅读', leaves: ['论点论据', '论证方法', '设错四招', '论证思路', '下定义'] },
+    { t: '文言文', mod: '文言文', leaves: ['实词六法', '断句标志', '翻译踩分', '文化常识', '概括分析'] },
+    { t: '古诗鉴赏', mod: '古诗鉴赏', leaves: ['意象情感', '四看定情', '手法框架', '炼字', '比较鉴赏'] },
+    { t: '语用+作文', mod: '语言文字与作文', leaves: ['成语三错', '病句六类', '补写', '审题三步', '议论文结构'] }
+  ]
+};
+window.BOOST_BOOK = {
+  version: '统编版 · 2019',
+  books: [
+    { f: '必修下册', units: [
+      { u: '第一单元 诸子散文',
+        kp: ['《论语》选读', '《孟子》选读', '《庄子》寓言', '《荀子》劝学', '文言实词推断'],
+        points: ['实词推断六法', '断句标志', '诸子思想比较'],
+        ex: [
+          { q: '「青，取之于蓝，而青于蓝」中「于」的用法是（　）', opts: { A: '介词，从', B: '介词，比', C: '介词，向', D: '助词' }, ans: 'B', why: '第一个「于」是「从」，第二个「于」表比较「比」——同一句两种用法，考题爱考这个。' },
+          { q: '「吾尝终日而思矣，不如须臾之所学也」的意思最准确的是（　）', opts: { A: '我曾经整天思考，不如片刻的学习', B: '我尝试整天思考，比得上一会儿学习', C: '我想了一整天，还是学不会', D: '我每天思考，不如先学再想' }, ans: 'A', why: '「尝」曾经、「终日」整天、「须臾」片刻、否定比较「不如」，逐字落实即可。' }
+        ],
+        video: [{ up: '国家玮', kw: '诸子散文 文言实词' }] },
+      { u: '第二单元 戏剧',
+        kp: ['戏剧冲突', '人物性格', '舞台说明', '潜台词'],
+        points: ['戏剧冲突分析', '人物形象概括', '台词潜台词'],
+        ex: [
+          { q: '戏剧中「舞台说明」的主要作用是（　）', opts: { A: '交代人物动作、表情与环境，辅助人物塑造', B: '代替人物对话', C: '交代作者生平', D: '总结主题' }, ans: 'A', why: '舞台说明（动作、表情、灯光、布景）服务于人物塑造与氛围营造。' }
+        ],
+        video: [{ up: '国家玮', kw: '戏剧鉴赏' }] },
+      { u: '第三单元 整本书阅读·红楼梦',
+        kp: ['人物群像', '情节结构', '主题意蕴', '叙事视角'],
+        points: ['名著人物分析', '情节梳理', '主题探究'],
+        ex: [
+          { q: '《红楼梦》中以「判词」暗示人物命运，这种手法属于（　）', opts: { A: '象征', B: '伏笔（草蛇灰线）', C: '对比', D: '夸张' }, ans: 'B', why: '判词是典型的「草蛇灰线，伏脉千里」——伏笔暗示人物结局。' }
+        ],
+        video: [{ up: '国家玮', kw: '红楼梦 整本书阅读' }] }
+    ]},
+    { f: '选择性必修上册', units: [
+      { u: '第一单元 中国革命传统作品',
+        kp: ['纪实文学特征', '革命精神', '人物通讯'],
+        points: ['人物通讯写法', '情感把握', '文本特征分析'],
+        ex: [
+          { q: '新闻通讯与新闻消息的主要区别是（　）', opts: { A: '通讯更详细、有细节描写与情感', B: '消息更长', C: '通讯只能写人', D: '消息有标题' }, ans: 'A', why: '消息重时效、简明；通讯重细节、情节与情感，篇幅更长。' }
+        ],
+        video: [{ up: '国家玮', kw: '人物通讯 阅读' }] },
+      { u: '第二单元 诸子百家（老子、庄子）',
+        kp: ['《老子》选读', '《庄子》逍遥游', '寓言说理', '虚词用法'],
+        points: ['虚词辨析', '寓言寓意', '思想观点比较'],
+        ex: [
+          { q: '《庄子·逍遥游》中「鹏之徙于南冥也」的「之」用法是（　）', opts: { A: '助词，的', B: '主谓之间取消句子独立性', C: '代词', D: '动词' }, ans: 'B', why: '「鹏之徙」是主谓结构，「之」取消句子独立性，不译。' }
+        ],
+        video: [{ up: '国家玮', kw: '庄子 逍遥游' }] }
+    ]},
+    { f: '选择性必修中册', units: [
+      { u: '第一单元 理论文章',
+        kp: ['论点与论据', '论证结构', '理论联系实际'],
+        points: ['论证方法判断', '论证思路梳理', '概念理解'],
+        ex: [
+          { q: '理论文章中出现「由此可见」，通常引出（　）', opts: { A: '举例', B: '结论', C: '背景', D: '定义' }, ans: 'B', why: '「由此可见」是结论性标志词，小结前文论证。' }
+        ],
+        video: [{ up: '国家玮', kw: '论述类文本 论证思路' }] },
+      { u: '第三单元 古诗文',
+        kp: ['古文翻译', '诗歌意象', '情感主旨'],
+        points: ['翻译踩分点', '意象情感', '手法鉴赏'],
+        ex: [
+          { q: '古诗中「雁」这一意象常关联（　）', opts: { A: '书信与羁旅', B: '田园', C: '战争', D: '爱情' }, ans: 'A', why: '鸿雁传书、雁南归，常表达书信、思乡、羁旅。' }
+        ],
+        video: [{ up: '国家玮', kw: '古诗鉴赏 意象' }] }
+    ]},
+    { f: '选择性必修下册', units: [
+      { u: '第二单元 古典诗歌',
+        kp: ['意象与意境', '表现手法', '炼字', '情感主旨'],
+        points: ['情感把握', '手法判断', '炼字分析'],
+        ex: [
+          { q: '「感时花溅泪，恨别鸟惊心」运用的手法是（　）', opts: { A: '借景抒情（移情于景）', B: '借代', C: '夸张', D: '用典' }, ans: 'A', why: '花鸟本无情，因诗人情感而「溅泪」「惊心」——移情于景（借景抒情）。' }
+        ],
+        video: [{ up: '国家玮', kw: '唐诗鉴赏 手法' }] },
+      { u: '第三单元 古代散文',
+        kp: ['文言实词', '特殊句式', '文意概括'],
+        points: ['实词推断', '句式辨析', '概括分析题'],
+        ex: [
+          { q: '文言文中「被动句」的常见标志不包括（　）', opts: { A: '为……所……', B: '见……于……', C: '……者……也', D: '被' }, ans: 'C', why: '「……者……也」是判断句标志，不是被动句。' }
+        ],
+        video: [{ up: '国家玮', kw: '文言文 特殊句式' }] }
+    ]}
+  ]
+};
+window.BOOST_BANK = {
+  '现代文阅读': [
+    { lv: 'basic', q: '论述类文本中，把「可能发生」表述成「必然发生」，属于哪种设错方式？（　）', opts: { A: '偷换概念', B: '以偏概全', C: '强加因果', D: '过于绝对' }, ans: 'D', why: '「可能→必然」是程度绝对化，属于过于绝对（或偷换概念中的程度偷换），最直接对应过于绝对。' },
+    { lv: 'basic', q: '「例如」「比如」后面通常使用的论证方法是（　）', opts: { A: '举例论证', B: '对比论证', C: '比喻论证', D: '因果论证' }, ans: 'A', why: '举例论证以事实为例证明论点，标志词是「例如、比如、如」。' },
+    { lv: 'boost', q: '论证思路题的答题模板是（　）', opts: { A: '先提出观点→再分层论证→最后总结', B: '先举例→再分析→最后抒情', C: '先反问→再回答→最后升华', D: '先下定义→再分类→最后比较' }, ans: 'A', why: '论证思路=提出（论点）→展开（论据与论证方法分层）→总结（强调或深化）。' },
+    { lv: 'boost', q: '原文「多数研究认为适度使用电子产品不会显著影响青少年注意力」，选项「研究表明使用电子产品一定不会影响注意力」的主要错误是（　）', opts: { A: '曲解文意', B: '以偏概全', C: '过于绝对', D: '无中生有' }, ans: 'C', why: '原文有「多数」「适度」「不会显著」三重限定，选项删掉限定并改成「一定不会」，核心错误是绝对化。' },
+    { lv: 'challenge', q: '「下定义」的正确结构是（　）', opts: { A: '属概念 + 种差', B: '种差 + 属概念 + 例子', C: '原因 + 结果', D: '现象 + 本质' }, ans: 'A', why: '下定义公式：被定义概念 = 属概念 + 种差（区别于同属其他事物的特征）。' },
+    { lv: 'challenge', q: '一篇文章「先总说观点，再分三个方面论证，最后总结」，其论证结构是（　）', opts: { A: '并列式', B: '递进式', C: '总分总式', D: '对照式' }, ans: 'C', why: '先总、后分、再总=总分总结构；只有总分是总分式，层层深入是递进式。' }
+  ],
+  '文言文': [
+    { lv: 'basic', q: '下列加点词解释正确的一项是（　）', opts: { A: '「沛公军霸上」的「军」：军队', B: '「走」：行走', C: '「去」：前往', D: '「妻子」：妻子儿女' }, ans: 'D', why: '「军」在此是名词作动词（驻军）；「走」古义是跑；「去」古义是离开；「妻子」古义指妻子儿女。' },
+    { lv: 'basic', q: '文言文断句时，「曰」「云」「言」后面通常（　）', opts: { A: '不断', B: '要断', C: '看情况', D: '连读' }, ans: 'B', why: '对话词后常断，引出所说的话。「曰」后一般断开。' },
+    { lv: 'boost', q: '翻译「沛公军霸上，未得与项羽相见」最准确的是（　）', opts: { A: '沛公的军队在霸上，没能和项羽见面', B: '沛公在霸上驻军，还没能和项羽相见', C: '沛公霸占军队，没有和项羽见面', D: '沛公在霸上，得到了和项羽见面的机会' }, ans: 'B', why: '「军」名词作动词「驻军」；「未得」= 没能。A 把「军」译成名词，C 望文生义，D 意思反了。' },
+    { lv: 'boost', q: '下列句中「之」用法与其他三项不同的是（　）', opts: { A: '沛公之参乘', B: '师道之不传也久矣', C: '吾从而师之', D: '句读之不知' }, ans: 'C', why: 'A 结构助词「的」；B 主谓之间取消句子独立性；D 宾语前置标志；C 代词（他/它），用法不同。' },
+    { lv: 'challenge', q: '「蚤」在文言文中常作通假字，通（　）', opts: { A: '早', B: '造', C: '燥', D: '皂' }, ans: 'A', why: '「蚤」通「早」，如「旦日不可不蚤自来谢项王」。' },
+    { lv: 'challenge', q: '「古今异义」中，「卑鄙」的古义是（　）', opts: { A: '品行恶劣', B: '身份低微、见识浅陋', C: '地位崇高', D: '家境贫寒' }, ans: 'B', why: '「卑鄙」古义指身份低微、见识浅陋（如「先帝不以臣卑鄙」），今义为品行恶劣。' }
+  ],
+  '古诗鉴赏': [
+    { lv: 'basic', q: '古诗中「月」这一意象最常引发的情感是（　）', opts: { A: '思乡怀人', B: '建功立业', C: '田园之乐', D: '隐逸之志' }, ans: 'A', why: '月圆月缺常联系团圆与思念，「举头望明月，低头思故乡」是最典型的例子。' },
+    { lv: 'basic', q: '「借景抒情」与「寓情于景」的主要区别是（　）', opts: { A: '前者景情分开写，后者情藏在景中', B: '前者用典，后者不用典', C: '前者写景多，后者写景少', D: '两者没有区别' }, ans: 'A', why: '借景抒情是「先写景后抒情」，景与情分开呈现；寓情于景是「景中含情」，不直接点破。' },
+    { lv: 'boost', q: '炼字题的答题步骤是（　）', opts: { A: '释义→描画面→析效果→表情感', B: '举例→对比→总结', C: '翻译→赏析→评价', D: '解释→背诵→默写' }, ans: 'A', why: '炼字四步：先释字义，再放回诗句描绘画面，然后分析表达效果，最后落到情感。' },
+    { lv: 'boost', q: '陆游《书愤》「早岁那知世事艰，中原北望气如山」表达的情感是（　）', opts: { A: '闲适恬淡', B: '壮志难酬的悲愤', C: '山水之乐', D: '男女相思' }, ans: 'B', why: '「书愤」定基调，「北望」「气如山」写年轻时的豪情，后文转入报国无门的悲愤，整体是壮志难酬。' },
+    { lv: 'challenge', q: '比较鉴赏两首诗，正确的答题顺序是（　）', opts: { A: '先分别概括内容情感手法，再答异同', B: '只答不同点', C: '只答相同点', D: '先写感受再写评价' }, ans: 'A', why: '比较鉴赏：先分别概括每首的内容、情感、手法，再分「同」「异」两条作答，避免混淆。' },
+    { lv: 'challenge', q: '概括「大漠孤烟直，长河落日圆」的意境，最贴切的是（　）', opts: { A: '雄浑壮阔', B: '清幽宁静', C: '凄清冷寂', D: '明丽欢快' }, ans: 'A', why: '大漠、孤烟、长河、落日构成开阔苍茫的画面，意境雄浑壮阔。' }
+  ],
+  '语言文字与作文': [
+    { lv: 'basic', q: '「通过这次活动，使我明白了……」属于哪类病句？（　）', opts: { A: '成分残缺（缺主语）', B: '搭配不当', C: '语序不当', D: '不合逻辑' }, ans: 'A', why: '「通过……使……」两个介词框架叠用，把主语吞掉了，删「通过」或「使」即可。' },
+    { lv: 'basic', q: '成语「七月流火」的正确含义是（　）', opts: { A: '天气炎热', B: '天气转凉', C: '战火纷飞', D: '流星划过' }, ans: 'B', why: '「七月流火」出自《诗经》，指农历七月大火星西沉，天气转凉。' },
+    { lv: 'boost', q: '补写句子的「三看」不包括（　）', opts: { A: '看位置', B: '看呼应', C: '看逻辑词', D: '看作者年龄' }, ans: 'D', why: '补写三看：位置（段首/段中/段尾）、呼应（回扣前文）、逻辑词（因此/但是/所以）。' },
+    { lv: 'boost', q: '关系型作文材料「速度是通行证」与「慢下来才能看清路」，最佳立意是（　）', opts: { A: '只写快', B: '只写慢', C: '快慢相济', D: '与速度无关' }, ans: 'C', why: '关系型材料要写两者关系：快是效率，慢是沉淀，快慢相济才是完整立意。' },
+    { lv: 'challenge', q: '议论文「引—议—联—结」中的「联」指（　）', opts: { A: '联系现实举例', B: '引用名言', C: '联系前后文', D: '联结段落' }, ans: 'A', why: '「联」= 联系现实，用生活、社会实例支撑分论点，避免空谈。' },
+    { lv: 'challenge', q: '「他把这个问题分析得很透彻」的病句类型是（　）', opts: { A: '没有病', B: '搭配不当（「分析透彻」搭配正确，但「把」字句需搭配动作）', C: '成分残缺', D: '重复啰嗦' }, ans: 'A', why: '「把……分析得很透彻」搭配正确、成分完整，不是病句。本题用来练「不是所有句子都有病」。' }
+  ]
+};
+</script>
+<script src="boost-core.js"></script>
+</body>
+</html>

@@ -1,15 +1,30 @@
-name: build-hello
+name: build-app
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: 检查两块 HTML 资源
+        run: |
+          missing=0
+          if [ ! -f "Resources/Boost/index.html" ]; then
+            echo "::error::Resources/Boost/index.html 不存在。"
+            missing=1
+          fi
+          if [ ! -f "Resources/Mindmap/mindmap.html" ]; then
+            echo "::error::Resources/Mindmap/mindmap.html 不存在。"
+            missing=1
+          fi
+          exit $missing
 
       - name: 安装 XcodeGen
         run: brew install xcodegen
@@ -38,22 +53,30 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
 
-      - name: 打包 IPA（未签名 + ad-hoc 带 entitlements）
+      - name: 校验 Bundle 内容
+        run: |
+          APP="build/Build/Products/Release-iphoneos/StudyHelper.app"
+          test -d "$APP"
+          test -d "$APP/Boost"
+          test -d "$APP/Mindmap"
+          ls -la "$APP/Boost" | head -20
+          ls -la "$APP/Mindmap" | head -10
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$APP/Info.plist"
+          /usr/bin/codesign -d --entitlements :- "$APP" || true
+
+      - name: 打包 IPA（未签名 + ad-hoc）
         run: |
           set -euo pipefail
           APP="build/Build/Products/Release-iphoneos/StudyHelper.app"
-          test -d "$APP"
 
-          # 1) 原样未签名
+          # 1) 原样未签名：爱思助手自签用这一份
           rm -rf Payload StudyHelper-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload StudyHelper-unsigned.ipa
 
-          # 2) ad-hoc 签名：把 entitlements 真正写进二进制。
-          #    未签名包的二进制里没有 entitlements，签名工具可能因此看不到 HealthKit；
-          #    这一份用来对比「AltStore 是否能识别 entitlement」。
-          #    注意：IPA 的 zip 根目录必须叫 Payload，AltStore/Sideloadly 只认这个名字。
+          # 2) ad-hoc 签名：把 entitlements 写进二进制，便于部分签名工具识别 HealthKit
           rm -rf AdhocPayload Payload StudyHelper-adhoc.ipa
           mkdir -p AdhocPayload
           cp -R "$APP" AdhocPayload/
@@ -69,7 +92,7 @@ jobs:
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: StudyHelper-hello
+          name: StudyHelper-unsigned
           path: |
             StudyHelper-unsigned.ipa
             StudyHelper-adhoc.ipa

@@ -7,7 +7,7 @@ options:
 
 settings:
   base:
-    SWIFT_VERSION: "5.0"          # 先用 5.0 保证首次 CI 必绿；稳定后再迁 Swift 6
+    SWIFT_VERSION: "5.0"          # 先保证首次 CI 必绿；稳定后迁 Swift 6
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     ENABLE_USER_SCRIPT_SANDBOXING: "YES"
 
@@ -17,6 +17,13 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      # 只有两块独立 HTML 走 Bundle 资源；其余 13 页为纯 SwiftUI。
+      - path: Resources/Boost
+        type: folder
+        buildPhase: resources
+      - path: Resources/Mindmap
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper
@@ -43,5 +50,6 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         NSHealthShareUsageDescription: 读取睡眠与活动数据，仅保存在本机，不会上传。
+        NSLocalNetworkUsageDescription: 连接家里电脑上的学习助手服务，同步学习数据。
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

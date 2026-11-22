@@ -1,5 +1,13 @@
+# XcodeGen 生成物
 *.xcodeproj/
 *.xcworkspace/
 build/
 DerivedData/
+
+# 两块 HTML 资源（boost/* 与 mindmap*）作为离线快照随仓库提交，CI 构建需要。
+
+# 种子数据（含个人存档，不入库）
+Resources/Seed/
+
+# macOS
 .DS_Store

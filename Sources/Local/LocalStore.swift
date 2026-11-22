@@ -1,0 +1,397 @@
+import Foundation
+import Combine
+import SwiftData
+
+/// SwiftData 里只存一份「整份快照」。
+/// 理由：MVP 以整份 `Fxerly.json` 为同步单位（见 05 第 4.2 节），
+/// 逐字段建模会随着主站字段演进频繁迁移，反而更脆。
+@Model
+final class SnapshotRecord {
+    @Attribute(.unique) var user: String
+    var json: Data
+    var rev: Int
+    var dirty: Bool
+    var updatedAt: Date
+
+    init(user: String, json: Data, rev: Int, dirty: Bool, updatedAt: Date = .now) {
+        self.user = user
+        self.json = json
+        self.rev = rev
+        self.dirty = dirty
+        self.updatedAt = updatedAt
+    }
+}
+
+/// 本地唯一真源（@MainActor 门面）。
+///
+/// 设计要点：
+/// 1. 内存里持有 `root: [String: Any]`，写回时只改需要的键，**不丢未知字段**；
+/// 2. 每次改动立刻落盘（文件 + SwiftData），并置 `dirty`；
+/// 3. 拉取远端时先备份旧快照，再原子覆盖；
+/// 4. `sleep-Fxerly.json` 是独立文件，不并入主存档（与 Windows 同构）。
+@MainActor
+final class LocalStore: ObservableObject {
+    let user = "Fxerly"
+
+    @Published private(set) var rev: Int = 0
+    @Published private(set) var isDirty: Bool = false
+    @Published private(set) var hasData: Bool = false
+    @Published private(set) var lastSavedAt: Date?
+    @Published private(set) var lastError: String?
+
+    private var root: [String: Any] = [:]
+    private var context: ModelContext?
+    private let fileManager = FileManager.default
+
+    init() {
+        let schema = Schema([SnapshotRecord.self])
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+        if let container = try? ModelContainer(for: schema, configurations: [config]) {
+            context = ModelContext(container)
+        }
+    }
+
+    // MARK: - 路径
+
+    private var baseDir: URL {
+        let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("StudyHelper", isDirectory: true)
+    }
+
+    var snapshotURL: URL { baseDir.appendingPathComponent("snapshots/Fxerly.json") }
+    var sleepURL: URL { baseDir.appendingPathComponent("sleep-Fxerly.json") }
+    private var backupsDir: URL { baseDir.appendingPathComponent("Backups", isDirectory: true) }
+
+    // MARK: - 启动
+
+    /// 冷启动：SwiftData → 文件快照 → 空档案。
+    func bootstrap() {
+        if let record = fetchRecord() {
+            applyLoaded(data: record.json, rev: record.rev, dirty: record.dirty)
+            return
+        }
+        if let data = try? Data(contentsOf: snapshotURL),
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            root = object
+            hasData = !object.isEmpty
+            isDirty = false
+            return
+        }
+        root = Self.emptyDocument
+    }
+
+    private static var emptyDocument: [String: Any] {
+        [
+            "version": 1,
+            "计划": ["计划名称": "我的计划", "任务": []],
+            "任务状态": [:],
+            "任务计时": [:],
+            "完成记录": [],
+            "错题本": [],
+            "已删除错题": [],
+            "放弃建议": [],
+            "激励": ["points": 0, "streak": 0, "badges": []]
+        ]
+    }
+
+    // MARK: - 同步出入口
+
+    func snapshotData() throws -> Data {
+        try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+    }
+
+    /// 用远端数据覆盖本地。调用前已确认「本地无未同步改动」或用户选择「使用远端」。
+    func applyRemote(data: Data, rev: Int) throws {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw StoreError.invalidJSON
+        }
+        // `/api/load` 在用户不存在或文件丢失时返回 `{}`。宁可报错，也不要用空档案覆盖本地。
+        guard !object.isEmpty else { throw StoreError.noData }
+        backupCurrentSnapshot()
+        root = object
+        self.rev = rev
+        isDirty = false
+        hasData = !object.isEmpty
+        lastSavedAt = Date()
+        lastError = nil
+        try persist()
+    }
+
+    /// 推送成功：记录新 rev，清除 dirty。
+    func markSynced(rev: Int) {
+        self.rev = rev
+        isDirty = false
+        lastSavedAt = Date()
+        try? persist()
+    }
+
+    /// 所有本地写操作的唯一入口。
+    func mutate(_ body: (inout [String: Any]) -> Void) {
+        body(&root)
+        hasData = true
+        isDirty = true
+        do {
+            try persist()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: - 计划任务
+
+    func allTasks() -> [PlanTask] {
+        guard let plan = root["计划"] as? [String: Any],
+              let raw = plan["任务"] as? [[String: Any]] else { return [] }
+        return raw.compactMap(Self.parseTask)
+    }
+
+    func tasks(onTaskDate date: String) -> [PlanTask] {
+        allTasks().filter { $0.date == date }
+    }
+
+    func todayTasks(on date: Date = Date()) -> [PlanTask] {
+        tasks(onTaskDate: TaskDate.taskKey(for: date))
+    }
+
+    /// 计划里出现过的日期，倒序（最近的在最前）。
+    func planDates() -> [String] {
+        Array(Set(allTasks().map(\.date))).sorted(by: >)
+    }
+
+    func addTask(date: String, slot: String, name: String,
+                 type: String = "作业", minutes: Int? = nil,
+                 floor: String = "", time: String = "") {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        mutate { root in
+            var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
+            var tasks = plan["任务"] as? [[String: Any]] ?? []
+            var item: [String: Any] = [
+                "日期": date, "时段": slot, "名称": trimmed,
+                "类型": type, "保底": floor, "时间": time
+            ]
+            if let minutes { item["预计分钟"] = minutes }
+            tasks.append(item)
+            plan["任务"] = tasks
+            root["计划"] = plan
+        }
+    }
+
+    func removeTask(id: String) {
+        mutate { root in
+            if var plan = root["计划"] as? [String: Any],
+               var tasks = plan["任务"] as? [[String: Any]] {
+                tasks.removeAll { Self.taskID($0) == id }
+                plan["任务"] = tasks
+                root["计划"] = plan
+            }
+            if var states = root["任务状态"] as? [String: Any] {
+                states.removeValue(forKey: id)
+                root["任务状态"] = states
+            }
+            if var timers = root["任务计时"] as? [String: Any] {
+                timers.removeValue(forKey: id)
+                root["任务计时"] = timers
+            }
+        }
+    }
+
+    // MARK: - 任务计时 / 状态
+
+    func timer(for id: String) -> TaskTimer {
+        guard let timers = root["任务计时"] as? [String: Any],
+              let dict = timers[id] as? [String: Any] else { return .idle }
+        return TaskTimer(
+            status: dict["status"] as? String ?? "todo",
+            elapsedMs: Self.intValue(dict["elapsedMs"]) ?? 0,
+            lastStart: Self.intValue(dict["lastStart"]),
+            note: dict["note"] as? String ?? "",
+            teachRewarded: (dict["teachRewarded"] as? Bool) ?? false
+        )
+    }
+
+    func status(for id: String) -> String {
+        timer(for: id).status
+    }
+
+    /// 写入计时快照。`lastStart` 用 epoch 毫秒，与主站 `Date.now()` 完全一致。
+    func writeTimer(id: String, status: String, elapsedMs: Int, lastStart: Int?, note: String? = nil) {
+        mutate { root in
+            var states = root["任务状态"] as? [String: Any] ?? [:]
+            states[id] = status
+            root["任务状态"] = states
+
+            var timers = root["任务计时"] as? [String: Any] ?? [:]
+            var entry = timers[id] as? [String: Any] ?? [:]
+            entry["status"] = status
+            entry["elapsedMs"] = elapsedMs
+            if let lastStart {
+                entry["lastStart"] = lastStart
+            } else {
+                entry["lastStart"] = NSNull()
+            }
+            if entry["note"] == nil { entry["note"] = "" }
+            if let note { entry["note"] = note }
+            if entry["teach"] == nil { entry["teach"] = NSNull() }
+            if entry["teachRewarded"] == nil { entry["teachRewarded"] = false }
+            timers[id] = entry
+            root["任务计时"] = timers
+        }
+    }
+
+    /// 完成/终止：先结算这一段，再补一条完成记录（字段与 Windows 端一致）。
+    func finishTask(_ task: PlanTask, status: String, elapsedMs: Int, from: String = "ios") {
+        writeTimer(id: task.id, status: status, elapsedMs: elapsedMs, lastStart: nil)
+        mutate { root in
+            var records = root["完成记录"] as? [[String: Any]] ?? []
+            records.append([
+                "task": task.name,
+                "date": task.date,
+                "slot": task.slot,
+                "type": task.type ?? "",
+                "status": status == "done" ? "已完成" : "已终止",
+                "completedAt": TaskDate.stampFormatter.string(from: Date()),
+                "minutes": (Double(elapsedMs) / 60_000 * 10).rounded() / 10,
+                "from": from
+            ])
+            if records.count > 500 { records.removeFirst(records.count - 500) }
+            root["完成记录"] = records
+        }
+    }
+
+    // MARK: - 睡眠（独立文件）
+
+    func sleepEntries() -> [SleepEntry] {
+        guard let data = try? Data(contentsOf: sleepURL),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return object.compactMap { key, value in
+            guard let dict = value as? [String: Any],
+                  let hours = Self.doubleValue(dict["hours"]) else { return nil }
+            return SleepEntry(date: key,
+                              hours: hours,
+                              at: dict["at"] as? String,
+                              source: dict["source"] as? String)
+        }
+        .sorted { $0.date > $1.date }
+    }
+
+    func writeSleep(date: String, hours: Double, source: String = "healthkit") {
+        var object: [String: Any] = [:]
+        if let data = try? Data(contentsOf: sleepURL),
+           let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            object = existing
+        }
+        object[date] = [
+            "hours": hours,
+            "at": TaskDate.stampFormatter.string(from: Date()),
+            "source": source
+        ]
+        do {
+            try ensureDirectories()
+            let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .prettyPrinted])
+            try data.write(to: sleepURL, options: .atomic)
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: - 持久化
+
+    private func persist() throws {
+        try ensureDirectories()
+        let data = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        try data.write(to: snapshotURL, options: .atomic)
+        upsertRecord(json: data)
+    }
+
+    private func ensureDirectories() throws {
+        try fileManager.createDirectory(at: snapshotURL.deletingLastPathComponent(),
+                                        withIntermediateDirectories: true)
+    }
+
+    private func fetchRecord() -> SnapshotRecord? {
+        guard let context else { return nil }
+        let user = self.user
+        var descriptor = FetchDescriptor<SnapshotRecord>(predicate: #Predicate<SnapshotRecord> { $0.user == user })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private func upsertRecord(json: Data) {
+        guard let context else { return }
+        if let record = fetchRecord() {
+            record.json = json
+            record.rev = rev
+            record.dirty = isDirty
+            record.updatedAt = Date()
+        } else {
+            context.insert(SnapshotRecord(user: user, json: json, rev: rev, dirty: isDirty))
+        }
+        try? context.save()
+    }
+
+    private func applyLoaded(data: Data, rev: Int, dirty: Bool) {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        root = object
+        self.rev = rev
+        isDirty = dirty
+        hasData = !object.isEmpty
+    }
+
+    /// 覆盖远端前保留最近 10 份本地快照，供设置页「恢复上一份」。
+    private func backupCurrentSnapshot() {
+        guard fileManager.fileExists(atPath: snapshotURL.path) else { return }
+        do {
+            try fileManager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            let target = backupsDir.appendingPathComponent("Fxerly-\(stamp).json")
+            try fileManager.copyItem(at: snapshotURL, to: target)
+
+            let files = try fileManager.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)
+                .filter { $0.pathExtension == "json" }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            if files.count > 10 {
+                for old in files.prefix(files.count - 10) {
+                    try? fileManager.removeItem(at: old)
+                }
+            }
+        } catch {
+            lastError = "本地备份失败：\(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - 解析辅助
+
+    private static func parseTask(_ dict: [String: Any]) -> PlanTask? {
+        guard let date = dict["日期"] as? String,
+              let name = dict["名称"] as? String else { return nil }
+        return PlanTask(
+            date: date,
+            slot: dict["时段"] as? String ?? "",
+            name: name,
+            type: dict["类型"] as? String,
+            plannedMinutes: Self.intValue(dict["预计分钟"]),
+            floor: dict["保底"] as? String,
+            time: dict["时间"] as? String
+        )
+    }
+
+    private static func taskID(_ dict: [String: Any]) -> String {
+        let date = dict["日期"] as? String ?? ""
+        let slot = dict["时段"] as? String ?? ""
+        let name = dict["名称"] as? String ?? ""
+        return "\(date)|\(slot)|\(name)"
+    }
+
+    private static func intValue(_ any: Any?) -> Int? {
+        if let number = any as? NSNumber { return number.intValue }
+        if let text = any as? String { return Int(text) }
+        return nil
+    }
+
+    private static func doubleValue(_ any: Any?) -> Double? {
+        if let number = any as? NSNumber { return number.doubleValue }
+        if let text = any as? String { return Double(text) }
+        return nil
+    }
+}

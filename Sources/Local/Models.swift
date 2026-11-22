@@ -1,0 +1,97 @@
+import Foundation
+
+// MARK: - 主存档里用到的结构
+//
+// 只做「读」用的轻量视图模型；写回时一律走 JSON 字典，避免 Codable 丢掉未知字段。
+// 字段名与 Windows 端完全一致（见 `study-lan-server.ps1` / `学习计划助手.html` L6545–6567）。
+
+struct PlanTask: Identifiable, Hashable {
+    let date: String          // 日期：MM.dd
+    let slot: String          // 时段：上午 / 下午 / 晚上
+    let name: String          // 名称
+    let type: String?         // 类型：作业 / 教辅 …
+    let plannedMinutes: Int?  // 预计分钟
+    let floor: String?        // 保底
+    let time: String?         // 时间：HH:mm
+
+    /// 与 Windows 端 taskId 一致：日期|时段|名称
+    var id: String { "\(date)|\(slot)|\(name)" }
+}
+
+struct TaskTimer: Equatable {
+    var status: String        // todo / running / paused / done / stopped
+    var elapsedMs: Int
+    var lastStart: Int?       // epoch 毫秒，与 Date.now() 同构
+    var note: String
+    var teachRewarded: Bool
+
+    static let idle = TaskTimer(status: "todo", elapsedMs: 0, lastStart: nil, note: "", teachRewarded: false)
+
+    var isRunning: Bool { status == "running" && lastStart != nil }
+
+    /// 已累计时长（毫秒）。运行中要把当前这一段算进去。
+    func elapsedMs(now: Date) -> Int {
+        guard let lastStart, status == "running" else { return elapsedMs }
+        return elapsedMs + Int(now.timeIntervalSince1970 * 1000) - lastStart
+    }
+}
+
+struct SleepEntry: Equatable {
+    let date: String          // yyyy-MM-dd
+    let hours: Double
+    let at: String?
+    let source: String?
+}
+
+// MARK: - 网络契约
+
+struct RemoteMeta: Equatable {
+    let rev: Int
+    let updatedBy: String?
+    let updatedAt: String?
+}
+
+struct SaveResult: Equatable {
+    let ok: Bool
+    let rev: Int
+}
+
+enum StoreError: LocalizedError {
+    case invalidJSON
+    case noData
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidJSON: return "服务端返回的不是合法 JSON"
+        case .noData: return "本地还没有主存档"
+        }
+    }
+}
+
+// MARK: - 日期工具
+
+enum TaskDate {
+    static let taskFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "MM.dd"
+        return f
+    }()
+
+    static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    static let stampFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy/MM/dd HH:mm:ss"
+        return f
+    }()
+
+    static func taskKey(for date: Date) -> String { taskFormatter.string(from: date) }
+    static func dayKey(for date: Date) -> String { dayFormatter.string(from: date) }
+}

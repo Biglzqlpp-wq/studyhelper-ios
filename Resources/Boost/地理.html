@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地理 · 提高专区</title>
+<link rel="stylesheet" href="boost-core.css">
+</head>
+<body data-subject="地理">
+<div class="boost-wrap">
+
+  <header class="b-page-h">
+    <span class="no">06 / GEOGRAPHY</span>
+    <div><div class="en">BOOST · 提高专区</div><div class="tt">地理</div></div>
+    <div class="ds">
+      <div>高二下 · 新高考难度 · 题库 24 题</div>
+      <div><span id="bLevel" class="b-level">等级：未测</span></div>
+    </div>
+  </header>
+
+  <div class="b-progress"><div class="bar"><i id="bProgressBar"></i></div><span class="txt" id="bProgressTxt">0 / 8 提高题过关</span></div>
+
+  <div class="b-goal">
+    <div class="g"><b>选择题</b><span>16 题 48 分，大气与水系是区分点，每个选项对应一个原理</span></div>
+    <div class="g"><b>综合题</b><span>3 道大题 52 分，「成因—影响—措施」三段式，按分值定点数</span></div>
+    <div class="g"><b>本页目标</b><span>原理图能画出来，区位分析不漏角度，综合题落到得分点</span></div>
+  </div>
+
+  <section class="b-test" id="bTest">
+    <div class="b-sec-h"><span class="no">00</span><span class="tt">入门测评 · 定一下从哪开始</span><span class="ds" id="bTestDs">8 题 · 约 5 分钟</span></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.9;margin-bottom:4px;">先做 8 道小题，做错不扣什么。按正确率把你放进「基础 / 提高 / 挑战」：基础级先看零基础导学再做题；提高级直接做题；挑战级导学收起、直接上难题。</div>
+    <div class="b-test-body" id="bTestBody"></div>
+    <div class="b-test-foot">
+      <button class="cta" id="bTestStart">开始测评</button>
+      <button class="b-sol" id="bTestSkip">跳过，自己选等级</button>
+    </div>
+  </section>
+
+  <div class="b-levels" id="bLevels" hidden>
+    <button class="b-level-btn" data-lv="basic" type="button"><b>基础</b><span>零基础导学全部展开，从基础题开始，讲解最细</span></button>
+    <button class="b-level-btn" data-lv="boost" type="button"><b>提高</b><span>直接做提高题，导学可点开，讲解正常</span></button>
+    <button class="b-level-btn" data-lv="challenge" type="button"><b>挑战</b><span>导学收起，直接抽挑战题，练手感</span></button>
+  </div>
+
+  <section class="b-mind-wrap">
+    <div class="b-sec-h"><span class="no">MAP</span><span class="tt">本科思路图</span><span class="ds">点节点跳到对应模块</span></div>
+    <div class="b-mind" id="bMind"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">BOOK</span><span class="tt">按教材单元看知识点与考点</span><span class="ds">人教版 · 选册 → 选单元</span></div>
+    <div class="bb-sel" id="bBookSelects"></div>
+    <div id="bBookPanel"></div>
+  </section>
+
+  <!-- ================= 模块 01 大气 ================= -->
+  <section class="b-mod" data-mod="大气">
+    <div class="b-mod-h"><span class="no">01</span><span class="tt">大气 · 热力环流与气候判读</span><span class="tag">必修一 · 自然地理核心</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>大气题的核心是「热的地方空气上升、冷的地方下沉」。空气上升的地方近地面是低压、多阴雨；下沉的地方近地面高压、多晴朗。
+气候判读两步：先看最冷月气温定温度带（热带&gt;15℃、亚热带 0~15℃、温带 &lt;0℃），再看降水集中在什么时候定类型（全年多雨、夏雨、冬雨、少雨）。
+风向永远指「风从哪来」——东南风就是从东南方向吹来的风。把这两点记牢，大气题就有底了。
+<button class="b-say" data-speak="同学，大气核心一句话：热的地方上升低压多雨，冷的地方下沉高压晴朗。气候判读先看最冷月温度定带，再看降水集中季节定型。风向指来向。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>热力环流：</b>受热处上升（近地面低压、高空高压），冷却处下沉（近地面高压）。近地面风从冷处吹向热处。山谷风白天谷风、夜里山风。</div><button class="b-say" data-speak="热力环流三句话：热处上升低压，冷处下沉高压，近地面风从冷吹向热。山谷风白天谷风夜里山风。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>气压带风带：</b>赤道低压上升多雨、副热带高压下沉干燥、信风/西风/极地东风；随太阳直射点南北移动。</div><button class="b-say" data-speak="七个气压带六个风带，赤道低压多雨，副高干燥。整体随太阳直射点南北移动。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>天气系统：</b>冷锋后降水、暖锋前降水；低压阴雨、高压晴朗；台风是强烈热带气旋。</div><button class="b-say" data-speak="冷锋降水在锋后，暖锋在锋前。低压阴雨高压晴。台风是加强的热带气旋。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>气候判读两步：</b>以温定带（热带/亚热带/温带）→ 以水定型（雨型）。先看气温曲线，再看降水柱状图。</div><button class="b-say" data-speak="气候判读两步：以温定带，以水定型。先温度后降水，顺序别反。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>气温降水因素：</b>气温——纬度、海陆、地形、洋流；降水——环流、海陆、地形（迎风坡）、洋流。分析按这五角度。</div><button class="b-say" data-speak="影响气温五因素：纬度、海陆、地形、洋流、环流。降水四因素：环流、海陆、地形、洋流。分析题从这几条挑。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 风向指来向</b>：<span class="x">东南风 = 从东南吹来</span>。</div>
+        <div class="item"><b>② 高低压天气反了</b>：低压阴雨、高压晴朗。</div>
+        <div class="item"><b>③ 判读顺序颠倒</b>：先温度后降水。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 画环流图</b>：热力环流先画箭头再答题。</div>
+        <div class="item"><b>② 锋面口诀</b>：<span class="v">冷锋后、暖锋前</span>。</div>
+        <div class="item"><b>③ 气候对表</b>：气温→带→降水→型，最后用半球检验。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="g1ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 气候判读</span><span class="src">选择题高频 · 4 min</span></div>
+      <div class="b-q"><span class="stem">某地最冷月均温 5℃，最热月均温 25℃，降水集中在冬季，夏季干燥。判断气候类型并说明成因。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="最冷月五度，零到十五度之间，亚热带。冬雨型。北半球亚热带冬雨型就是地中海气候。成因：夏季副高控制炎热干燥，冬季西风带控制温和多雨。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：地中海气候（北半球）。成因：夏季副高下沉炎热干燥，冬季西风带温和多雨。</span><b>老师提示：</b>判读链：最冷月 5℃ ∈(0,15) → 亚热带；冬雨型 → 地中海；1 月最冷 → 北半球。分布 30°~40° 大陆西岸。</div>
+    </div>
+
+    <div class="b-ex" data-id="g1ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 冷锋</span><span class="src">天气系统 · 4 min</span></div>
+      <div class="b-q"><span class="stem">冷锋过境前后，某地的气温、气压、风力、天气分别发生什么变化？</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="过境前暖气团控制，气温高气压低。过境时大风降温降水，气压升高。过境后冷气团控制，气温低气压高天气转晴。冷锋降水在锋后。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：过境前气温高、气压低；过境时大风降温降水、气压升高；过境后气温下降、天气转晴、气压较高。</span><b>老师提示：</b>按时间顺序写三段，每段抓气温、气压、天气三个量。冷锋降水在锋后。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="大气"></div>
+  </section>
+
+  <!-- ================= 模块 02 水与地貌 ================= -->
+  <section class="b-mod" data-mod="水与地貌">
+    <div class="b-mod-h"><span class="no">02</span><span class="tt">水与地貌 · 凹岸凸岸与洋流</span><span class="tag">必修一 · 外力作用</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>河流像一条会拐弯的绳子。拐弯处，水流冲向外侧（凹岸），外侧被侵蚀、水深；内侧（凸岸）水流慢、泥沙堆积、地平。
+一句话：<b>凹岸冲、凸岸堆</b>。所以港口建在凹岸（水深），村子建在凸岸（地平）。
+洋流看「8」字：中低纬北半球顺时针、南半球逆时针；暖流增温增湿，寒流降温减湿。大渔场只有两种：寒暖流交汇、上升补偿流。
+<button class="b-say" data-speak="同学，河流拐弯处凹岸冲、凸岸堆。港口建凹岸，村子建凸岸。洋流记八字形，暖流增温增湿寒流降温减湿。大渔场两种：寒暖流交汇、上升补偿流。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>水循环：</b>蒸发、水汽输送、降水、地表径流、下渗、地下径流、蒸腾。人类主要影响径流（修水库、调水）、下渗（硬化）。</div><button class="b-say" data-speak="水循环环节：蒸发、输送、降水、径流、下渗、蒸腾。人类主要影响径流和下渗。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>河流地貌：</b>上游 V 形谷、中游曲流（凹岸侵蚀凸岸堆积）、河口三角洲。瀑布是溯源侵蚀。</div><button class="b-say" data-speak="上游 V 形谷，中游曲流凹岸冲凸岸堆，河口三角洲。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>洋流：</b>中低纬「8」字形（北顺南逆），中高纬逆时针。暖流增温增湿，寒流降温减湿。</div><button class="b-say" data-speak="中低纬八字形北顺南逆，中高纬逆时针。暖流增温增湿，寒流降温减湿。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>外力地貌：</b>流水（峡谷、冲积扇、三角洲）、风力（风蚀蘑菇、沙丘）、冰川（冰斗、角峰）、海浪（海蚀崖）。</div><button class="b-say" data-speak="外力四组：流水、风力、冰川、海浪。先判外力类型再判侵蚀堆积。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>湖泊湿地：</b>调蓄洪水、调节气候、维持生物多样性、净化水质、提供水源。围湖造田削弱调蓄。</div><button class="b-say" data-speak="湿地五大功能：调蓄洪水、调节气候、生物多样性、净化水质、水源。围湖造田削弱调蓄。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 侵蚀堆积反了</b>：<span class="x">凹岸侵蚀、凸岸堆积</span>。</div>
+        <div class="item"><b>② 寒暖流判断错</b>：暖流让等温线向高纬弯曲。</div>
+        <div class="item"><b>③ 外力混淆</b>：风蚀蘑菇是风力侵蚀。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 凹岸凸岸画箭头</b>：外侧冲、内侧堆。</div>
+        <div class="item"><b>② 洋流 8 字口诀</b>：北顺南逆（中低纬）。</div>
+        <div class="item"><b>③ 渔场四字</b>：<span class="v">交汇、上升</span>。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="g2ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 凹岸凸岸</span><span class="src">选择必考 · 3 min</span></div>
+      <div class="b-q"><span class="stem">某河流曲流段，甲岸为凹岸、乙岸为凸岸。判断甲、乙两岸分别适合做什么（建港口 / 村落）。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="凹岸冲刷、水深，建港口；凸岸堆积、地平土肥，建村落。一句话：凹岸港、凸岸村。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：甲岸（凹岸）建港口；乙岸（凸岸）建村落。</span><b>老师提示：</b>凹岸侵蚀河床深→停船；凸岸堆积地形平→建村。</div>
+    </div>
+
+    <div class="b-ex" data-id="g2ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 渔场成因</span><span class="src">区域地理常考 · 4 min</span></div>
+      <div class="b-q"><span class="stem">分析秘鲁渔场形成的有利条件。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="秘鲁渔场核心是上升补偿流：离岸风把表层水吹走，深层冷海水上泛，营养盐丰富，浮游生物多，鱼群密。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：沿岸上升补偿流带来营养盐，浮游生物繁盛，饵料充足；海岸线曲折利于栖息。</span><b>老师提示：</b>不是寒暖流交汇！秘鲁渔场靠上升补偿流（东南信风离岸）。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="水与地貌"></div>
+  </section>
+
+  <!-- ================= 模块 03 人文地理 ================= -->
+  <section class="b-mod" data-mod="人文地理">
+    <div class="b-mod-h"><span class="no">03</span><span class="tt">人文地理 · 区位分析不漏角度</span><span class="tag">必修二 · 综合题主战场</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>人文地理就是「人为什么在那里做那件事」。农业看「光热水土+市交劳政」，工业看「原料动力劳动力市场交通技术政策」。
+人口迁移用推拉理论：农村推力（收入低、机会少）、城市拉力（岗位多、收入高、公共服务好）。
+城市化问题五件套：交通堵、住房紧、就业难、污染重、内涝多。措施一条问题配一条。
+<button class="b-say" data-speak="同学，人文地理看人为什么在那里做事。农业光热水土加市交劳政，工业原料动力劳动力市场交通技术政策。人口迁移推拉理论。城市化问题五个，措施一一对应。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>人口迁移推拉：</b>迁出地推力、迁入地拉力，加中间障碍（距离、政策）。分析方向与原因两边各写。</div><button class="b-say" data-speak="人口迁移用推拉：迁出地推力，迁入地拉力，中间障碍距离政策。两边各写几条。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>城市化问题：</b>交通拥堵、住房紧张、就业困难、污染、内涝。措施：规划、公交、海绵城市、分散职能、卫星城。</div><button class="b-say" data-speak="城市化五问题，措施对应。一条问题配一条措施。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>农业区位：</b>自然气候地形土壤水源；社会经济市场交通政策劳动力技术。</div><button class="b-say" data-speak="农业区位两板斧：自然四条，社会经济五条。特色水果重光照和昼夜温差。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>工业与转移：</b>工业区位七要素；劳动密集型从东部转向中西部（成本与政策）。</div><button class="b-say" data-speak="工业区位七要素。产业转移从东部到中西部，因为东部成本高，中西部成本低有政策。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>交通与聚落：</b>河流交汇、交通枢纽形成聚落；运输方式变化导致城镇兴衰。</div><button class="b-say" data-speak="聚落在河流交汇和交通枢纽。交通方式变化导致城镇兴衰。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 区位漏角度</b>：只写自然不写社会经济。</div>
+        <div class="item"><b>② 产业转移方向混淆</b>：东部→中西部。</div>
+        <div class="item"><b>③ 问题与原因混写</b>：交通拥堵是问题，机动车增长是原因。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 区位四字诀</b>：自然「光热土水」，社会「市交政劳技」。</div>
+        <div class="item"><b>② 推拉对照写</b>：迁出推、迁入拉、中间障碍。</div>
+        <div class="item"><b>③ 问题-措施配对</b>：一一对应不跑题。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="g3ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 农业区位</span><span class="src">综合题模板 · 6 min</span></div>
+      <div class="b-q"><span class="stem">某河谷地区海拔较高、日照充足、昼夜温差大，土壤为冲积土，河水灌溉便利。分析该地发展特色水果种植的区位优势。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="自然：光照足、昼夜温差大利于糖分积累，冲积土肥沃，水源便利。社会经济：靠近市场、交通改善、可结合旅游、政策支持。水果重点写光照温差。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：自然——光照充足、昼夜温差大（利于糖分积累）、冲积土肥沃、水源便利；社会经济——靠近市场、交通便利、可结合旅游采摘、政策支持。</span><b>老师提示：</b>按「光热水土 + 市交劳政」两句组展开，每条落到具体要素。</div>
+    </div>
+
+    <div class="b-ex" data-id="g3ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 城市化问题</span><span class="src">对策题 · 5 min</span></div>
+      <div class="b-q"><span class="stem">某特大城市出现交通拥堵、雨天内涝、房价高企。请提出解决措施。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="交通：公交优先、优化路网、错峰。内涝：海绵城市、透水路面、疏浚管网。房价：分散职能、卫星城、保障房。一条问题一条措施。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：交通——公交优先、优化路网、错峰限行；内涝——海绵城市、透水路面、疏浚管网；房价——分散职能、卫星城、保障房。</span><b>老师提示：</b>措施落到具体动作（修什么、建什么、限什么），不写空话。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="人文地理"></div>
+  </section>
+
+  <!-- ================= 模块 04 区域与综合题 ================= -->
+  <section class="b-mod" data-mod="区域与综合题">
+    <div class="b-mod-h"><span class="no">04</span><span class="tt">区域与综合题 · 成因-影响-措施</span><span class="tag">区域地理 · 大题拿分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>区域题先定位（经纬度、轮廓、标志物），再答问题。综合题永远三段式：成因（自然+人为）→ 影响（有利+不利）→ 措施（工程+生物+技术+管理）。
+分值定点数：6 分写 3 点，8 分写 4 点。措施要具体到做法，不写「加强保护」这种空话。
+<button class="b-say" data-speak="同学，区域题先定位再答题。综合题三段式：成因分自然人为，影响分有利不利，措施分工程生物技术管理。按分值定点数，措施要具体。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>区域定位：</b>经纬度定半球与纬度带、轮廓看形状、标志物找山脉河流湖泊。定位错全题错。</div><button class="b-say" data-speak="区域定位三招：经纬度、轮廓、标志物。定位准了再答。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>生态问题：</b>荒漠化（干旱、大风、过垦过牧过樵）、水土流失（坡陡、雨集中、植被破坏）。措施四角度。</div><button class="b-say" data-speak="荒漠化看干旱大风和过度开发，水土流失看坡陡雨集中植被破坏。措施工程生物技术管理。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>可持续：</b>资源型城市转型：延长产业链、新兴产业、旅游、环境治理、基础设施。</div><button class="b-say" data-speak="资源型城市转型五条：延长产业链、新兴产业、旅游、治理环境、完善设施。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>综合题三段式：</b>成因→影响→措施，按分值写点数。每点一句话。</div><button class="b-say" data-speak="综合题三段式：成因影响措施。六分题写三点，八分写四点。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>等值线：</b>等高线密则陡、疏则缓；等压线密风力大；等温线弯曲判洋流地形。</div><button class="b-say" data-speak="等值线三看：等高线密陡疏缓，等压线密风大，等温线弯曲判洋流。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 措施空泛</b>：<span class="x">没有具体做法</span>不给分。</div>
+        <div class="item"><b>② 不结合材料</b>：材料给了坡陡雨集中，答案不呼应。</div>
+        <div class="item"><b>③ 等值线规律用反</b>：等高线越密越陡。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 分值定点数</b>：6 分 3 点，8 分 4 点。</div>
+        <div class="item"><b>② 措施四角度</b>：<span class="v">工程、生物、技术、管理</span>。</div>
+        <div class="item"><b>③ 材料关键词标红</b>：答案逐条对应材料。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="g4ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 荒漠化</span><span class="src">综合题示范 · 7 min</span></div>
+      <div class="b-q"><span class="stem">我国西北某地区气候干旱、大风日数多、植被稀疏，因过度开垦和放牧导致荒漠化加剧。分析成因并提出治理措施。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="成因自然：干旱少雨、大风多、植被少、地表沙质。人为：过垦过牧过樵、水资源利用不当。措施四角度：草方格、植树种草、节水灌溉、禁牧轮牧。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：成因——自然：干旱、降水少、大风频繁、植被覆盖低、地表多沙质；人为：过度开垦、过度放牧、过度樵采、水资源利用不当。措施——工程：草方格沙障；生物：植树种草、防护林；技术：节水灌溉；管理：退耕还林还草、禁牧轮牧、合理分配水资源。</span><b>老师提示：</b>两段写、分点写，全部扣住材料关键词（干旱、大风、过垦、过牧）。</div>
+    </div>
+
+    <div class="b-ex" data-id="g4ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 综合题满分示范</span><span class="src">大题结构 · 8 min</span></div>
+      <div class="b-q"><span class="stem">某山区地形起伏大、降水集中、植被遭破坏后水土流失严重。简述水土流失对当地及下游的影响，并提出治理措施（8 分）。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="影响当地：土层薄肥力降农业减产生态恶化。下游：泥沙淤积河床抬高洪涝加剧影响航运供水。措施：梯田挡土墙、植树种草封山育林、等高耕作、退耕还林。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：影响——当地：土层变薄、肥力下降、农业减产、生态恶化；下游：泥沙淤积、河床抬高、洪涝加剧、影响航运供水。措施——工程：梯田、挡土墙；生物：植树种草、封山育林；技术：等高耕作；管理：退耕还林、控制陡坡开垦。</span><b>老师提示：</b>8 分题按「影响 3 点 + 措施 3 点」布局，影响分当地/下游两栏，措施按四角度各一条。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="区域与综合题"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">MAT</span><span class="tt">资料绑定</span><span class="ds">AI 生成的讲解 / 归纳可挂到单元</span></div>
+    <div id="bMaterials"></div>
+  </section>
+
+  <div style="display:flex;justify-content:center;margin-top:26px;">
+    <button class="cta" id="bReroll">换一批题</button>
+  </div>
+
+  <footer class="b-foot">
+    <button class="btn" data-reset>重置本科进度与等级</button>
+    <span>题库 24 题 · 当前按等级抽题 · 进度只存本机浏览器 · 本模组可单独打开，也可在主站「提高专区」组合加载</span>
+  </footer>
+
+</div>
+
+<script>
+window.BOOST_MIND = {
+  center: '地理',
+  branches: [
+    { t: '大气', mod: '大气', leaves: ['热力环流', '气压带风带', '天气系统', '气候判读', '气温降水因素'] },
+    { t: '水与地貌', mod: '水与地貌', leaves: ['水循环', '河流地貌', '洋流', '外力地貌', '湖泊湿地'] },
+    { t: '人文地理', mod: '人文地理', leaves: ['人口迁移', '城市化', '农业区位', '工业与转移', '交通聚落'] },
+    { t: '区域综合', mod: '区域与综合题', leaves: ['区域定位', '生态问题', '可持续', '三段式', '等值线'] }
+  ]
+};
+window.BOOST_BOOK = {
+  version: '人教版 · 2019',
+  books: [
+    { f: '必修第一册', units: [
+      { u: '第二章 地球上的大气',
+        kp: ['大气的组成与垂直分层', '热力环流', '大气受热过程', '气压带风带'],
+        points: ['热力环流应用', '气候成因分析'],
+        ex: [
+          { q: '大气对流层的气温随高度升高而（　）', opts: { A: '升高', B: '降低', C: '不变', D: '先升后降' }, ans: 'B', why: '对流层热量来自地面，随高度升高气温降低（每千米约降 6℃）。' }
+        ],
+        video: [{ up: '地理小杨', kw: '热力环流 大气受热' }] },
+      { u: '第三章 地球上的水',
+        kp: ['水循环', '海水的性质', '洋流'],
+        points: ['水循环环节', '洋流分布与影响'],
+        ex: [
+          { q: '秘鲁寒流对沿岸气候的影响是（　）', opts: { A: '降温减湿', B: '增温增湿', C: '降温增湿', D: '增温减湿' }, ans: 'A', why: '寒流降温减湿，南美西岸形成荒漠。' }
+        ],
+        video: [{ up: '地理小杨', kw: '洋流 寒暖流' }] }
+    ]},
+    { f: '必修第二册', units: [
+      { u: '第一章 人口',
+        kp: ['人口分布', '人口迁移', '人口容量'],
+        points: ['人口迁移推拉力', '人口问题'],
+        ex: [
+          { q: '人口由农村迁往城市的主要拉力是（　）', opts: { A: '城市就业机会多收入高', B: '农村环境好', C: '城市生活成本低', D: '农村交通便利' }, ans: 'A', why: '就业、收入、公共服务是城市拉力；B、D 是农村优势（推力），C 与事实相反。' }
+        ],
+        video: [{ up: '地理小杨', kw: '人口迁移 推拉' }] },
+      { u: '第三章 产业区位因素',
+        kp: ['农业区位', '工业区位', '服务业区位'],
+        points: ['农业区位分析', '工业区位分析', '产业转移'],
+        ex: [
+          { q: '劳动密集型产业向中西部转移的主要原因是（　）', opts: { A: '东部劳动力成本上升', B: '中西部矿产更丰富', C: '东部市场萎缩', D: '中西部交通更便利' }, ans: 'A', why: '东部工资地价上涨、环保严，中西部成本低且有政策承接。' }
+        ],
+        video: [{ up: '地理小杨', kw: '产业转移 区位' }] }
+    ]},
+    { f: '选择性必修一', units: [
+      { u: '第二章 地表形态的塑造',
+        kp: ['内力作用', '外力作用', '河流地貌', '喀斯特地貌'],
+        points: ['外力地貌判断', '河流地貌演化'],
+        ex: [
+          { q: '长江三角洲的形成主要外力作用是（　）', opts: { A: '流水侵蚀', B: '流水堆积', C: '风力堆积', D: '海浪侵蚀' }, ans: 'B', why: '河口流速减慢，泥沙堆积形成三角洲——流水堆积地貌。' }
+        ],
+        video: [{ up: '地理小杨', kw: '河流地貌 三角洲' }] },
+      { u: '第四章 水的运动',
+        kp: ['陆地水体', '洋流', '海气相互作用'],
+        points: ['洋流分布规律', '洋流对地理环境的影响'],
+        ex: [
+          { q: '北半球中低纬大洋环流呈（　）', opts: { A: '顺时针', B: '逆时针', C: '直线', D: '无规律' }, ans: 'A', why: '中低纬北半球顺时针、南半球逆时针，呈「8」字形。' }
+        ],
+        video: [{ up: '地理小杨', kw: '洋流分布 8 字形' }] }
+    ]},
+    { f: '选择性必修二', units: [
+      { u: '第二章 资源、环境与区域发展',
+        kp: ['区域发展', '生态脆弱区', '资源枯竭型城市'],
+        points: ['荒漠化成因措施', '资源城市转型'],
+        ex: [
+          { q: '资源枯竭型城市可持续发展的措施不包括（　）', opts: { A: '延长产业链', B: '发展新兴产业', C: '继续扩大资源开采', D: '治理环境' }, ans: 'C', why: '资源已近枯竭，继续扩大开采不可持续。' }
+        ],
+        video: [{ up: '地理小杨', kw: '资源城市转型' }] }
+    ]},
+    { f: '选择性必修三', units: [
+      { u: '第二章 资源安全与国家安全',
+        kp: ['资源安全', '耕地保护', '能源安全'],
+        points: ['资源安全措施', '粮食安全'],
+        ex: [
+          { q: '保障我国粮食安全的首要措施是（　）', opts: { A: '扩大耕地面积', B: '守住耕地红线、提高单产', C: '大量进口粮食', D: '减少农业投入' }, ans: 'B', why: '耕地是粮食之本，保耕地红线 + 科技提高单产是核心思路。' }
+        ],
+        video: [{ up: '地理小杨', kw: '粮食安全 耕地红线' }] }
+    ]}
+  ]
+};
+</script>
+<script>
+window.BOOST_BANK = {
+  '大气': [
+    { lv: 'basic', q: '城市热岛环流中，城区中心气流（　）', opts: { A: '上升', B: '下沉', C: '水平', D: '无规则' }, ans: 'A', why: '城区气温高，空气受热上升，近地面形成低压。' },
+    { lv: 'basic', q: '冷锋过境时，气温和气压的变化是（　）', opts: { A: '气温升高、气压降低', B: '气温降低、气压升高', C: '气温升高、气压升高', D: '气温降低、气压降低' }, ans: 'B', why: '冷锋过境时冷空气取代暖空气：气温降、气压升、大风降水。' },
+    { lv: 'boost', q: '某地最冷月 5℃、最热月 25℃、冬雨夏干，该气候是（　）', opts: { A: '地中海气候', B: '温带季风气候', C: '热带草原气候', D: '亚热带季风气候' }, ans: 'A', why: '亚热带 + 冬雨型 = 地中海气候（南北纬 30°~40° 大陆西岸）。' },
+    { lv: 'boost', q: '关于城市热岛环流，正确的是（　）', opts: { A: '城区近地面气压高于郊区', B: '城区高空等压面向上凸', C: '近地面风从城区吹向郊区', D: '城区气流下沉' }, ans: 'B', why: '城区上升 → 近地面低压、高空高压（等压面上凸）；风从郊区吹向城区。' },
+    { lv: 'challenge', q: '地中海气候的成因是（　）', opts: { A: '夏季副高控制、冬季西风控制', B: '全年西风控制', C: '夏季季风、冬季信风', D: '全年副高控制' }, ans: 'A', why: '夏季副热带高压下沉干燥，冬季西风带温和多雨。' },
+    { lv: 'challenge', q: '某地全年高温、干湿季分明、湿季草木茂盛，气候类型是（　）', opts: { A: '热带雨林气候', B: '热带沙漠气候', C: '热带草原气候', D: '温带季风气候' }, ans: 'C', why: '全年高温 + 干湿季分明 + 草原景观 = 热带草原气候。' }
+  ],
+  '水与地貌': [
+    { lv: 'basic', q: '河流曲流段，建港口应选（　）', opts: { A: '凹岸', B: '凸岸', C: '河心', D: '任意岸' }, ans: 'A', why: '凹岸受侵蚀、水深，适合建港；凸岸堆积适合建村。' },
+    { lv: 'basic', q: '长江三角洲形成的主要外力作用是（　）', opts: { A: '流水侵蚀', B: '流水堆积', C: '风力堆积', D: '海浪侵蚀' }, ans: 'B', why: '河口流速减慢，泥沙堆积成三角洲。' },
+    { lv: 'boost', q: '秘鲁寒流对沿岸气候的影响是（　）', opts: { A: '降温减湿', B: '增温增湿', C: '降温增湿', D: '增温减湿' }, ans: 'A', why: '寒流降温减湿，沿岸形成荒漠。' },
+    { lv: 'boost', q: '秘鲁渔场的成因是（　）', opts: { A: '寒暖流交汇', B: '上升补偿流', C: '河流入海', D: '大陆架浅' }, ans: 'B', why: '离岸风使深层冷海水上泛，带来营养盐。' },
+    { lv: 'challenge', q: '凹岸与凸岸的侵蚀/堆积关系是（　）', opts: { A: '凹岸侵蚀、凸岸堆积', B: '凹岸堆积、凸岸侵蚀', C: '两岸都侵蚀', D: '两岸都堆积' }, ans: 'A', why: '水流冲向外侧（凹岸）侵蚀，内侧（凸岸）流速慢堆积。' },
+    { lv: 'challenge', q: '下列属于风力侵蚀地貌的是（　）', opts: { A: '风蚀蘑菇', B: '三角洲', C: '冲积扇', D: '沙滩' }, ans: 'A', why: '风蚀蘑菇是风力侵蚀；三角洲/冲积扇是流水堆积；沙滩是海浪堆积。' }
+  ],
+  '人文地理': [
+    { lv: 'basic', q: '人口由农村迁往城市的主要拉力是（　）', opts: { A: '就业机会多、收入高、公共服务好', B: '环境优美', C: '生活成本低', D: '交通便利' }, ans: 'A', why: '城市拉力：岗位多、收入高、教育医疗好。' },
+    { lv: 'basic', q: '农业区位的社会经济因素不包括（　）', opts: { A: '市场', B: '交通', C: '土壤', D: '政策' }, ans: 'C', why: '土壤是自然因素；市场、交通、政策、劳动力、技术是社会经济因素。' },
+    { lv: 'boost', q: '劳动密集型产业向中西部转移的主要原因是（　）', opts: { A: '东部成本上升', B: '中西部矿产丰富', C: '东部市场萎缩', D: '中西部交通便利' }, ans: 'A', why: '东部工资地价上涨、环保严，中西部成本低、政策支持。' },
+    { lv: 'boost', q: '城市化问题的「内涝」主要原因是（　）', opts: { A: '地面硬化、排水不畅', B: '降水减少', C: '人口减少', D: '河流增多' }, ans: 'A', why: '硬化路面减少下渗，排水系统不足导致积水。' },
+    { lv: 'challenge', q: '特色水果种植的区位优势中，最常强调的是（　）', opts: { A: '光照充足、昼夜温差大', B: '气温高', C: '降水多', D: '土壤贫瘠' }, ans: 'A', why: '光照足、昼夜温差大有利于糖分积累，是水果品质的核心条件。' },
+    { lv: 'challenge', q: '城市交通拥堵的合理措施是（　）', opts: { A: '公交优先、优化路网', B: '限制所有车辆', C: '不修路', D: '扩大城区' }, ans: 'A', why: '公交优先、优化路网、错峰出行是常规对策。' }
+  ],
+  '区域与综合题': [
+    { lv: 'basic', q: '等高线越密集，坡度（　）', opts: { A: '越陡', B: '越缓', C: '不变', D: '与疏密无关' }, ans: 'A', why: '等高线密说明单位距离高度变化大，坡度陡。' },
+    { lv: 'basic', q: '荒漠化的自然原因不包括（　）', opts: { A: '气候干旱', B: '大风频繁', C: '植被稀疏', D: '过度放牧' }, ans: 'D', why: '过度放牧是人为原因；气候、大风、植被是自然原因。' },
+    { lv: 'boost', q: '水土流失治理的生物措施是（　）', opts: { A: '植树种草', B: '修梯田', C: '节水灌溉', D: '禁牧' }, ans: 'A', why: '植树种草、封山育林是生物措施；梯田是工程措施；节水是技术措施；禁牧是管理措施。' },
+    { lv: 'boost', q: '综合题「8 分」一般至少写几点？（　）', opts: { A: '2 点', B: '3 点', C: '4 点', D: '8 点' }, ans: 'C', why: '按分值定点数：每点约 2 分，8 分题至少 4 点。' },
+    { lv: 'challenge', q: '资源枯竭型城市转型的正确方向是（　）', opts: { A: '延长产业链、发展替代产业', B: '继续扩大开采', C: '放弃治理环境', D: '缩减城市规模' }, ans: 'A', why: '资源近枯竭，应延长产业链、发展新兴产业、治理环境。' },
+    { lv: 'challenge', q: '区域定位最不可靠的依据是（　）', opts: { A: '经纬度', B: '轮廓', C: '标志物', D: '主观印象' }, ans: 'D', why: '定位靠经纬度、轮廓、标志物；主观印象不可靠。' }
+  ]
+};
+</script>
+<script src="boost-core.js"></script>
+</body>
+</html>

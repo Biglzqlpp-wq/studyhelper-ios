@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>化学 · 提高专区</title>
+<link rel="stylesheet" href="boost-core.css">
+</head>
+<body data-subject="化学">
+<div class="boost-wrap">
+
+  <header class="b-page-h">
+    <span class="no">05 / CHEMISTRY</span>
+    <div><div class="en">BOOST · 提高专区</div><div class="tt">化学</div></div>
+    <div class="ds">
+      <div>高二下 · 新高考难度 · 题库 24 题</div>
+      <div><span id="bLevel" class="b-level">等级：未测</span></div>
+    </div>
+  </header>
+
+  <div class="b-progress"><div class="bar"><i id="bProgressBar"></i></div><span class="txt" id="bProgressTxt">0 / 8 提高题过关</span></div>
+
+  <div class="b-goal">
+    <div class="g"><b>选择题</b><span>14 题 42 分，离子共存、电化学、水溶液平衡是高频错点</span></div>
+    <div class="g"><b>非选择题</b><span>化工流程 15 分 + 反应原理 14 分，方程式与计算是踩分核心</span></div>
+    <div class="g"><b>本页目标</b><span>方程式逐字对，数值逐项核，限定条件先圈出来</span></div>
+  </div>
+
+  <section class="b-test" id="bTest">
+    <div class="b-sec-h"><span class="no">00</span><span class="tt">入门测评 · 定一下从哪开始</span><span class="ds" id="bTestDs">8 题 · 约 5 分钟</span></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.9;margin-bottom:4px;">先做 8 道小题，做错不扣什么。按正确率把你放进「基础 / 提高 / 挑战」：基础级先看零基础导学再做题；提高级直接做题；挑战级导学收起、直接上难题。</div>
+    <div class="b-test-body" id="bTestBody"></div>
+    <div class="b-test-foot">
+      <button class="cta" id="bTestStart">开始测评</button>
+      <button class="b-sol" id="bTestSkip">跳过，自己选等级</button>
+    </div>
+  </section>
+
+  <div class="b-levels" id="bLevels" hidden>
+    <button class="b-level-btn" data-lv="basic" type="button"><b>基础</b><span>零基础导学全部展开，从基础题开始，讲解最细</span></button>
+    <button class="b-level-btn" data-lv="boost" type="button"><b>提高</b><span>直接做提高题，导学可点开，讲解正常</span></button>
+    <button class="b-level-btn" data-lv="challenge" type="button"><b>挑战</b><span>导学收起，直接抽挑战题，练手感</span></button>
+  </div>
+
+  <section class="b-mind-wrap">
+    <div class="b-sec-h"><span class="no">MAP</span><span class="tt">本科思路图</span><span class="ds">点节点跳到对应模块</span></div>
+    <div class="b-mind" id="bMind"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">BOOK</span><span class="tt">按教材单元看知识点与考点</span><span class="ds">人教版 · 选册 → 选单元</span></div>
+    <div class="bb-sel" id="bBookSelects"></div>
+    <div id="bBookPanel"></div>
+  </section>
+
+  <!-- ================= 模块 01 氧化还原与离子反应 ================= -->
+  <section class="b-mod" data-mod="氧化还原与离子反应">
+    <div class="b-mod-h"><span class="no">01</span><span class="tt">氧化还原与离子反应 · 电子守恒是根</span><span class="tag">必修一 · 流程题地基</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>氧化还原反应就是「电子搬家」。有东西失去电子（被氧化），就有东西得到电子（被还原）。配平的本质，就是让「失去的电子数 = 得到的电子数」。
+你只要会做一件事：<b>标出每种元素化合价的变化</b>。元素升价（失电子）就写它在氧化，降价（得电子）就在还原。
+离子反应更简单：能拆的（强酸强碱可溶盐）拆开，不能拆的（弱电解质、沉淀、气体、水）写原样。记住「拆字诀」——拆错一个，整题全错。
+<button class="b-say" data-speak="同学，氧化还原就是电子搬家。配平的本质是失去的电子等于得到的电子。你只要会标化合价变化。离子反应记住拆字诀：强酸强碱可溶盐拆，弱电解质沉淀气体水不拆。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>配平五步：</b>标变价→算升降总数→找最小公倍数定系数→配其他元素（先金属后非金属）→用氢氧或电荷检查。酸性补 H⁺/H₂O，碱性补 OH⁻/H₂O。</div><button class="b-say" data-speak="配平五步：标变价、算电子转移、找最小公倍数、先配金属再配非金属、最后查氢氧和电荷。酸性补氢离子和水，碱性补氢氧根和水。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>强弱规律：</b>氧化性：氧化剂 &gt; 氧化产物；还原性：还原剂 &gt; 还原产物。给一个反应就能排出顺序，不用背表。</div><button class="b-say" data-speak="强弱不用背。同一反应里氧化剂氧化性强于氧化产物，还原剂还原性强于还原产物。这就是强制弱。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>离子共存四查：</b>查题干限定（无色/酸性/碱性）→ 查复分解 → 查氧化还原 → 查双水解。限定词就是出题人埋的雷。</div><button class="b-say" data-speak="离子共存四查：题干限定、复分解、氧化还原、双水解。先圈限定词：无色排除有色离子，酸性排除弱酸根，碱性排除弱碱阳离子。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>拆写规则：</b>强酸、强碱、可溶盐拆；弱电解质、沉淀、气体、氧化物、单质不拆。微溶物看状态：澄清溶液拆，浊液不拆。</div><button class="b-say" data-speak="离子方程式拆写：强酸强碱可溶盐拆，弱电解质沉淀气体氧化物单质不拆。微溶物澄清溶液拆，浊液不拆。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>常见氧化剂还原剂：</b>强氧化剂——KMnO₄（酸性）、Cl₂、浓 HNO₃、H₂O₂；强还原剂——S²⁻、SO₃²⁻、I⁻、Fe²⁺、H₂C₂O₄。</div><button class="b-say" data-speak="常见强氧化剂：酸性高锰酸钾、氯气、浓硝酸、过氧化氢。强还原剂：硫离子、亚硫酸根、碘离子、亚铁离子、草酸。流程题几乎每道都出现。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 拆写规则用错</b>：<span class="x">HClO 不拆</span>、CaCO₃ 不拆。</div>
+        <div class="item"><b>② 忽略题干限定</b>：无色里出现 MnO₄⁻ 直接排除。</div>
+        <div class="item"><b>③ 配平电荷不守恒</b>：系数对了电荷不等，还是错。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 强制弱秒判</b>：给反应直接读强弱关系。</div>
+        <div class="item"><b>② 共存先圈限定词</b>：无色/酸性/pH 全在题干里。</div>
+        <div class="item"><b>③ 配平三查</b>：<span class="v">电子、电荷、原子</span>都过才落笔。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="c1ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 氧化还原配平</span><span class="src">流程题必考 · 6 min</span></div>
+      <div class="b-q"><span class="stem">配平：KMnO₄ + H₂C₂O₄ + H₂SO₄ → K₂SO₄ + MnSO₄ + CO₂↑ + H₂O（酸性介质）。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="锰正七降到正二得五个电子，草酸碳正三到正四每个失一个。最小公倍数十，高锰酸钾系数二，草酸系数五。再配钾、硫、氢、氧，硫酸系数三，硫酸钾一，硫酸锰二，二氧化碳十，水八。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：2KMnO₄ + 5H₂C₂O₄ + 3H₂SO₄ = K₂SO₄ + 2MnSO₄ + 10CO₂↑ + 8H₂O</span><b>老师提示：</b>先标变价（Mn +7→+2 得 5e⁻；C +3→+4 失 1e⁻/碳），电子守恒定主要系数（2 与 5），再配 K、S、H、O，最后用 O 数核对：左 40 = 右 40 ✓。
+<b>提醒：</b>酸性补 H⁺/H₂O，碱性补 OH⁻/H₂O——先写介质再配平。</div>
+    </div>
+
+    <div class="b-ex" data-id="c1ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 离子共存</span><span class="src">选择题高频 · 3 min</span></div>
+      <div class="b-q"><span class="stem">在无色透明的酸性溶液中，下列离子能大量共存的是（　）</span><span class="opts"><span>A. Na⁺、K⁺、MnO₄⁻、Cl⁻</span><span>B. Na⁺、K⁺、SO₄²⁻、Cl⁻</span><span>C. Fe³⁺、Na⁺、NO₃⁻、SO₄²⁻</span><span>D. NH₄⁺、Na⁺、CO₃²⁻、Cl⁻</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先圈限定：无色、酸性。高锰酸根紫色排除 A，三价铁棕黄色排除 C，碳酸根在酸性下生成二氧化碳排除 D。B 全满足。胜负手就在题干前两个字。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：B</span><b>老师提示：</b>先圈题干限定词（无色、酸性）再逐项排除——顺序反了会被双重误导。
+A：MnO₄⁻ 紫色；C：Fe³⁺ 棕黄色；D：CO₃²⁻ 在酸性下生成 CO₂ 不能共存；B 组互不反应且满足两个限定。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="氧化还原与离子反应"></div>
+  </section>
+
+  <!-- ================= 模块 02 速率与平衡 ================= -->
+  <section class="b-mod" data-mod="化学反应速率与平衡">
+    <div class="b-mod-h"><span class="no">02</span><span class="tt">速率与平衡 · 三段式打天下</span><span class="tag">选必一 · 反应原理 14 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>化学反应不是「一下子反应完」，有的快有的慢（速率），有的反应到一半就「卡住」了（平衡）。
+速率看三件事：浓度、温度、催化剂（压强只对有气体的反应有影响）。
+平衡就一句话：<b>正反应速率 = 逆反应速率</b>，各物质浓度不再变化。判断平衡最常用的方法是「找一个会变的量，它不变了就平衡了」——比如有气体分子数变化的反应里，总压强不变就是平衡。
+平衡常数 K 只跟温度有关，浓度、压强、催化剂都改不了它。三段式（起始/变化/平衡）是计算 K 和转化率的标准工具。
+<button class="b-say" data-speak="同学，速率看浓度温度催化剂。平衡就一句话：正逆速率相等，浓度不再变。判断平衡找个会变的量，不变就平衡。平衡常数只跟温度有关。三段式起始变化平衡是算 K 的标准工具。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>速率比 = 系数比：</b>同一段时间内 v(A):v(B) = Δc(A):Δc(B) = 化学计量数之比。判断平衡时先统一成同一种物质再比。</div><button class="b-say" data-speak="各物质速率之比等于计量数之比。判断平衡时如果两边不是同一种物质，先换算再比。没换算直接比最容易错。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>平衡标志：</b>正逆速率相等，或「变量不变」。恒温恒容下总压强、平均相对分子质量是否可变，先看反应前后气体分子数变没变。</div><button class="b-say" data-speak="平衡两个标志：正逆速率相等，或变量不再变化。先看反应前后气体分子数变了没有，变了压强才是变量。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>勒夏特列原理：</b>改变条件，平衡向减弱这种改变的方向移动。升温向吸热、加压向气体分子数少的。「减弱」不是「抵消」。</div><button class="b-say" data-speak="勒夏特列：平衡向减弱改变的方向移动。升温向吸热，加压向气体分子数少的方向。减弱不是消除。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>K 只随温度变：</b>浓度、压强、催化剂都不改 K。Q 与 K 比较判方向：Q&lt;K 正向，Q&gt;K 逆向，Q=K 平衡。</div><button class="b-say" data-speak="平衡常数只和温度有关。算浓度商 Q 和 K 比：小于 K 正向，大于 K 逆向，相等平衡。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>图像三看：</b>看起点、看拐点（先拐先平）、看平台。转化率随温度升高而下降，说明正反应放热。</div><button class="b-say" data-speak="图像三看：起点、拐点、平台。先拐先平，谁先到平衡谁温度高。转化率随温度升高而下降，说明正反应放热。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 速率比忘记系数</b>：v(N₂):v(NH₃) 是 <span class="x">1:2</span>。</div>
+        <div class="item"><b>② K 错写成与浓度有关</b>：加反应物不改变 K。</div>
+        <div class="item"><b>③ 恒容恒压混用</b>：恒容加惰性气体平衡不动，恒压加惰性气体平衡移动。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 三段式模板</b>：起、变、平三行，K 与转化率全从表里读。</div>
+        <div class="item"><b>② 先拐先平</b>：谁先拐谁快。</div>
+        <div class="item"><b>③ 平衡题画箭头</b>：条件改变→方向→转化率，按步写。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="c2ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 三段式计算</span><span class="src">反应原理必考 · 8 min</span></div>
+      <div class="b-q"><span class="stem">2 L 密闭容器中充入 2 mol N₂ 与 6 mol H₂，达到平衡时生成 2 mol NH₃。求平衡时各物质浓度及平衡常数 K。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="先换浓度：氮气一摩尔每升，氢气三摩尔每升。平衡氨气一。按系数比，氮气消耗零点五，氢气消耗一点五。平衡浓度零点五、一点五、一。K 等于一除以零点五乘三点三七五，约零点五九。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：c(N₂)=0.5、c(H₂)=1.5、c(NH₃)=1 mol/L；K ≈ 0.59</span><b>老师提示：</b>三段式（mol/L）：起 1/3/0 → 变 0.5/1.5/1 → 平 0.5/1.5/1。K=c²(NH₃)/(c(N₂)·c³(H₂))=1/(0.5×3.375)≈0.59。
+<b>提醒：</b>先除以体积换成浓度；K 用平衡浓度。</div>
+    </div>
+
+    <div class="b-ex" data-id="c2ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 平衡移动</span><span class="src">选择+原理 · 4 min</span></div>
+      <div class="b-q"><span class="stem">N₂(g)+3H₂(g)⇌2NH₃(g) ΔH&lt;0。恒温恒容下，能使平衡正向移动且 NH₃ 产率提高的是（　）</span><span class="opts"><span>A. 升高温度</span><span>B. 增大压强</span><span>C. 加入催化剂</span><span>D. 移走 N₂</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="放热反应升温，平衡逆行；正反应气体分子数减少，加压正向，产率提高；催化剂不改平衡；移走氮气是减少反应物。所以选 B。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：B</span><b>老师提示：</b>ΔH&lt;0 升温逆行（A 错）；正反应 4 气体→2 气体，加压正向（B 对）；催化剂只改速率（C 错）；移走反应物逆行（D 错）。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="化学反应速率与平衡"></div>
+  </section>
+
+  <!-- ================= 模块 03 水溶液离子平衡 ================= -->
+  <section class="b-mod" data-mod="水溶液中的离子平衡">
+    <div class="b-mod-h"><span class="no">03</span><span class="tt">水溶液平衡 · 三大守恒锁死排序</span><span class="tag">选必一 · 选择必考</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>水溶液题看起来乱，其实就三步：①判断溶液是酸性还是碱性（谁强显谁性）；②写三大守恒（电荷守恒、物料守恒、质子守恒）；③用守恒式直接判选项对错。
+pH 就是「氢离子浓度的负对数」：pH=2 表示 10⁻²，pH=5 表示 10⁻⁵。强酸稀释 10 倍 pH 加 1，但无限稀释只能接近 7，不会超过。
+盐类水解记住「越弱越水解」——弱酸根水解显碱性，弱碱阳离子水解显酸性。Na₂CO₃、CH₃COONa 都是碱性；NH₄Cl 是酸性。
+<button class="b-say" data-speak="同学，水溶液三步：判断酸性碱性，写三大守恒，用守恒式判选项。pH 是氢离子浓度负对数。强酸稀释十倍 pH 加一，无限稀释接近七。盐类越弱越水解。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>电离平衡：</b>弱电解质部分电离；升温、稀释促进电离；Ka 只随温度变。稀释后离子浓度反而减小，但电离度增大。</div><button class="b-say" data-speak="弱电解质部分电离。升温稀释促进电离，但冲稀后离子浓度变小。电离常数只随温度变。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>水的电离与 pH：</b>Kw 只随温度变；pH 计算先分类：单一、混合、稀释。强酸强碱等体积混合有近似规律。</div><button class="b-say" data-speak="水的离子积只随温度变。pH 计算分三种：单一、混合、稀释。混合先算混合后浓度。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>盐类水解：</b>越弱越水解，谁强显谁性。多元弱酸根分步水解，第一步为主。水解吸热，升温促进。</div><button class="b-say" data-speak="越弱越水解。弱酸根显碱性，弱碱阳离子显酸性。多元酸根分步，第一步为主。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>Ksp：</b>只与温度有关，同类型难溶物才能直接比溶解度。沉淀转化从 Ksp 大的转向小的（同类型）。</div><button class="b-say" data-speak="溶度积只和温度有关。同类型才能比溶解度。沉淀转化从大的转小的。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>浓度排序三守恒：</b>电荷守恒（正负电荷总数相等）、物料守恒（原子总数不变）、质子守恒（得失质子数相等）。排序先写电荷守恒。</div><button class="b-say" data-speak="浓度排序先写电荷守恒，再写物料守恒。排序先判断水解程度，弱的在前，水解产生的在后。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① pH 与温度脱钩</b>：<span class="x">100℃ 中性 pH≈6</span>。</div>
+        <div class="item"><b>② 水解电离主次颠倒</b>：NaHCO₃ 水解大于电离显碱性。</div>
+        <div class="item"><b>③ Ksp 跨类型比较</b>：AgCl 与 Ag₂CrO₄ 不能直接比。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 先写三大守恒</b>：80% 的选项靠守恒式判对错。</div>
+        <div class="item"><b>② 稀释口诀</b>：强酸稀释 10 倍 pH 加 1，趋近 7 不越过。</div>
+        <div class="item"><b>③ 混合先算量</b>：等体积混合先算混合后浓度再套公式。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="c3ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 浓度排序</span><span class="src">选择高频 · 5 min</span></div>
+      <div class="b-q"><span class="stem">0.1 mol/L Na₂CO₃ 溶液中，离子浓度大小关系正确的是（　）</span><span class="opts"><span>A. c(Na⁺)&gt;c(CO₃²⁻)&gt;c(OH⁻)&gt;c(HCO₃⁻)&gt;c(H⁺)</span><span>B. c(Na⁺)&gt;c(OH⁻)&gt;c(CO₃²⁻)&gt;c(HCO₃⁻)&gt;c(H⁺)</span><span>C. c(Na⁺)=2c(CO₃²⁻)</span><span>D. c(H⁺)&gt;c(OH⁻)</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="碳酸钠水解显碱性，氢氧根大于氢离子，排除 D。钠离子最大。碳酸根水解程度小，碳酸根仍大于氢氧根，排除 B。碳酸氢根量很少，在氢氧根之后。A 正确。C 忽略水解不成立。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：A</span><b>老师提示：</b>第一步定酸碱性：CO₃²⁻ 水解显碱性，c(OH⁻)&gt;c(H⁺)（D 错）。第二步比水解程度：水分解少，c(CO₃²⁻)&gt;c(OH⁻)（B 错）。第三步：HCO₃⁻ 是二次水解产物，最少。C 忽略水解。
+<b>电荷守恒：</b>c(Na⁺)+c(H⁺)=2c(CO₃²⁻)+c(HCO₃⁻)+c(OH⁻)。</div>
+    </div>
+
+    <div class="b-ex" data-id="c3ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · pH 计算</span><span class="src">计算题必练 · 5 min</span></div>
+      <div class="b-q"><span class="stem">常温下，pH=2 与 pH=4 的盐酸等体积混合，求混合后溶液的 pH（lg5≈0.7）。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="两酸混合先算混合后氢离子浓度：十的负二次方加十的负四次方除以二，约零点零零五。取负对数约二点三。两种强酸等体积混合，pH 差大于等于二时，取小值加零点三。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：pH ≈ 2.3</span><b>老师提示：</b>c(H⁺)=(10⁻²+10⁻⁴)/2=0.00505 mol/L，pH=−lg(5.05×10⁻³)≈2.3。
+<b>规律：</b>两强酸等体积混合、pH 差≥2 → 混合 pH ≈ 小值+0.3；两强碱 → 大值−0.3。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="水溶液中的离子平衡"></div>
+  </section>
+
+  <!-- ================= 模块 04 电化学 ================= -->
+  <section class="b-mod" data-mod="电化学">
+    <div class="b-mod-h"><span class="no">04</span><span class="tt">电化学 · 先判池型再写电极</span><span class="tag">选必一 · 选择必考</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>电化学分两种装置：<b>原电池</b>（自己发电）和<b>电解池</b>（被电强制反应）。第一步永远是判断是哪种。
+口诀两句话：原电池「<b>负极氧化、正极还原</b>」；电解池「<b>阳极氧化、阴极还原</b>」。
+燃料电池是原电池：燃料在负极被氧化，氧气在正极被还原。写电极反应式时，酸性用 H⁺ 调电荷，碱性用 OH⁻ 调电荷，写完两头都要平。
+<button class="b-say" data-speak="电化学第一步判断池型：原电池负极氧化正极还原，电解池阳极氧化阴极还原。燃料电池燃料在负极。电极式酸性用氢离子调电荷，碱性用氢氧根调电荷。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>池型判断：</b>有外接电源是电解池；无电源、自发反应是原电池。燃料电池是原电池。</div><button class="b-say" data-speak="有外接电源是电解池，没有电源靠自发反应是原电池。燃料电池算原电池。池型判断错，后面全错。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>原电池：</b>负极失电子氧化，正极得电子还原。电子负极→正极；阳离子向正极移动。活泼金属一般作负极（介质可能反过来）。</div><button class="b-say" data-speak="原电池负极氧化正极还原。电子从负极到正极，阳离子向正极移动。活泼金属一般负极，但浓硝酸里铁钝化反而正极。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>电解池：</b>阳极接正极氧化，阴极接负极还原。阳极优先活泼材料或高浓度离子；阴极按金属活动性顺序（K~Al 不放电）。</div><button class="b-say" data-speak="电解池阳极氧化阴极还原。阳极先看电极材料再看离子浓度，阴极按金属活动性顺序。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>电极反应式书写：</b>先写总反应再拆分；酸性补 H⁺、碱性补 OH⁻ 调电荷；原子和电荷两头都要平。</div><button class="b-say" data-speak="电极反应式先写总反应再拆两极。酸性用氢离子调电荷，碱性用氢氧根。写完两头都检查。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>金属腐蚀：</b>析氢腐蚀（酸性）、吸氧腐蚀（中性弱酸性，钢铁腐蚀主要形式）。防护：牺牲阳极、外加电流、覆盖保护层。</div><button class="b-say" data-speak="金属腐蚀分清析氢和吸氧，钢铁主要吸氧腐蚀。防护：牺牲阳极、外加电流、覆盖保护层。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 正负极与阴阳极混淆</b>：<span class="x">原电池正负极，电解池阴阳极</span>。</div>
+        <div class="item"><b>② 电极式电荷不平</b>：酸性补 H⁺、碱性补 OH⁻。</div>
+        <div class="item"><b>③ 忽略介质与浓度</b>：Fe-Cu 在浓硝酸中铁钝化作正极。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 两句口诀</b>：<span class="v">负极氧化、阳极氧化</span>。</div>
+        <div class="item"><b>② 离子移动方向</b>：阳离子朝电流方向走。</div>
+        <div class="item"><b>③ 燃料电池套模板</b>：负极燃料氧化，正极 O₂ 得电子。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="c4ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 燃料电池</span><span class="src">原理必考 · 6 min</span></div>
+      <div class="b-q"><span class="stem">氢氧燃料电池在碱性介质（KOH 溶液）中工作，写出正、负极的电极反应式。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="燃料电池先定正负极：氢气负极被氧化，氧气正极被还原。碱性介质用氢氧根写。负极氢气加两个氢氧根失两个电子生成两分子水；正极氧气加两分子水得四个电子生成四个氢氧根。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：负极 H₂−2e⁻+2OH⁻=2H₂O；正极 O₂+2H₂O+4e⁻=4OH⁻</span><b>老师提示：</b>碱性介质以 OH⁻ 为基础：负极燃料氧化成水；正极 O₂ 得电子结合水生成 OH⁻。
+<b>成对记：</b>酸性介质 负极 H₂−2e⁻=2H⁺、正极 O₂+4H⁺+4e⁻=2H₂O。</div>
+    </div>
+
+    <div class="b-ex" data-id="c4ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 电解</span><span class="src">电解原理 · 5 min</span></div>
+      <div class="b-q"><span class="stem">用惰性电极电解 CuCl₂ 溶液，写出阳极、阴极电极反应式与总反应式。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="惰性电极电解氯化铜：阳极氯离子放电生成氯气，阴极铜离子得电子析出铜。总反应是氯化铜电解生成铜和氯气。阳极氧化，阴极还原。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：阳极 2Cl⁻−2e⁻=Cl₂↑；阴极 Cu²⁺+2e⁻=Cu；总反应 CuCl₂ 电解 Cu+Cl₂↑</span><b>老师提示：</b>阳极（接正极）氧化：Cl⁻ 浓度高，先于 OH⁻ 放电；阴极（接负极）还原：Cu²⁺ 优先于 H⁺ 得电子。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="电化学"></div>
+  </section>
+
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">MAT</span><span class="tt">资料绑定</span><span class="ds">AI 生成的讲解 / 归纳可挂到单元</span></div>
+    <div id="bMaterials"></div>
+  </section>
+
+  <div style="display:flex;justify-content:center;margin-top:26px;">
+    <button class="cta" id="bReroll">换一批题</button>
+  </div>
+
+  <footer class="b-foot">
+    <button class="btn" data-reset>重置本科进度与等级</button>
+    <span>题库 24 题 · 当前按等级抽题 · 进度只存本机浏览器 · 本模组可单独打开，也可在主站「提高专区」组合加载</span>
+  </footer>
+
+</div>
+
+<script>
+window.BOOST_MIND = {
+  center: '化学',
+  branches: [
+    { t: '氧化还原', mod: '氧化还原与离子反应', leaves: ['配平', '强弱规律', '离子共存', '拆写规则', '氧化剂清单'] },
+    { t: '速率与平衡', mod: '化学反应速率与平衡', leaves: ['速率比', '平衡标志', '勒夏特列', 'K 与三段式', '图像'] },
+    { t: '水溶液平衡', mod: '水溶液中的离子平衡', leaves: ['电离平衡', 'pH 计算', '盐类水解', 'Ksp', '三大守恒'] },
+    { t: '电化学', mod: '电化学', leaves: ['池型判断', '原电池', '电解池', '电极式', '金属腐蚀'] }
+  ]
+};
+window.BOOST_BOOK = {
+  version: '人教版 · 2019',
+  books: [
+    { f: '必修第一册', units: [
+      { u: '第一章 物质及其变化',
+        kp: ['物质的分类', '离子反应', '氧化还原反应', '四种基本反应类型与氧化还原关系'],
+        points: ['离子方程式书写', '氧化还原判断与配平'],
+        ex: [
+          { q: '下列变化属于氧化还原反应的是（　）', opts: { A: 'CaO+H₂O=Ca(OH)₂', B: 'NaOH+HCl=NaCl+H₂O', C: '2Na+2H₂O=2NaOH+H₂↑', D: 'CaCO₃ 高温分解' }, ans: 'C', why: '钠从 0 价升到 +1，氢从 +1 降到 0——有化合价变化，属于氧化还原。' }
+        ],
+        video: [{ up: '清越高中化学课', kw: '氧化还原反应判断' }] },
+      { u: '第二章 海水中的重要元素——钠和氯',
+        kp: ['钠的性质', '氯气的性质', '氯水成分', '物质的量浓度'],
+        points: ['氯水成分与性质', '物质的量浓度计算'],
+        ex: [
+          { q: '新制氯水中主要含有的分子是（　）', opts: { A: 'Cl₂、H₂O、HClO', B: 'H⁺、Cl⁻、ClO⁻', C: 'Cl₂、H₂O', D: 'HCl、H₂O' }, ans: 'A', why: '氯水是 Cl₂ 的水溶液，含 Cl₂、H₂O、HClO 三种分子及 H⁺、Cl⁻、ClO⁻、OH⁻ 四种离子。' }
+        ],
+        video: [{ up: '化学超人', kw: '氯水成分' }] }
+    ]},
+    { f: '必修第二册', units: [
+      { u: '第六章 化学反应与能量',
+        kp: ['化学能与热能', '原电池', '化学反应速率', '化学平衡'],
+        points: ['原电池正负极判断', '速率影响因素'],
+        ex: [
+          { q: '锌铜稀硫酸原电池中，负极是（　）', opts: { A: '锌', B: '铜', C: '稀硫酸', D: '导线' }, ans: 'A', why: '锌比铜活泼，锌失电子作负极（氧化）。' }
+        ],
+        video: [{ up: '清越高中化学课', kw: '原电池 正负极' }] },
+      { u: '第七章 有机化合物',
+        kp: ['甲烷与烷烃', '乙烯', '乙醇', '乙酸', '酯化反应'],
+        points: ['官能团性质', '同分异构体'],
+        ex: [
+          { q: '下列物质中能使溴水褪色的是（　）', opts: { A: '甲烷', B: '乙烯', C: '乙醇', D: '乙酸' }, ans: 'B', why: '乙烯含碳碳双键，可与溴发生加成反应使溴水褪色。' }
+        ],
+        video: [{ up: '化学超人', kw: '乙烯 加成反应' }] }
+    ]},
+    { f: '选择性必修一', units: [
+      { u: '第二章 化学反应速率与化学平衡',
+        kp: ['速率计算', '影响因素', '平衡状态', '平衡常数 K', '平衡移动'],
+        points: ['三段式计算 K', '平衡移动方向判断', '转化率计算'],
+        ex: [
+          { q: '升高温度，平衡常数 K（　）', opts: { A: '一定增大', B: '一定减小', C: '吸热反应增大、放热反应减小', D: '不变' }, ans: 'C', why: 'K 随温度变化：升温向吸热方向移动，吸热反应 K 增大、放热反应 K 减小。' }
+        ],
+        video: [{ up: '清越高中化学课', kw: '平衡常数 三段式' }] },
+      { u: '第三章 水溶液中的离子反应与平衡',
+        kp: ['电离平衡', '水的电离', 'pH 计算', '盐类水解', '沉淀溶解平衡'],
+        points: ['pH 计算', '离子浓度排序', 'Ksp 应用'],
+        ex: [
+          { q: 'CH₃COONa 溶液显（　）', opts: { A: '酸性', B: '碱性', C: '中性', D: '无法判断' }, ans: 'B', why: '弱酸根 CH₃COO⁻ 水解生成 OH⁻，溶液显碱性。' }
+        ],
+        video: [{ up: '化学超人', kw: '盐类水解' }] }
+    ]},
+    { f: '选择性必修二', units: [
+      { u: '第二章 分子结构与性质',
+        kp: ['共价键', '分子空间结构', '杂化轨道', '分子间作用力'],
+        points: ['键角与空间构型', '氢键'],
+        ex: [
+          { q: 'H₂O 分子的空间结构是（　）', opts: { A: '直线形', B: 'V 形（角形）', C: '平面三角形', D: '四面体' }, ans: 'B', why: 'O 上有两对孤电子对，VSEPR 为 V 形，键角约 104.5°。' }
+        ],
+        video: [{ up: '化学超人', kw: '分子空间结构 VSEPR' }] }
+    ]},
+    { f: '选择性必修三', units: [
+      { u: '第一章 有机化合物的结构特点与研究方法',
+        kp: ['有机化合物分类', '官能团', '同分异构体', '分离提纯'],
+        points: ['同分异构体书写', '官能团性质'],
+        ex: [
+          { q: '分子式为 C₄H₁₀ 的烷烃有几种同分异构体？（　）', opts: { A: '1', B: '2', C: '3', D: '4' }, ans: 'B', why: '正丁烷和异丁烷两种结构。' }
+        ],
+        video: [{ up: '清越高中化学课', kw: '同分异构体' }] }
+    ]}
+  ]
+};
+</script>
+<script>
+window.BOOST_BANK = {
+  '氧化还原与离子反应': [
+    { lv: 'basic', q: '下列变化属于氧化还原反应的是（　）', opts: { A: 'CaO+H₂O=Ca(OH)₂', B: 'NaOH+HCl=NaCl+H₂O', C: '2Na+2H₂O=2NaOH+H₂↑', D: 'CaCO₃=CaO+CO₂' }, ans: 'C', why: '只有 C 有化合价变化（Na 0→+1，H +1→0）。' },
+    { lv: 'basic', q: '离子方程式书写时，弱电解质应该（　）', opts: { A: '拆成离子', B: '写化学式', C: '省略不写', D: '写成原子' }, ans: 'B', why: '弱电解质（CH₃COOH、NH₃·H₂O、H₂O 等）不拆，保留化学式。' },
+    { lv: 'boost', q: '无色透明酸性溶液中能大量共存的一组是（　）', opts: { A: 'Na⁺、K⁺、SO₄²⁻、Cl⁻', B: 'Fe³⁺、Na⁺、NO₃⁻、SO₄²⁻', C: 'Na⁺、K⁺、MnO₄⁻、Cl⁻', D: 'NH₄⁺、Na⁺、CO₃²⁻、Cl⁻' }, ans: 'A', why: 'Fe³⁺ 有色、MnO₄⁻ 紫色（无色矛盾）、CO₃²⁻ 酸性下生成 CO₂，均不能共存。' },
+    { lv: 'boost', q: '由反应 2Fe³⁺+2I⁻=2Fe²⁺+I₂ 可判断氧化性（　）', opts: { A: 'Fe³⁺>I₂', B: 'I₂>Fe³⁺', C: 'Fe²⁺>I⁻', D: '无法判断' }, ans: 'A', why: '氧化剂 Fe³⁺ 的氧化性强于氧化产物 I₂（强制弱）。' },
+    { lv: 'challenge', q: '酸性 KMnO₄ 与 H₂C₂O₄ 反应配平后，KMnO₄ 与 H₂C₂O₄ 的系数比为（　）', opts: { A: '1:1', B: '2:5', C: '5:2', D: '1:5' }, ans: 'B', why: 'Mn 得 5e⁻，每个草酸失 2e⁻，最小公倍数 10 → 2:5。' },
+    { lv: 'challenge', q: '下列离子方程式正确的是（　）', opts: { A: 'Cl₂+H₂O=2H⁺+Cl⁻+ClO⁻', B: 'CaCO₃+2H⁺=Ca²⁺+CO₂↑+H₂O', C: 'Fe+2H⁺=Fe³⁺+H₂↑', D: 'Na+2H₂O=Na⁺+2OH⁻+H₂↑' }, ans: 'B', why: 'A 中 HClO 是弱酸不拆；C 铁与稀酸生成 Fe²⁺；D 原子电荷不平。' }
+  ],
+  '化学反应速率与平衡': [
+    { lv: 'basic', q: '速率之比与化学计量数之比的关系是（　）', opts: { A: '相等', B: '互为倒数', C: '无关', D: '平方关系' }, ans: 'A', why: '同一段时间内各物质速率之比等于化学计量数之比。' },
+    { lv: 'basic', q: '平衡常数 K 只与什么有关？（　）', opts: { A: '温度', B: '浓度', C: '压强', D: '催化剂' }, ans: 'A', why: 'K 只随温度变化；浓度、压强、催化剂都不改变 K。' },
+    { lv: 'boost', q: '反应 2A(g)+B(g)⇌3C(g) 中 v(A)=0.4 mol/(L·s)，则 v(C)=（　）', opts: { A: '0.2', B: '0.4', C: '0.6', D: '0.8' }, ans: 'C', why: 'v(C)/v(A)=3/2，v(C)=0.6。' },
+    { lv: 'boost', q: 'N₂+3H₂⇌2NH₃ ΔH<0，恒温恒容下使平衡正向移动的是（　）', opts: { A: '升温', B: '加压', C: '加催化剂', D: '移走 N₂' }, ans: 'B', why: '正反应气体分子数减少，加压正向；升温逆；催化剂不改平衡。' },
+    { lv: 'challenge', q: '2 L 容器中 N₂ 2 mol、H₂ 6 mol，平衡 NH₃ 2 mol，K 约为（　）', opts: { A: '0.59', B: '1.69', C: '0.17', D: '3.38' }, ans: 'A', why: '平衡浓度 0.5/1.5/1，K=1/(0.5×1.5³)≈0.59。' },
+    { lv: 'challenge', q: '平衡图像中「先拐先平」说明该曲线（　）', opts: { A: '温度更高或压强更大', B: '温度更低', C: '没有意义', D: '催化剂更多' }, ans: 'A', why: '先拐先平说明反应更快，对应更高的温度或压强。' }
+  ],
+  '水溶液中的离子平衡': [
+    { lv: 'basic', q: 'pH=2 的盐酸 c(H⁺) 为（　）', opts: { A: '10⁻² mol/L', B: '10² mol/L', C: '2 mol/L', D: '10⁻¹² mol/L' }, ans: 'A', why: 'pH=−lg c(H⁺)，pH=2 ⇒ c(H⁺)=10⁻² mol/L。' },
+    { lv: 'basic', q: 'CH₃COONa 溶液显碱性的原因是（　）', opts: { A: 'CH₃COO⁻ 水解生成 OH⁻', B: 'Na⁺ 水解', C: '溶液导电', D: '水自身电离' }, ans: 'A', why: '弱酸根 CH₃COO⁻ 水解：CH₃COO⁻+H₂O⇌CH₃COOH+OH⁻。' },
+    { lv: 'boost', q: '0.1 mol/L Na₂CO₃ 溶液中离子浓度排序正确的是（　）', opts: { A: 'c(Na⁺)>c(CO₃²⁻)>c(OH⁻)>c(HCO₃⁻)>c(H⁺)', B: 'c(Na⁺)>c(OH⁻)>c(CO₃²⁻)>c(HCO₃⁻)>c(H⁺)', C: 'c(Na⁺)=2c(CO₃²⁻)', D: 'c(H⁺)>c(OH⁻)' }, ans: 'A', why: '水解显碱性，CO₃²⁻ 水解程度小仍大于 OH⁻，HCO₃⁻ 更少。' },
+    { lv: 'boost', q: 'pH=2 与 pH=4 盐酸等体积混合后 pH 约为（　）', opts: { A: '2.3', B: '3', C: '3.7', D: '5' }, ans: 'A', why: '(10⁻²+10⁻⁴)/2≈5×10⁻³，pH≈2.3。' },
+    { lv: 'challenge', q: 'pH=5 的盐酸稀释 1000 倍后 pH 约为（　）', opts: { A: '8', B: '7', C: '接近 7 略小于 7', D: '5' }, ans: 'C', why: '酸性稀释不会变碱，水电离不可忽略，pH≈6.96。' },
+    { lv: 'challenge', q: '沉淀转化的一般方向是（　）', opts: { A: 'Ksp 大的转化为 Ksp 小的（同类型）', B: '任意方向', C: 'Ksp 小的转化为大的', D: '与 Ksp 无关' }, ans: 'A', why: '同类型难溶物由 Ksp 大的向小的转化（如 AgCl→AgI）。' }
+  ],
+  '电化学': [
+    { lv: 'basic', q: '锌铜稀硫酸原电池中，正极反应式是（　）', opts: { A: 'Zn−2e⁻=Zn²⁺', B: '2H⁺+2e⁻=H₂↑', C: 'Cu−2e⁻=Cu²⁺', D: 'O₂+4e⁻+2H₂O=4OH⁻' }, ans: 'B', why: '铜作正极，H⁺ 得电子生成 H₂。' },
+    { lv: 'basic', q: '燃料电池中，燃料在（　）被氧化', opts: { A: '正极', B: '负极', C: '阴极', D: '阳极' }, ans: 'B', why: '燃料电池是原电池，燃料在负极失电子被氧化。' },
+    { lv: 'boost', q: '氢氧燃料电池（碱性）负极反应式为（　）', opts: { A: 'H₂−2e⁻=2H⁺', B: 'H₂−2e⁻+2OH⁻=2H₂O', C: 'O₂+2H₂O+4e⁻=4OH⁻', D: 'O₂+4H⁺+4e⁻=2H₂O' }, ans: 'B', why: '碱性介质用 OH⁻ 调电荷：H₂+2OH⁻−2e⁻=2H₂O。' },
+    { lv: 'boost', q: '惰性电极电解 CuCl₂ 溶液，阳极产物是（　）', opts: { A: 'Cu', B: 'Cl₂', C: 'H₂', D: 'O₂' }, ans: 'B', why: '阳极 Cl⁻ 放电生成 Cl₂；阴极 Cu²⁺ 析出 Cu。' },
+    { lv: 'challenge', q: '钢铁在中性环境中的主要腐蚀类型是（　）', opts: { A: '析氢腐蚀', B: '吸氧腐蚀', C: '化学腐蚀', D: '电化学腐蚀（析氢）' }, ans: 'B', why: '中性/弱酸性环境中吸氧腐蚀为主，氧气得电子生成 OH⁻。' },
+    { lv: 'challenge', q: '电解 NaCl 溶液（惰性电极）阴极产物是（　）', opts: { A: 'Cl₂', B: 'Na', C: 'H₂ 与 NaOH', D: 'O₂' }, ans: 'C', why: '阴极水得电子：2H₂O+2e⁻=H₂↑+2OH⁻，与 Na⁺ 构成 NaOH。' }
+  ]
+};
+</script>
+<script src="boost-core.js"></script>
+</body>
+</html>

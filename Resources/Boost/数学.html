@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数学 · 提高专区</title>
+<link rel="stylesheet" href="boost-core.css">
+</head>
+<body data-subject="数学">
+<div class="boost-wrap">
+
+  <header class="b-page-h">
+    <span class="no">01 / MATH</span>
+    <div><div class="en">BOOST · 提高专区</div><div class="tt">数学</div></div>
+    <div class="ds">
+      <div>高二下 · 新高考难度 · 题库 24 题</div>
+      <div><span id="bLevel" class="b-level">等级：未测</span></div>
+    </div>
+  </header>
+
+  <div class="b-progress"><div class="bar"><i id="bProgressBar"></i></div><span class="txt" id="bProgressTxt">0 / 8 提高题过关</span></div>
+
+  <div class="b-goal">
+    <div class="g"><b>单选 + 多选</b><span>前 6 题保送分，第 7、8 题是区分点：函数、数列、圆锥曲线小题最常压轴</span></div>
+    <div class="g"><b>解答题</b><span>导数、圆锥曲线两道压轴各 <em>17</em> 分，拿稳第一问就赢一半</span></div>
+    <div class="g"><b>本页目标</b><span>把「会求」练到「会构造、会预判」，小题提速，大题会踩得分点</span></div>
+  </div>
+
+  <!-- ===== 00 入门测评 ===== -->
+  <section class="b-test" id="bTest">
+    <div class="b-sec-h"><span class="no">00</span><span class="tt">入门测评 · 定一下从哪开始</span><span class="ds" id="bTestDs">8 题 · 约 5 分钟</span></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.9;margin-bottom:4px;">先做 8 道小题，不用紧张，做错不扣什么。按你的正确率，我把你放进「基础 / 提高 / 挑战」其中一级：基础级先看零基础导学再做题，提高级直接做题、导学按需展开，挑战级导学收起、直接上难题。</div>
+    <div class="b-test-body" id="bTestBody"></div>
+    <div class="b-test-foot">
+      <button class="cta" id="bTestStart">开始测评</button>
+      <button class="b-sol" id="bTestSkip">跳过，自己选等级</button>
+    </div>
+  </section>
+
+  <div class="b-levels" id="bLevels" hidden>
+    <button class="b-level-btn" data-lv="basic" type="button"><b>基础</b><span>零基础导学全部展开，从基础题开始，讲解最细</span></button>
+    <button class="b-level-btn" data-lv="boost" type="button"><b>提高</b><span>直接做提高题，导学可点开，讲解正常</span></button>
+    <button class="b-level-btn" data-lv="challenge" type="button"><b>挑战</b><span>导学收起，直接抽挑战题，练手感</span></button>
+  </div>
+
+  <!-- ===== 思维导图 ===== -->
+  <section class="b-mind-wrap">
+    <div class="b-sec-h"><span class="no">MAP</span><span class="tt">本科思路图</span><span class="ds">点节点跳到对应模块</span></div>
+    <div class="b-mind" id="bMind"></div>
+  </section>
+
+  <!-- ===== 教材单元选择 ===== -->
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">BOOK</span><span class="tt">按教材单元看知识点与考点</span><span class="ds">人教A版 · 选册 → 选单元</span></div>
+    <div class="bb-sel" id="bBookSelects"></div>
+    <div id="bBookPanel"></div>
+  </section>
+
+  <!-- ================= 模块 01 导数 ================= -->
+  <section class="b-mod" data-mod="导数">
+    <div class="b-mod-h"><span class="no">01</span><span class="tt">导数 · 从会求到会构造</span><span class="tag">选必二 · 压轴常客</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>导数就是「变化有多快」。开车时速度表显示的数是位置的变化率，导数看的就是这个。做题先记三件事：①切线斜率 = 该点的导数值；②导数大于零那段路在上升（这个区间上函数单调递增），小于零在下降；③极值点 = 导数从正变负、或从负变正的那个点。
+别一上来就套公式。先问自己：这道题要的是「哪一段路、什么速度」？想清楚再动笔。
+<button class="b-say" data-speak="同学，先讲人话。导数就是变化有多快，开车时速度表显示的数就是位置的导数。做题先记三件事：切线斜率等于该点导数值；导数大于零那段在上升，小于零在下降；极值点是导数变号的那个点。别上来就套公式，先想清楚这道题要的是哪一段路、什么速度。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>切线分两种问法：</b>「在点 P 处」——P 就在曲线上，直接套 y−f(x₀)=f′(x₀)(x−x₀)，别想太多；「过点 P」——P 不一定在曲线上，先设切点 (t,f(t))，让 P 落在切线上解出 t，再回代。考试里两种都爱考，读题时先把「在」还是「过」圈出来。</div><button class="b-say" data-speak="切线题先看清问法。在点处，直接套切线方程公式。过点的话，那个点不一定在曲线上，必须设切点 t，再用过点条件解出 t。读题先把在还是过圈出来，这一步花五秒，能救整道题。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>单调性先写定义域：</b>求导之前先把 lnx、√x、分母这些限制范围写上。定义域写错，后面全是白算。参数题里 f′(x)≥0 恒成立，要检查等号会不会连续取——等号只出现在孤立点才保证严格递增。</div><button class="b-say" data-speak="判断单调性，第一步不是求导，是先写定义域。对数、根号、分母都会砍掉一段区间。参数恒成立题，导数大于等于零，要验证等号不会连续成立，否则不能说严格递增。定义域写错，后面全白算。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>极值看变号，不看零：</b>f′(x₀)=0 只是候选，必须看 f′(x) 在 x₀ 两侧是否变号。闭区间最值 = 所有极值和两个端点值一起比。记住：极值点不一定是最值点，端点也可能是最大值。</div><button class="b-say" data-speak="导数等于零的点不一定是极值点，极值必须是导数变号的点。闭区间最值，把所有极值和两个端点值放一起比大小。极值点不一定是最值点，端点也可能是最大值，这点最容易漏。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>构造法有口诀：</b>见到 f′(x)+f(x)&gt;0，构造 g(x)=eˣf(x)，求导正好是 eˣ 乘上条件；见到 f′(x)−f(x)&gt;0，构造 g(x)=f(x)/eˣ；见到 xf′(x)+f(x)，构造 xf(x)。目标就一句话：把条件变成新函数的单调性，再把不等式变成自变量比大小。</div><button class="b-say" data-speak="构造法口诀：导加原函数，乘 e 的 x 次方；导减原函数，除以 e 的 x 次方；x 乘导数加原函数，构造 x 乘原函数。本质都一样：把条件翻译成新函数的单调性，再把不等式变成自变量比大小。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>恒成立与存在分开说：</b>所有 x 满足 f(x)≥m，等价于最小值 ≥m；存在 x 满足，等价于最大值 ≥m。分离参数时，除以的那个东西可能为零，先单独拿出来讨论。隐零点题设零点用、求代回，别硬解。</div><button class="b-say" data-speak="恒成立转最值：所有 x 都满足，等价于最小值满足；存在 x 满足，等价于最大值满足。分离参数时，除的东西可能为零，先单独讨论。隐零点题设零点但不求，代回原方程化简。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 忘记定义域</b>：lnx 的 x&gt;0、√x 的 x≥0，参数范围常常被定义域砍掉一半。</div>
+        <div class="item"><b>② 零点和极值点混淆</b>：<span class="x">f′(x₀)=0</span> 不代表 x₀ 是极值点，x³ 在 0 处就是反例。</div>
+        <div class="item"><b>③ 分离参数不讨论除零</b>：除以 g(x) 前先说明 g(x)≠0，等于零的情况单独检验。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 二次求导定符号</b>：f′(x) 符号看不出来时，令 h(x)=f′(x) 再求导，用 h′ 定 h 的单调，再定 f′ 的符号。</div>
+        <div class="item"><b>② 指对同构</b>：<span class="v">x·eˣ</span> 与 <span class="v">x·lnx</span> 可互相转化（xeˣ = e^(x+lnx)），同构题一眼认出是同一个函数套不同变量。</div>
+        <div class="item"><b>③ 端点效应猜答案</b>：恒成立题先代端点/特殊点把参数范围逼出来，再证充分性，大题能省一半时间。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="m1ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 过点切线</span><span class="src">经典陷阱 · 5 min</span></div>
+      <div class="b-q"><span class="stem">已知曲线 f(x)=x³−3x，过点 (0,2) 作该曲线的切线，这样的切线共有多少条？</span><span class="opts"><span>A. 0</span><span>B. 1</span><span>C. 2</span><span>D. 3</span></span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师先提醒：这道题问的是过点，不是点处。先看这个点在不在曲线上：f 零等于零，点零二不在曲线上。所以设切点 t，f t。切线斜率三 t 方减三。让点零二落在切线上：二减去 t 立方减三 t，等于三 t 方减三，乘以零减 t。化简得二 t 立方加二等于零，t 等于负一，只有一个切点，所以只有一条切线，选 B。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：B（1 条）</span><b>老师提示：</b>读题圈出「过点」。先验算点 (0,2) 在不在曲线上：f(0)=0≠2，不在——这正是「过点」题的关键。
+设切点 (t, t³−3t)，切线斜率 f′(t)=3t²−3，切线方程 y−(t³−3t)=(3t²−3)(x−t)。代入点 (0,2)：
+2−(t³−3t)=(3t²−3)(0−t) → 2−t³+3t = −3t³+3t → 2t³+2=0 → t=−1。
+仅一个切点，故只有一条切线（切点 (−1,2)，切线 y=2）。</div>
+    </div>
+
+    <div class="b-ex" data-id="m1ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 构造法</span><span class="src">压轴第一问 · 4 min</span></div>
+      <div class="b-q"><span class="stem">定义在 R 上的可导函数 f(x) 满足 f′(x)+f(x)&gt;0，比较 e²f(2) 与 e³f(3) 的大小。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师带你构造：条件是导函数加原函数大于零，看到这个结构，马上想到乘 e 的 x 次方。令 g x 等于 e 的 x 次方乘 f x。求导：g 撇等于 e 的 x 次方乘 f 撇加 f，由条件恒大于零，g 单调递增。于是 g 二小于 g 三，也就是 e 的平方乘 f 二小于 e 的三次方乘 f 三。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：e²f(2) &lt; e³f(3)</span><b>老师提示：</b>看到 f′+f 这个结构，不用试，直接乘 eˣ 构造——这是固定套路，背下来。
+构造 g(x)=eˣf(x)，则 g′(x)=eˣ(f′(x)+f(x))&gt;0，g 在 R 上单调递增。∴ g(2)&lt;g(3)，即 e²f(2)&lt;e³f(3)。
+<b>口诀：</b>f′+f → 乘 eˣ；f′−f → 除以 eˣ；xf′+f → 乘 x。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="导数"></div>
+  </section>
+
+  <!-- ================= 模块 02 数列 ================= -->
+  <section class="b-mod" data-mod="数列">
+    <div class="b-mod-h"><span class="no">02</span><span class="tt">数列 · 通项与求和的两把钥匙</span><span class="tag">选必二 · 解答题稳定分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>数列就是排成一队的数，比如 1、3、5、7……做题先分清两样东西：通项 aₙ 是「第 n 个数是多少」，前 n 项和 Sₙ 是「前 n 个数加起来是多少」。
+题目同时给你 aₙ 和 Sₙ 时，第一反应永远是作差：aₙ = Sₙ − Sₙ₋₁（n≥2），n=1 要单独验一次。
+求和只有几种套路，认准了就不难：等差×等比 → 错位相减；分母能拆 → 裂项相消；奇偶交替 → 分组求和。先练「认出套路」，再练「算对」。
+<button class="b-say" data-speak="同学，数列就是排成一队的数。先分清通项和前 n 项和：通项是第 n 个数，和是前 n 个数相加。两个同时出现先作差，n 等于一单独验证。求和认套路：等差乘等比用错位相减，分母能拆用裂项，奇偶交替用分组。先认出套路再算对。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>aₙ 与 Sₙ 互化：</b>n≥2 时 aₙ=Sₙ−Sₙ₋₁；n=1 时 a₁=S₁ 必须单独检验。看到题目里 aₙ 与 Sₙ 同时出现，条件反射先作差，别急着代入。</div><button class="b-say" data-speak="数列题第一反应：题目同时出现通项和前 n 项和，先作差。n 大于等于二时，通项等于 S n 减 S n 减一。n 等于一必须单独检验，这步漏了整题错。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>一阶线性递推构造：</b>aₙ₊₁=paₙ+q 用待定系数 aₙ₊₁+λ=p(aₙ+λ)，λ=q/(p−1)；aₙ₊₁=paₙ+qⁿ 两边同除 qⁿ⁺¹ 化成等差数列。别硬解，先看能不能变成等差或等比。</div><button class="b-say" data-speak="一阶线性递推，a n 加一等于 p 乘 a n 加 q，设 a n 加一加兰姆达等于 p 乘 a n 加兰姆达，解出兰姆达是 q 除以 p 减一，新数列就是等比。右边有 q 的 n 次方，两边同除 q 的 n 加一次方，变成等差数列。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>错位相减：</b>等差×等比求和的标准动作：写 Sₙ → 乘公比错一位 → 两式相减 → 中间等比求和 → 化简。首项和尾巴的符号最容易错，减完先别急，回头核对一遍。</div><button class="b-say" data-speak="错位相减法，专治等差乘等比。第一步写 S n，第二步两边乘公比错一位，第三步相减。相减后中间部分是等比，但首项和尾巴最容易错，符号再核对一遍再往下写。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>裂项相消：</b>1/[n(n+k)] 拆成 (1/k)(1/n−1/(n+k))；根式型分母有理化。写完前几项、后几项，自然看出来谁消掉了，中间不用全写出来。</div><button class="b-say" data-speak="裂项相消的核心是分母分解，把一项拆成两项之差，前后抵消。根号型的用分母有理化。写完前几项后几项，自然看出谁消掉了，中间那部分不用硬算。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>放缩证明：</b>从目标不等式的右边反推要放成什么，比如 1/n²&lt;1/[n(n−1)] 就能裂项。方向错了，力气全白费。</div><button class="b-say" data-speak="数列放缩证明，先看目标右边长什么样，反推要放成什么。常用 n 方分之一小于 n 乘 n 减一分之一，放完就能裂项。方向错，再大劲也白费。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 忘验 n=1</b>：用 Sₙ 求出的 aₙ 不一定在 n=1 成立，<span class="x">必须分段写</span>。</div>
+        <div class="item"><b>② 等比求和忘讨论 q=1</b>：q=1 时 Sₙ=na₁，公式分母为零不能用。</div>
+        <div class="item"><b>③ 错位相减尾巴</b>：相减后最后一项前面是负号，漏掉或搞错是高频失分点。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 结构定方法</b>：<span class="v">等差×等比→错位</span>；<span class="v">分式分母可分解→裂项</span>；<span class="v">奇偶分段→分组</span>。</div>
+        <div class="item"><b>② 奇偶项分开</b>：含 (−1)ⁿ 的求和按 n 奇偶分组，两组一个循环。</div>
+        <div class="item"><b>③ 性质小题快解</b>：a₁+a₅=2a₃、Sₙ,S₂ₙ−Sₙ,S₃ₙ−S₂ₙ 成等差，中项性质能省大半计算。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="m2ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 递推构造</span><span class="src">高频考法 · 5 min</span></div>
+      <div class="b-q"><span class="stem">数列 {aₙ} 满足 a₁=1，aₙ₊₁=2aₙ+1，求通项公式 aₙ。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师带你配：一阶线性递推，设 a n 加一加兰姆达等于二倍的 a n 加兰姆达，展开对比，兰姆达等于一。于是 a n 加一是首项二、公比二的等比数列，所以 a n 加一等于二的 n 次方，通项二的 n 次方减一。配这个兰姆达，就是把递推式凑成等比。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：aₙ = 2ⁿ − 1</span><b>老师提示：</b>「配系数」的思路：想让 aₙ₊₁ 和 aₙ 变成同一个等比，就设 aₙ₊₁+λ=2(aₙ+λ)，对比展开定 λ。
+设 aₙ₊₁+λ = 2(aₙ+λ)，展开 aₙ₊₁ = 2aₙ+λ，对比 aₙ₊₁=2aₙ+1 得 λ=1。
+∴ {aₙ+1} 是首项 a₁+1=2、公比 2 的等比数列，aₙ+1 = 2·2ⁿ⁻¹ = 2ⁿ，即 aₙ = 2ⁿ−1。</div>
+    </div>
+
+    <div class="b-ex" data-id="m2ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 错位相减</span><span class="src">解答题必练 · 7 min</span></div>
+      <div class="b-q"><span class="stem">求数列 { n/2ⁿ⁻¹ } 的前 n 项和 Sₙ。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="通项是 n 乘二分之一的 n 减一次方，等差乘等比，用错位相减。写 S n，乘二分之一错一位，两式相减。相减后中间是公比二分之一的等比数列求和，化简后等于四减 n 加二除以二的 n 减一次方。最后提公因式和符号再核一遍。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：Sₙ = 4 − (n+2)/2ⁿ⁻¹</span><b>老师提示：</b>先认结构——n 是等差，1/2ⁿ⁻¹ 是等比，标准错位相减。算完用 n=1 验一下。
+Sₙ = 1 + 2/2 + 3/2² + … + n/2ⁿ⁻¹　①
+½Sₙ = 1/2 + 2/2² + … + (n−1)/2ⁿ⁻¹ + n/2ⁿ　②
+①−②：½Sₙ = 1 + 1/2 + 1/2² + … + 1/2ⁿ⁻¹ − n/2ⁿ = 2 − (n+2)/2ⁿ
+∴ Sₙ = 4 − (n+2)/2ⁿ⁻¹。检验：n=1 时 S₁=1，公式得 4−3=1 ✓</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="数列"></div>
+  </section>
+
+  <!-- ================= 模块 03 圆锥曲线 ================= -->
+  <section class="b-mod" data-mod="圆锥曲线">
+    <div class="b-mod-h"><span class="no">03</span><span class="tt">圆锥曲线 · 定义优先，联立兜底</span><span class="tag">选必一 · 压轴 17 分</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>圆锥曲线别急着联立硬算，先问三句话：①定义能不能用？②图形几何关系能不能直接看出 a、b、c？③都不行，才设直线联立。
+记住三个定义：椭圆是「到两个焦点的距离之和为定值」，双曲线是「到两个焦点的距离之差的绝对值为定值」，抛物线是「到焦点的距离等于到准线的距离」。
+小题十有八九用定义或几何就能秒，大题才需要韦达定理。先练「不用联立的题也做对」，再练联立。
+<button class="b-say" data-speak="同学，圆锥曲线别急联立。先问三句：定义能不能用，几何关系能不能看出 a、b、c，都不行才联立。椭圆是到两焦点距离和为定值，双曲线是距离差绝对值为定值，抛物线是到焦点距离等于到准线距离。小题多用定义秒，大题才韦达定理。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>定义优先：</b>椭圆 |PF₁|+|PF₂|=2a、双曲线 ||PF₁|−|PF₂||=2a（绝对值别丢）、抛物线 |PF|=d。小题能用定义绝不用联立，这是效率差距最大的地方。</div><button class="b-say" data-speak="圆锥曲线小题永远先想定义。椭圆是距离之和，双曲线是距离之差的绝对值，抛物线是到焦点和到准线距离相等。定义用对了十秒出答案，硬联立三分钟还可能算错。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>焦点三角形：</b>椭圆里 ∠F₁PF₂=θ 时面积 = b²·tan(θ/2)；双曲线换成 b²/tan(θ/2)。一条公式带出周长、面积、离心率一整串结论。</div><button class="b-say" data-speak="焦点三角形面积公式，椭圆是 b 方乘正切二分之西塔，双曲线是 b 方除以正切二分之西塔。配定义和余弦定理，周长面积离心率一串都能推出来。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>韦达定理五步走：</b>设直线（反设 x=ty+m 躲开斜率不存在）→ 联立消元 → 写 Δ&gt;0 → 韦达定理 → 翻译目标式。Δ&gt;0 是步骤分，也是后面范围的前提，别省。</div><button class="b-say" data-speak="大题固定五步：设直线，反设成 x 等于 t y 加 m 躲开斜率不存在；联立；写判别式大于零；韦达定理；翻译目标。判别式那一步漏了，既是步骤分也是范围前提。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>弦长与面积：</b>|AB|=√(1+k²)·|x₁−x₂|，|x₁−x₂| 用 √Δ/|A| 直接算；面积 = ½·底·高，底用弦长，高用点到直线距离。先把两块拆开写，别混在一起。</div><button class="b-say" data-speak="弦长等于根号下一加 k 方，乘 x 一减 x 二绝对值。x 一减 x 二不用解方程，用判别式除二次项系数再开根。面积二分之一弦长乘点到直线距离，两部分分开算。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>定值定点先猜后证：</b>先取特殊位置（斜率不存在、端点）猜出定值，再证一般情况。中点弦问题用点差法：两式相减，k 一步出。</div><button class="b-say" data-speak="定值定点先取特殊位置猜答案，比如直线垂直 x 轴时。猜到再证，方向明确。涉及弦中点用点差法：两点代入方程相减，用中点坐标和斜率表示，比联立快一倍。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 双曲线丢绝对值</b>：||PF₁|−|PF₂||=2a，丢掉会把一支当成两支。</div>
+        <div class="item"><b>② 联立不写 Δ&gt;0</b>：<span class="x">Δ 是步骤分</span>，也是后续范围的前提，漏写直接扣分。</div>
+        <div class="item"><b>③ 点斜式漏斜率不存在</b>：要么单独讨论，要么直接反设 x=ty+m。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 求 e 三板斧</b>：<span class="v">a、c 齐次方程</span>；几何图形找 a、c 关系；焦点三角形余弦定理。</div>
+        <div class="item"><b>② 抛物线结论</b>：焦点弦 |AB|=x₁+x₂+p，通径 2p，焦半径 x₀+p/2，背熟小题起飞。</div>
+        <div class="item"><b>③ 中点弦点差法</b>：两式相减，k = −b²x₀/(a²y₀)（椭圆），一步出斜率。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="m3ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 焦点三角形</span><span class="src">定义+面积公式 · 3 min</span></div>
+      <div class="b-q"><span class="stem">P 是椭圆 x²/4 + y² = 1 上一点，F₁、F₂ 为左右焦点，∠F₁PF₂ = 60°，求 △F₁PF₂ 的面积。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="老师提醒：这题不用求 P 坐标。椭圆 a 等于二，b 等于一，焦点三角形面积直接套 b 方乘正切二分之西塔，等于一乘正切三十度，等于三分之根号三。定义题别硬算坐标，公式就是捷径。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：√3/3</span><b>老师提示：</b>看到焦点三角形 + 角度，先想面积公式，别解 P 点坐标（那会绕远路）。
+a=2，b=1。S = b²·tan(θ/2) = 1²·tan30° = √3/3。
+<b>对照：</b>若用定义 + 余弦定理也能做，但慢三倍——这就是「定义优先」的意义。</div>
+    </div>
+
+    <div class="b-ex" data-id="m3ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 离心率</span><span class="src">小题高频 · 3 min</span></div>
+      <div class="b-q"><span class="stem">双曲线 x²/a² − y²/b² = 1 的一条渐近线与实轴成 60° 角，求其离心率 e。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="渐近线与实轴夹角的正切等于 a 分之 b，也就是六十度正切根号三。离心率 e 等于根号下一加 a 方分之 b 方，代入得根号四等于二。渐近线斜率定 b 比 a，e 只由 b 比 a 决定。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：e = 2</span><b>老师提示：</b>离心率题先找 a、b（或 a、c）的关系。渐近线斜率就是 b/a 的直接来源。
+渐近线 y = ±(b/a)x，与实轴夹角 60° ⇒ tan60° = b/a = √3。
+e = c/a = √(a²+b²)/a = √(1+(b/a)²) = √(1+3) = 2。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="圆锥曲线"></div>
+  </section>
+
+  <!-- ================= 模块 04 概率统计 ================= -->
+  <section class="b-mod" data-mod="概率统计">
+    <div class="b-mod-h"><span class="no">04</span><span class="tt">概率统计 · 把题面翻译成模型</span><span class="tag">选必三 · 稳拿分板块</span></div>
+
+    <div class="b-zero">
+      <button class="b-zero-h">零基础导学</button>
+      <div class="b-zero-body"><b>先讲人话：</b>概率题第一步永远不是算，是「认模型」。看到题目先对号入座：
+①「已知……求……」→ 条件概率，P(A|B)=P(AB)/P(B)，分母是已经发生的那个；
+②「分几类原因、每类各有概率」→ 全概率公式，画树状图，路径相乘、同类相加；
+③「n 次独立重复、每次同概率」→ 二项分布，E=np、D=np(1−p)；
+④「不放回抽样、总体有限」→ 超几何分布。
+模型认对了，剩下就是代公式；模型认错，算得再对也是错的。
+<button class="b-say" data-speak="同学，概率题第一步不是算，是认模型。已知什么求什么，是条件概率，分母是已经发生的。分几类原因用全概率，画树状图路径相乘。n 次独立重复用二项分布。不放回抽样用超几何。模型认对了剩下就是代公式。"></button></div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">A</span><span class="tt">考点细讲（老师讲）</span></div>
+    <div class="b-kp">
+      <div class="item"><span class="n">01</span><div><b>条件概率：</b>P(A|B)=P(AB)/P(B)，分母是「已经发生」的那件事。看到「已知……求……」先写公式，再决定要不要用全概率。</div><button class="b-say" data-speak="条件概率先写公式：A 在 B 发生下，等于 A B 同时发生除以 B 发生概率。分母是已知条件那一项。看到已知什么求什么，就把已知的当分母。"></button></div>
+      <div class="item"><span class="n">02</span><div><b>全概率与贝叶斯：</b>全概率由因求果（各类原因路径相加），贝叶斯由果溯因（已知结果反推原因）。多阶段问题先画树状图，路径相乘、同类相加。</div><button class="b-say" data-speak="全概率由因求果：把原因分完备，各乘条件概率再相加。贝叶斯由果溯因：已知结果求原因，分子是那条路径，分母是全概率。多阶段先画树状图，路径相乘、同类相加。"></button></div>
+      <div class="item"><span class="n">03</span><div><b>互斥 ≠ 独立：</b>互斥是 A 和 B 不能同时发生；独立是互不影响（P(AB)=P(A)P(B)）。互斥事件一定不独立，两个概念别混。</div><button class="b-say" data-speak="互斥和独立完全不同。互斥指不能同时发生，独立指互不影响。互斥的两个事件一定不独立，因为一个发生另一个必然不发生，这就是影响。判断独立看乘积公式。"></button></div>
+      <div class="item"><span class="n">04</span><div><b>二项分布：</b>X~B(n,p)，P(X=k)=C(n,k)pᵏ(1−p)ⁿ⁻ᵏ，E=np，D=np(1−p)。「至少」问法转对立事件，一减「一次都没有」最省事。</div><button class="b-say" data-speak="二项分布，n 次独立重复，恰好 k 次的概率是组合数乘 p 的 k 次方乘一减 p 的 n 减 k 次方。期望 n p，方差 n p 一减 p。问至少，用一减去一次都没有。"></button></div>
+      <div class="item"><span class="n">05</span><div><b>正态分布：</b>曲线关于 x=μ 对称；σ 越大越胖；3σ 原则背三个数：68.3%、95.5%、99.7%。题目基本围绕对称性出。</div><button class="b-say" data-speak="正态分布两个考点：曲线关于均值对称，左右等面积；三个标准差原则，一倍六十八点三，两倍九十五点五，三倍九十九点七。题目都围绕对称性做文章。"></button></div>
+    </div>
+
+    <div class="b-grid2">
+      <div class="b-trap">
+        <div class="item"><b>① 条件概率分母</b>：把「已知 B」的 B 概率当分子，<span class="x">分母弄反是最常见错误</span>。</div>
+        <div class="item"><b>② 放回与不放回</b>：放回→二项分布；不放回且总体有限→超几何分布。</div>
+        <div class="item"><b>③ 独立性误判</b>：凭「看起来互不影响」做题，必须用 P(AB)=P(A)P(B) 验证。</div>
+      </div>
+      <div class="b-skill">
+        <div class="item"><b>① 画树状图</b>：多阶段问题每层分支标概率，<span class="v">路径相乘、同果相加</span>。</div>
+        <div class="item"><b>② 期望线性性</b>：E(X+Y)=EX+EY 不要求独立；复杂变量拆成简单变量的和。</div>
+        <div class="item"><b>③ 列表格算分布列</b>：先列 X 的取值，再逐值算概率，最后验算概率和等于 1。</div>
+      </div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">B</span><span class="tt">例题精讲</span></div>
+
+    <div class="b-ex" data-id="m4ex1">
+      <div class="b-ex-h"><span class="tag">例 1 · 全概率</span><span class="src">解答题必考 · 4 min</span></div>
+      <div class="b-q"><span class="stem">甲袋装 2 红 3 白，乙袋装 3 红 2 白。随机选一个袋子，再从中任取一球，求取到红球的概率。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="两步抽取，用全概率。选甲袋二分之一，甲袋红球五分之二；选乙袋二分之一，乙袋红球五分之三。全概率等于两个乘积相加，等于二分之一。先对袋子这个原因做完备划分，这就是全概率的结构。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：1/2</span><b>老师提示：</b>「先选袋、再取球」是典型的两阶段，先画树：选甲(½)→红(2/5)、选乙(½)→红(3/5)，路径相乘再相加。
+设 B₁=选甲袋，B₂=选乙袋，A=取到红球。P(A)=P(B₁)P(A|B₁)+P(B₂)P(A|B₂)=½·(2/5)+½·(3/5)=1/2。</div>
+    </div>
+
+    <div class="b-ex" data-id="m4ex2">
+      <div class="b-ex-h"><span class="tag">例 2 · 二项分布</span><span class="src">模型识别 · 3 min</span></div>
+      <div class="b-q"><span class="stem">3 台独立工作的机器，每台故障概率均为 0.1，求恰有 2 台发生故障的概率。</span></div>
+      <div class="b-ex-actions">
+        <button class="b-sol">查看解析</button>
+        <button class="b-say" data-speak="三台机器独立，每台故障零点一，这是二项分布。恰好两台：组合数 C 三 二乘零点一平方乘零点九，等于零点零二七。先判断是独立重复试验，再套公式。"></button>
+      </div>
+      <div class="b-a"><span class="ans">答案：0.027</span><b>老师提示：</b>「3 台、独立、同概率」三个词凑齐 = 二项分布，直接套 P(X=k)。
+X ~ B(3, 0.1)，P(X=2) = C(3,2)·(0.1)²·(0.9)¹ = 3×0.01×0.9 = 0.027。</div>
+    </div>
+
+    <div class="b-sec-h"><span class="no">C</span><span class="tt">提高题 · 按等级抽题 · 即时判分</span></div>
+    <div class="b-bank" data-mod="概率统计"></div>
+  </section>
+
+  <!-- ===== 资料绑定 ===== -->
+  <section class="b-book">
+    <div class="b-sec-h"><span class="no">MAT</span><span class="tt">资料绑定</span><span class="ds">AI 生成的讲解 / 归纳可挂到单元</span></div>
+    <div id="bMaterials"></div>
+  </section>
+
+  <div style="display:flex;justify-content:center;margin-top:26px;">
+    <button class="cta" id="bReroll">换一批题</button>
+  </div>
+
+  <footer class="b-foot">
+    <button class="btn" data-reset>重置本科进度与等级</button>
+    <span>题库 24 题 · 当前按等级抽题 · 进度只存本机浏览器 · 本模组可单独打开，也可在主站「提高专区」组合加载</span>
+  </footer>
+
+</div>
+
+<script>
+window.BOOST_MIND = {
+  center: '数学',
+  branches: [
+    { t: '导数', mod: '导数', leaves: ['切线', '单调性', '极值', '构造法', '恒成立'] },
+    { t: '数列', mod: '数列', leaves: ['通项互化', '递推构造', '错位相减', '裂项', '放缩'] },
+    { t: '圆锥曲线', mod: '圆锥曲线', leaves: ['定义', '离心率', '韦达定理', '弦长面积', '定点定值'] },
+    { t: '概率统计', mod: '概率统计', leaves: ['条件概率', '全概率', '二项分布', '正态分布'] }
+  ]
+};
+window.BOOST_BOOK = {
+  version: '人教A版 · 2019',
+  books: [
+    { f: '必修第二册', units: [
+      { u: '第六章 平面向量及其应用',
+        kp: ['向量的概念', '向量的线性运算', '平面向量基本定理', '数量积', '正弦定理', '余弦定理'],
+        points: ['数量积的坐标运算', '向量与几何综合', '解三角形实际应用'],
+        ex: [
+          { q: '已知向量 a=(1,2)、b=(−3,1)，则 a·b=（　）', opts: { A: '−1', B: '1', C: '5', D: '−5' }, ans: 'A', why: 'a·b=1×(−3)+2×1=−1。' },
+          { q: '在 △ABC 中，A=60°，b=2，c=3，则 a=（　）', opts: { A: '√7', B: '7', C: '√13', D: '√5' }, ans: 'A', why: '余弦定理：a²=b²+c²−2bccosA=4+9−6=7，a=√7。' }
+        ],
+        video: [{ up: '数学超神', kw: '平面向量数量积' }, { up: '夏老师的数学课', kw: '解三角形余弦定理' }] },
+      { u: '第七章 复数',
+        kp: ['复数的概念', '复数的几何意义', '复数四则运算', '共轭复数与模'],
+        points: ['复数运算与模', '复数对应点的轨迹'],
+        ex: [
+          { q: '(1+2i)(3−i)=（　）', opts: { A: '5+5i', B: '3+6i', C: '1+5i', D: '5−5i' }, ans: 'A', why: '展开：3−i+6i−2i²=3+5i+2=5+5i。' },
+          { q: '复数 z=3−4i 的模为（　）', opts: { A: '3', B: '4', C: '5', D: '7' }, ans: 'C', why: '|z|=√(3²+(−4)²)=5。' }
+        ],
+        video: [{ up: 'ToMath小火车', kw: '复数运算' }] }
+    ]},
+    { f: '选择性必修第一册', units: [
+      { u: '第一章 空间向量与立体几何',
+        kp: ['空间向量线性运算', '空间向量数量积', '空间向量基本定理', '平面的法向量', '空间角的求法'],
+        points: ['向量法证平行垂直', '线面角与二面角计算'],
+        ex: [
+          { q: '正方体 ABCD-A₁B₁C₁D₁ 中，直线 A₁B 与平面 ABCD 所成角为（　）', opts: { A: '30°', B: '45°', C: '60°', D: '90°' }, ans: 'B', why: 'A₁ 在底面的射影是 A，∠A₁BA 为线面角，tan=AA₁/AB=1，故 45°。' },
+          { q: '空间向量 a=(1,0,1) 与 b=(0,1,1) 的夹角余弦值为（　）', opts: { A: '1/2', B: '√2/2', C: '1/3', D: '√3/3' }, ans: 'A', why: 'a·b=1，|a|=|b|=√2，cos=1/2。' }
+        ],
+        video: [{ up: '夏老师的数学课', kw: '空间向量 线面角' }] },
+      { u: '第二章 直线和圆的方程',
+        kp: ['倾斜角与斜率', '直线方程五种形式', '点到直线距离', '圆的方程', '直线与圆位置关系'],
+        points: ['圆的切线方程', '弦长计算'],
+        ex: [
+          { q: '直线 3x+4y−5=0 与圆 x²+y²=1 的位置关系是（　）', opts: { A: '相交', B: '相切', C: '相离', D: '无法判断' }, ans: 'B', why: '圆心到直线距离 d=5/√(9+16)=1=r，相切。' },
+          { q: '过点 (1,1) 且与直线 x−y+2=0 平行的直线方程是（　）', opts: { A: 'x−y=0', B: 'x+y−2=0', C: 'x−y+2=0', D: 'x+y=0' }, ans: 'A', why: '平行斜率相等 k=1，过点 (1,1)：y−1=1·(x−1) → x−y=0。' }
+        ],
+        video: [{ up: 'ToMath小火车', kw: '直线与圆 切线' }] },
+      { u: '第三章 圆锥曲线的方程',
+        kp: ['椭圆定义与方程', '双曲线定义与方程', '抛物线定义与方程', '离心率', '焦点三角形'],
+        points: ['离心率计算', '焦点三角形面积', '定点定值问题'],
+        ex: [
+          { q: '椭圆 x²/9+y²/4=1 的离心率为（　）', opts: { A: '√5/3', B: '√5/9', C: '2/3', D: '√13/3' }, ans: 'A', why: 'c²=a²−b²=5，e=c/a=√5/3。' },
+          { q: '抛物线 y²=8x 的焦点到准线的距离为（　）', opts: { A: '2', B: '4', C: '8', D: '16' }, ans: 'B', why: '2p=8 ⇒ p=4，焦点到准线距离为 p=4。' }
+        ],
+        video: [{ up: '夏老师的数学课', kw: '圆锥曲线 离心率' }] }
+    ]},
+    { f: '选择性必修第二册', units: [
+      { u: '第四章 数列',
+        kp: ['数列的概念', '等差数列', '等比数列', '数列求和', '递推与构造'],
+        points: ['Sn 与 an 互化', '错位相减求和', '裂项相消求和'],
+        ex: [
+          { q: '等差数列 a₁=1、d=2，则 a₁₀=（　）', opts: { A: '17', B: '19', C: '21', D: '23' }, ans: 'B', why: 'a₁₀=1+9×2=19。' },
+          { q: '等比数列 a₃=1/2、a₇=8，则 a₅=（　）', opts: { A: '2', B: '−2', C: '±2', D: '4' }, ans: 'A', why: 'a₅²=a₃a₇=4，且 a₅=a₃q²>0，故 2。' }
+        ],
+        video: [{ up: 'ToMath小火车', kw: '数列求和 错位相减' }] },
+      { u: '第五章 一元函数的导数及其应用',
+        kp: ['导数概念与几何意义', '基本初等函数导数', '导数运算法则', '单调性', '极值与最值', '导数与不等式'],
+        points: ['切线方程两种问法', '含参单调性讨论', '恒成立与存在性问题'],
+        ex: [
+          { q: '函数 f(x)=x² 在 x=2 处的切线斜率为（　）', opts: { A: '2', B: '4', C: '8', D: '1' }, ans: 'B', why: 'f′(x)=2x，f′(2)=4。' },
+          { q: '函数 f(x)=x³−3x 的单调递增区间是（　）', opts: { A: '(−1,1)', B: '(−∞,−1)∪(1,+∞)', C: '(1,+∞)', D: '(−∞,1)' }, ans: 'B', why: 'f′(x)=3(x−1)(x+1)>0 → x<−1 或 x>1。' }
+        ],
+        video: [{ up: '夏老师的数学课', kw: '导数 单调性 极值' }, { up: '数学超神', kw: '导数压轴 构造' }] }
+    ]},
+    { f: '选择性必修第三册', units: [
+      { u: '第七章 随机变量及其分布',
+        kp: ['条件概率', '全概率与贝叶斯', '二项分布', '超几何分布', '正态分布'],
+        points: ['条件概率计算', '分布列与期望', '正态分布对称性'],
+        ex: [
+          { q: 'P(A)=0.6、P(B)=0.5、P(AB)=0.3，则 P(A|B)=（　）', opts: { A: '0.3', B: '0.5', C: '0.6', D: '0.9' }, ans: 'C', why: '0.3/0.5=0.6。' },
+          { q: 'X~B(100,0.2)，则 E(2X+3)=（　）', opts: { A: '20', B: '23', C: '40', D: '43' }, ans: 'D', why: 'EX=20，E(2X+3)=43。' }
+        ],
+        video: [{ up: 'ToMath小火车', kw: '二项分布 条件概率' }] }
+    ]}
+  ]
+};
+window.BOOST_BANK = {
+  '导数': [
+    { lv: 'basic', q: '函数 f(x)=x² 在 x=2 处的切线斜率为（　）', opts: { A: '2', B: '4', C: '8', D: '1' }, ans: 'B', why: 'f′(x)=2x，f′(2)=4。切线斜率就是该点的导数值。' },
+    { lv: 'basic', q: '函数 f(x)=x³−3x 的单调递增区间是（　）', opts: { A: '(−1,1)', B: '(−∞,−1)∪(1,+∞)', C: '(1,+∞)', D: '(−∞,1)' }, ans: 'B', why: 'f′(x)=3x²−3=3(x−1)(x+1)，令 f′(x)>0 得 x<−1 或 x>1。' },
+    { lv: 'boost', q: '已知 f(x)=lnx+ax 在 (0,+∞) 上单调递增，则 a 的取值范围是（　）', opts: { A: '[0,+∞)', B: '(0,+∞)', C: '[−1,+∞)', D: '(−∞,0]' }, ans: 'A', why: 'f′(x)=1/x+a≥0 在 (0,+∞) 恒成立 ⇔ a≥−1/x 恒成立，−1/x 的上确界为 0（取不到），故 a≥0。' },
+    { lv: 'boost', q: 'f′(x)−f(x)>0，f(0)=1，则 f(x)>eˣ 的解集为（　）', opts: { A: '(−∞,0)', B: '(0,+∞)', C: '(−∞,1)', D: 'R' }, ans: 'B', why: '构造 g(x)=f(x)/eˣ，g′=(f′−f)/eˣ>0 递增，g(0)=1。f(x)>eˣ ⇔ g(x)>1 ⇔ x>0。' },
+    { lv: 'challenge', q: '若 f(x)=x³+ax²+bx 在 x=1 处取极值 −2，则 a+b=（　）', opts: { A: '−3', B: '3', C: '0', D: '−1' }, ans: 'A', why: 'f(1)=1+a+b=−2 与 f′(1)=3+2a+b=0，两式相减得 a=0、b=−3，a+b=−3。' },
+    { lv: 'challenge', q: '若对任意 x∈R，eˣ−ax≥0 恒成立，则 a 的取值范围是（　）', opts: { A: '[0,e]', B: '(0,e)', C: '(−∞,e]', D: '[1,e]' }, ans: 'A', why: 'a<0 时 x→−∞ 有 eˣ−ax→−∞，不合；a≥0 时 f′(x)=eˣ−a，极小值在 x=lna 处，f(lna)=a(1−lna)≥0 ⇒ a≤e；a=0 也成立，故 a∈[0,e]。' }
+  ],
+  '数列': [
+    { lv: 'basic', q: '数列 {aₙ} 的前 n 项和 Sₙ=n²+n，则 a₅=（　）', opts: { A: '9', B: '10', C: '11', D: '30' }, ans: 'B', why: 'a₅=S₅−S₄=30−20=10。' },
+    { lv: 'basic', q: '等差数列 a₁=1，d=2，则 a₁₀=（　）', opts: { A: '17', B: '19', C: '21', D: '23' }, ans: 'B', why: 'a₁₀=a₁+9d=1+18=19。' },
+    { lv: 'boost', q: 'a₁=1，aₙ₊₁=2aₙ+1，则 aₙ=（　）', opts: { A: '2ⁿ−1', B: '2ⁿ+1', C: '2ⁿ⁻¹−1', D: '2ⁿ⁺¹−1' }, ans: 'A', why: '设 aₙ₊₁+1=2(aₙ+1)，{aₙ+1} 首项 2、公比 2，aₙ+1=2ⁿ，故 aₙ=2ⁿ−1。' },
+    { lv: 'boost', q: '等比数列 a₃=1/2，a₇=8，则 a₅=（　）', opts: { A: '2', B: '−2', C: '±2', D: '4' }, ans: 'A', why: 'a₅²=a₃a₇=4，形式上 ±2；但 a₅=a₃q² 且 a₃>0，故 a₅>0，取 2。' },
+    { lv: 'challenge', q: '1 + 1/(1+2) + 1/(1+2+3) + … + 1/(1+2+…+n) =（　）', opts: { A: '2n/(n+1)', B: 'n/(n+1)', C: '2n/(2n+1)', D: 'n/(n+2)' }, ans: 'A', why: '1/(1+…+k)=2/[k(k+1)]=2(1/k−1/(k+1))，求和后 telescopes 得 2(1−1/(n+1))=2n/(n+1)。' },
+    { lv: 'challenge', q: '数列 {aₙ} 满足 aₙ₊₁=aₙ/(1+aₙ)，a₁=1，则 aₙ=（　）', opts: { A: '1/n', B: '1/(n+1)', C: '2/n', D: '2ⁿ⁻¹' }, ans: 'A', why: '取倒数：1/aₙ₊₁=1/aₙ+1，故 1/aₙ 是首项 1、公差 1 的等差数列，=n，aₙ=1/n。' }
+  ],
+  '圆锥曲线': [
+    { lv: 'basic', q: '椭圆 x²/9+y²/4=1 的离心率为（　）', opts: { A: '√5/9', B: '√5/3', C: '2/3', D: '√13/3' }, ans: 'B', why: 'a=3，b=2，c²=a²−b²=5，e=√5/3。' },
+    { lv: 'basic', q: '双曲线 x²/4−y²/12=1 的渐近线方程为（　）', opts: { A: 'y=±√3x', B: 'y=±(1/3)x', C: 'y=±3x', D: 'y=±(√3/3)x' }, ans: 'A', why: 'a=2，b=2√3，渐近线 y=±(b/a)x=±√3x。' },
+    { lv: 'boost', q: 'P 是抛物线 y²=8x 上一点，|PF|=5，则 P 的横坐标为（　）', opts: { A: '2', B: '2.5', C: '3', D: '4' }, ans: 'C', why: 'p=4，准线 x=−2，|PF|=x_P+2=5 ⇒ x_P=3。' },
+    { lv: 'boost', q: '椭圆 x²/4+y²=1 中，∠F₁PF₂=60°，则 △F₁PF₂ 的面积为（　）', opts: { A: '√3/3', B: '√3', C: '2√3/3', D: '1' }, ans: 'A', why: '焦点三角形面积 = b²tan(θ/2) = 1·tan30° = √3/3。' },
+    { lv: 'challenge', q: '过椭圆 x²/4+y²=1 焦点 F₁ 的弦 AB 长的最小值为（　）', opts: { A: '1', B: '2', C: '3', D: '4' }, ans: 'A', why: '过焦点弦的最小值是通径 2b²/a = 2×1/2 = 1（垂直于长轴时取得）。' },
+    { lv: 'challenge', q: '抛物线 y²=4x 的焦点弦 |AB| 的最小值为（　）', opts: { A: '2', B: '4', C: '8', D: '16' }, ans: 'B', why: '焦点弦最小值为通径 2p，p=2，故 2p=4。' }
+  ],
+  '概率统计': [
+    { lv: 'basic', q: 'P(A)=0.6，P(B)=0.5，P(AB)=0.3，则 P(A|B)=（　）', opts: { A: '0.3', B: '0.5', C: '0.6', D: '0.9' }, ans: 'C', why: 'P(A|B)=P(AB)/P(B)=0.3/0.5=0.6。' },
+    { lv: 'basic', q: 'X~B(100,0.2)，则 E(2X+3)=（　）', opts: { A: '20', B: '23', C: '40', D: '43' }, ans: 'D', why: 'EX=np=20，E(2X+3)=2EX+3=43（期望线性性）。' },
+    { lv: 'boost', q: '甲袋 2 红 3 白，乙袋 3 红 2 白。随机选一袋再取一球，取到红球的概率为（　）', opts: { A: '1/2', B: '5/12', C: '7/12', D: '2/5' }, ans: 'A', why: '全概率：½·(2/5)+½·(3/5)=1/2。' },
+    { lv: 'boost', q: '3 台独立机器各以 0.1 概率故障，恰 2 台故障的概率为（　）', opts: { A: '0.009', B: '0.027', C: '0.081', D: '0.243' }, ans: 'B', why: 'B(3,0.1)：C(3,2)(0.1)²(0.9)=0.027。' },
+    { lv: 'challenge', q: '硬币正反面等可能，连续掷 3 次均为正面的概率为（　）', opts: { A: '1/8', B: '1/4', C: '1/6', D: '1/2' }, ans: 'A', why: '独立重复，(1/2)³=1/8。' },
+    { lv: 'challenge', q: 'X~B(4,1/3)，则 P(X=2)=（　）', opts: { A: '8/27', B: '4/27', C: '2/9', D: '16/81' }, ans: 'A', why: 'C(4,2)(1/3)²(2/3)²=6×(1/9)×(4/9)=24/81=8/27。' }
+  ]
+};
+</script>
+<script src="boost-core.js"></script>
+</body>
+</html>
