@@ -6,6 +6,7 @@ struct StudyHelperApp: App {
     @StateObject private var store: LocalStore
     @StateObject private var sync: SyncEngine
     @StateObject private var health: HealthStore
+    @State private var launched = false
 
     init() {
         let store = LocalStore()
@@ -16,14 +17,23 @@ struct StudyHelperApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootTabView()
-                .environmentObject(store)
-                .environmentObject(sync)
-                .environmentObject(health)
-                .task {
-                    store.bootstrap()
-                    await sync.bootstrap()
+            ZStack {
+                // 主页先渲染，保证 2.72s 硬切当帧就有内容，不出现黑帧。
+                RootTabView()
+                    .environmentObject(store)
+                    .environmentObject(sync)
+                    .environmentObject(health)
+                    .task {
+                        store.bootstrap()
+                        await sync.bootstrap()
+                    }
+
+                if !launched {
+                    PRTSLaunchView(onFinish: { launched = true })
+                        .ignoresSafeArea()
+                        .zIndex(1)
                 }
+            }
         }
     }
 }
