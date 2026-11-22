@@ -49,23 +49,46 @@ struct EmbeddedWebView: UIViewRepresentable {
 }
 
 /// 六科提高：六个独立 HTML 共用一套 boost-core。
+/// 资源文件名统一用 ASCII，避免 zip / 自签工具按 GBK 解码中文名导致 Bundle 里找不到文件。
 struct BoostPage: View {
-    private let subjects = ["语文", "数学", "英语", "物理", "化学", "地理"]
+    private struct Subject: Identifiable {
+        let name: String
+        let file: String
+        var id: String { name }
+    }
+
+    private let subjects: [Subject] = [
+        Subject(name: "语文", file: "yuwen"),
+        Subject(name: "数学", file: "shuxue"),
+        Subject(name: "英语", file: "yingyu"),
+        Subject(name: "物理", file: "wuli"),
+        Subject(name: "化学", file: "huaxue"),
+        Subject(name: "地理", file: "dili")
+    ]
+
     @State private var subject = "语文"
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("学科", selection: $subject) {
-                ForEach(subjects, id: \.self) { Text($0).tag($0) }
+                ForEach(subjects) { item in
+                    Text(item.name).tag(item.name)
+                }
             }
             .pickerStyle(.segmented)
             .padding(DS.Spacing.md)
 
-            EmbeddedWebView(subdirectory: "Boost", resource: subject)
+            EmbeddedWebView(subdirectory: "Boost", resource: file(for: subject))
                 .id(subject)
         }
+        .background(LSBackground())
         .navigationTitle("六科提高")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+
+    private func file(for name: String) -> String {
+        subjects.first { $0.name == name }?.file ?? "index"
     }
 }
 
@@ -73,7 +96,9 @@ struct BoostPage: View {
 struct MindmapPage: View {
     var body: some View {
         EmbeddedWebView(subdirectory: "Mindmap", resource: "mindmap")
+            .background(LSBackground())
             .navigationTitle("知识网格")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
     }
 }
