@@ -338,8 +338,8 @@ private func easeOutCubic(_ x: Double) -> Double {
 }
 private func progressAt(_ t: Double) -> Double {
     let x = seg(t, 1.24, 2.36)
-    let keys: [(Double, Double)] = [(0,0),(.30,.27),(.40,.295),(.62,.62),
-                                    (.71,.645),(.87,.93),(1,1)]
+    let keys: [(Double, Double)] = [(0,0),(0.30,0.27),(0.40,0.295),(0.62,0.62),
+                                    (0.71,0.645),(0.87,0.93),(1,1)]
     for i in 1..<keys.count where x <= keys[i].0 {
         let (ax, ay) = keys[i-1], (bx, by) = keys[i]
         let k = (x - ax) / max(bx - ax, 0.0001)
