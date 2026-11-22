@@ -275,6 +275,9 @@ struct LSPage<Content: View>: View {
                 .padding(.bottom, 30)
             }
             .scrollIndicators(.hidden)
+            // 底部导航是浮层。即使某些系统版本没把它的高度算进滚动安全区，
+            // 也留出这段余量，保证最后一屏内容（如主页快捷入口）不会被挡住、点不到。
+            .contentMargins(.bottom, 32, for: .scrollContent)
         }
         .toolbar(.hidden, for: .navigationBar)
     }

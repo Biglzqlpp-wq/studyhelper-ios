@@ -74,15 +74,25 @@ struct OverviewPage: View {
                 }
             }
 
-            LSSection(index: "02", title: "快捷入口", trailing: "04")
+            LSSection(index: "02", title: "快捷入口",
+                      trailing: String(format: "%02d", QuickEntry.allCases.count))
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                      spacing: 8) {
-                QuickLink(title: "计时器", en: "TIMER", icon: "timer") { TimerPage() }
-                QuickLink(title: "计划", en: "PLAN", icon: "calendar") { PlanPage() }
-                QuickLink(title: "每日问卷", en: "SURVEY", icon: "list.bullet.clipboard") { SurveyPage() }
-                QuickLink(title: "错题本", en: "MISTAKE", icon: "exclamationmark.bubble") { MistakeBookPage() }
+            // 不用 LazyVGrid：它在外层容器按可用高度测量时只保证第一行完整，
+            // 第二行容易被裁掉或点不到。这里显式排版成行，行高由内容决定。
+            VStack(spacing: 8) {
+                ForEach(Array(stride(from: 0, to: QuickEntry.allCases.count, by: 2)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 8) {
+                        QuickLink(entry: QuickEntry.allCases[start])
+                        if start + 1 < QuickEntry.allCases.count {
+                            QuickLink(entry: QuickEntry.allCases[start + 1])
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity)
+                        }
+                    }
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 6)
         }
         .refreshable { await sync.syncNow(reason: "refresh") }
     }
@@ -225,26 +235,74 @@ private struct TaskSummaryRow: View {
 
 // MARK: - 快捷入口
 
-private struct QuickLink<Destination: View>: View {
-    let title: String
-    let en: String
-    let icon: String
-    @ViewBuilder var destination: Destination
+/// 入口清单集中在一处：新增入口只要加一个 case，排版会自动多出一行，
+/// 不会因为写死条数把后面的入口挤掉。
+private enum QuickEntry: String, CaseIterable, Identifiable {
+    case timer
+    case plan
+    case survey
+    case mistake
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .timer: return "计时器"
+        case .plan: return "计划"
+        case .survey: return "每日问卷"
+        case .mistake: return "错题本"
+        }
+    }
+
+    var en: String {
+        switch self {
+        case .timer: return "TIMER"
+        case .plan: return "PLAN"
+        case .survey: return "SURVEY"
+        case .mistake: return "MISTAKE"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .timer: return "timer"
+        case .plan: return "calendar"
+        case .survey: return "list.bullet.clipboard"
+        case .mistake: return "exclamationmark.bubble"
+        }
+    }
+
+    @ViewBuilder
+    var destination: some View {
+        switch self {
+        case .timer: TimerPage()
+        case .plan: PlanPage()
+        case .survey: SurveyPage()
+        case .mistake: MistakeBookPage()
+        }
+    }
+}
+
+private struct QuickLink: View {
+    let entry: QuickEntry
 
     var body: some View {
         NavigationLink {
-            destination
+            entry.destination
         } label: {
             HStack(spacing: 8) {
-                LSIconBadge(systemName: icon, size: 22, tint: DS.Palette.text3)
+                LSIconBadge(systemName: entry.icon, size: 22, tint: DS.Palette.text3)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(entry.title)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text2)
-                    Text(en)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(entry.en)
                         .font(.system(size: 6.5, weight: .medium, design: .monospaced))
                         .tracking(1)
                         .foregroundStyle(DS.Palette.text5)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Text("›")
@@ -252,10 +310,12 @@ private struct QuickLink<Destination: View>: View {
                     .foregroundStyle(DS.Palette.text5)
             }
             .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
             .background(DS.Palette.card)
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
     }
 }
