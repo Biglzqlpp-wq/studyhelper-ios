@@ -30,7 +30,8 @@ struct StudyHelperApp: App {
                         await sync.bootstrap()
                         // 冷启动：恢复计时会话并按最新任务重排提醒。
                         FocusSessionEngine.shared.reconcile(store: store)
-                        await ReminderScheduler.shared.reschedule(tasks: store.allTasks())
+                        await ReminderScheduler.shared.reschedule(store: store)
+                        ScheduledTaskActivity.shared.reschedule(store: store)
                     }
 
                 if !launched {
@@ -44,7 +45,10 @@ struct StudyHelperApp: App {
             guard phase == .active else { return }
             // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
             FocusSessionEngine.shared.reconcile(store: store)
-            Task { await ReminderScheduler.shared.reschedule(tasks: store.allTasks()) }
+            Task {
+                await ReminderScheduler.shared.reschedule(store: store)
+                ScheduledTaskActivity.shared.reschedule(store: store)
+            }
         }
     }
 }

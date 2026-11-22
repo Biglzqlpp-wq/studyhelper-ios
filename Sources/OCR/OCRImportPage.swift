@@ -328,7 +328,7 @@ struct OCRImportPage: View {
             message = "已把 \(words.count) 条加入词汇本（新词）。"
         }
 
-        Task { await ReminderScheduler.shared.reschedule(tasks: store.allTasks()) }
+        Task { await ReminderScheduler.shared.reschedule(store: store) }
     }
 
     private func currentSlot() -> String {

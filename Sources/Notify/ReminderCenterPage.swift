@@ -20,7 +20,10 @@ struct ReminderCenterPage: View {
             previewSection
 
             Button {
-                Task { await scheduler.reschedule(tasks: store.allTasks()) }
+                Task {
+                    await scheduler.reschedule(store: store)
+                    ScheduledTaskActivity.shared.reschedule(store: store)
+                }
             } label: {
                 Text("立即重排 RESCHEDULE").frame(maxWidth: .infinity)
             }
@@ -74,7 +77,7 @@ struct ReminderCenterPage: View {
                     Button {
                         Task {
                             await scheduler.requestAuthorization()
-                            await scheduler.reschedule(tasks: store.allTasks())
+                            await scheduler.reschedule(store: store)
                         }
                     } label: {
                         Text("开启系统通知权限").frame(maxWidth: .infinity)
@@ -157,7 +160,7 @@ struct ReminderCenterPage: View {
         VStack(alignment: .leading, spacing: 8) {
             LSSection(index: "01", title: "接下来会提醒", trailing: "最多 8 条")
 
-            let items = scheduler.preview(tasks: store.allTasks())
+            let items = scheduler.preview(tasks: ReminderScheduler.activeTasks(store))
             DSCard(padding: 12) {
                 if items.isEmpty {
                     EmptyStateView(icon: "bell.slash",

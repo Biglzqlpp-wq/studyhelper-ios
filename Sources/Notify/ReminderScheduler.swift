@@ -116,6 +116,19 @@ final class ReminderScheduler: ObservableObject {
             : "已排 \(items.count) 条（上限 \(Self.globalBudget) 条）"
     }
 
+    /// 按存档重排，跳过已完成 / 已停止的任务。
+    func reschedule(store: LocalStore) async {
+        await reschedule(tasks: Self.activeTasks(store))
+    }
+
+    /// 仍在进行、值得提醒的任务。
+    static func activeTasks(_ store: LocalStore) -> [PlanTask] {
+        store.allTasks().filter {
+            let status = store.timer(for: $0.id).status
+            return status != "done" && status != "stopped"
+        }
+    }
+
     /// 取消某个任务的全部提醒（任务完成/删除后调用）。
     func cancel(taskID: String) async {
         let pending = await center.pendingNotificationRequests()

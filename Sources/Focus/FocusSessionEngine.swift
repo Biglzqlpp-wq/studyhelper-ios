@@ -183,7 +183,8 @@ final class FocusSessionEngine: ObservableObject {
     }
 
     private func adoptExistingActivity() {
-        if let existing = Activity<FocusActivityAttributes>.activities.first {
+        // 只接管运行中的活动，不碰「预约但未开始」的任务活动。
+        if let existing = Activity<FocusActivityAttributes>.activities.first(where: { $0.activityState == .active }) {
             activity = existing
         } else if let snap = snapshot, !snap.isPaused, let endAt = snap.endAt, endAt > Date() {
             startActivity(for: snap)

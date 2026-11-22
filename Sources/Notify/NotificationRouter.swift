@@ -1,12 +1,16 @@
+import Combine
 import Foundation
 import UserNotifications
 
 /// 通知点击与前台展示的统一入口。
-/// 「完成」快捷动作会直接结算对应任务，并重排剩余提醒。
+/// 「完成」快捷动作会直接结算对应任务，并重排剩余提醒；
+/// 同时监听存档变化，任务新增/改期/完成后自动重排（2 秒防抖）。
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationRouter()
 
     private weak var store: LocalStore?
+    private var cancellables = Set<AnyCancellable>()
+    private var lastFingerprint = ""
 
     @MainActor
     func configure(store: LocalStore) {
@@ -22,6 +26,34 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
                                               intentIdentifiers: [],
                                               options: [])
         center.setNotificationCategories([category])
+
+        lastFingerprint = Self.fingerprint(store)
+        store.objectWillChange
+            .debounce(for: .seconds(2), scheduler: RunLoop.main)
+            .sink { [weak self, weak store] _ in
+                guard let self, let store else { return }
+                Task { @MainActor in self.handleStoreChange(store) }
+            }
+            .store(in: &cancellables)
+    }
+
+    @MainActor
+    private func handleStoreChange(_ store: LocalStore) {
+        let fingerprint = Self.fingerprint(store)
+        guard fingerprint != lastFingerprint else { return }
+        lastFingerprint = fingerprint
+        Task {
+            await ReminderScheduler.shared.reschedule(store: store)
+            ScheduledTaskActivity.shared.reschedule(store: store)
+        }
+    }
+
+    /// 只关心会影响排程的字段，避免同步/计时抖动造成无意义重排。
+    @MainActor
+    private static func fingerprint(_ store: LocalStore) -> String {
+        store.allTasks().map { task in
+            "\(task.id)|\(task.time ?? "")|\(store.timer(for: task.id).status)"
+        }.joined(separator: ";")
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
@@ -36,15 +68,14 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         guard let taskID = info["taskID"] as? String else { return }
 
-        let tasks: [PlanTask] = await MainActor.run {
-            guard let store = self.store else { return [] }
-            guard let task = store.allTasks().first(where: { $0.id == taskID }) else { return [] }
+        let handled: Bool = await MainActor.run {
+            guard let store = self.store,
+                  let task = store.allTasks().first(where: { $0.id == taskID }) else { return false }
             let elapsed = store.timer(for: taskID).elapsedMs(now: Date())
             store.finishTask(task, status: "done", elapsedMs: elapsed, from: "notification")
-            return store.allTasks()
+            return true
         }
-        if !tasks.isEmpty {
-            await ReminderScheduler.shared.reschedule(tasks: tasks)
-        }
+        guard handled, let store = self.store else { return }
+        await ReminderScheduler.shared.reschedule(store: store)
     }
 }
