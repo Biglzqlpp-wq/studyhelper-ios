@@ -53,16 +53,18 @@ jobs:
           # 2) ad-hoc 签名：把 entitlements 真正写进二进制。
           #    未签名包的二进制里没有 entitlements，签名工具可能因此看不到 HealthKit；
           #    这一份用来对比「AltStore 是否能识别 entitlement」。
-          rm -rf AdhocPayload StudyHelper-adhoc.ipa
+          #    注意：IPA 的 zip 根目录必须叫 Payload，AltStore/Sideloadly 只认这个名字。
+          rm -rf AdhocPayload Payload StudyHelper-adhoc.ipa
           mkdir -p AdhocPayload
           cp -R "$APP" AdhocPayload/
           /usr/bin/codesign --force --sign - --timestamp=none \
             --entitlements StudyHelper.entitlements AdhocPayload/StudyHelper.app
-          /usr/bin/ditto -c -k --sequesterRsrc --keepParent AdhocPayload StudyHelper-adhoc.ipa
-
-          ls -lh StudyHelper-*.ipa
           echo "--- ad-hoc entitlements ---"
           /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app || true
+          mv AdhocPayload Payload
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload StudyHelper-adhoc.ipa
+
+          ls -lh StudyHelper-*.ipa
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
