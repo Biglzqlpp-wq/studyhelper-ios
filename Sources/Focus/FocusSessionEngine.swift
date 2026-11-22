@@ -1,0 +1,296 @@
+import ActivityKit
+import Foundation
+import UserNotifications
+import Combine
+
+/// 一次专注倒计时的快照。持久化到 UserDefaults，冷启动/被杀后按时间戳恢复。
+struct FocusSessionSnapshot: Codable, Equatable {
+    var id: String
+    var title: String
+    var subject: String
+    var totalMinutes: Int
+    var startedAt: Date
+    /// 运行中为结束时刻；暂停为 nil。
+    var endAt: Date?
+    /// 暂停时剩余秒数。
+    var pausedRemaining: Int?
+    var taskID: String?
+
+    var isPaused: Bool { pausedRemaining != nil }
+
+    func remaining(at now: Date) -> Int {
+        if let pausedRemaining { return max(0, pausedRemaining) }
+        guard let endAt else { return totalMinutes * 60 }
+        return max(0, Int(endAt.timeIntervalSince(now)))
+    }
+}
+
+/// 专注计时引擎：以「开始时间 + 时长」为权威，不依赖后台每秒计数。
+/// 灵动岛由系统按 `endAt` 自更新；重新打开 App 时按时间戳恢复。
+@MainActor
+final class FocusSessionEngine: ObservableObject {
+    static let shared = FocusSessionEngine()
+
+    /// Live Activity 最长活跃 8 小时，超过按结束处理。
+    static let maxSessionSeconds = 8 * 3600
+
+    @Published private(set) var snapshot: FocusSessionSnapshot?
+    @Published var lastError: String?
+
+    private var activity: Activity<FocusActivityAttributes>?
+    private let storageKey = "fx.focus.snapshot"
+    private let center = UNUserNotificationCenter.current()
+
+    private init() {
+        load()
+        adoptExistingActivity()
+    }
+
+    // MARK: - 状态读取
+
+    var isRunning: Bool { snapshot != nil && !(snapshot?.isPaused ?? false) }
+    var isPaused: Bool { snapshot?.isPaused ?? false }
+    var hasSession: Bool { snapshot != nil }
+
+    func remaining(at now: Date = Date()) -> Int {
+        snapshot?.remaining(at: now) ?? 0
+    }
+
+    // MARK: - 开始 / 暂停 / 继续
+
+    func start(title: String, subject: String, minutes: Int, taskID: String?) {
+        let now = Date()
+        let clamped = max(1, min(minutes, Self.maxSessionSeconds / 60))
+        let snap = FocusSessionSnapshot(
+            id: UUID().uuidString,
+            title: title,
+            subject: subject,
+            totalMinutes: clamped,
+            startedAt: now,
+            endAt: now.addingTimeInterval(TimeInterval(clamped * 60)),
+            pausedRemaining: nil,
+            taskID: taskID
+        )
+        snapshot = snap
+        save()
+        startActivity(for: snap)
+        scheduleEndNotifications(seconds: clamped * 60, title: title)
+    }
+
+    func pause() {
+        guard var snap = snapshot, !snap.isPaused else { return }
+        snap.pausedRemaining = snap.remaining(at: Date())
+        snap.endAt = nil
+        snapshot = snap
+        save()
+        updateActivity(for: snap)
+        cancelEndNotifications()
+    }
+
+    func resume() {
+        guard var snap = snapshot, let remaining = snap.pausedRemaining else { return }
+        let now = Date()
+        snap.endAt = now.addingTimeInterval(TimeInterval(max(1, remaining)))
+        snap.pausedRemaining = nil
+        snapshot = snap
+        save()
+        updateActivity(for: snap)
+        scheduleEndNotifications(seconds: max(1, remaining), title: snap.title)
+    }
+
+    /// 结束并结算。`completed == false` 表示提前放弃。
+    func finish(store: LocalStore?, completed: Bool = true, reason: String = "") {
+        guard let snap = snapshot else {
+            endActivity()
+            cancelEndNotifications()
+            return
+        }
+        let now = Date()
+        let remaining = snap.remaining(at: now)
+        let elapsedSeconds = max(0, snap.totalMinutes * 60 - remaining)
+        let minutes = Int((Double(elapsedSeconds) / 60).rounded())
+        if minutes > 0 {
+            store?.addSubjectTime(subject: snap.subject,
+                                 minutes: minutes,
+                                 source: "timer",
+                                 note: completed ? reason : (reason.isEmpty ? "提前结束" : reason))
+        }
+
+        snapshot = nil
+        save()
+        endActivity()
+        cancelEndNotifications()
+    }
+
+    /// 回到前台 / 冷启动时调用：按时间戳补齐，超过 8 小时或已到点则自动收尾。
+    func reconcile(store: LocalStore) {
+        guard let snap = snapshot else { return }
+
+        if snap.isPaused {
+            // 暂停状态可以无限期保留，但超过 8 小时视为失效。
+            if Date().timeIntervalSince(snap.startedAt) > TimeInterval(Self.maxSessionSeconds) {
+                finish(store: store, completed: false, reason: "暂停超过 8 小时")
+            }
+            return
+        }
+
+        let now = Date()
+        guard let endAt = snap.endAt else { return }
+        if now >= endAt {
+            finish(store: store, completed: true, reason: "到点自动结算")
+        } else if now.timeIntervalSince(snap.startedAt) > TimeInterval(Self.maxSessionSeconds) {
+            finish(store: store, completed: false, reason: "超过 8 小时上限")
+        }
+    }
+
+    // MARK: - Live Activity
+
+    private func startActivity(for snap: FocusSessionSnapshot) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            lastError = "系统未允许实时活动，已降级为通知 + 应用内计时"
+            return
+        }
+        // 同一时间只保留一个专注活动。
+        for stale in Activity<FocusActivityAttributes>.activities {
+            Task { await stale.end(nil, dismissalPolicy: .immediate) }
+        }
+        let attributes = FocusActivityAttributes(title: snap.title,
+                                                 subject: snap.subject,
+                                                 totalMinutes: snap.totalMinutes)
+        let content = ActivityContent(state: state(for: snap), staleDate: snap.endAt)
+        do {
+            activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
+            lastError = nil
+        } catch {
+            lastError = "灵动岛启动失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func updateActivity(for snap: FocusSessionSnapshot) {
+        guard let activity else {
+            // 活动丢失（例如系统回收）时重建一次。
+            startActivity(for: snap)
+            return
+        }
+        let content = ActivityContent(state: state(for: snap), staleDate: snap.endAt)
+        Task { await activity.update(content) }
+    }
+
+    private func endActivity() {
+        guard let activity else { return }
+        self.activity = nil
+        Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    private func adoptExistingActivity() {
+        if let existing = Activity<FocusActivityAttributes>.activities.first {
+            activity = existing
+        } else if let snap = snapshot, !snap.isPaused, let endAt = snap.endAt, endAt > Date() {
+            startActivity(for: snap)
+        }
+    }
+
+    private func state(for snap: FocusSessionSnapshot) -> FocusActivityAttributes.ContentState {
+        FocusActivityAttributes.ContentState(endAt: snap.endAt,
+                                             paused: snap.isPaused,
+                                             pausedRemaining: snap.pausedRemaining,
+                                             note: snap.isPaused ? "已暂停" : "专注中")
+    }
+
+    // MARK: - 结束提醒
+
+    private func scheduleEndNotifications(seconds: Int, title: String) {
+        cancelEndNotifications()
+        guard seconds > 5 else { return }
+
+        if seconds > 70 {
+            let soon = UNMutableNotificationContent()
+            soon.title = "还有 1 分钟"
+            soon.body = "\(title) 即将结束，准备收尾。"
+            soon.sound = nil
+            soon.threadIdentifier = "focus"
+            let request = UNNotificationRequest(
+                identifier: "focus.soon",
+                content: soon,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(seconds - 60), repeats: false)
+            )
+            center.add(request)
+        }
+
+        let end = UNMutableNotificationContent()
+        end.title = "专注结束"
+        end.body = "\(title) 这一轮结束了，起来活动一下。"
+        end.sound = .default
+        end.threadIdentifier = "focus"
+        let request = UNNotificationRequest(
+            identifier: "focus.end",
+            content: end,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(seconds), repeats: false)
+        )
+        center.add(request)
+    }
+
+    private func cancelEndNotifications() {
+        center.removePendingNotificationRequests(withIdentifiers: ["focus.soon", "focus.end"])
+    }
+
+    // MARK: - 持久化
+
+    private func save() {
+        let defaults = UserDefaults.standard
+        guard let snap = snapshot else {
+            defaults.removeObject(forKey: storageKey)
+            return
+        }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        if let data = try? encoder.encode(snap) {
+            defaults.set(data, forKey: storageKey)
+        }
+    }
+
+    private func load() {
+        guard let data = UserDefaults.standard.data(forKey: storageKey) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        snapshot = try? decoder.decode(FocusSessionSnapshot.self, from: data)
+    }
+}
+
+// MARK: - 科目用时写入
+
+extension LocalStore {
+    /// 写一条科目用时明细（`ios.subjectTime`），同科目同日保留明细，由展示层累加。
+    func addSubjectTime(subject: String, minutes: Int, source: String, note: String = "") {
+        guard minutes > 0 else { return }
+        let id = UUID().uuidString
+        mutate { root in
+            var list = root["ios.subjectTime"] as? [[String: Any]] ?? []
+            list.insert([
+                "id": id,
+                "date": TaskDate.dayKey(for: Date()),
+                "subject": subject,
+                "minutes": minutes,
+                "source": source,
+                "at": TaskDate.stampFormatter.string(from: Date()),
+                "note": note
+            ], at: 0)
+            if list.count > 1000 { list.removeLast(list.count - 1000) }
+            root["ios.subjectTime"] = list
+        }
+    }
+
+    /// 今日某科目累计分钟数。
+    func subjectMinutesToday(subject: String) -> Int {
+        guard let data = try? snapshotData(),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = object["ios.subjectTime"] as? [[String: Any]] else { return 0 }
+        let today = TaskDate.dayKey(for: Date())
+        return list.reduce(0) { partial, item in
+            guard item["date"] as? String == today,
+                  item["subject"] as? String == subject else { return partial }
+            let minutes = (item["minutes"] as? NSNumber)?.intValue ?? 0
+            return partial + minutes
+        }
+    }
+}

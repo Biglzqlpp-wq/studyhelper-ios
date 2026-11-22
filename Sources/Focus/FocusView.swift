@@ -6,6 +6,7 @@ import UserNotifications
 /// 与计时器共用同一份 `任务计时`，不再出现 WebView 与专注锁双写。
 struct FocusView: View {
     @EnvironmentObject private var store: LocalStore
+    @ObservedObject private var engine = FocusSessionEngine.shared
 
     @State private var runningID: String?
     @State private var durationMinutes = 25
@@ -22,6 +23,8 @@ struct FocusView: View {
                sideBottom: "\(durationMinutes) MIN") {
 
             durationSelector
+
+            FocusSessionCard()
 
             if let task = runningTask {
                 countdownCard(task)
@@ -59,15 +62,31 @@ struct FocusView: View {
                 .lineSpacing(3)
                 .padding(.horizontal, 2)
         }
-        .onAppear(perform: restoreRunning)
-        .onReceive(ticker) { now = $0 }
+        .onAppear {
+            restoreRunning()
+            engine.reconcile(store: store)
+        }
+        .onReceive(ticker) { value in
+            now = value
+            // 到点后台拉起或前台走过结束时刻：先让引擎按时间戳结算。
+            if engine.hasSession {
+                engine.reconcile(store: store)
+            }
+            // 会话结束后把对应任务的计时一并收尾，避免任务一直停在 running。
+            if let id = runningID, engine.snapshot == nil,
+               let task = tasks.first(where: { $0.id == id }) {
+                let elapsed = store.timer(for: id).elapsedMs(now: now)
+                store.finishTask(task, status: "done", elapsedMs: elapsed, from: "focuslock-ios")
+                runningID = nil
+            }
+        }
     }
 
     // MARK: - 时长
 
     private var durationSelector: some View {
         HStack(spacing: 6) {
-            ForEach([15, 25, 45], id: \.self) { minutes in
+            ForEach([15, 25, 45, 60], id: \.self) { minutes in
                 let active = durationMinutes == minutes
                 Button {
                     durationMinutes = minutes
@@ -176,19 +195,33 @@ struct FocusView: View {
                          elapsedMs: timer.elapsedMs,
                          lastStart: Int(Date().timeIntervalSince1970 * 1000))
         runningID = task.id
-        scheduleNotification(minutes: durationMinutes)
+        engine.start(title: task.name,
+                     subject: subjectName(task),
+                     minutes: durationMinutes,
+                     taskID: task.id)
     }
 
     private func finish(_ task: PlanTask, status: String) {
         let elapsed = store.timer(for: task.id).elapsedMs(now: now)
         store.finishTask(task, status: status, elapsedMs: elapsed, from: "focuslock-ios")
         runningID = nil
-        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        engine.finish(store: store, completed: status == "done", reason: status == "done" ? "专注完成" : "放弃")
     }
 
     private func restoreRunning() {
         guard runningID == nil else { return }
         runningID = tasks.first { store.timer(for: $0.id).isRunning }?.id
+    }
+
+    /// 任务名一般是「数学 · 导数专项」，取第一段当科目；否则退回类型或“专注”。
+    private func subjectName(_ task: PlanTask) -> String {
+        let head = task.name
+            .split(separator: "·")
+            .first
+            .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        if !head.isEmpty { return head }
+        if let type = task.type, !type.isEmpty { return type }
+        return "专注"
     }
 
     // MARK: - 展示
@@ -202,19 +235,4 @@ struct FocusView: View {
         String(format: "%02d:%02d", seconds / 60, seconds % 60)
     }
 
-    private func scheduleNotification(minutes: Int) {
-        let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-            guard granted else { return }
-            let content = UNMutableNotificationContent()
-            content.title = "专注结束"
-            content.body = "\(minutes) 分钟到了，起来活动一下。"
-            content.sound = .default
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60),
-                                                            repeats: false)
-            center.add(UNNotificationRequest(identifier: "focus.end",
-                                             content: content,
-                                             trigger: trigger))
-        }
-    }
 }

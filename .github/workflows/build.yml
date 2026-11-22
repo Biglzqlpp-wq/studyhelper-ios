@@ -52,7 +52,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=0.1.0 \
+            MARKETING_VERSION=0.3.0 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
 
@@ -73,6 +73,11 @@ jobs:
           echo "--- AppIcon ---"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" "$APP/Info.plist" || true
           ls -1 "$APP" | grep -i "AppIcon" | head -10 || true
+          # Live Activity 扩展必须被嵌入，否则灵动岛不会出现。
+          echo "--- PlugIns ---"
+          ls -la "$APP/PlugIns" || true
+          test -d "$APP/PlugIns/StudyHelperWidget.appex"
+          /usr/libexec/PlistBuddy -c "Print :NSSupportsLiveActivities" "$APP/Info.plist"
           /usr/bin/codesign -d --entitlements :- "$APP" || true
 
       - name: 打包 IPA（未签名 + ad-hoc）
@@ -90,6 +95,11 @@ jobs:
           rm -rf AdhocPayload Payload StudyHelper-adhoc.ipa
           mkdir -p AdhocPayload
           cp -R "$APP" AdhocPayload/
+          # 先签内嵌的 Widget 扩展，再签主 App；否则部分签名工具会把扩展判为无效。
+          for APPEX in AdhocPayload/StudyHelper.app/PlugIns/*.appex; do
+            [ -e "$APPEX" ] || continue
+            /usr/bin/codesign --force --sign - --timestamp=none "$APPEX"
+          done
           /usr/bin/codesign --force --sign - --timestamp=none \
             --entitlements StudyHelper.entitlements AdhocPayload/StudyHelper.app
           echo "--- ad-hoc entitlements ---"

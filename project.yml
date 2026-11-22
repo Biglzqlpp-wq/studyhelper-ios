@@ -12,6 +12,35 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: "YES"
 
 targets:
+  # 灵动岛 / 锁屏实时活动扩展（B 线：计时 + Live Activity）
+  StudyHelperWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Sources/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper.widget
+        PRODUCT_NAME: StudyHelperWidget
+        MARKETING_VERSION: "0.3.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: "NO"
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+    info:
+      path: WidgetInfo.plist
+      properties:
+        CFBundleDisplayName: StudyHelper 专注
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
   StudyHelper:
     type: application
     platform: iOS
@@ -24,11 +53,14 @@ targets:
       - path: Resources/Mindmap
         type: folder
         buildPhase: resources
+    dependencies:
+      - target: StudyHelperWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper
         PRODUCT_NAME: StudyHelper
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "0.3.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: StudyHelper.entitlements
         CODE_SIGNING_ALLOWED: "NO"
@@ -53,6 +85,10 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         NSHealthShareUsageDescription: 读取睡眠与活动数据，仅保存在本机，不会上传。
         NSLocalNetworkUsageDescription: 连接家里电脑上的学习助手服务，同步学习数据。
+        # B 线：计时灵动岛（Live Activity）与识图导入所需声明。
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: 用于拍下纸质单词表、作业与试卷并做本机文字识别。
+        NSPhotoLibraryUsageDescription: 用于从相册选择图片做本机文字识别；不会上传图片。
         # 局域网是 http://<IP>:8000 明文，ATS 会直接拦成 -1022。
         # NSAllowsLocalNetworking 只覆盖 .local 与非全限定域名，覆盖不到裸 IP，
         # 所以这里同时放开 arbitrary loads；公网仍由 App 逻辑固定走 https。

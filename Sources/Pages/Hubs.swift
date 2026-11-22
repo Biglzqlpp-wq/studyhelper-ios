@@ -8,15 +8,21 @@ struct LearningHub: View {
                subtitle: "任务、计时、计划与每日回顾。",
                sideTop: "4 MODULES", sideBottom: "LOCAL", back: false) {
 
-            LSSection(index: "01", title: "学习工具", trailing: "04")
+            LSSection(index: "01", title: "学习工具", trailing: "06")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "timer", title: "计时器", subtitle: "记录每个任务的用时", trailing: "RUN") {
                         TimerPage()
                     }
-                    LSNavRow(icon: "lock.shield", title: "专注锁", subtitle: "全屏专注 + 到点通知", trailing: "FOCUS") {
+                    LSNavRow(icon: "lock.shield", title: "专注锁", subtitle: "专注计时 + 灵动岛倒计时", trailing: "FOCUS") {
                         FocusView()
+                    }
+                    LSNavRow(icon: "bell.badge", title: "提醒中心", subtitle: "多次通知、免打扰与排程预览", trailing: "60") {
+                        ReminderCenterPage()
+                    }
+                    LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "拍照/相册 + 本机 OCR", trailing: "OCR") {
+                        OCRImportPage()
                     }
                     LSNavRow(icon: "calendar", title: "计划", subtitle: "按日期管理任务", trailing: "PLAN") {
                         PlanPage()
