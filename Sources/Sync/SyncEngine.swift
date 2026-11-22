@@ -314,6 +314,13 @@ final class SyncEngine: ObservableObject {
                          probePath: path.isEmpty ? "api/ping" : path)
     }
 
+    /// 识图 → 题库：复用同一条通道解析与 token，避免另造一套地址选择。
+    /// 返回 nil 表示当前所有候选地址都不可达。
+    func examEndpoint() async -> (baseURL: URL, user: String, token: String)? {
+        guard let (_, client) = await resolveChannel() else { return nil }
+        return (client.baseURL, store.user, token)
+    }
+
     private func promote(_ raw: String) {
         guard let index = candidates.firstIndex(of: raw), index > 0 else { return }
         var copy = candidates
