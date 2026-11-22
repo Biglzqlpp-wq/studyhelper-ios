@@ -2,28 +2,17 @@ import Foundation
 import Combine
 import Network
 
-/// 双通道同步引擎。
+/// 多候选地址同步引擎。
 ///
-/// - 通道：局域网 `http://<IP>:8000` 优先，失败切公网 `https://fxerly.asia`；
-///   不用 Wi-Fi SSID 判断（免费账号没有 Access WiFi information 能力），只用 `/api/ping` 探测。
+/// - 候选：可保存多条地址（历史局域网 IP + `fxerly.asia` 域名），启动时按顺序探测，
+///   选第一个能通的；成功的地址自动置顶，下次优先用。
+/// - 通道：只按 ping 结果判定，不用 Wi-Fi SSID（免费账号没有 Access WiFi information 能力）。
 /// - 并发：`rev`/`baseRev` 乐观锁。冲突**绝不静默覆盖**，进「待处理」由用户选择。
 /// - 离线：本地永远先写；MVP 以整份快照为单位补发，同一时刻只允许一个请求在飞。
 @MainActor
 final class SyncEngine: ObservableObject {
     enum Channel: String {
         case lan, wan, offline
-    }
-
-    enum Mode: String, CaseIterable, Identifiable {
-        case auto, lanOnly, wanOnly
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .auto: return "自动（先局域网，再公网）"
-            case .lanOnly: return "仅局域网"
-            case .wanOnly: return "仅公网"
-            }
-        }
     }
 
     enum SyncState: Equatable {
@@ -49,17 +38,15 @@ final class SyncEngine: ObservableObject {
     @Published private(set) var isWorking = false
     @Published private(set) var pendingConflict: ConflictBundle?
     @Published private(set) var retryCount = 0
-    /// 最近一次探测结果：失败原因要能落到界面上，不能只显示「离线」。
-    @Published private(set) var lanProbe: ProbeResult?
-    @Published private(set) var wanProbe: ProbeResult?
+    /// 当前实际走通的地址（空 = 离线）。
+    @Published private(set) var activeAddress: String = ""
+    /// 每个候选地址最近一次的探测结果，设置页逐条展示。
+    @Published private(set) var probeResults: [String: ProbeResult] = [:]
 
     // MARK: - 设置（设置页直接绑定）
 
-    @Published var mode: Mode = .auto { didSet { saveSettings() } }
-    @Published var lanBase: String = "http://192.168.1.10:8000" { didSet { saveSettings() } }
-    @Published var wanBase: String = "https://fxerly.asia" { didSet { saveSettings() } }
-    /// D4 已拍板：服务端加 token 前公网通道保持关闭。默认 false，需在设置里手动打开。
-    @Published var wanEnabled: Bool = false { didSet { saveSettings() } }
+    /// 候选地址按优先级排列；顺序即探测顺序。
+    @Published private(set) var candidates: [String] = [] { didSet { saveSettings() } }
     /// 探测路径默认 `api/ping`，留出配置口子：服务端换了健康检查路径时不用改 App。
     @Published var probePath: String = "api/ping" { didSet { saveSettings() } }
     @Published var token: String = "" {
@@ -79,12 +66,20 @@ final class SyncEngine: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private enum Keys {
-        static let mode = "fx.sync.mode"
-        static let lan = "fx.sync.lan"
-        static let wan = "fx.sync.wan"
-        static let wanEnabled = "fx.sync.wan.enabled"
+        static let candidates = "fx.sync.candidates"
         static let probePath = "fx.sync.probePath"
+        // 旧版本单地址配置，仅用于迁移。
+        static let legacyLan = "fx.sync.lan"
+        static let legacyWan = "fx.sync.wan"
     }
+
+    /// 首次升级时没有候选列表的兜底：先给两条已知局域网地址，再给域名。
+    /// 局域网地址只是「历史候选」，DHCP 变了就在设置里加新的、删旧的。
+    private static let seedCandidates = [
+        "http://192.168.31.44:8000",
+        "http://172.20.10.5:8000",
+        "https://fxerly.asia"
+    ]
 
     init(store: LocalStore) {
         self.store = store
@@ -105,6 +100,35 @@ final class SyncEngine: ObservableObject {
         retryCount = 0
         nextRetryAt = nil
         await syncNow(reason: "settings")
+    }
+
+    // MARK: - 候选管理
+
+    /// 返回 nil 表示添加成功，否则返回人话错误。
+    @discardableResult
+    func addCandidate(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "地址不能为空" }
+        guard let canonical = Self.canonical(trimmed) else {
+            return "地址格式不对：填 192.168.31.44:8000 或 https://fxerly.asia"
+        }
+        guard !candidates.contains(canonical) else { return "这个地址已经在列表里了" }
+        candidates.append(canonical)
+        return nil
+    }
+
+    func removeCandidate(_ raw: String) {
+        candidates.removeAll { $0 == raw }
+        probeResults[raw] = nil
+        if activeAddress == raw {
+            activeAddress = ""
+            channel = .offline
+        }
+    }
+
+    /// 手动置顶（设置页点「优先」时用）。
+    func promoteCandidate(_ raw: String) {
+        promote(raw)
     }
 
     // MARK: - 同步主流程
@@ -218,84 +242,136 @@ final class SyncEngine: ObservableObject {
 
     // MARK: - 通道
 
+    /// 按候选顺序逐个探测，第一个通的就是本次通道。
     private func resolveChannel() async -> (Channel, APIClient)? {
-        switch mode {
-        case .lanOnly:
-            wanProbe = nil
-            guard let client = await probe(lanBase, channel: .lan) else { return nil }
-            return (.lan, client)
-        case .wanOnly:
-            lanProbe = nil
-            guard wanEnabled else { return nil }
-            guard let client = await probe(wanBase, channel: .wan) else { return nil }
-            return (.wan, client)
-        case .auto:
-            if let client = await probe(lanBase, channel: .lan) { return (.lan, client) }
-            guard wanEnabled else {
-                wanProbe = nil
-                return nil
-            }
-            guard let client = await probe(wanBase, channel: .wan) else { return nil }
-            return (.wan, client)
-        }
-    }
-
-    /// 只探测、不拉数据。设置页「测试连接」按钮用。
-    func probeAll() async {
-        isWorking = true
-        defer { isWorking = false }
-        switch mode {
-        case .lanOnly:
-            wanProbe = nil
-            _ = await probe(lanBase, channel: .lan)
-        case .wanOnly:
-            lanProbe = nil
-            if wanEnabled {
-                _ = await probe(wanBase, channel: .wan)
-            } else {
-                wanProbe = ProbeResult.failed(.other("公网通道未启用"), 0)
-            }
-        case .auto:
-            if await probe(lanBase, channel: .lan) != nil {
-                if !wanEnabled { wanProbe = nil }
-            } else if wanEnabled {
-                _ = await probe(wanBase, channel: .wan)
-            } else {
-                wanProbe = nil
-            }
-        }
-    }
-
-    private func probe(_ base: String, channel: Channel) async -> APIClient? {
-        guard let url = Self.normalizeBase(base) else {
-            setProbe(.failed(.invalidURL, 0), for: channel)
+        guard !candidates.isEmpty else {
+            activeAddress = ""
+            channel = .offline
             return nil
         }
-        let path = probePath.trimmingCharacters(in: .whitespacesAndNewlines)
-        let client = APIClient(baseURL: url,
-                               user: store.user,
-                               token: token,
-                               probePath: path.isEmpty ? "api/ping" : path)
+        for raw in candidates {
+            guard let client = await probeCandidate(raw), let url = Self.normalizeBase(raw) else {
+                continue
+            }
+            activeAddress = raw
+            channel = Self.isLocal(url) ? .lan : .wan
+            promote(raw)
+            return (channel, client)
+        }
+        activeAddress = ""
+        channel = .offline
+        return nil
+    }
+
+    /// 只探测、不拉数据。「测试连接」会跑完所有候选并保留每一条结果。
+    func probeAll() async {
+        guard !candidates.isEmpty else {
+            probeResults = [:]
+            activeAddress = ""
+            channel = .offline
+            return
+        }
+        isWorking = true
+        defer { isWorking = false }
+
+        var results: [String: ProbeResult] = [:]
+        for raw in candidates {
+            guard let url = Self.normalizeBase(raw) else {
+                results[raw] = .failed(.invalidURL, 0)
+                continue
+            }
+            results[raw] = await makeClient(url).probe(timeout: 3)
+        }
+        probeResults = results
+
+        if let firstOK = candidates.first(where: { results[$0]?.ok == true }),
+           let url = Self.normalizeBase(firstOK) {
+            activeAddress = firstOK
+            channel = Self.isLocal(url) ? .lan : .wan
+            promote(firstOK)
+        } else {
+            activeAddress = ""
+            channel = .offline
+        }
+    }
+
+    private func probeCandidate(_ raw: String) async -> APIClient? {
+        guard let url = Self.normalizeBase(raw) else {
+            probeResults[raw] = .failed(.invalidURL, 0)
+            return nil
+        }
+        let client = makeClient(url)
         let result = await client.probe(timeout: 3)
-        setProbe(result, for: channel)
+        probeResults[raw] = result
         return result.ok ? client : nil
     }
 
-    private func setProbe(_ result: ProbeResult, for channel: Channel) {
-        switch channel {
-        case .lan: lanProbe = result
-        case .wan: wanProbe = result
-        case .offline: break
-        }
+    private func makeClient(_ url: URL) -> APIClient {
+        let path = probePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        return APIClient(baseURL: url,
+                         user: store.user,
+                         token: token,
+                         probePath: path.isEmpty ? "api/ping" : path)
     }
 
-    /// 允许只填 `192.168.1.10:8000`，自动补 http://。
+    private func promote(_ raw: String) {
+        guard let index = candidates.firstIndex(of: raw), index > 0 else { return }
+        var copy = candidates
+        copy.remove(at: index)
+        copy.insert(raw, at: 0)
+        candidates = copy
+    }
+
+    /// 允许只填 `192.168.31.44:8000`：有端口/IP 走 http，纯域名默认 https。
     static func normalizeBase(_ raw: String) -> URL? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        let text = trimmed.contains("://") ? trimmed : "http://" + trimmed
+        let text: String
+        if trimmed.contains("://") {
+            text = trimmed
+        } else if looksLikeIPv4(trimmed) || trimmed.contains(":") {
+            text = "http://" + trimmed
+        } else if trimmed.contains(".") {
+            text = "https://" + trimmed
+        } else {
+            text = "http://" + trimmed
+        }
         guard let url = URL(string: text), url.host != nil else { return nil }
         return url
+    }
+
+    static func canonical(_ raw: String) -> String? {
+        guard let url = normalizeBase(raw) else { return nil }
+        var text = url.absoluteString
+        while text.hasSuffix("/") { text.removeLast() }
+        return text
+    }
+
+    private static func looksLikeIPv4(_ text: String) -> Bool {
+        let parts = text.split(separator: ".")
+        guard parts.count == 4 else { return false }
+        return parts.allSatisfy { Int($0) != nil }
+    }
+
+    private static func isLocal(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        if host == "localhost" || host.hasSuffix(".local") || host.hasPrefix("127.") { return true }
+        if host.hasPrefix("10.") || host.hasPrefix("192.168.") { return true }
+        if host.hasPrefix("172.") {
+            let parts = host.split(separator: ".")
+            if parts.count == 4, let second = Int(parts[1]), (16...31).contains(second) { return true }
+        }
+        return false
+    }
+
+    private static func dedupe(_ list: [String]) -> [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for item in list where !seen.contains(item) {
+            seen.insert(item)
+            result.append(item)
+        }
+        return result
     }
 
     // MARK: - 结果与重试
@@ -358,21 +434,33 @@ final class SyncEngine: ObservableObject {
     // MARK: - 设置持久化
 
     private func loadSettings() {
-        if let raw = defaults.string(forKey: Keys.mode), let saved = Mode(rawValue: raw) {
-            mode = saved
+        if let saved = defaults.stringArray(forKey: Keys.candidates), !saved.isEmpty {
+            candidates = Self.dedupe(saved)
+        } else {
+            var seeded: [String] = []
+            // 迁移旧版单地址：只保留用户真正改过的，跳过出厂占位值。
+            if let old = defaults.string(forKey: Keys.legacyLan),
+               !old.trimmingCharacters(in: .whitespaces).isEmpty,
+               old != "http://192.168.1.10:8000",
+               let value = Self.canonical(old) {
+                seeded.append(value)
+            }
+            if let oldWan = defaults.string(forKey: Keys.legacyWan),
+               !oldWan.trimmingCharacters(in: .whitespaces).isEmpty,
+               let value = Self.canonical(oldWan) {
+                seeded.append(value)
+            }
+            seeded.append(contentsOf: Self.seedCandidates)
+            candidates = Self.dedupe(seeded)
         }
-        if let saved = defaults.string(forKey: Keys.lan), !saved.isEmpty { lanBase = saved }
-        if let saved = defaults.string(forKey: Keys.wan), !saved.isEmpty { wanBase = saved }
-        if let saved = defaults.string(forKey: Keys.probePath), !saved.isEmpty { probePath = saved }
-        wanEnabled = defaults.bool(forKey: Keys.wanEnabled)   // 未写入时默认 false
+        if let saved = defaults.string(forKey: Keys.probePath), !saved.isEmpty {
+            probePath = saved
+        }
     }
 
     private func saveSettings() {
         guard !isLoadingSettings else { return }
-        defaults.set(mode.rawValue, forKey: Keys.mode)
-        defaults.set(lanBase, forKey: Keys.lan)
-        defaults.set(wanBase, forKey: Keys.wan)
-        defaults.set(wanEnabled, forKey: Keys.wanEnabled)
+        defaults.set(candidates, forKey: Keys.candidates)
         defaults.set(probePath, forKey: Keys.probePath)
     }
 
@@ -400,46 +488,38 @@ final class SyncEngine: ObservableObject {
 
     var channelText: String {
         switch channel {
-        case .lan: return "局域网"
-        case .wan: return "公网"
+        case .lan: return activeAddress.isEmpty ? "局域网" : "局域网 · \(hostLabel(activeAddress))"
+        case .wan: return activeAddress.isEmpty ? "公网" : "公网 · \(hostLabel(activeAddress))"
         case .offline: return "离线"
         }
     }
 
     /// 离线时给一句「为什么 + 怎么修」，直接展示在状态卡上。
     var diagnosticAdvice: String? {
-        if let lan = lanProbe, !lan.ok, let failure = lan.failure,
-           channel == .offline || isFailed {
-            return "局域网（\(lanBase)）：\(failure.title)。\(failure.advice)"
+        guard channel == .offline || isFailed else { return nil }
+        guard !candidates.isEmpty else {
+            return "还没有同步地址。到 设置 → 同步地址 添加一条局域网 IP 或 https://fxerly.asia。"
         }
-        if mode == .wanOnly && !wanEnabled {
-            return "公网通道未启用，同步会一直离线；到「连接」里打开它。"
+        let failures = candidates.compactMap { raw -> (String, ProbeFailure)? in
+            guard let result = probeResults[raw], !result.ok, let failure = result.failure else { return nil }
+            return (raw, failure)
         }
-        if let wan = wanProbe, !wan.ok, let failure = wan.failure,
-           channel == .offline || isFailed {
-            return "公网（\(wanBase)）：\(failure.title)。\(failure.advice)"
+        if let first = failures.first {
+            if failures.count == candidates.count {
+                return "\(candidates.count) 个候选地址都不可达。以 \(first.0) 为例：\(first.1.title)。\(first.1.advice)"
+            }
+            return "\(first.0)：\(first.1.title)。\(first.1.advice)"
         }
-        return nil
+        return "所有候选地址都不可达。检查手机与电脑是否同一网络、8000 端口与防火墙。"
     }
 
-    /// 设置页逐通道展示，未探测的也写清楚，避免误以为是 bug。
+    /// 设置页逐条展示，未探测的也写清楚。
     var diagnosticLines: [String] {
-        var lines: [String] = []
-        if let lan = lanProbe {
-            lines.append("局域网 \(hostLabel(lanBase))：\(lan.message)")
-        } else {
-            lines.append("局域网 \(hostLabel(lanBase))：未探测")
+        guard !candidates.isEmpty else { return ["还没有候选地址"] }
+        return candidates.map { raw in
+            let message = probeResults[raw]?.message ?? "未探测"
+            return "\(hostLabel(raw))：\(message)"
         }
-        if wanEnabled {
-            if let wan = wanProbe {
-                lines.append("公网 \(hostLabel(wanBase))：\(wan.message)")
-            } else {
-                lines.append("公网 \(hostLabel(wanBase))：未探测")
-            }
-        } else {
-            lines.append("公网：未启用")
-        }
-        return lines
     }
 
     private var isFailed: Bool {
@@ -448,9 +528,11 @@ final class SyncEngine: ObservableObject {
     }
 
     private var offlineReason: String? {
-        if let lan = lanProbe, !lan.ok, let failure = lan.failure { return failure.title }
-        if mode == .wanOnly && !wanEnabled { return "公网通道未启用" }
-        if let wan = wanProbe, !wan.ok, let failure = wan.failure { return failure.title }
+        if candidates.isEmpty { return "没有候选地址" }
+        if let first = candidates.first(where: { probeResults[$0]?.ok == false }),
+           let failure = probeResults[first]?.failure {
+            return failure.title
+        }
         return nil
     }
 

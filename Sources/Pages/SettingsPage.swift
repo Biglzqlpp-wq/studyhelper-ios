@@ -7,6 +7,8 @@ struct SettingsPage: View {
 
     @State private var confirmRegenerate = false
     @State private var didCopy = false
+    @State private var newAddress = ""
+    @State private var addError: String?
     @AppStorage(AppSettingKey.tabBarAppearance) private var tabBarAppearanceRaw = TabBarAppearance.glass.rawValue
 
     var body: some View {
@@ -14,64 +16,75 @@ struct SettingsPage: View {
                subtitle: "连接、同步与这台设备。",
                sideTop: "LOCAL", sideBottom: "v\(appVersion)") {
 
-            LSSection(index: "01", title: "连接", trailing: "CONNECTION")
+            LSSection(index: "01", title: "同步地址", trailing: "ENDPOINTS")
 
             DSCard(padding: 0) {
                 VStack(spacing: 0) {
-                    HStack {
-                        Text("通道策略")
-                            .font(DS.Typography.body)
-                            .foregroundStyle(DS.Palette.text2)
-                        Spacer()
-                        Picker("", selection: $sync.mode) {
-                            ForEach(SyncEngine.Mode.allCases) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .labelsHidden()
-                        .tint(DS.Palette.accent)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("按顺序探测，第一个能通的自动使用；走通过的地址会自动置顶。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                            .lineSpacing(2)
+                        Text("电脑的局域网 IP 变了，就把新地址加进来；域名 fxerly.asia 也作为一条候选一起探测。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                            .lineSpacing(2)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 13)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 10)
+
+                    if sync.candidates.isEmpty {
+                        rowDivider
+                        Text("还没有同步地址，先在下面添加一条。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.warning)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(13)
+                    }
+
+                    ForEach(sync.candidates, id: \.self) { address in
+                        rowDivider
+                        candidateRow(address)
+                    }
 
                     rowDivider
 
-                    field("局域网基址", text: $sync.lanBase,
-                          hint: "同一 Wi-Fi 下直连电脑 8000 端口", keyboard: .URL)
-                    rowDivider
-                    field("公网基址", text: $sync.wanBase,
-                          hint: "IPv6 直连 · 默认关闭", keyboard: .URL)
-                    rowDivider
-                    field("探测路径", text: $sync.probePath,
-                          hint: "默认 api/ping，服务端免鉴权", keyboard: .URL)
-                    rowDivider
-
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("启用公网通道")
-                                .font(DS.Typography.body)
-                                .foregroundStyle(DS.Palette.text2)
-                            Text("未启用时不会主动探测公网地址")
-                                .font(DS.Typography.small)
-                                .foregroundStyle(DS.Palette.text5)
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("添加地址")
+                            .font(DS.Typography.label)
+                            .tracking(1.1)
+                            .foregroundStyle(DS.Palette.text4)
+                        HStack(spacing: 8) {
+                            TextField("192.168.31.44:8000 或 https://fxerly.asia", text: $newAddress)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(DS.Palette.text1)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .padding(9)
+                                .background(DS.Palette.card3.opacity(0.5))
+                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            Button {
+                                addError = sync.addCandidate(newAddress)
+                                if addError == nil { newAddress = "" }
+                            } label: {
+                                Text("添加")
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                         }
-                        Spacer()
-                        Toggle("", isOn: $sync.wanEnabled)
-                            .labelsHidden()
-                            .tint(DS.Palette.accent)
+                        if let addError {
+                            Text(addError)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.danger)
+                        }
                     }
                     .padding(.horizontal, 13)
                     .padding(.vertical, 10)
 
-                    if sync.mode == .wanOnly && !sync.wanEnabled {
-                        Text("当前策略是「仅公网」，但公网通道未启用，同步会保持离线。")
-                            .font(DS.Typography.small)
-                            .foregroundStyle(DS.Palette.warning)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(11)
-                            .background(DS.Palette.warning.opacity(0.07))
-                    }
-
+                    rowDivider
+                    field("探测路径", text: $sync.probePath,
+                          hint: "默认 api/ping，服务端免鉴权", keyboard: .URL)
                     rowDivider
 
                     HStack {
@@ -278,7 +291,7 @@ struct SettingsPage: View {
                     kv("App 版本", appVersion)
                     kv("Bundle ID", Bundle.main.bundleIdentifier ?? "-")
                     kv("部署目标", "iOS 26.0+", last: true)
-                    Text("在家同一 Wi-Fi 走局域网，出门走公网。服务端 `/api/*` 加 token 校验前，公网通道默认关闭。")
+                    Text("同步会按候选列表依次探测，自动选第一条能通的；局域网 IP 变了只需在 01 里加新地址，旧地址可直接删掉。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -297,6 +310,81 @@ struct SettingsPage: View {
     }
 
     // MARK: - 行
+
+    /// 一条候选地址：地址 + 最近一次探测结果 + 置顶/删除。
+    private func candidateRow(_ address: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    if sync.activeAddress == address {
+                        Circle()
+                            .fill(DS.Palette.success)
+                            .frame(width: 5, height: 5)
+                    }
+                    Text(address)
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(DS.Palette.text1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: statusIcon(address))
+                        .font(.system(size: 9, weight: .medium))
+                        .padding(.top, 1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(statusLine(address))
+                        if let advice = failureAdvice(address) {
+                            Text(advice)
+                                .foregroundStyle(DS.Palette.text5)
+                                .lineSpacing(2)
+                        }
+                    }
+                }
+                .font(DS.Typography.small)
+                .foregroundStyle(statusColor(address))
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 6) {
+                if sync.candidates.first != address {
+                    Button {
+                        sync.promoteCandidate(address)
+                    } label: {
+                        Text("优先")
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                }
+                Button {
+                    sync.removeCandidate(address)
+                } label: {
+                    Text("删除")
+                }
+                .buttonStyle(LSButtonStyle(kind: .danger, compact: true))
+            }
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
+    }
+
+    private func statusLine(_ address: String) -> String {
+        guard let result = sync.probeResults[address] else { return "未探测" }
+        if result.ok { return "可达 · \(result.latencyMs) ms" }
+        return result.failure?.title ?? "不可达"
+    }
+
+    private func failureAdvice(_ address: String) -> String? {
+        guard let result = sync.probeResults[address], !result.ok else { return nil }
+        return result.failure?.advice
+    }
+
+    private func statusIcon(_ address: String) -> String {
+        guard let result = sync.probeResults[address] else { return "circle.dotted" }
+        return result.ok ? "checkmark.circle" : "xmark.circle"
+    }
+
+    private func statusColor(_ address: String) -> Color {
+        guard let result = sync.probeResults[address] else { return DS.Palette.text5 }
+        return result.ok ? DS.Palette.success : DS.Palette.danger
+    }
 
     private var rowDivider: some View {
         Rectangle().fill(DS.Palette.separator).frame(height: 1).padding(.leading, 13)
