@@ -16,9 +16,9 @@ enum ReminderSettingsKey {
         return d.bool(forKey: enabled)
     }
 
-    static var quietFrom: String { defaults().string(forKey: quietFrom) ?? "22:30" }
-    static var quietTo: String { defaults().string(forKey: quietTo) ?? "06:30" }
-    static var extraTen: Bool { defaults().bool(forKey: extraTen) }
+    static var currentQuietFrom: String { defaults().string(forKey: quietFrom) ?? "22:30" }
+    static var currentQuietTo: String { defaults().string(forKey: quietTo) ?? "06:30" }
+    static var extraTenEnabled: Bool { defaults().bool(forKey: extraTen) }
 }
 
 /// 任务多次提醒调度器。
@@ -32,10 +32,10 @@ enum ReminderSettingsKey {
 final class ReminderScheduler: ObservableObject {
     static let shared = ReminderScheduler()
 
-    static let identifierPrefix = "task."
-    static let globalBudget = 60
-    static let categoryIdentifier = "TASK_REMINDER"
-    static let doneActionIdentifier = "TASK_DONE"
+    nonisolated static let identifierPrefix = "task."
+    nonisolated static let globalBudget = 60
+    nonisolated static let categoryIdentifier = "TASK_REMINDER"
+    nonisolated static let doneActionIdentifier = "TASK_DONE"
 
     @Published private(set) var pendingCount = 0
     @Published private(set) var authorized = false
@@ -87,9 +87,9 @@ final class ReminderScheduler: ObservableObject {
         }
 
         let items = Self.plan(tasks: tasks,
-                              extraTen: ReminderSettingsKey.extraTen,
-                              quietFrom: ReminderSettingsKey.quietFrom,
-                              quietTo: ReminderSettingsKey.quietTo,
+                              extraTen: ReminderSettingsKey.extraTenEnabled,
+                              quietFrom: ReminderSettingsKey.currentQuietFrom,
+                              quietTo: ReminderSettingsKey.currentQuietTo,
                               limit: Self.globalBudget,
                               now: Date())
 
@@ -139,9 +139,9 @@ final class ReminderScheduler: ObservableObject {
     /// 供提醒中心展示的「接下来会发什么」，不真正排程。
     func preview(tasks: [PlanTask], limit: Int = 8) -> [PreviewItem] {
         Self.plan(tasks: tasks,
-                  extraTen: ReminderSettingsKey.extraTen,
-                  quietFrom: ReminderSettingsKey.quietFrom,
-                  quietTo: ReminderSettingsKey.quietTo,
+                  extraTen: ReminderSettingsKey.extraTenEnabled,
+                  quietFrom: ReminderSettingsKey.currentQuietFrom,
+                  quietTo: ReminderSettingsKey.currentQuietTo,
                   limit: limit,
                   now: Date())
             .map { PreviewItem(id: $0.identifier, title: $0.title + " · " + Self.humanTime($0.fireAt), fireAt: $0.fireAt, taskID: $0.taskID) }
@@ -223,7 +223,7 @@ final class ReminderScheduler: ObservableObject {
 
     /// 免打扰时段判断，支持跨午夜（如 22:30 → 06:30）。
     static func inQuietHours(_ date: Date, from: String, to: String) -> Bool {
-        guard let fromMinutes = minutes(from), let toMinutes = minutes(to), fromMinutes != toMinutes else {
+        guard let fromMinutes = minutes(from: from), let toMinutes = minutes(from: to), fromMinutes != toMinutes else {
             return false
         }
         let comps = Calendar.current.dateComponents([.hour, .minute], from: date)
