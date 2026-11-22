@@ -140,6 +140,7 @@ struct StudyRecord: Identifiable {
     let minutes: Double
     let status: String
 
+    @MainActor
     static func load(_ store: LocalStore) -> [StudyRecord] {
         guard let rows = store.rawValue(forKey: "完成记录") as? [[String: Any]] else { return [] }
         let thisYear = Calendar.current.component(.year, from: Date())
