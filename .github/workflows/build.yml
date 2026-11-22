@@ -1,0 +1,74 @@
+name: build-hello
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成工程
+        run: xcodegen generate
+
+      - name: 版本信息
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: 构建未签名 App
+        run: |
+          xcodebuild \
+            -project StudyHelper.xcodeproj \
+            -scheme StudyHelper \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=0.1.0 \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build
+
+      - name: 打包 IPA（未签名 + ad-hoc 带 entitlements）
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/StudyHelper.app"
+          test -d "$APP"
+
+          # 1) 原样未签名
+          rm -rf Payload StudyHelper-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload StudyHelper-unsigned.ipa
+
+          # 2) ad-hoc 签名：把 entitlements 真正写进二进制。
+          #    未签名包的二进制里没有 entitlements，签名工具可能因此看不到 HealthKit；
+          #    这一份用来对比「AltStore 是否能识别 entitlement」。
+          rm -rf AdhocPayload StudyHelper-adhoc.ipa
+          mkdir -p AdhocPayload
+          cp -R "$APP" AdhocPayload/
+          /usr/bin/codesign --force --sign - --timestamp=none \
+            --entitlements StudyHelper.entitlements AdhocPayload/StudyHelper.app
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent AdhocPayload StudyHelper-adhoc.ipa
+
+          ls -lh StudyHelper-*.ipa
+          echo "--- ad-hoc entitlements ---"
+          /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app || true
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudyHelper-hello
+          path: |
+            StudyHelper-unsigned.ipa
+            StudyHelper-adhoc.ipa
+          retention-days: 14
