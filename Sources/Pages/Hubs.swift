@@ -12,6 +12,12 @@ struct LearningHub: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
+                    LSNavRow(icon: "calendar", title: "日历", subtitle: "任务、专注与学习记录叠加", trailing: "MONTH") {
+                        CalendarPage()
+                    }
+                    LSNavRow(icon: "character.book.closed", title: "英语词汇", subtitle: "每日新词 + 复习曲线", trailing: "DAILY") {
+                        VocabPage()
+                    }
                     LSNavRow(icon: "timer", title: "计时器", subtitle: "记录每个任务的用时", trailing: "RUN") {
                         TimerPage()
                     }

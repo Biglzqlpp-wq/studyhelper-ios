@@ -38,6 +38,9 @@ final class LocalStore: ObservableObject {
     @Published private(set) var hasData: Bool = false
     @Published private(set) var lastSavedAt: Date?
     @Published private(set) var lastError: String?
+    /// 每次本地写入自增。`isDirty` 只会在第一次改动时翻转，
+    /// 后续改动靠这个计数让词汇卡 / 用时卡 / 日历重新取值。
+    @Published private(set) var dataVersion: Int = 0
     /// 睡眠文件不在主存档里，单独发一次变更通知，数据页/健康页才能立即刷新。
     @Published private(set) var sleepUpdatedAt: Date?
 
@@ -132,6 +135,7 @@ final class LocalStore: ObservableObject {
         body(&root)
         hasData = true
         isDirty = true
+        dataVersion &+= 1
         do {
             try persist()
         } catch {
@@ -396,5 +400,15 @@ final class LocalStore: ObservableObject {
         if let number = any as? NSNumber { return number.doubleValue }
         if let text = any as? String { return Double(text) }
         return nil
+    }
+
+    // MARK: - 扩展键（PRD 6.5 的 ios.* 对象）
+
+    /// 词汇、日历等新对象以 `ios.` 前缀直接挂在主存档上，
+    /// 桌面端未接入前不参与解析，读取方按默认值兜底。
+    func rawValue(forKey key: String) -> Any? { root[key] }
+
+    func setRawValue(_ value: Any, forKey key: String) {
+        mutate { $0[key] = value }
     }
 }

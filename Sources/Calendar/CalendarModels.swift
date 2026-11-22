@@ -1,0 +1,161 @@
+import SwiftUI
+
+/// 日历事件类型与配色（对齐 PRD FR-10）。
+enum CalendarKind: String, CaseIterable, Identifiable {
+    case task
+    case course
+    case exam
+    case focus
+    case paper
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .task: return "任务"
+        case .course: return "课程"
+        case .exam: return "考试"
+        case .focus: return "专注"
+        case .paper: return "试卷复习"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .task: return DS.Palette.accent
+        case .course: return DS.Palette.cold
+        case .exam: return Color(hex: 0xF2663A)
+        case .focus: return Color(hex: 0x3FB3A6)
+        case .paper: return DS.Palette.accentDeep
+        }
+    }
+
+    static func of(_ raw: String) -> CalendarKind {
+        CalendarKind(rawValue: raw) ?? .task
+    }
+}
+
+struct CalendarEvent: Identifiable, Equatable {
+    var id: String
+    var title: String
+    var kind: String
+    var subject: String
+    var start: Date
+    var end: Date?
+    var allDay: Bool
+    var remind: [Int]
+    var done: Bool
+    var note: String
+
+    var dayKey: String { EventDate.dayKey(start) }
+    var timeText: String { allDay ? "全天" : EventDate.timeKey(start) }
+
+    static func make(title: String, kind: CalendarKind, subject: String,
+                     start: Date, end: Date?, allDay: Bool,
+                     remind: [Int], note: String = "") -> CalendarEvent {
+        CalendarEvent(id: UUID().uuidString,
+                      title: title,
+                      kind: kind.rawValue,
+                      subject: subject,
+                      start: start,
+                      end: allDay ? nil : end,
+                      allDay: allDay,
+                      remind: remind,
+                      done: false,
+                      note: note)
+    }
+}
+
+enum EventDate {
+    static let dayFmt: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    static let timeFmt: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    static func dayKey(_ date: Date) -> String { dayFmt.string(from: date) }
+    static func timeKey(_ date: Date) -> String { timeFmt.string(from: date) }
+}
+
+/// 事件的本地读写。键名 `ios.calendar`，数组元素字段见 PRD 6.5。
+@MainActor
+enum CalendarData {
+    static let storageKey = "ios.calendar"
+
+    static func load(_ store: LocalStore) -> [CalendarEvent] {
+        guard let rows = store.rawValue(forKey: storageKey) as? [[String: Any]] else { return [] }
+        return rows.compactMap { row in
+            guard let title = row["title"] as? String,
+                  let startRaw = row["start"] as? Double else { return nil }
+            let start = Date(timeIntervalSince1970: startRaw)
+            return CalendarEvent(
+                id: row["id"] as? String ?? UUID().uuidString,
+                title: title,
+                kind: row["kind"] as? String ?? CalendarKind.task.rawValue,
+                subject: row["subject"] as? String ?? "",
+                start: start,
+                end: (row["end"] as? Double).map { Date(timeIntervalSince1970: $0) },
+                allDay: row["allDay"] as? Bool ?? false,
+                remind: (row["remind"] as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? [],
+                done: row["done"] as? Bool ?? false,
+                note: row["note"] as? String ?? ""
+            )
+        }
+        .sorted { $0.start < $1.start }
+    }
+
+    static func save(_ events: [CalendarEvent], to store: LocalStore) {
+        let rows: [[String: Any]] = events.map { event in
+            var row: [String: Any] = [
+                "id": event.id,
+                "title": event.title,
+                "kind": event.kind,
+                "subject": event.subject,
+                "start": event.start.timeIntervalSince1970,
+                "allDay": event.allDay,
+                "remind": event.remind,
+                "done": event.done,
+                "note": event.note
+            ]
+            if let end = event.end { row["end"] = end.timeIntervalSince1970 }
+            return row
+        }
+        store.setRawValue(rows, forKey: storageKey)
+    }
+}
+
+/// 学习记录（完成记录）里能用于日历叠加的部分。
+struct StudyRecord: Identifiable {
+    let id: String
+    let task: String
+    let dayKey: String      // yyyy-MM-dd
+    let minutes: Double
+    let status: String
+
+    static func load(_ store: LocalStore) -> [StudyRecord] {
+        guard let rows = store.rawValue(forKey: "完成记录") as? [[String: Any]] else { return [] }
+        let thisYear = Calendar.current.component(.year, from: Date())
+        return rows.enumerated().compactMap { index, row -> StudyRecord? in
+            guard let task = row["task"] as? String,
+                  let short = row["date"] as? String,      // MM.dd
+                  let minutes = row["minutes"] as? NSNumber else { return nil }
+            let parts = short.split(separator: ".")
+            guard parts.count == 2,
+                  let month = Int(parts[0]), let day = Int(parts[1]) else { return nil }
+            let key = String(format: "%04d-%02d-%02d", thisYear, month, day)
+            return StudyRecord(id: "\(key)|\(index)",
+                               task: task,
+                               dayKey: key,
+                               minutes: minutes.doubleValue,
+                               status: row["status"] as? String ?? "")
+        }
+    }
+}
