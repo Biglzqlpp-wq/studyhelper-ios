@@ -51,5 +51,10 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         NSHealthShareUsageDescription: 读取睡眠与活动数据，仅保存在本机，不会上传。
         NSLocalNetworkUsageDescription: 连接家里电脑上的学习助手服务，同步学习数据。
+        # 局域网是 http://<IP>:8000 明文，ATS 会直接拦成 -1022。
+        # NSAllowsLocalNetworking 只覆盖 .local 与非全限定域名，覆盖不到裸 IP，
+        # 所以这里同时放开 arbitrary loads；公网仍由 App 逻辑固定走 https。
         NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsArbitraryLoadsInWebContent: false
           NSAllowsLocalNetworking: true

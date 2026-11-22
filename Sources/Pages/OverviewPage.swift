@@ -236,11 +236,7 @@ private struct QuickLink<Destination: View>: View {
             destination
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 12))
-                    .foregroundStyle(DS.Palette.text3)
-                    .frame(width: 22, height: 22)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                LSIconBadge(systemName: icon, size: 22, tint: DS.Palette.text3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(DS.Typography.small)

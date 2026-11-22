@@ -165,14 +165,16 @@ struct MePage: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSRouteRow(title: "数据", subtitle: "专注时长与六科分布", value: "本周") {
+                    LSRouteRow(title: "数据", subtitle: "专注时长与六科分布",
+                               value: "本周", icon: "chart.bar.xaxis") {
                         DataPage()
                     }
-                    LSRouteRow(title: "健康", subtitle: "HealthKit 睡眠导入", value: "已授权") {
+                    LSRouteRow(title: "健康", subtitle: "HealthKit 睡眠导入",
+                               value: "已授权", icon: "heart.text.square") {
                         HealthView()
                     }
                     LSRouteRow(title: "设置", subtitle: "服务端地址与同步策略",
-                               value: "v\(appVersion)") {
+                               value: "v\(appVersion)", icon: "gearshape") {
                         SettingsPage()
                     }
                 }

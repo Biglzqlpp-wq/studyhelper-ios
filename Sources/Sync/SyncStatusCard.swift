@@ -37,6 +37,13 @@ struct SyncStatusCard: View {
                     }
                 }
 
+                if let advice = sync.diagnosticAdvice {
+                    Text(advice)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
+                        .lineSpacing(3)
+                }
+
                 if let conflict = sync.pendingConflict {
                     VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("电脑端有更新（rev \(conflict.rev)），同时本地也有未推送的改动。请选择保留哪一份。")

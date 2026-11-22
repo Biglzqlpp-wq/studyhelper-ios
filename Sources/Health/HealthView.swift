@@ -1,9 +1,13 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// 健康页：授权入口 + 最近 7 天睡眠。
-/// 步数 / 活动能量 / 心率与 XML 导入在 P4 补；这里不写 Fxerly.json。
+/// 健康页：授权入口 + 最近 7 天睡眠 + 健康 App 导出 XML 的兜底导入。
+/// 这里不写 Fxerly.json，睡眠只落独立文件 `sleep-Fxerly.json`。
 struct HealthView: View {
     @EnvironmentObject private var health: HealthStore
+    @EnvironmentObject private var store: LocalStore
+    @StateObject private var importer = HealthXMLImporter()
+    @State private var showFilePicker = false
 
     var body: some View {
         LSPage(no: "14", en: "HEALTH", title: "健康",
@@ -93,15 +97,63 @@ struct HealthView: View {
                 }
             }
 
-            LSSection(index: "03", title: "兜底路线", trailing: "P4")
+            LSSection(index: "03", title: "导入健康 XML", trailing: "FALLBACK")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
-                    LSTag(text: "XML", tone: .ghost)
-                    Text("若免费签名无法带 HealthKit entitlement，改用：健康 App → 头像 → 导出所有健康数据 → 在 App 内导入 export.xml。解析用流式 XMLParser，只取 Asleep 记录。")
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("健康 App → 右上角头像 → 导出所有健康数据，会得到一个 zip。在「文件」里解压后，选里面的 export.xml。解析只取睡眠记录，写入本机 sleep-Fxerly.json。")
                         .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text3)
+                        .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
+
+                    Button {
+                        showFilePicker = true
+                    } label: {
+                        Text(importer.hasPickedFile ? "重新选择 export.xml" : "选择 export.xml")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+                    .disabled(importer.isBusy)
+
+                    if importer.hasPickedFile {
+                        VStack(alignment: .leading, spacing: 8) {
+                            kv("文件", importer.fileName)
+                            kv("大小", importer.fileSizeText, last: true)
+
+                            if importer.isBusy {
+                                ProgressView(value: min(max(importer.progress, 0), 1))
+                                    .tint(DS.Palette.accent)
+                                Text("\(Int(importer.progress * 100))% · 记录 \(importer.parsedTotalRecords) 条，睡眠 \(importer.parsedSleepRecords) 条")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text4)
+                                Button("取消导入") { importer.cancel() }
+                                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                            } else if let summary = importer.summaryText {
+                                Text(summary)
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.success)
+                                    .lineSpacing(3)
+                                Button("再导入一次") {
+                                    importXML()
+                                }
+                                .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                            } else {
+                                if let error = importer.errorText {
+                                    Text(error)
+                                        .font(DS.Typography.small)
+                                        .foregroundStyle(DS.Palette.danger)
+                                        .lineSpacing(3)
+                                }
+                                Button {
+                                    importXML()
+                                } label: {
+                                    Text("开始解析导入").frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(LSButtonStyle())
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
                 }
             }
         }
@@ -109,6 +161,23 @@ struct HealthView: View {
             if health.sleepByDay.isEmpty {
                 await health.refreshSleep()
             }
+        }
+        .fileImporter(isPresented: $showFilePicker,
+                      allowedContentTypes: [.xml, .data],
+                      allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                if let url = urls.first { importer.prepare(url: url) }
+            case .failure(let error):
+                importer.setPickerError(error.localizedDescription)
+            }
+        }
+    }
+
+    private func importXML() {
+        Task {
+            await importer.startImport(into: store)
+            health.reloadLocal()
         }
     }
 

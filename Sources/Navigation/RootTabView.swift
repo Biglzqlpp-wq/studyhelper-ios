@@ -1,9 +1,40 @@
 import SwiftUI
 
+/// 底部导航栏外观。设置页可切换，选择持久化在 UserDefaults。
+enum TabBarAppearance: String, CaseIterable, Identifiable {
+    case glass
+    case solid
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .glass: return "液态玻璃"
+        case .solid: return "常规实底"
+        }
+    }
+
+    var caption: String {
+        switch self {
+        case .glass: return "iOS 26/27 的 Liquid Glass 材质，能透出下方内容并做模糊"
+        case .solid: return "不透明深色底，最稳，低电量或看不清时用"
+        }
+    }
+}
+
+enum AppSettingKey {
+    static let tabBarAppearance = "fx.ui.tabbar.appearance"
+}
+
 /// 5 个 Tab + 自定义底部导航。
 /// 主站是 6 组导航，这里收敛为：概览 / 学习 / 练习 / 提高 / 我的。
 struct RootTabView: View {
     @State private var selection: Int = 0
+    @AppStorage(AppSettingKey.tabBarAppearance) private var appearanceRaw = TabBarAppearance.glass.rawValue
+
+    private var appearance: TabBarAppearance {
+        TabBarAppearance(rawValue: appearanceRaw) ?? .glass
+    }
 
     var body: some View {
         Group {
@@ -20,8 +51,11 @@ struct RootTabView: View {
                 NavigationStack { MePage() }
             }
         }
+        // safeAreaInset 会把页面可滚动区域让出导航栏高度；
+        // 导航栏背景自己再向下 ignoresSafeArea，盖住 Home Indicator 那条缝，
+        // 否则页面内容会从导航栏底下漏出来。
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            LSTabBar(selection: $selection)
+            LSTabBar(selection: $selection, appearance: appearance)
         }
         .preferredColorScheme(.dark)
         .tint(DS.Palette.accent)
@@ -30,6 +64,7 @@ struct RootTabView: View {
 
 struct LSTabBar: View {
     @Binding var selection: Int
+    var appearance: TabBarAppearance = .glass
 
     private struct Item {
         let name: String
@@ -67,8 +102,8 @@ struct LSTabBar: View {
                             .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text5)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 11)
-                    .padding(.bottom, 10)
+                    .padding(.top, 10)
+                    .padding(.bottom, 6)
                     .contentShape(Rectangle())
                     .overlay(alignment: .top) {
                         if active {
@@ -83,14 +118,49 @@ struct LSTabBar: View {
             }
         }
         .background {
-            ZStack {
-                Color(hex: 0x07090C).opacity(0.97)
-                LinearGradient(colors: [.clear, Color.black.opacity(0.45)],
-                               startPoint: .top, endPoint: .bottom)
-            }
+            TabBarBackground(appearance: appearance)
+                .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
+        }
+    }
+}
+
+/// 导航栏底色。玻璃模式用 iOS 26+ 的 Liquid Glass，低版本/常规模式退回实底。
+private struct TabBarBackground: View {
+    let appearance: TabBarAppearance
+
+    var body: some View {
+        if appearance == .glass {
+            glass
+        } else {
+            solid
+        }
+    }
+
+    @ViewBuilder
+    private var glass: some View {
+        if #available(iOS 26.0, *) {
+            ZStack {
+                // 先压一层很淡的深色，保证玻璃后面是亮色内容时文字仍然清楚。
+                Color(hex: 0x07090C).opacity(0.30)
+                Color.clear
+                    .glassEffect(.regular.tint(Color(hex: 0x07090C).opacity(0.38)), in: Rectangle())
+                LinearGradient(colors: [.clear, Color.black.opacity(0.16)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+        } else {
+            // iOS 26 以下没有 Liquid Glass，退回接近实底的半透明层，避免糊成一片。
+            solid
+        }
+    }
+
+    private var solid: some View {
+        ZStack {
+            Color(hex: 0x07090C)
+            LinearGradient(colors: [.clear, Color.black.opacity(0.45)],
+                           startPoint: .top, endPoint: .bottom)
         }
     }
 }

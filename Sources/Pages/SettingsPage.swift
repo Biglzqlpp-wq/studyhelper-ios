@@ -7,6 +7,7 @@ struct SettingsPage: View {
 
     @State private var confirmRegenerate = false
     @State private var didCopy = false
+    @AppStorage(AppSettingKey.tabBarAppearance) private var tabBarAppearanceRaw = TabBarAppearance.glass.rawValue
 
     var body: some View {
         LSPage(no: "15", en: "SETTINGS", title: "设置",
@@ -41,6 +42,9 @@ struct SettingsPage: View {
                     field("公网基址", text: $sync.wanBase,
                           hint: "IPv6 直连 · 默认关闭", keyboard: .URL)
                     rowDivider
+                    field("探测路径", text: $sync.probePath,
+                          hint: "默认 api/ping，服务端免鉴权", keyboard: .URL)
+                    rowDivider
 
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
@@ -67,10 +71,53 @@ struct SettingsPage: View {
                             .padding(11)
                             .background(DS.Palette.warning.opacity(0.07))
                     }
+
+                    rowDivider
+
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("本地网络权限")
+                                .font(DS.Typography.body)
+                                .foregroundStyle(DS.Palette.text2)
+                            Text("首次连局域网会弹窗；误点拒绝后同步会一直离线，需要到系统设置里打开。")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text5)
+                                .lineSpacing(2)
+                        }
+                        Spacer(minLength: 8)
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        } label: {
+                            Text("去设置")
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 10)
                 }
             }
 
-            LSSection(index: "02", title: "同步状态", trailing: "SYNC")
+            LSSection(index: "02", title: "外观", trailing: "APPEARANCE")
+
+            DSCard {
+                VStack(alignment: .leading, spacing: 9) {
+                    Picker("底部导航栏", selection: $tabBarAppearanceRaw) {
+                        ForEach(TabBarAppearance.allCases) { style in
+                            Text(style.title).tag(style.rawValue)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text(tabBarAppearance.caption)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
+                        .lineSpacing(3)
+                }
+            }
+
+            LSSection(index: "03", title: "同步状态", trailing: "SYNC")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -90,18 +137,50 @@ struct SettingsPage: View {
                             .foregroundStyle(DS.Palette.danger)
                             .padding(.top, 7)
                     }
-                    Button {
-                        Task { await sync.applySettingsAndSync() }
-                    } label: {
-                        Text("保存并立即同步").frame(maxWidth: .infinity)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(sync.diagnosticLines, id: \.self) { line in
+                            Text(line)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text5)
+                        }
+                        if let advice = sync.diagnosticAdvice {
+                            Text(advice)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.warning)
+                                .lineSpacing(2)
+                                .padding(.top, 2)
+                        }
                     }
-                    .buttonStyle(LSButtonStyle())
+                    .padding(.top, 7)
+
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await sync.probeAll() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text("测试连接")
+                                if sync.isWorking {
+                                    ProgressView().controlSize(.mini)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                        Button {
+                            Task { await sync.applySettingsAndSync() }
+                        } label: {
+                            Text("保存并同步").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle())
+                    }
                     .padding(.top, 10)
                 }
             }
 
             if let conflict = sync.pendingConflict {
-                LSSection(index: "03", title: "待处理", trailing: "CONFLICT")
+                LSSection(index: "04", title: "待处理", trailing: "CONFLICT")
                 DSCard {
                     VStack(alignment: .leading, spacing: 9) {
                         Text("电脑端 rev \(conflict.rev) 与本地改动冲突。")
@@ -125,7 +204,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "04", title: "凭据", trailing: "TOKEN")
+            LSSection(index: "05", title: "凭据", trailing: "TOKEN")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 9) {
@@ -168,7 +247,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "05", title: "数据", trailing: "LOCAL")
+            LSSection(index: "06", title: "数据", trailing: "LOCAL")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -182,17 +261,17 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "06", title: "健康", trailing: "HEALTHKIT")
+            LSSection(index: "07", title: "健康", trailing: "HEALTHKIT")
 
             DSCard(padding: 12) {
                 LSRouteRow(title: "健康数据",
                            subtitle: "先走 HealthKit 只读；签名不支持时改为导入 XML",
-                           value: "查看") {
+                           value: "查看", icon: "heart.text.square") {
                     HealthView()
                 }
             }
 
-            LSSection(index: "07", title: "关于", trailing: "ABOUT")
+            LSSection(index: "08", title: "关于", trailing: "ABOUT")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -271,6 +350,10 @@ struct SettingsPage: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+    }
+
+    private var tabBarAppearance: TabBarAppearance {
+        TabBarAppearance(rawValue: tabBarAppearanceRaw) ?? .glass
     }
 
     private static let stamp: DateFormatter = {

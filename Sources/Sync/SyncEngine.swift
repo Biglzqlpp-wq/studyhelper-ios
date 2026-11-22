@@ -49,6 +49,9 @@ final class SyncEngine: ObservableObject {
     @Published private(set) var isWorking = false
     @Published private(set) var pendingConflict: ConflictBundle?
     @Published private(set) var retryCount = 0
+    /// 最近一次探测结果：失败原因要能落到界面上，不能只显示「离线」。
+    @Published private(set) var lanProbe: ProbeResult?
+    @Published private(set) var wanProbe: ProbeResult?
 
     // MARK: - 设置（设置页直接绑定）
 
@@ -57,6 +60,8 @@ final class SyncEngine: ObservableObject {
     @Published var wanBase: String = "https://fxerly.asia" { didSet { saveSettings() } }
     /// D4 已拍板：服务端加 token 前公网通道保持关闭。默认 false，需在设置里手动打开。
     @Published var wanEnabled: Bool = false { didSet { saveSettings() } }
+    /// 探测路径默认 `api/ping`，留出配置口子：服务端换了健康检查路径时不用改 App。
+    @Published var probePath: String = "api/ping" { didSet { saveSettings() } }
     @Published var token: String = "" {
         didSet {
             guard !isLoadingSettings else { return }
@@ -78,6 +83,7 @@ final class SyncEngine: ObservableObject {
         static let lan = "fx.sync.lan"
         static let wan = "fx.sync.wan"
         static let wanEnabled = "fx.sync.wan.enabled"
+        static let probePath = "fx.sync.probePath"
     }
 
     init(store: LocalStore) {
@@ -215,25 +221,81 @@ final class SyncEngine: ObservableObject {
     private func resolveChannel() async -> (Channel, APIClient)? {
         switch mode {
         case .lanOnly:
-            return await probe(lanBase, channel: .lan)
+            wanProbe = nil
+            guard let client = await probe(lanBase, channel: .lan) else { return nil }
+            return (.lan, client)
         case .wanOnly:
+            lanProbe = nil
             guard wanEnabled else { return nil }
-            return await probe(wanBase, channel: .wan)
+            guard let client = await probe(wanBase, channel: .wan) else { return nil }
+            return (.wan, client)
         case .auto:
-            if let lan = await probe(lanBase, channel: .lan) { return lan }
-            guard wanEnabled else { return nil }
-            if let wan = await probe(wanBase, channel: .wan) { return wan }
-            return nil
+            if let client = await probe(lanBase, channel: .lan) { return (.lan, client) }
+            guard wanEnabled else {
+                wanProbe = nil
+                return nil
+            }
+            guard let client = await probe(wanBase, channel: .wan) else { return nil }
+            return (.wan, client)
         }
     }
 
-    private func probe(_ base: String, channel: Channel) async -> (Channel, APIClient)? {
-        let trimmed = base.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              let url = URL(string: trimmed),
-              url.scheme != nil else { return nil }
-        let client = APIClient(baseURL: url, user: store.user, token: token)
-        return await client.ping() ? (channel, client) : nil
+    /// 只探测、不拉数据。设置页「测试连接」按钮用。
+    func probeAll() async {
+        isWorking = true
+        defer { isWorking = false }
+        switch mode {
+        case .lanOnly:
+            wanProbe = nil
+            _ = await probe(lanBase, channel: .lan)
+        case .wanOnly:
+            lanProbe = nil
+            if wanEnabled {
+                _ = await probe(wanBase, channel: .wan)
+            } else {
+                wanProbe = ProbeResult.failed(.other("公网通道未启用"), 0)
+            }
+        case .auto:
+            if await probe(lanBase, channel: .lan) != nil {
+                if !wanEnabled { wanProbe = nil }
+            } else if wanEnabled {
+                _ = await probe(wanBase, channel: .wan)
+            } else {
+                wanProbe = nil
+            }
+        }
+    }
+
+    private func probe(_ base: String, channel: Channel) async -> APIClient? {
+        guard let url = Self.normalizeBase(base) else {
+            setProbe(.failed(.invalidURL, 0), for: channel)
+            return nil
+        }
+        let path = probePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        let client = APIClient(baseURL: url,
+                               user: store.user,
+                               token: token,
+                               probePath: path.isEmpty ? "api/ping" : path)
+        let result = await client.probe(timeout: 3)
+        setProbe(result, for: channel)
+        return result.ok ? client : nil
+    }
+
+    private func setProbe(_ result: ProbeResult, for channel: Channel) {
+        switch channel {
+        case .lan: lanProbe = result
+        case .wan: wanProbe = result
+        case .offline: break
+        }
+    }
+
+    /// 允许只填 `192.168.1.10:8000`，自动补 http://。
+    static func normalizeBase(_ raw: String) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let text = trimmed.contains("://") ? trimmed : "http://" + trimmed
+        guard let url = URL(string: text), url.host != nil else { return nil }
+        return url
     }
 
     // MARK: - 结果与重试
@@ -301,6 +363,7 @@ final class SyncEngine: ObservableObject {
         }
         if let saved = defaults.string(forKey: Keys.lan), !saved.isEmpty { lanBase = saved }
         if let saved = defaults.string(forKey: Keys.wan), !saved.isEmpty { wanBase = saved }
+        if let saved = defaults.string(forKey: Keys.probePath), !saved.isEmpty { probePath = saved }
         wanEnabled = defaults.bool(forKey: Keys.wanEnabled)   // 未写入时默认 false
     }
 
@@ -310,6 +373,7 @@ final class SyncEngine: ObservableObject {
         defaults.set(lanBase, forKey: Keys.lan)
         defaults.set(wanBase, forKey: Keys.wan)
         defaults.set(wanEnabled, forKey: Keys.wanEnabled)
+        defaults.set(probePath, forKey: Keys.probePath)
     }
 
     // MARK: - 展示辅助
@@ -324,7 +388,9 @@ final class SyncEngine: ObservableObject {
         case .syncing:
             return "同步中…"
         case .offline(let pending):
-            return pending ? "离线 · 有改动待同步" : "离线"
+            let base = pending ? "离线 · 有改动待同步" : "离线"
+            if let reason = offlineReason { return "\(base) · \(reason)" }
+            return base
         case .conflict:
             return "有更新待确认"
         case .failed(let message):
@@ -338,6 +404,60 @@ final class SyncEngine: ObservableObject {
         case .wan: return "公网"
         case .offline: return "离线"
         }
+    }
+
+    /// 离线时给一句「为什么 + 怎么修」，直接展示在状态卡上。
+    var diagnosticAdvice: String? {
+        if let lan = lanProbe, !lan.ok, let failure = lan.failure,
+           channel == .offline || isFailed {
+            return "局域网（\(lanBase)）：\(failure.title)。\(failure.advice)"
+        }
+        if mode == .wanOnly && !wanEnabled {
+            return "公网通道未启用，同步会一直离线；到「连接」里打开它。"
+        }
+        if let wan = wanProbe, !wan.ok, let failure = wan.failure,
+           channel == .offline || isFailed {
+            return "公网（\(wanBase)）：\(failure.title)。\(failure.advice)"
+        }
+        return nil
+    }
+
+    /// 设置页逐通道展示，未探测的也写清楚，避免误以为是 bug。
+    var diagnosticLines: [String] {
+        var lines: [String] = []
+        if let lan = lanProbe {
+            lines.append("局域网 \(hostLabel(lanBase))：\(lan.message)")
+        } else {
+            lines.append("局域网 \(hostLabel(lanBase))：未探测")
+        }
+        if wanEnabled {
+            if let wan = wanProbe {
+                lines.append("公网 \(hostLabel(wanBase))：\(wan.message)")
+            } else {
+                lines.append("公网 \(hostLabel(wanBase))：未探测")
+            }
+        } else {
+            lines.append("公网：未启用")
+        }
+        return lines
+    }
+
+    private var isFailed: Bool {
+        if case .failed = state { return true }
+        return false
+    }
+
+    private var offlineReason: String? {
+        if let lan = lanProbe, !lan.ok, let failure = lan.failure { return failure.title }
+        if mode == .wanOnly && !wanEnabled { return "公网通道未启用" }
+        if let wan = wanProbe, !wan.ok, let failure = wan.failure { return failure.title }
+        return nil
+    }
+
+    private func hostLabel(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = Self.normalizeBase(trimmed) else { return trimmed.isEmpty ? "未填写" : trimmed }
+        return (url.host ?? trimmed) + (url.port.map { ":\($0)" } ?? "")
     }
 
     private static let timeFormatter: DateFormatter = {

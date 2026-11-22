@@ -718,6 +718,31 @@ struct LSTaskRow: View {
     }
 }
 
+/// 功能入口的统一微缩图标：同尺寸方框、同粗细描边、左上角一道红刻度。
+/// 所有入口（仪表盘快捷、Hub 列表、我的路由）共用，避免出现大小不一的杂牌图标。
+struct LSIconBadge: View {
+    let systemName: String
+    var size: CGFloat = 26
+    var tint: Color = DS.Palette.accent
+
+    var body: some View {
+        Image(systemName: systemName)
+            // 统一线性描边：只用空心 SF Symbol，不加 .fill，字重固定 regular。
+            .font(.system(size: size * 0.46, weight: .regular))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(DS.Palette.card3.opacity(0.55))
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .overlay(alignment: .topLeading) {
+                Rectangle()
+                    .fill(tint)
+                    .frame(width: size * 0.22, height: 1)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 struct LSNavRow<Destination: View>: View {
     let icon: String
     let title: String
@@ -730,11 +755,7 @@ struct LSNavRow<Destination: View>: View {
             destination
         } label: {
             HStack(spacing: 11) {
-                Text(icon)
-                    .font(.system(size: 15))
-                    .foregroundStyle(DS.Palette.accent)
-                    .frame(width: 26, height: 26)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                LSIconBadge(systemName: icon, size: 28)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(DS.Typography.bodyStrong)
@@ -767,13 +788,17 @@ struct LSRouteRow<Destination: View>: View {
     let title: String
     var subtitle: String? = nil
     var value: String? = nil
+    var icon: String? = nil
     @ViewBuilder var destination: Destination
 
     var body: some View {
         NavigationLink {
             destination
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                if let icon {
+                    LSIconBadge(systemName: icon, size: 24)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(DS.Typography.body)

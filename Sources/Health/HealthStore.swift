@@ -101,4 +101,9 @@ final class HealthStore: ObservableObject {
         sleepByDay = local.sleepEntries()
         lastError = nil
     }
+
+    /// XML 导入或外部写入后，把健康页的列表重新读一遍。
+    func reloadLocal() {
+        sleepByDay = local.sleepEntries()
+    }
 }

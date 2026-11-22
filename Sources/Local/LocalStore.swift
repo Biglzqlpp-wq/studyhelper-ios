@@ -38,6 +38,8 @@ final class LocalStore: ObservableObject {
     @Published private(set) var hasData: Bool = false
     @Published private(set) var lastSavedAt: Date?
     @Published private(set) var lastError: String?
+    /// 睡眠文件不在主存档里，单独发一次变更通知，数据页/健康页才能立即刷新。
+    @Published private(set) var sleepUpdatedAt: Date?
 
     private var root: [String: Any] = [:]
     private var context: ModelContext?
@@ -290,6 +292,7 @@ final class LocalStore: ObservableObject {
             try ensureDirectories()
             let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .prettyPrinted])
             try data.write(to: sleepURL, options: .atomic)
+            sleepUpdatedAt = Date()
         } catch {
             lastError = error.localizedDescription
         }
