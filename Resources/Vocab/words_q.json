@@ -1,18 +1,1 @@
-[
-{"w":"quake","ipa":"/kweɪk/","pos":"n. v.","cn":"震动，颤抖"},
-{"w":"qualification","ipa":"/kwɔlɪfɪˈkeɪʃ(ə)n/","pos":"n.","cn":"资格，学历"},
-{"w":"quality","ipa":"/ˈkwɔlɪtɪ/","pos":"n.","cn":"质量，性质"},
-{"w":"quantity","ipa":"/ˈkwɔntətɪ/","pos":"n.","cn":"量，数"},
-{"w":"quarrel","ipa":"/ˈkwɔrəl; (US) ˈkwɔːrəl/","pos":"vi.","cn":"争吵，吵架"},
-{"w":"quarter","ipa":"/ˈkwɔːtə(r)/","pos":"n.","cn":"四分之一，一刻钟"},
-{"w":"queen","ipa":"/kwiːn/","pos":"n.","cn":"皇后，女王"},
-{"w":"question","ipa":"/ˈkwestʃ(ə)n/","pos":"vt.","cn":"询问 n. 问题"},
-{"w":"questionnaire","ipa":"/kwestʃəˈneə(r)/","pos":"n.","cn":"调查表，问卷"},
-{"w":"queue","ipa":"/kjuː/","pos":"n.","cn":"行列，长队"},
-{"w":"quick","ipa":"/kwɪk/","pos":"a.","cn":"快；敏捷的；急剧的 ad. 快地；敏捷地；急剧地"},
-{"w":"quiet","ipa":"/ˈkwaɪət/","pos":"a.","cn":"安静的；寂静的"},
-{"w":"quilt","ipa":"/kwɪlt/","pos":"n.","cn":"被子；被状物"},
-{"w":"quit","ipa":"/kwɪt/","pos":"v.","cn":"离任，离校，戒掉"},
-{"w":"quite","ipa":"/kwaɪt/","pos":"ad.","cn":"完全，十分"},
-{"w":"quiz","ipa":"/kwɪz/","pos":"n.","cn":"测验，小型考试"}
-]
+[{"w":"quake","ipa":"/kweɪk/","pos":"n. v.","cn":"震动，颤抖","ex":["The whole classroom began to quake when the heavy truck passed by."],"exSrc":"自制"},{"w":"qualification","ipa":"/kwɔlɪfɪˈkeɪʃ(ə)n/","pos":"n.","cn":"资格，学历","ex":["She finally got the qualification she needed to teach English in public schools."],"exSrc":"自制"},{"w":"quality","ipa":"/ˈkwɔlɪtɪ/","pos":"n.","cn":"质量，性质","ex":["The quality of the air in this city has improved a lot recently."],"exSrc":"自制"},{"w":"quantity","ipa":"/ˈkwɔntətɪ/","pos":"n.","cn":"量，数","ex":["A large quantity of fresh fruit was delivered to the school canteen yesterday."],"exSrc":"自制"},{"w":"quarrel","ipa":"/ˈkwɔrəl; (US) ˈkwɔːrəl/","pos":"vi.","cn":"争吵，吵架","ex":["The two brothers often quarrel about who should wash the dishes."],"exSrc":"自制"},{"w":"quarter","ipa":"/ˈkwɔːtə(r)/","pos":"n.","cn":"四分之一，一刻钟","ex":["We waited almost a quarter of an hour for the next bus."],"exSrc":"自制"},{"w":"queen","ipa":"/kwiːn/","pos":"n.","cn":"皇后，女王","ex":["The young queen gave a short speech to the cheering crowd."],"exSrc":"自制"},{"w":"question","ipa":"/ˈkwestʃ(ə)n/","pos":"vt.","cn":"询问 n. 问题","ex":["The reporter questioned the manager about the sudden drop in sales."],"exSrc":"自制"},{"w":"questionnaire","ipa":"/kwestʃəˈneə(r)/","pos":"n.","cn":"调查表，问卷","ex":["Please fill in this questionnaire and return it to the front desk."],"exSrc":"自制"},{"w":"queue","ipa":"/kjuː/","pos":"n.","cn":"行列，长队","ex":["A long queue of excited fans waited outside the concert hall."],"exSrc":"自制"},{"w":"quick","ipa":"/kwɪk/","pos":"a.","cn":"快；敏捷的；急剧的 ad. 快地；敏捷地；急剧地","ex":["She gave a quick answer before the teacher finished the question."],"exSrc":"自制"},{"w":"quiet","ipa":"/ˈkwaɪət/","pos":"a.","cn":"安静的；寂静的","ex":["The library stays very quiet during the final exam week."],"exSrc":"自制"},{"w":"quilt","ipa":"/kwɪlt/","pos":"n.","cn":"被子；被状物","ex":["Grandma made a warm quilt for me with old cotton cloth."],"exSrc":"自制"},{"w":"quit","ipa":"/kwɪt/","pos":"v.","cn":"离任，离校，戒掉","ex":["He decided to quit smoking after the doctor warned him seriously."],"exSrc":"自制"},{"w":"quite","ipa":"/kwaɪt/","pos":"ad.","cn":"完全，十分","ex":["The final test was quite difficult for most of the students."],"exSrc":"自制"},{"w":"quiz","ipa":"/kwɪz/","pos":"n.","cn":"测验，小型考试","ex":["Our teacher gave us a short quiz on the new words today."],"exSrc":"自制"}]
