@@ -326,6 +326,15 @@ struct APIClient {
                                timeout: 20)
     }
 
+    // MARK: - 更新日志
+
+    /// 只读更新日志。服务端返回 `{ok,count,entries}`；业务失败仍走 HTTP 200 + `{ok:false}`。
+    func changelog(limit: Int = 50) async throws -> Data {
+        let data = try await getData(path: "api/changelog",
+                                     query: [URLQueryItem(name: "limit", value: String(limit))])
+        return try examPayload(data)
+    }
+
     // MARK: - 传输
 
     private func get(path: String) async throws -> Data {

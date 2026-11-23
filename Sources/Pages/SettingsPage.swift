@@ -393,6 +393,16 @@ struct SettingsPage: View {
                         .padding(.top, 8)
                 }
             }
+
+            LSSection(index: "09", title: "更新日志", trailing: "CHANGELOG")
+
+            DSCard(padding: 12) {
+                LSRouteRow(title: "更新日志",
+                           subtitle: "每次打包做了什么；离线显示上次缓存",
+                           value: "查看", icon: "clock.arrow.circlepath") {
+                    ChangelogPage()
+                }
+            }
         }
         .confirmationDialog("重新生成 token？", isPresented: $confirmRegenerate, titleVisibility: .visible) {
             Button("重新生成", role: .destructive) {
