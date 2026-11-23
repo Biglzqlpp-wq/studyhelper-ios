@@ -10,11 +10,19 @@ on:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-15
     timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: 选择 Xcode 26
+        run: |
+          if [ -d "/Applications/Xcode_26.3.app" ]; then
+            echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i "iOS" || true
 
       - name: 检查两块 HTML 资源
         run: |
