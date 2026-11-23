@@ -146,11 +146,11 @@ struct ExamWorkshopPage: View {
                     if store.selectedBlueprintID.isEmpty {
                         typeCountRows
                         difficultyChips
+                        pointScopeButton
                     } else if let blueprint = store.selectedBlueprint {
                         blueprintSummary(blueprint)
                     }
 
-                    pointScopeButton
                     aiRow
                     smartComposeButton
                 }
