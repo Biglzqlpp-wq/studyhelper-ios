@@ -1,0 +1,108 @@
+import Foundation
+
+// MARK: - 智能组卷接口
+// APIClient 的请求辅助是 private，跨文件用不了；这里在同一个 struct 的扩展里
+// 自建最小请求层，只复用 baseURL / user / token / session。
+
+extension APIClient {
+
+    /// 考点清单（含题量；空考点 empty = true，界面标「题目待补」）。
+    func examPoints(subject: String) async throws -> ExamPointOverview {
+        let data = try await examGet(path: "api/exam/points",
+                                     query: [URLQueryItem(name: "subject", value: subject)])
+        let response = try JSONDecoder().decode(ExamPointOverview.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "考点清单加载失败")
+        }
+        return response
+    }
+
+    /// 默认蓝图 + 用户蓝图。
+    func examBlueprints(subject: String) async throws -> ExamBlueprintList {
+        let data = try await examGet(path: "api/exam/blueprints",
+                                     query: [URLQueryItem(name: "subject", value: subject)])
+        let response = try JSONDecoder().decode(ExamBlueprintList.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "蓝图加载失败")
+        }
+        return response
+    }
+
+    /// 智能组卷：按考点 / 题型 / 难度 / 蓝图生成试卷，返回组卷报告。
+    func examSmart(spec: [String: Any]) async throws -> ExamSmartResponse {
+        let body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "spec": spec
+        ]
+        let data = try await examPost(path: "api/exam/smart", body: body, timeout: 180)
+        let response = try JSONDecoder().decode(ExamSmartResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "智能组卷失败")
+        }
+        return response
+    }
+
+    // MARK: - 最小请求层
+
+    private func examGet(path: String, query: [URLQueryItem]) async throws -> Data {
+        let request = try examRequest(path: path, query: query)
+        return try await examSend(request)
+    }
+
+    private func examPost(path: String, body: [String: Any], timeout: TimeInterval) async throws -> Data {
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        let request = try examRequest(path: path,
+                                      method: "POST",
+                                      body: payload,
+                                      contentType: "application/json; charset=utf-8",
+                                      timeout: timeout)
+        return try await examSend(request)
+    }
+
+    private func examRequest(path: String,
+                             method: String = "GET",
+                             query: [URLQueryItem] = [],
+                             body: Data? = nil,
+                             contentType: String? = nil,
+                             timeout: TimeInterval = 30) throws -> URLRequest {
+        let base = baseURL.absoluteString.hasSuffix("/")
+            ? String(baseURL.absoluteString.dropLast())
+            : baseURL.absoluteString
+        let cleanPath = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard var components = URLComponents(string: base + "/" + cleanPath) else {
+            throw APIError.badURL
+        }
+        components.queryItems = query + [URLQueryItem(name: "user", value: user)]
+        guard let url = components.url else { throw APIError.badURL }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = timeout
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("ios/1.0.0", forHTTPHeaderField: "X-Fxly-Client")
+        if let token, !token.isEmpty {
+            request.setValue(token, forHTTPHeaderField: "X-Fxly-Token")
+        }
+        if let body {
+            request.httpBody = body
+            request.setValue(contentType ?? "application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return request
+    }
+
+    private func examSend(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
+        switch http.statusCode {
+        case 200..<300:
+            return data
+        case 401:
+            throw APIError.unauthorized
+        case 403:
+            throw APIError.forbidden
+        default:
+            throw APIError.http(http.statusCode)
+        }
+    }
+}

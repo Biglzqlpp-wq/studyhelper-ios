@@ -26,6 +26,7 @@ struct ExamWorkshopPage: View {
                 loadingCard
             } else {
                 subjectSection
+                smartSection
                 bankSection
                 historySection
             }
@@ -128,11 +129,273 @@ struct ExamWorkshopPage: View {
         }
     }
 
+    // MARK: - 智能组卷
+
+    private var smartSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSSection(index: "02", title: "智能组卷", trailing: store.smartTotalText)
+            DSCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    LSCardHeader(kicker: "SMART PAPER / 考点配比", tag: store.smartModeTag)
+                    Text("按考点、题型、难度配比从题库选题；空考点明确标注「题目待补」，不会拿别科题硬凑。")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+
+                    blueprintChips
+
+                    if store.selectedBlueprintID.isEmpty {
+                        typeCountRows
+                        difficultyChips
+                    } else if let blueprint = store.selectedBlueprint {
+                        blueprintSummary(blueprint)
+                    }
+
+                    pointScopeButton
+                    aiRow
+                    smartComposeButton
+                }
+            }
+
+            if let report = store.smartReport {
+                smartReportCard(report)
+            }
+        }
+        .sheet(isPresented: $store.showPointPicker) {
+            ExamPointPickerSheet(store: store)
+        }
+    }
+
+    private var blueprintChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                Button {
+                    store.selectedBlueprintID = ""
+                } label: {
+                    Chip(text: "自定义配比",
+                         tint: store.selectedBlueprintID.isEmpty ? DS.Palette.accent : DS.Palette.text3)
+                }
+                .buttonStyle(.plain)
+
+                ForEach(store.blueprints) { blueprint in
+                    Button {
+                        store.selectedBlueprintID = blueprint.id
+                    } label: {
+                        Chip(text: blueprint.name,
+                             tint: store.selectedBlueprintID == blueprint.id
+                                ? DS.Palette.accent
+                                : DS.Palette.text3)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private var typeCountRows: some View {
+        VStack(spacing: 7) {
+            countRow("单项选择", $store.singleCount, range: 0...20)
+            countRow("填空题", $store.fillCount, range: 0...10)
+            countRow("解答题", $store.solveCount, range: 0...15)
+        }
+    }
+
+    private func countRow(_ title: String,
+                          _ value: Binding<Int>,
+                          range: ClosedRange<Int>) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text3)
+            Spacer(minLength: 0)
+            Button {
+                if value.wrappedValue > range.lowerBound { value.wrappedValue -= 1 }
+            } label: {
+                Image(systemName: "minus")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(DS.Palette.text3)
+                    .frame(width: 26, height: 24)
+                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Text("\(value.wrappedValue)")
+                .font(DS.Typography.numericSmall)
+                .foregroundStyle(DS.Palette.text1)
+                .frame(width: 28)
+
+            Button {
+                if value.wrappedValue < range.upperBound { value.wrappedValue += 1 }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(DS.Palette.text3)
+                    .frame(width: 26, height: 24)
+                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var difficultyChips: some View {
+        HStack(spacing: 6) {
+            Text("难度")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text3)
+            Spacer(minLength: 0)
+            ForEach(Array(ExamWorkshopStore.difficultyPresets.enumerated()), id: \.offset) { index, title in
+                Button {
+                    store.difficultyPreset = index
+                } label: {
+                    Chip(text: title,
+                         tint: store.difficultyPreset == index ? DS.Palette.accent : DS.Palette.text3)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func blueprintSummary(_ blueprint: ExamBlueprint) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(blueprint.count) 题 · \(blueprint.minutes) 分钟 · 目标 \(blueprint.totalScore) 分")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text2)
+            Text("题型与难度按蓝图固定；某个考点缺题时逐级放宽，并在报告里写明。")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text5)
+        }
+    }
+
+    private var pointScopeButton: some View {
+        Button {
+            Task { await store.preparePointPicker() }
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("考点范围")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text2)
+                    Text(store.pointScopeText)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Spacer(minLength: 0)
+                if store.pointsLoading {
+                    ProgressView().tint(DS.Palette.accent)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(DS.Palette.text5)
+                }
+            }
+            .padding(10)
+            .background(DS.Palette.card3)
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var aiRow: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("AI 增强")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text2)
+                Text("AI 只决定考点顺序与难度权重，不出题、不改题干；不可用时自动降级本地算法。")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+            }
+            Spacer(minLength: 4)
+            HStack(spacing: 5) {
+                Button {
+                    store.aiEnabled = true
+                } label: {
+                    Chip(text: "开启", tint: store.aiEnabled ? DS.Palette.success : DS.Palette.text3)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    store.aiEnabled = false
+                } label: {
+                    Chip(text: "关闭", tint: store.aiEnabled ? DS.Palette.text3 : DS.Palette.cold)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var smartComposeButton: some View {
+        Button {
+            Task { await store.composeSmart() }
+        } label: {
+            HStack {
+                Text(store.smartComposing ? "智能组卷中…" : "生成智能卷")
+                Spacer()
+                Text(store.smartTotalText)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(LSButtonStyle())
+        .disabled(store.smartComposing || store.smartTotal < 1 || store.loadState != .ready)
+        .opacity(store.smartComposing || store.smartTotal < 1 ? 0.45 : 1)
+    }
+
+    private func smartReportCard(_ report: ExamSmartReport) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 10) {
+                LSCardHeader(kicker: "REPORT / 组卷报告",
+                             tag: "\(report.filled)/\(report.requested)")
+                LSStatStrip(items: [
+                    .init(value: "\(report.filled)", label: "实出题", hot: true),
+                    .init(value: "\(report.coverageCount)", label: "覆盖考点"),
+                    .init(value: "\(report.emptyCount)", label: "空考点")
+                ])
+                HStack(spacing: 5) {
+                    Chip(text: aiTagText,
+                         tint: (store.smartAI?.used ?? false) ? DS.Palette.success : DS.Palette.cold)
+                    if let relaxed = report.relaxed,
+                       relaxed.difficulty + relaxed.type + relaxed.unassigned > 0 {
+                        Chip(text: "放宽 \(relaxed.difficulty + relaxed.type + relaxed.unassigned)",
+                             tint: DS.Palette.warning)
+                    }
+                    if report.reviewSkipped > 0 {
+                        Chip(text: "待审跳过 \(report.reviewSkipped)", tint: DS.Palette.warning)
+                    }
+                }
+                if let blueprint = report.blueprint, !blueprint.name.isEmpty {
+                    Text("蓝图：\(blueprint.name) · 目标 \(blueprint.totalScore) 分"
+                         + (blueprint.widened > 0 ? " · 跨考点补齐 \(blueprint.widened) 题" : ""))
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                if !report.coverage.isEmpty {
+                    Text("覆盖：" + report.coverage.prefix(6)
+                        .map { "\($0.name)(\($0.count))" }
+                        .joined(separator: " · "))
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                        .lineLimit(3)
+                }
+                if !report.emptyPoints.isEmpty {
+                    Text("题目待补：" + report.emptyPoints.prefix(8).map(\.name).joined(separator: "、")
+                         + (report.emptyCount > 8 ? " 等 \(report.emptyCount) 个考点" : ""))
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.warning)
+                        .lineLimit(4)
+                }
+            }
+        }
+    }
+
+    private var aiTagText: String {
+        (store.smartAI?.used ?? false) ? "AI 选题" : "本地算法"
+    }
+
     // MARK: - 题目
 
     private var bankSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LSSection(index: "02", title: "题库选题", trailing: "已选 \(store.selectedIDs.count)")
+            LSSection(index: "03", title: "题库选题", trailing: "已选 \(store.selectedIDs.count)")
 
             if store.bankLoading {
                 DSCard {
@@ -156,7 +419,7 @@ struct ExamWorkshopPage: View {
                         }
                     }
                 }
-                Text("当前展示 \(store.bank.count) 道题；勾选后点下方「组卷」。")
+                Text("当前展示 \(store.bank.count) 道题；勾选后点下方「选题组卷」。")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
             }
@@ -233,7 +496,7 @@ struct ExamWorkshopPage: View {
             Button {
                 Task { await store.compose() }
             } label: {
-                Text(store.composing ? "组卷中…" : "组卷")
+                Text(store.composing ? "组卷中…" : "选题组卷")
             }
             .buttonStyle(LSToolbarPrimaryButtonStyle())
             .disabled(store.selectedIDs.isEmpty || store.composing)
@@ -245,7 +508,7 @@ struct ExamWorkshopPage: View {
 
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LSSection(index: "03", title: "历史试卷", trailing: "\(store.papers.count)")
+            LSSection(index: "04", title: "历史试卷", trailing: "\(store.papers.count)")
 
             if store.papers.isEmpty {
                 EmptyStateView(icon: "doc.text", title: "还没有历史试卷",
@@ -331,7 +594,42 @@ final class ExamWorkshopStore: ObservableObject {
     @Published var selectedIDs: Set<String> = []
     @Published var viewingPaper: ExamPaper?
 
+    // 智能组卷
+    @Published var singleCount = 6
+    @Published var fillCount = 2
+    @Published var solveCount = 4
+    @Published var difficultyPreset = 1
+    @Published var aiEnabled = true
+    @Published private(set) var blueprints: [ExamBlueprint] = []
+    @Published var selectedBlueprintID = ""
+    @Published private(set) var points: [ExamPointOverview.Row] = []
+    @Published private(set) var pointsLoading = false
+    @Published var selectedPointIDs: Set<String> = []
+    @Published var showPointPicker = false
+    @Published private(set) var smartComposing = false
+    @Published private(set) var smartReport: ExamSmartReport?
+    @Published private(set) var smartAI: ExamSmartAI?
+
+    static let difficultyPresets = ["基础为主", "均衡", "拔高为主"]
+
     private var client: APIClient?
+
+    var selectedBlueprint: ExamBlueprint? {
+        blueprints.first { $0.id == selectedBlueprintID }
+    }
+
+    var smartTotal: Int {
+        if let blueprint = selectedBlueprint { return blueprint.count }
+        return singleCount + fillCount + solveCount
+    }
+
+    var smartTotalText: String { "\(smartTotal) 题" }
+
+    var smartModeTag: String { selectedBlueprintID.isEmpty ? "按配比" : "按蓝图" }
+
+    var pointScopeText: String {
+        selectedPointIDs.isEmpty ? "全科考点（推荐）" : "已选 \(selectedPointIDs.count) 个考点"
+    }
 
     private static let subjectOrder = ["数学", "物理", "化学", "生物", "语文", "英语", "政治", "历史", "地理", "通用技术"]
 
@@ -376,6 +674,7 @@ final class ExamWorkshopStore: ObservableObject {
             loadState = .ready
             if !selectedSubject.isEmpty {
                 await loadBank()
+                await loadBlueprints()
             }
         } catch {
             let text = "题库加载失败：\(Self.describe(error))"
@@ -390,7 +689,17 @@ final class ExamWorkshopStore: ObservableObject {
         selectedIDs = []
         bank = []
         notice = nil
+        resetSmartState()
         await loadBank()
+        await loadBlueprints()
+    }
+
+    private func resetSmartState() {
+        points = []
+        selectedPointIDs = []
+        selectedBlueprintID = ""
+        smartReport = nil
+        smartAI = nil
     }
 
     func loadBank() async {
@@ -405,6 +714,119 @@ final class ExamWorkshopStore: ObservableObject {
         } catch {
             bank = []
             errorText = "「\(selectedSubject)」题目加载失败：\(Self.describe(error))"
+        }
+    }
+
+    // MARK: - 智能组卷
+
+    func loadBlueprints() async {
+        guard let client, !selectedSubject.isEmpty else { return }
+        do {
+            let response = try await client.examBlueprints(subject: selectedSubject)
+            blueprints = response.rows
+            if !selectedBlueprintID.isEmpty
+                && !blueprints.contains(where: { $0.id == selectedBlueprintID }) {
+                selectedBlueprintID = ""
+            }
+        } catch {
+            blueprints = []
+            selectedBlueprintID = ""
+        }
+    }
+
+    func preparePointPicker() async {
+        if points.isEmpty { await loadPoints() }
+        showPointPicker = true
+    }
+
+    func loadPoints() async {
+        guard let client, !selectedSubject.isEmpty else { return }
+        pointsLoading = true
+        defer { pointsLoading = false }
+        do {
+            let overview = try await client.examPoints(subject: selectedSubject)
+            points = overview.points
+            selectedPointIDs = selectedPointIDs.intersection(Set(points.map(\.id)))
+        } catch {
+            points = []
+            errorText = "考点加载失败：\(Self.describe(error))"
+        }
+    }
+
+    func togglePoint(_ id: String) {
+        if selectedPointIDs.contains(id) {
+            selectedPointIDs.remove(id)
+        } else {
+            selectedPointIDs.insert(id)
+        }
+    }
+
+    func clearPoints() {
+        selectedPointIDs.removeAll()
+    }
+
+    func composeSmart() async {
+        guard let client else {
+            errorText = "还没有连接服务端，先重试连接。"
+            return
+        }
+        guard !selectedSubject.isEmpty else {
+            errorText = "先选一个科目再智能组卷。"
+            return
+        }
+        guard smartTotal > 0 else {
+            errorText = "题量至少 1 道。"
+            return
+        }
+
+        smartComposing = true
+        errorText = nil
+        notice = nil
+        defer { smartComposing = false }
+
+        var spec: [String: Any] = [
+            "ai": aiEnabled ? "auto" : "off",
+            "seed": Int.random(in: 1...999_999)
+        ]
+        if !selectedBlueprintID.isEmpty {
+            spec["subject"] = selectedSubject
+            spec["blueprintId"] = selectedBlueprintID
+        } else {
+            spec["subject"] = selectedSubject
+            spec["count"] = smartTotal
+            spec["types"] = ["single": singleCount, "fill": fillCount, "solve": solveCount]
+            spec["difficulty"] = difficultyWeights()
+            if !selectedPointIDs.isEmpty {
+                spec["points"] = Array(selectedPointIDs).sorted()
+            }
+        }
+
+        do {
+            let response = try await client.examSmart(spec: spec)
+            smartReport = response.report
+            smartAI = response.ai
+            guard let paper = response.paper else {
+                errorText = "智能组卷失败：服务端没有返回试卷。"
+                return
+            }
+            viewingPaper = paper
+            if let report = response.report, report.filled < report.requested {
+                notice = "题库可用题不足：要 \(report.requested) 题，实到 \(report.filled) 题；"
+                    + "\(report.emptyCount) 个空考点已标「题目待补」。"
+            } else {
+                notice = "已生成：\(paper.title) · \(paper.questionCount) 题 / \(paper.totalScore ?? 0) 分"
+            }
+            await refreshPapers(using: client)
+        } catch {
+            errorText = "智能组卷失败：\(Self.describe(error))"
+        }
+    }
+
+    private func difficultyWeights() -> [String: Int] {
+        switch difficultyPreset {
+        case 0: return ["easy": 5, "medium": 4, "hard": 1]
+        case 2: return ["easy": 2, "medium": 4, "hard": 4]
+        default: return ["easy": 3, "medium": 5, "hard": 2]
         }
     }
 
@@ -507,5 +929,113 @@ final class ExamWorkshopStore: ObservableObject {
             return "\(failure.title)。\(failure.advice)"
         }
         return error.localizedDescription
+    }
+}
+
+// MARK: - 考点多选
+
+private struct ExamPointPickerSheet: View {
+    @ObservedObject var store: ExamWorkshopStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Text(store.pointScopeText)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                        Spacer(minLength: 0)
+                        Button("清空") { store.clearPoints() }
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text4)
+                            .buttonStyle(.plain)
+                    }
+
+                    if store.pointsLoading {
+                        HStack(spacing: 9) {
+                            ProgressView().tint(DS.Palette.accent)
+                            Text("正在读取考点…")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text3)
+                        }
+                        .padding(.top, 20)
+                    } else if store.points.isEmpty {
+                        EmptyStateView(icon: "tray",
+                                       title: "这个科目还没有考点底座",
+                                       message: "可以先用全科题库组卷；补齐考点后会在这里出现。")
+                    } else {
+                        DSCard(padding: 12) {
+                            VStack(spacing: 0) {
+                                ForEach(store.points) { point in
+                                    pointRow(point)
+                                }
+                            }
+                        }
+                        Text("不选任何考点 = 全科范围（推荐）；选了就只在所选考点内选题。")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+                .padding(14)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("选择考点")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func pointRow(_ point: ExamPointOverview.Row) -> some View {
+        let selected = store.selectedPointIDs.contains(point.id)
+        return Button {
+            store.togglePoint(point.id)
+        } label: {
+            HStack(alignment: .top, spacing: 9) {
+                ZStack {
+                    Rectangle()
+                        .fill(selected ? DS.Palette.accent : .clear)
+                        .overlay(Rectangle().stroke(
+                            selected ? DS.Palette.accent : DS.Palette.hairline,
+                            lineWidth: 1))
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 7, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 14, height: 14)
+                .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(point.name)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text2)
+                        .multilineTextAlignment(.leading)
+                    if !point.chapterName.isEmpty {
+                        Text(point.chapterName)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+                Spacer(minLength: 4)
+                Chip(text: point.empty ? "题目待补" : "\(point.count) 题",
+                     tint: point.empty ? DS.Palette.warning : DS.Palette.text3)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(DS.Palette.separator).frame(height: 1)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
