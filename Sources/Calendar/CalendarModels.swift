@@ -46,6 +46,9 @@ struct CalendarEvent: Identifiable, Equatable {
     var remind: [Int]
     var done: Bool
     var note: String
+    /// 对应系统日历里那条事件的标识；为空表示只存在 App 内。
+    /// 有它就只做更新、不再新建，避免反复同步出现重复条目。
+    var ekIdentifier: String?
 
     var dayKey: String { EventDate.dayKey(start) }
     var timeText: String { allDay ? "全天" : EventDate.timeKey(start) }
@@ -62,7 +65,8 @@ struct CalendarEvent: Identifiable, Equatable {
                       allDay: allDay,
                       remind: remind,
                       done: false,
-                      note: note)
+                      note: note,
+                      ekIdentifier: nil)
     }
 }
 
@@ -106,7 +110,8 @@ enum CalendarData {
                 allDay: row["allDay"] as? Bool ?? false,
                 remind: (row["remind"] as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? [],
                 done: row["done"] as? Bool ?? false,
-                note: row["note"] as? String ?? ""
+                note: row["note"] as? String ?? "",
+                ekIdentifier: row["ekIdentifier"] as? String
             )
         }
         .sorted { $0.start < $1.start }
@@ -126,6 +131,7 @@ enum CalendarData {
                 "note": event.note
             ]
             if let end = event.end { row["end"] = end.timeIntervalSince1970 }
+            if let ekIdentifier = event.ekIdentifier { row["ekIdentifier"] = ekIdentifier }
             return row
         }
         store.setRawValue(rows, forKey: storageKey)

@@ -2,124 +2,350 @@ import SwiftUI
 
 // MARK: - 09 每日问卷
 
+/// 每日问卷：一题一屏，可连续上一题 / 下一题到底，提交即写入本地存档 `ios.survey`。
 struct SurveyPage: View {
-    @State private var selected: Int = 1
-    @State private var note: String = ""
+    @EnvironmentObject private var store: LocalStore
 
-    private let options = [
-        "睡眠不足，注意力涣散",
-        "任务排太满，一直赶进度",
-        "某科卡住，情绪受影响",
-        "状态不错，按计划推进"
-    ]
+    @State private var index = 0
+    @State private var draft: [String: String] = [:]
+    @State private var hint: String?
+    @State private var submitted: SurveyRecord?
+    @State private var recent: [SurveyRecord] = []
+    @State private var hadRecordToday = false
+
+    private var questions: [SurveyQuestion] { SurveyCatalog.questions }
+    private var total: Int { questions.count }
+    private var current: SurveyQuestion { questions[min(max(index, 0), total - 1)] }
+    private var isLast: Bool { index >= total - 1 }
+    private var todayKey: String { SurveyData.todayKey() }
 
     var body: some View {
         LSPage(no: "09", en: "SURVEY", title: "每日问卷",
                subtitle: "一分钟，把今天收个尾。",
-               sideTop: "02 / 05", sideBottom: "2 分钟") {
+               sideTop: "\(min(index + 1, total)) / \(total)",
+               sideBottom: hadRecordToday ? "今日已填" : "2 分钟") {
 
-            HStack(spacing: 4) {
-                ForEach(0..<5, id: \.self) { i in
-                    Rectangle()
-                        .fill(i < 2 ? DS.Palette.accent : Color.white.opacity(0.09))
-                        .frame(height: 2)
-                        .shadow(color: i < 2 ? DS.Palette.accent.opacity(0.5) : .clear, radius: 4)
-                }
+            progressRow
+
+            if hadRecordToday && submitted == nil {
+                noticeCard("今天已经填过了，继续提交会覆盖今天的记录。")
             }
 
-            DSCard {
-                VStack(alignment: .leading, spacing: 11) {
-                    LSCardHeader(kicker: "QUESTION 02 / 单选题")
-                    Text("今天最影响你状态的是？")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(DS.Palette.text1)
-                    Text("如实选就好，结果只用于生成明天的计划建议。")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text5)
+            questionCard
 
-                    ForEach(options.indices, id: \.self) { i in
-                        Button {
-                            withAnimation(.easeOut(duration: 0.18)) { selected = i }
-                        } label: {
-                            HStack(spacing: 9) {
-                                ZStack {
-                                    Rectangle()
-                                        .fill(selected == i ? DS.Palette.accent : .clear)
-                                        .overlay(Rectangle().stroke(
-                                            selected == i ? DS.Palette.accent : DS.Palette.hairline,
-                                            lineWidth: 1))
-                                    if selected == i {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 7, weight: .bold))
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .frame(width: 14, height: 14)
-
-                                Text(options[i])
-                                    .font(DS.Typography.body)
-                                    .foregroundStyle(selected == i ? DS.Palette.text1 : DS.Palette.text2)
-                                Spacer()
-                            }
-                            .padding(11)
-                            .background(selected == i ? DS.Palette.accentSoft : Color.white.opacity(0.015))
-                            .overlay {
-                                Rectangle().stroke(selected == i ? DS.Palette.accent : DS.Palette.separator,
-                                                   lineWidth: 1)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+            if let hint {
+                Text(hint)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.danger)
             }
 
-            DSCard {
-                VStack(alignment: .leading, spacing: 9) {
-                    LSCardHeader(kicker: "补充说明 / 选填")
-                    ZStack(alignment: .topLeading) {
-                        if note.isEmpty {
-                            Text("例：数学导数部分还是不稳，明天想先做基础题。")
-                                .font(DS.Typography.small)
-                                .foregroundStyle(DS.Palette.text5)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 12)
-                        }
-                        TextEditor(text: $note)
-                            .font(DS.Typography.body)
-                            .foregroundStyle(DS.Palette.text2)
-                            .scrollContentBackground(.hidden)
-                            .frame(height: 66)
-                            .padding(6)
-                    }
-                    .background(DS.Palette.card3.opacity(0.5))
-                    .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
+            navRow
 
-                    HStack {
-                        Text("已输入 \(note.count) 字")
-                        Spacer()
-                        Text("最多 200 字")
-                    }
-                    .font(DS.Typography.label)
-                    .foregroundStyle(DS.Palette.text5)
-                }
+            if let submitted {
+                resultCard(submitted)
             }
 
-            HStack(spacing: 8) {
-                Button {
-                    // 上一题：原型阶段仅演示
-                } label: {
-                    Text("上一题").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LSButtonStyle(kind: .ghost))
-
-                Button {
-                    // 下一题：原型阶段仅演示
-                } label: {
-                    Text("下一题 NEXT · 03").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LSButtonStyle())
+            if !recent.isEmpty {
+                LSSection(index: "01", title: "最近打卡", trailing: "\(recent.count) 天")
+                recentCard
             }
         }
+        .onAppear(perform: loadToday)
+    }
+
+    // MARK: - 进度
+
+    private var progressRow: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 3) {
+                ForEach(0..<total, id: \.self) { i in
+                    Rectangle()
+                        .fill(i <= index ? DS.Palette.accent : Color.white.opacity(0.09))
+                        .frame(height: 2)
+                        .shadow(color: i <= index ? DS.Palette.accent.opacity(0.5) : .clear, radius: 4)
+                }
+            }
+            LSProgressMeta(left: "QUESTION \(String(format: "%02d", index + 1)) / \(String(format: "%02d", total))",
+                           right: questionKindLabel(current))
+        }
+    }
+
+    // MARK: - 题目
+
+    private var questionCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 11) {
+                LSCardHeader(kicker: "QUESTION \(String(format: "%02d", index + 1)) / \(questionKindLabel(current))")
+                Text(current.title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(DS.Palette.text1)
+                if let hintText = current.hint {
+                    Text(hintText)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
+                }
+                control(for: current)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func control(for question: SurveyQuestion) -> some View {
+        switch question.kind {
+        case .choice:
+            VStack(spacing: 7) {
+                ForEach(question.options, id: \.self) { option in
+                    choiceRow(option, selected: value(of: question) == option) {
+                        setValue(option, for: question)
+                    }
+                }
+            }
+        case .number:
+            HStack(spacing: 6) {
+                TextField("0", text: textBinding(for: question))
+                    .keyboardType(.decimalPad)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15, weight: .medium, design: .monospaced))
+                    .foregroundStyle(DS.Palette.text1)
+                if let unit = question.unit {
+                    Text(unit)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+            }
+            .padding(11)
+            .background(DS.Palette.card3.opacity(0.5))
+            .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
+        case .text:
+            ZStack(alignment: .topLeading) {
+                if value(of: question).isEmpty {
+                    Text(question.placeholder ?? "简短一两句就行")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 12)
+                }
+                TextEditor(text: textBinding(for: question))
+                    .font(DS.Typography.body)
+                    .foregroundStyle(DS.Palette.text2)
+                    .scrollContentBackground(.hidden)
+                    .frame(height: 66)
+                    .padding(6)
+            }
+            .background(DS.Palette.card3.opacity(0.5))
+            .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
+        }
+    }
+
+    private func choiceRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                ZStack {
+                    Rectangle()
+                        .fill(selected ? DS.Palette.accent : .clear)
+                        .overlay(Rectangle().stroke(selected ? DS.Palette.accent : DS.Palette.hairline,
+                                                    lineWidth: 1))
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 7, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 14, height: 14)
+
+                Text(title)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(selected ? DS.Palette.text1 : DS.Palette.text2)
+                Spacer()
+            }
+            .padding(11)
+            .background(selected ? DS.Palette.accentSoft : Color.white.opacity(0.015))
+            .overlay {
+                Rectangle().stroke(selected ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 导航
+
+    private var navRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                goPrev()
+            } label: {
+                Text("上一题").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+            .opacity(index == 0 ? 0.4 : 1)
+            .disabled(index == 0)
+
+            // 始终可点：必答题没填时给出明确提示，而不是把按钮禁成「没反应」。
+            Button {
+                goNext()
+            } label: {
+                Text(isLast ? "提交今天的打卡" : "下一题 NEXT · \(String(format: "%02d", index + 2))")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle())
+        }
+    }
+
+    private func noticeCard(_ message: String) -> some View {
+        DSCard(padding: 11) {
+            HStack(spacing: 8) {
+                LSTag(text: "已存档", tone: .ghost)
+                Text(message)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func resultCard(_ record: SurveyRecord) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.Palette.success)
+                    Text("已提交并存档")
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                    Spacer()
+                    Text(record.date)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Text(record.summary)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                Text("本地存档键 ios.survey · \(record.at) · 共 \(record.answers.count) 题")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        submitted = nil
+                        index = 0
+                    }
+                } label: {
+                    Text("重新填写").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+            }
+        }
+    }
+
+    private var recentCard: some View {
+        DSCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(recent.prefix(7)) { record in
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(record.date)
+                                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                .foregroundStyle(DS.Palette.text2)
+                            Text(record.summary)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text4)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                        Text(record.at.suffix(8))
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                    .padding(.vertical, 9)
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                    }
+                }
+            }
+            .clipShape(Rectangle())
+        }
+    }
+
+    // MARK: - 行为
+
+    private func loadToday() {
+        let existing = SurveyData.record(on: todayKey, in: store)
+        if let existing {
+            hadRecordToday = true
+            if draft.isEmpty {
+                draft = existing.answers.reduce(into: [String: String]()) { result, answer in
+                    result[answer.id] = answer.value
+                }
+            }
+        }
+        recent = SurveyData.load(store)
+    }
+
+    private func value(of question: SurveyQuestion) -> String {
+        (draft[question.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func setValue(_ value: String, for question: SurveyQuestion) {
+        draft[question.id] = value
+        hint = nil
+    }
+
+    private func textBinding(for question: SurveyQuestion) -> Binding<String> {
+        Binding(get: { draft[question.id] ?? "" },
+                set: { draft[question.id] = $0; hint = nil })
+    }
+
+    private func questionKindLabel(_ question: SurveyQuestion) -> String {
+        switch question.kind {
+        case .choice: return question.required ? "单选" : "单选 · 选填"
+        case .number: return question.unit.map { "数字 · \($0)" } ?? "数字"
+        case .text: return question.required ? "简答" : "简答 · 选填"
+        }
+    }
+
+    private func goPrev() {
+        guard index > 0 else { return }
+        hint = nil
+        withAnimation(.easeOut(duration: 0.18)) { index -= 1 }
+    }
+
+    private func goNext() {
+        let question = current
+        if question.required && value(of: question).isEmpty {
+            hint = "第 \(index + 1) 题还没填，先答完再继续。"
+            return
+        }
+        hint = nil
+        if isLast {
+            submit()
+        } else {
+            withAnimation(.easeOut(duration: 0.18)) { index += 1 }
+        }
+    }
+
+    private func submit() {
+        // 兜底：跳过中间某题时定位到第一道未答的必答题，不让提交静默失败。
+        if let missing = questions.firstIndex(where: { $0.required && value(of: $0).isEmpty }) {
+            index = missing
+            hint = "第 \(missing + 1) 题还没填，先答完再继续。"
+            return
+        }
+
+        let record = SurveyRecord(
+            date: todayKey,
+            at: TaskDate.stampFormatter.string(from: Date()),
+            answers: questions.map { question in
+                SurveyAnswer(id: question.id,
+                             title: question.title,
+                             value: value(of: question))
+            }
+        )
+        SurveyData.save(record, to: store)
+        submitted = record
+        hadRecordToday = true
+        recent = SurveyData.load(store)
+        hint = nil
     }
 }
 

@@ -1,13 +1,18 @@
 import SwiftUI
+import UIKit
 
 /// 完整日历：月视图默认，任务、事件与学习记录叠加在同一天。
+/// 事件会同步到系统日历的「学习助手」日历；未授权时降级为 App 内可见。
 struct CalendarPage: View {
     @EnvironmentObject private var store: LocalStore
+    @StateObject private var systemCalendar = SystemCalendarBridge()
 
     @State private var monthAnchor = Date()
     @State private var selectedDay = Date()
     @State private var editorPresented = false
+    @State private var editingEvent: CalendarEvent?
     @State private var pendingDelete: CalendarEvent?
+    @State private var syncNote: String?
 
     private var calendar: Calendar {
         var c = Calendar(identifier: .gregorian)
@@ -35,6 +40,8 @@ struct CalendarPage: View {
                sideBottom: "\(events.count) EVENTS") {
 
             monthCard
+
+            systemCalendarCard
 
             LSSection(index: "01", title: "当天安排",
                       trailing: "\(dayEvents.count + dayTasks.count + dayRecords.count) 项")
@@ -79,7 +86,7 @@ struct CalendarPage: View {
                             Spacer()
                         }
                     }
-                    Text("红点=未完成任务；青点=当天有专注记录。删除事件需要二次确认。")
+                    Text("红点=未完成任务；青点=当天有专注记录。点事件可编辑，删除需要二次确认。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .padding(.top, 4)
@@ -88,23 +95,187 @@ struct CalendarPage: View {
         }
         .sheet(isPresented: $editorPresented) {
             EventEditorSheet(day: selectedDay) { event in
-                var list = events
-                list.append(event)
-                CalendarData.save(list, to: store)
+                saveEvent(event)
+            }
+        }
+        .sheet(item: $editingEvent) { event in
+            EventEditorSheet(day: event.start, existing: event) { updated in
+                saveEvent(updated)
             }
         }
         .alert("删除这个事件？", isPresented: Binding(get: { pendingDelete != nil },
                                                    set: { if !$0 { pendingDelete = nil } })) {
             Button("取消", role: .cancel) { pendingDelete = nil }
             Button("删除", role: .destructive) {
-                if let target = pendingDelete {
-                    CalendarData.save(events.filter { $0.id != target.id }, to: store)
-                }
+                if let target = pendingDelete { deleteEvent(target) }
                 pendingDelete = nil
             }
         } message: {
             Text(pendingDelete?.title ?? "")
         }
+        .task { await syncOnAppear() }
+    }
+
+    // MARK: - 系统日历
+
+    private var systemCalendarCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 7) {
+                    Image(systemName: "calendar.badge.clock")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.text3)
+                    Text("系统日历")
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                    Spacer()
+                    Chip(text: systemCalendar.access.label, tint: accessTint)
+                }
+
+                Text(accessMessage)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+                    .lineSpacing(3)
+
+                if systemCalendar.access == .granted {
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await runSync() }
+                        } label: {
+                            Text(systemCalendar.isBusy ? "同步中…" : "立即同步").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                        .disabled(systemCalendar.isBusy)
+                    }
+                } else if systemCalendar.access == .notDetermined {
+                    Button {
+                        Task { await connectSystemCalendar() }
+                    } label: {
+                        Text("连接系统日历").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+                    .disabled(systemCalendar.isBusy)
+                } else if systemCalendar.access == .denied || systemCalendar.access == .restricted {
+                    Button {
+                        openSystemSettings()
+                    } label: {
+                        Text("去设置开启日历权限").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+
+                if let syncNote {
+                    Text(syncNote)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                }
+                if let error = systemCalendar.lastError {
+                    Text(error)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.danger)
+                }
+            }
+        }
+    }
+
+    private var accessTint: Color {
+        switch systemCalendar.access {
+        case .granted: return DS.Palette.success
+        case .notDetermined: return DS.Palette.text3
+        case .denied, .restricted: return DS.Palette.danger
+        }
+    }
+
+    private var accessMessage: String {
+        switch systemCalendar.access {
+        case .granted:
+            return "App 内新建、修改、删除的事件会写进系统日历的「学习助手」日历；系统里对这些事件的改动也会读回来。只访问这本日历，不读取其它私人日程。"
+        case .notDetermined:
+            return "开启后，App 内的安排会出现在系统日历里，也能读回你在系统日历中的改动。只读写 App 自建的「学习助手」日历。"
+        case .denied:
+            return "日历权限被拒绝：事件只在 App 内可见，不会写入系统日历。可在系统设置里重新开启。"
+        case .restricted:
+            return "系统限制了日历访问（如屏幕使用时间/描述文件）：事件只在 App 内可见。"
+        }
+    }
+
+    private func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+
+    private func connectSystemCalendar() async {
+        let access = await systemCalendar.requestAccess()
+        guard access == .granted else {
+            syncNote = "未获得日历权限：事件只保存在 App 内，可在系统设置里重新开启。"
+            return
+        }
+        await runSync()
+    }
+
+    private func syncOnAppear() async {
+        systemCalendar.refreshAccess()
+        guard systemCalendar.access == .granted else { return }
+        await runSync()
+    }
+
+    /// 读回系统改动 + 把还没有系统标识的本地事件补推上去。
+    private func runSync() async {
+        guard systemCalendar.access == .granted else { return }
+        let result = systemCalendar.pullIntoStore(store)
+        pushMissingToSystem()
+        if let result {
+            syncNote = result.isEmpty
+                ? "系统日历已是最新"
+                : "读回：新增 \(result.imported) · 更新 \(result.updated) · 移除 \(result.removed)"
+        } else {
+            syncNote = "读回失败，稍后再试"
+        }
+    }
+
+    private func pushMissingToSystem() {
+        guard systemCalendar.access == .granted else { return }
+        var list = events
+        var changed = false
+        for index in list.indices where list[index].ekIdentifier == nil {
+            if let identifier = systemCalendar.upsert(list[index]) {
+                list[index].ekIdentifier = identifier
+                changed = true
+            }
+        }
+        if changed { CalendarData.save(list, to: store) }
+    }
+
+    /// 新建或编辑：先写系统日历拿到标识，再连同标识一起落本地存档。
+    private func saveEvent(_ event: CalendarEvent) {
+        var list = events
+        var saved = event
+        var syncedToSystem = false
+        if systemCalendar.access == .granted,
+           let identifier = systemCalendar.upsert(event) {
+            saved.ekIdentifier = identifier
+            syncedToSystem = true
+        }
+        if let index = list.firstIndex(where: { $0.id == event.id }) {
+            list[index] = saved
+        } else {
+            list.append(saved)
+        }
+        CalendarData.save(list, to: store)
+        if systemCalendar.access != .granted {
+            syncNote = "已保存到 App 内；系统日历未授权，本次未同步。"
+        } else if !syncedToSystem {
+            syncNote = "已保存到 App 内；写入系统日历失败，下次同步会自动补推。"
+        } else {
+            syncNote = "已保存并写入系统日历。"
+        }
+    }
+
+    private func deleteEvent(_ event: CalendarEvent) {
+        if let identifier = event.ekIdentifier {
+            systemCalendar.delete(identifier: identifier)
+        }
+        CalendarData.save(events.filter { $0.id != event.id }, to: store)
     }
 
     // MARK: - 月视图
@@ -298,6 +469,8 @@ struct CalendarPage: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { editingEvent = event }
                     .padding(.vertical, 9)
                     .overlay(alignment: .bottom) {
                         Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -394,28 +567,41 @@ struct CalendarPage: View {
 
 struct EventEditorSheet: View {
     let day: Date
+    /// 传入已有事件时为编辑；为空是新建。
+    let existing: CalendarEvent?
     var onSave: (CalendarEvent) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var title = ""
-    @State private var kind: CalendarKind = .task
-    @State private var subject = "数学"
+    @State private var title: String
+    @State private var kind: CalendarKind
+    @State private var subject: String
     @State private var date: Date
-    @State private var allDay = false
+    @State private var allDay: Bool
     @State private var time: Date
-    @State private var remindMinutes = 10
-    @State private var note = ""
+    @State private var remindMinutes: Int
+    @State private var note: String
 
     private let subjects = ["语文", "数学", "英语", "物理", "化学", "地理", "其他"]
     private let remindOptions = [0, 10, 60, 1440]
 
-    init(day: Date, onSave: @escaping (CalendarEvent) -> Void) {
+    init(day: Date, existing: CalendarEvent? = nil, onSave: @escaping (CalendarEvent) -> Void) {
         self.day = day
+        self.existing = existing
         self.onSave = onSave
-        let base = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: day) ?? day
-        _date = State(initialValue: day)
-        _time = State(initialValue: base)
+
+        let baseDay = existing?.start ?? day
+        let base = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: baseDay) ?? baseDay
+        let subjectList = ["语文", "数学", "英语", "物理", "化学", "地理", "其他"]
+        let subject = existing?.subject ?? ""
+        _title = State(initialValue: existing?.title ?? "")
+        _kind = State(initialValue: CalendarKind.of(existing?.kind ?? CalendarKind.task.rawValue))
+        _subject = State(initialValue: subjectList.contains(subject) ? subject : "数学")
+        _date = State(initialValue: baseDay)
+        _allDay = State(initialValue: existing?.allDay ?? false)
+        _time = State(initialValue: existing?.start ?? base)
+        _remindMinutes = State(initialValue: existing?.remind.first ?? 10)
+        _note = State(initialValue: existing?.note ?? "")
     }
 
     var body: some View {
@@ -502,7 +688,7 @@ struct EventEditorSheet: View {
             }
             .background(DS.Palette.canvas)
             .scrollIndicators(.hidden)
-            .navigationTitle("新建事件")
+            .navigationTitle(existing == nil ? "新建事件" : "编辑事件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -548,15 +734,31 @@ struct EventEditorSheet: View {
                              second: 0,
                              of: date) ?? date
         }
-        let event = CalendarEvent.make(title: trimmed,
-                                       kind: kind,
-                                       subject: subject == "其他" ? "" : subject,
-                                       start: start,
-                                       end: allDay ? nil : start.addingTimeInterval(3600),
-                                       allDay: allDay,
-                                       remind: remindMinutes > 0 ? [remindMinutes] : [],
-                                       note: note)
-        onSave(event)
+
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let subjectValue = subject == "其他" ? "" : subject
+
+        if var updated = existing {
+            updated.title = trimmed
+            updated.kind = kind.rawValue
+            updated.subject = subjectValue
+            updated.start = start
+            updated.end = allDay ? nil : start.addingTimeInterval(3600)
+            updated.allDay = allDay
+            updated.remind = remindMinutes > 0 ? [remindMinutes] : []
+            updated.note = trimmedNote
+            onSave(updated)
+        } else {
+            let event = CalendarEvent.make(title: trimmed,
+                                           kind: kind,
+                                           subject: subjectValue,
+                                           start: start,
+                                           end: allDay ? nil : start.addingTimeInterval(3600),
+                                           allDay: allDay,
+                                           remind: remindMinutes > 0 ? [remindMinutes] : [],
+                                           note: trimmedNote)
+            onSave(event)
+        }
         dismiss()
     }
 }
