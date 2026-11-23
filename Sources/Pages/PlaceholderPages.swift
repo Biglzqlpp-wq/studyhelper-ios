@@ -506,6 +506,7 @@ final class UnitReviewStore: ObservableObject {
     func selectUnit(_ id: String) async {
         guard id != selectedUnitID else { return }
         selectedUnitID = id
+        detail = nil
         await loadDetail(refresh: false)
     }
 
