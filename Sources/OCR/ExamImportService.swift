@@ -15,11 +15,47 @@ struct ExamEmptyPoint: Identifiable, Hashable, Decodable {
     }
 }
 
+/// 待上传的图片。`raw` 模式直接送原始字节；OCR 模式送压缩后的 JPEG。
+struct ExamUploadImage {
+    let data: Data
+    let name: String
+
+    /// 原版直传：JPEG / PNG / WebP 原字节不动；HEIC 等网页显示不了的格式转 JPEG（不缩放）。
+    static func original(data: Data, name: String) -> ExamUploadImage {
+        if let kind = sniff(data) {
+            return ExamUploadImage(data: data, name: "img.\(kind)")
+        }
+        if let image = UIImage(data: data),
+           let jpeg = image.jpegData(compressionQuality: 0.95) {
+            return ExamUploadImage(data: jpeg, name: "img.jpg")
+        }
+        return ExamUploadImage(data: data, name: name)
+    }
+
+    static func sniff(_ data: Data) -> String? {
+        let bytes = [UInt8](data.prefix(12))
+        if bytes.count >= 3, bytes[0] == 0xFF, bytes[1] == 0xD8, bytes[2] == 0xFF {
+            return "jpg"
+        }
+        if bytes.count >= 8,
+           bytes[0..<8].elementsEqual([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
+            return "png"
+        }
+        if bytes.count >= 12,
+           Array(bytes[8..<12]).elementsEqual(Array("WEBP".utf8)) {
+            return "webp"
+        }
+        return nil
+    }
+}
+
 /// 提交成功后的回执，字段与网页端 `POST /api/exam/import/photo` 一致。
 struct ExamImportReceipt {
     let id: String
     let pointId: String
     let image: String?
+    let images: [String]
+    let rawImage: Bool
 }
 
 enum ExamImportError: LocalizedError {
@@ -28,6 +64,8 @@ enum ExamImportError: LocalizedError {
     case server(String)
     case http(Int)
     case network(String)
+    case tooManyImages
+    case tooLarge(String)
 
     var errorDescription: String? {
         switch self {
@@ -41,13 +79,18 @@ enum ExamImportError: LocalizedError {
             return "服务端返回 HTTP \(code)"
         case .network(let message):
             return "网络错误：\(message)"
+        case .tooManyImages:
+            return "一次最多上传 6 张图片"
+        case .tooLarge(let detail):
+            return detail
         }
     }
 }
 
 /// 识图 → 题库补题的接口封装。
-/// 契约完全沿用网页端 `exam-api.ps1` 的 `/api/exam/import/photo`：
+/// 契约沿用网页端 `exam-api.ps1` 的 `/api/exam/import/photo`：
 /// 条目落成「用户导入 · 待核」+ `status=pending`，人工在 review.html 通过后才进题库。
+/// 原版直传走新增的 `rawImage` / `imagesBase64` 字段，旧请求不受影响。
 struct ExamImportService {
     let baseURL: URL
     let user: String
@@ -79,18 +122,22 @@ struct ExamImportService {
 
     // MARK: - 提交补题
 
-    /// 字段与网页端 import.html 完全一致：
-    /// `u / token / pointId / type / stem / options / answer / analysis / imageBase64 / imageName`。
+    /// 字段与网页端 import.html 一致，并新增原版直传：
+    /// - OCR 模式：`imageBase64` / `imageName`（单张，压缩后）；
+    /// - 原版模式：`rawImage=true` + `imagesBase64[]` / `imageNames[]`（可多张，原字节）。
     func submit(pointId: String,
                 type: String,
                 stem: String,
                 options: [String],
                 answer: String,
                 analysis: String,
-                image: UIImage?) async throws -> ExamImportReceipt {
+                images: [ExamUploadImage] = [],
+                rawImage: Bool = false,
+                onAttempt: ((Int, Int) -> Void)? = nil) async throws -> ExamImportReceipt {
         guard let url = endpoint("api/exam/import/photo") else {
             throw ExamImportError.noConnection
         }
+        try Self.validate(images, rawImage: rawImage)
 
         var body: [String: Any] = [
             "u": user,
@@ -102,14 +149,20 @@ struct ExamImportService {
             "answer": answer,
             "analysis": analysis
         ]
-        if let image, let jpeg = Self.compressedJPEG(image) {
-            body["imageBase64"] = "data:image/jpeg;base64," + jpeg.base64EncodedString()
-            body["imageName"] = "ocr.jpg"
+        if !images.isEmpty {
+            if rawImage {
+                body["rawImage"] = true
+                body["imagesBase64"] = images.map { "data:image/jpeg;base64," + $0.data.base64EncodedString() }
+                body["imageNames"] = images.map(\.name)
+            } else if let first = images.first {
+                body["imageBase64"] = "data:image/jpeg;base64," + first.data.base64EncodedString()
+                body["imageName"] = first.name
+            }
         }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 30
+        request.timeoutInterval = 60
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(token, forHTTPHeaderField: "X-Fxly-Token")
@@ -120,22 +173,88 @@ struct ExamImportService {
             throw ExamImportError.server("请求体编码失败")
         }
 
-        do {
-            let (data, response) = try await session.data(for: request)
-            try Self.checkHTTP(response)
-            guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw ExamImportError.server("提交响应格式不兼容")
+        let data = try await sendWithRetry(request, onAttempt: onAttempt)
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ExamImportError.server("提交响应格式不兼容")
+        }
+        guard (object["ok"] as? Bool) == true else {
+            throw ExamImportError.server(object["error"] as? String ?? "提交失败，服务端未返回原因")
+        }
+        let imageList = (object["images"] as? [String]) ?? []
+        return ExamImportReceipt(id: object["id"] as? String ?? "",
+                                 pointId: object["pointId"] as? String ?? pointId,
+                                 image: object["image"] as? String,
+                                 images: imageList,
+                                 rawImage: (object["rawImage"] as? Bool) ?? rawImage)
+    }
+
+    // MARK: - 上传限制与重试
+
+    private static let maxImages = 6
+    private static let maxImageBytes = 5 * 1024 * 1024
+    private static let maxTotalBytes = 20 * 1024 * 1024
+
+    private static func validate(_ images: [ExamUploadImage], rawImage: Bool) throws {
+        if images.count > maxImages { throw ExamImportError.tooManyImages }
+        var total = 0
+        for image in images {
+            if image.data.count > maxImageBytes {
+                throw ExamImportError.tooLarge("单张图片超过 5MB：\(image.name)。原版上传请减少张数，或改用「识别文字」模式。")
             }
-            guard (object["ok"] as? Bool) == true else {
-                throw ExamImportError.server(object["error"] as? String ?? "提交失败，服务端未返回原因")
+            total += image.data.count
+        }
+        if total > maxTotalBytes {
+            throw ExamImportError.tooLarge("图片合计超过 20MB，请减少张数后再传。")
+        }
+        if rawImage && images.isEmpty {
+            throw ExamImportError.tooLarge("原版上传至少要有一张图片。")
+        }
+    }
+
+    /// 传输层失败最多重试 3 次（1s / 2s 退避），业务失败不重试。
+    private func sendWithRetry(_ request: URLRequest,
+                               maxAttempts: Int = 3,
+                               onAttempt: ((Int, Int) -> Void)? = nil) async throws -> Data {
+        var attempt = 1
+        while true {
+            onAttempt?(attempt, maxAttempts)
+            do {
+                let (data, response) = try await session.data(for: request)
+                if let http = response as? HTTPURLResponse,
+                   (500...599).contains(http.statusCode),
+                   attempt < maxAttempts {
+                    try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
+                    attempt += 1
+                    continue
+                }
+                try Self.checkHTTP(response)
+                return data
+            } catch let error as ExamImportError {
+                throw error
+            } catch {
+                if attempt < maxAttempts, Self.isRetryable(error) {
+                    try await Task.sleep(nanoseconds: UInt64(attempt) * 700_000_000)
+                    attempt += 1
+                    continue
+                }
+                throw ExamImportError.network(error.localizedDescription)
             }
-            return ExamImportReceipt(id: object["id"] as? String ?? "",
-                                     pointId: object["pointId"] as? String ?? pointId,
-                                     image: object["image"] as? String)
-        } catch let error as ExamImportError {
-            throw error
-        } catch {
-            throw ExamImportError.network(error.localizedDescription)
+        }
+    }
+
+    private static func isRetryable(_ error: Error) -> Bool {
+        let ns = error as NSError
+        guard ns.domain == NSURLErrorDomain else { return false }
+        switch ns.code {
+        case NSURLErrorTimedOut,
+             NSURLErrorNetworkConnectionLost,
+             NSURLErrorCannotConnectToHost,
+             NSURLErrorCannotFindHost,
+             NSURLErrorDNSLookupFailed,
+             NSURLErrorNotConnectedToInternet:
+            return true
+        default:
+            return false
         }
     }
 
@@ -202,7 +321,7 @@ struct ExamImportService {
         }
     }
 
-    /// 与网页端一致：最长边 1600、JPEG 0.82，控制在上传限制内。
+    /// OCR 模式附件：最长边 1600、JPEG 0.82，控制在上传限制内。
     static func compressedJPEG(_ image: UIImage,
                                maxSide: CGFloat = 1600,
                                quality: CGFloat = 0.82) -> Data? {

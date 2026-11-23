@@ -1,13 +1,42 @@
 import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import Vision
 
-/// 识图导入：相机/相册取图 → 端上 OCR → 可编辑确认 → 选择去向保存。
-/// 图片不落远端，识别全部在本机完成。
+/// 一张待导入的图片：同时保留可显示的 UIImage 与原始字节（原版上传用）。
+struct PickedImage: Identifiable {
+    let id = UUID()
+    let image: UIImage
+    let data: Data?
+    let name: String
+}
+
+/// 识图导入：相机/相册取图 → 原版留存或端上 OCR → 可编辑确认 → 选择去向保存。
+/// OCR 全部在本机完成；原版模式不抽文字、不改画质。
 struct OCRImportPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+
+    /// 导入方式：原版直传 or 识别文字。
+    enum ImportMode: String, CaseIterable, Identifiable {
+        case original, ocr
+        var id: String { rawValue }
+        var title: String {
+            self == .original ? "原版上传" : "识别文字（OCR）"
+        }
+        var icon: String {
+            self == .original ? "photo.on.rectangle.angled" : "text.viewfinder"
+        }
+        var hint: String {
+            switch self {
+            case .original:
+                return "保留原始图片，不识别文字、不压缩；可多张。笔记存原件，题库只交图片 + 考点。"
+            case .ocr:
+                return "在本机识别成文字，可编辑后存笔记、任务、词汇或题库；原图不上传。"
+            }
+        }
+    }
 
     enum Destination: String, CaseIterable, Identifiable {
         case note, task, vocab, exam
@@ -30,7 +59,8 @@ struct OCRImportPage: View {
         }
     }
 
-    @State private var images: [UIImage] = []
+    @State private var picked: [PickedImage] = []
+    @State private var importMode: ImportMode = .ocr
     @State private var text: String = ""
     @State private var destination: Destination = .note
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -39,6 +69,7 @@ struct OCRImportPage: View {
     @State private var message: String?
     @State private var alertTitle = "已保存"
     @State private var errorText: String?
+    @State private var uploadStatus: String?
 
     // 题库补题：空考点 + 待核表单。
     @State private var emptyPoints: [ExamEmptyPoint] = []
@@ -61,11 +92,14 @@ struct OCRImportPage: View {
     var body: some View {
         LSPage(no: "03", en: "SCAN", title: "识图导入",
                subtitle: "纸上的字，拍一下就能改、能存。",
-               sideTop: images.isEmpty ? "NO IMAGE" : "\(images.count) IMG",
-               sideBottom: "LOCAL OCR") {
+               sideTop: picked.isEmpty ? "NO IMAGE" : "\(picked.count) IMG",
+               sideBottom: importMode == .original ? "ORIGINAL" : "LOCAL OCR") {
 
+            modeCard
             sourceCard
-            resultCard
+            if importMode == .ocr {
+                resultCard
+            }
             destinationCard
 
             if destination == .exam {
@@ -74,6 +108,12 @@ struct OCRImportPage: View {
 
             if let errorText {
                 ErrorBanner(message: errorText, onRetry: retryAction)
+            }
+
+            if let uploadStatus {
+                Text(uploadStatus)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
             }
 
             Button {
@@ -88,15 +128,21 @@ struct OCRImportPage: View {
         }
         .sheet(isPresented: $showCamera) {
             CameraPicker { image in
-                images.append(image)
+                appendCamera(image)
                 showCamera = false
-                Task { await runOCR() }
+                if importMode == .ocr { Task { await runOCR() } }
             }
             .ignoresSafeArea()
         }
         .onChange(of: pickerItems) { _, items in
             guard !items.isEmpty else { return }
             Task { await loadPickerItems(items) }
+        }
+        .onChange(of: importMode) { _, mode in
+            if mode == .original && (destination == .task || destination == .vocab) {
+                destination = .note
+            }
+            errorText = nil
         }
         .onChange(of: destination) { _, newValue in
             guard newValue == .exam else { return }
@@ -113,12 +159,51 @@ struct OCRImportPage: View {
         }
     }
 
+    // MARK: - 模式
+
+    private var modeCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 10) {
+                LSCardHeader(kicker: "MODE / 导入方式",
+                             tag: importMode == .original ? "ORIGINAL" : "OCR")
+                HStack(spacing: 6) {
+                    ForEach(ImportMode.allCases) { mode in
+                        Button {
+                            withAnimation(.easeOut(duration: 0.18)) { importMode = mode }
+                        } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: mode.icon)
+                                    .font(.system(size: 13, weight: .medium))
+                                Text(mode.title)
+                                    .font(DS.Typography.label)
+                            }
+                            .foregroundStyle(importMode == mode ? .white : DS.Palette.text3)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(importMode == mode ? DS.Palette.accentSoft : Color.white.opacity(0.015))
+                            .overlay {
+                                Rectangle().stroke(importMode == mode ? DS.Palette.accent : DS.Palette.separator,
+                                                   lineWidth: 1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Text(importMode.hint)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text5)
+                    .lineSpacing(3)
+            }
+        }
+    }
+
     // MARK: - 取图
 
     private var sourceCard: some View {
         DSCard {
             VStack(alignment: .leading, spacing: 11) {
-                LSCardHeader(kicker: "SOURCE / 取图", tag: busy ? "WORKING" : "LOCAL")
+                LSCardHeader(kicker: "SOURCE / 取图",
+                             tag: busy ? "WORKING" : (importMode == .original ? "ORIGINAL" : "LOCAL"))
 
                 HStack(spacing: 8) {
                     Button {
@@ -129,7 +214,9 @@ struct OCRImportPage: View {
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
 
-                    PhotosPicker(selection: $pickerItems, maxSelectionCount: 5, matching: .images) {
+                    PhotosPicker(selection: $pickerItems,
+                                 maxSelectionCount: importMode == .original ? 9 : 5,
+                                 matching: .images) {
                         Label("相册", systemImage: "photo.on.rectangle")
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
@@ -139,19 +226,19 @@ struct OCRImportPage: View {
                     }
                 }
 
-                if !images.isEmpty {
+                if !picked.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            ForEach(images.indices, id: \.self) { index in
+                            ForEach(picked) { item in
                                 ZStack(alignment: .topTrailing) {
-                                    Image(uiImage: images[index])
+                                    Image(uiImage: item.image)
                                         .resizable()
                                         .scaledToFill()
                                         .frame(width: 64, height: 64)
                                         .clipped()
                                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                                     Button {
-                                        images.remove(at: index)
+                                        picked.removeAll { $0.id == item.id }
                                     } label: {
                                         Image(systemName: "xmark")
                                             .font(.system(size: 7, weight: .bold))
@@ -164,31 +251,39 @@ struct OCRImportPage: View {
                             }
                         }
                     }
+                    Text("\(picked.count) 张 · \(pickedSizeText)\(importMode == .original ? "（原字节，不改画质）" : "")")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
                 }
 
                 HStack(spacing: 8) {
-                    Button {
-                        Task { await runOCR() }
-                    } label: {
-                        Text(busy ? "识别中…" : "开始识别 OCR")
-                            .frame(maxWidth: .infinity)
+                    if importMode == .ocr {
+                        Button {
+                            Task { await runOCR() }
+                        } label: {
+                            Text(busy ? "识别中…" : "开始识别 OCR")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle())
+                        .disabled(picked.isEmpty || busy)
+                        .opacity(picked.isEmpty || busy ? 0.4 : 1)
                     }
-                    .buttonStyle(LSButtonStyle())
-                    .disabled(images.isEmpty || busy)
-                    .opacity(images.isEmpty || busy ? 0.4 : 1)
 
                     Button {
-                        images.removeAll()
+                        picked.removeAll()
                         text = ""
                         errorText = nil
                     } label: {
                         Text("清空")
+                            .frame(maxWidth: importMode == .original ? .infinity : nil)
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
-                    .disabled(images.isEmpty)
+                    .disabled(picked.isEmpty || busy)
                 }
 
-                Text("识别在本机完成，图片不上传；结果必须由你确认后才会写入数据。")
+                Text(importMode == .original
+                     ? "原版模式不抽文字：笔记存原件，题库只交图片与考点；可在「笔记」里对原件补 OCR。"
+                     : "识别在本机完成，图片不上传；结果必须由你确认后才会写入数据。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
@@ -237,7 +332,7 @@ struct OCRImportPage: View {
             VStack(alignment: .leading, spacing: 9) {
                 LSCardHeader(kicker: "SAVE TO / 去向")
                 HStack(spacing: 6) {
-                    ForEach(Destination.allCases) { item in
+                    ForEach(availableDestinations) { item in
                         Button {
                             withAnimation(.easeOut(duration: 0.18)) { destination = item }
                         } label: {
@@ -297,23 +392,36 @@ struct OCRImportPage: View {
                 } else {
                     subjectChips
                     pointMenu
-                    typeSelector
-                    examEditor("题干", "题目原文；默认已带入上面的识别结果", text: $stem, height: 96)
-                    examEditor("选项", "一行一个，可带 A. / B. 前缀；无选项留空", text: $optionsText, height: 84)
-                    examField("答案", "必填，如 A / 2 / 证明要点", text: $answer)
-                    examEditor("解析", "必填，说明为什么是这个答案", text: $analysis, height: 84)
 
-                    if images.isEmpty {
-                        Text("未选图片：只提交文本。")
+                    if importMode == .original {
+                        Text("原版模式只提交图片与考点：题干可空，进待审队列会标「原图 · 题面待补」，不会因为空题干被卡住。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.brass)
+                            .lineSpacing(3)
+                        Text(picked.isEmpty
+                             ? "还没有图片：先在上方拍照或选相册。"
+                             : "将上传 \(min(picked.count, 6)) 张原图（最多 6 张，单张 ≤5MB，合计 ≤20MB）。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
                     } else {
-                        Toggle(isOn: $attachImage) {
-                            Text("附带原图留档（取第 1 张，压缩后上传）")
+                        typeSelector
+                        examEditor("题干", "题目原文；默认已带入上面的识别结果", text: $stem, height: 96)
+                        examEditor("选项", "一行一个，可带 A. / B. 前缀；无选项留空", text: $optionsText, height: 84)
+                        examField("答案", "必填，如 A / 2 / 证明要点", text: $answer)
+                        examEditor("解析", "必填，说明为什么是这个答案", text: $analysis, height: 84)
+
+                        if picked.isEmpty {
+                            Text("未选图片：只提交文本。")
                                 .font(DS.Typography.small)
-                                .foregroundStyle(DS.Palette.text3)
+                                .foregroundStyle(DS.Palette.text5)
+                        } else {
+                            Toggle(isOn: $attachImage) {
+                                Text("附带原图留档（取第 1 张，压缩后上传）")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text3)
+                            }
+                            .tint(DS.Palette.accent)
                         }
-                        .tint(DS.Palette.accent)
                     }
                 }
             }
@@ -481,20 +589,42 @@ struct OCRImportPage: View {
 
     // MARK: 保存按钮状态
 
+    private var availableDestinations: [Destination] {
+        importMode == .original ? [.note, .exam] : Destination.allCases
+    }
+
     private var saveButtonTitle: String {
-        guard destination == .exam else { return "确认保存 SAVE" }
-        return submitting ? "提交中… SUBMITTING" : "提交待核 SUBMIT"
+        if destination == .exam {
+            if submitting { return "提交中… SUBMITTING" }
+            return importMode == .original ? "提交原图 SUBMIT" : "提交待核 SUBMIT"
+        }
+        if importMode == .original { return "保存原件 SAVE" }
+        return "确认保存 SAVE"
     }
 
     private var canSave: Bool {
-        destination == .exam ? canSubmitExam : !trimmedText.isEmpty
+        if destination == .exam { return canSubmitExam }
+        if importMode == .original { return !picked.isEmpty }
+        return !trimmedText.isEmpty
     }
 
     private var retryAction: (() -> Void)? {
         if destination == .exam {
-            return { Task { await loadEmptyPoints(force: true) } }
+            return emptyPoints.isEmpty ? { Task { await loadEmptyPoints(force: true) } } : nil
         }
-        return images.isEmpty ? nil : { Task { await runOCR() } }
+        if importMode == .original {
+            return picked.isEmpty ? nil : { save() }
+        }
+        return picked.isEmpty ? nil : { Task { await runOCR() } }
+    }
+
+    private var pickedSizeText: String {
+        let bytes = picked.reduce(0) { $0 + ($1.data?.count ?? 0) }
+        guard bytes > 0 else { return "—" }
+        if bytes >= 1024 * 1024 {
+            return String(format: "%.1f MB", Double(bytes) / 1_048_576)
+        }
+        return "\(max(1, bytes / 1024)) KB"
     }
 
     // MARK: 题库表单派生值
@@ -534,9 +664,11 @@ struct OCRImportPage: View {
     }
 
     private var canSubmitExam: Bool {
-        !submitting
-            && !selectedPointID.isEmpty
-            && !stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !submitting, !selectedPointID.isEmpty else { return false }
+        if importMode == .original {
+            return !picked.isEmpty && picked.count <= 6
+        }
+        return !stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !analysis.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -586,22 +718,60 @@ struct OCRImportPage: View {
             errorText = "没有连上服务：到「我的 → 设置」确认同步地址可达、电脑端服务已启动"
             return
         }
+
+        let raw = importMode == .original
+        var uploads: [ExamUploadImage] = []
+        if raw {
+            if picked.count > 6 {
+                errorText = "一次最多上传 6 张图片，请先删掉多余的。"
+                return
+            }
+            for item in picked {
+                guard let data = item.data ?? item.image.jpegData(compressionQuality: 0.95),
+                      !data.isEmpty else { continue }
+                uploads.append(ExamUploadImage.original(data: data, name: item.name))
+            }
+            if uploads.isEmpty {
+                errorText = "原版上传至少要有一张可读的图片。"
+                return
+            }
+        } else if attachImage, let first = picked.first,
+                  let jpeg = ExamImportService.compressedJPEG(first.image) {
+            uploads = [ExamUploadImage(data: jpeg, name: "ocr.jpg")]
+        }
+
         submitting = true
         errorText = nil
-        defer { submitting = false }
+        uploadStatus = "准备上传…"
+        defer {
+            submitting = false
+            uploadStatus = nil
+        }
         do {
             let receipt = try await ExamImportService(baseURL: endpoint.baseURL,
                                                       user: endpoint.user,
                                                       token: endpoint.token)
                 .submit(pointId: selectedPointID,
-                        type: examType,
-                        stem: stem.trimmingCharacters(in: .whitespacesAndNewlines),
-                        options: examOptions,
-                        answer: answer.trimmingCharacters(in: .whitespacesAndNewlines),
-                        analysis: analysis.trimmingCharacters(in: .whitespacesAndNewlines),
-                        image: attachImage ? images.first : nil)
+                        type: raw ? "" : examType,
+                        stem: raw ? "" : stem.trimmingCharacters(in: .whitespacesAndNewlines),
+                        options: raw ? [] : examOptions,
+                        answer: raw ? "" : answer.trimmingCharacters(in: .whitespacesAndNewlines),
+                        analysis: raw ? "" : analysis.trimmingCharacters(in: .whitespacesAndNewlines),
+                        images: uploads,
+                        rawImage: raw,
+                        onAttempt: { attempt, total in
+                            Task { @MainActor in
+                                uploadStatus = attempt > 1
+                                    ? "网络不稳，正在重试（\(attempt)/\(total)）…"
+                                    : "正在上传（\(attempt)/\(total)）…"
+                            }
+                        })
             var summary = "已进入待核队列：\(receipt.id) · \(receipt.pointId)"
-            if receipt.image != nil { summary += " · 原图已留档" }
+            if raw {
+                summary += " · \(receipt.images.count) 张原图已留档，标记「原图 · 题面待补」"
+            } else if receipt.image != nil {
+                summary += " · 原图已留档"
+            }
             summary += "。来源为「用户导入 · 待核」，需在网页端 review.html 人工通过后才进题库。"
             alertTitle = "已提交待核"
             message = summary
@@ -610,30 +780,46 @@ struct OCRImportPage: View {
         }
     }
 
+    private func appendCamera(_ image: UIImage) {
+        let data = image.jpegData(compressionQuality: 0.9)
+        let name = "camera-\(Int(Date().timeIntervalSince1970)).jpg"
+        picked.append(PickedImage(image: image, data: data, name: name))
+    }
+
     private func loadPickerItems(_ items: [PhotosPickerItem]) async {
-        var loaded: [UIImage] = []
+        let limit = importMode == .original ? 9 : 5
+        var loaded: [PickedImage] = []
         for item in items {
             guard let data = try? await item.loadTransferable(type: Data.self),
                   let image = UIImage(data: data) else { continue }
-            loaded.append(image)
+            let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+            let name = "IMG-\(UUID().uuidString.prefix(8)).\(ext)"
+            loaded.append(PickedImage(image: image, data: data, name: name))
         }
         pickerItems = []
         guard !loaded.isEmpty else {
             errorText = "这些图片读不出来，换一张试试。"
             return
         }
-        images.append(contentsOf: loaded)
-        await runOCR()
+        let room = limit - picked.count
+        if room <= 0 {
+            errorText = "最多 \(limit) 张，先删掉一些再添加。"
+            return
+        }
+        picked.append(contentsOf: loaded.prefix(room))
+        if importMode == .ocr {
+            await runOCR()
+        }
     }
 
     private func runOCR() async {
-        guard !images.isEmpty else { return }
+        guard !picked.isEmpty else { return }
         busy = true
         errorText = nil
         var lines: [String] = []
         do {
-            for image in images {
-                lines.append(contentsOf: try await OCRService.recognize(image: image))
+            for item in picked {
+                lines.append(contentsOf: try await OCRService.recognize(image: item.image))
             }
             let merged = lines
                 .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -656,10 +842,15 @@ struct OCRImportPage: View {
             Task { await submitExam() }
             return
         }
+        alertTitle = "已保存"
+
+        if destination == .note && importMode == .original {
+            saveOriginalNote()
+            return
+        }
 
         let content = trimmedText
         guard !content.isEmpty else { return }
-        alertTitle = "已保存"
 
         switch destination {
         case .note:
@@ -669,6 +860,8 @@ struct OCRImportPage: View {
                     "id": UUID().uuidString,
                     "text": content,
                     "source": "ocr",
+                    "mode": "ocr",
+                    "attachments": [],
                     "at": TaskDate.stampFormatter.string(from: Date())
                 ], at: 0)
                 if notes.count > 300 { notes.removeLast(notes.count - 300) }
@@ -711,6 +904,55 @@ struct OCRImportPage: View {
         }
 
         Task { await ReminderScheduler.shared.reschedule(store: store) }
+    }
+
+    /// 原版笔记：把原始字节写进本机 Documents，JSON 只存文件名与元信息。
+    private func saveOriginalNote() {
+        guard !picked.isEmpty else { return }
+        alertTitle = "已保存原件"
+        errorText = nil
+
+        let noteId = UUID().uuidString
+        var attachments: [[String: Any]] = []
+        var savedFiles: [String] = []
+        var totalBytes = 0
+        do {
+            for (index, item) in picked.enumerated() {
+                let data = item.data ?? item.image.jpegData(compressionQuality: 0.9) ?? Data()
+                totalBytes += data.count
+                if totalBytes > NoteAttachmentStore.maxTotalBytes {
+                    throw NoteAttachmentError.totalTooLarge
+                }
+                let meta = try NoteAttachmentStore.save(data: data,
+                                                        noteId: noteId,
+                                                        index: index,
+                                                        name: item.name,
+                                                        space: store.spaceFileToken)
+                attachments.append(meta)
+                if let file = meta["file"] as? String { savedFiles.append(file) }
+            }
+            store.mutate { root in
+                var notes = root["ios.notes"] as? [[String: Any]] ?? []
+                notes.insert([
+                    "id": noteId,
+                    "text": "",
+                    "source": "original",
+                    "mode": "original",
+                    "attachments": attachments,
+                    "at": TaskDate.stampFormatter.string(from: Date())
+                ], at: 0)
+                if notes.count > 300 { notes.removeLast(notes.count - 300) }
+                root["ios.notes"] = notes
+            }
+            message = "已保存 \(attachments.count) 张原件（未抽文字）。到「学习 → 笔记」可预览、补 OCR。"
+        } catch {
+            for file in savedFiles {
+                try? FileManager.default.removeItem(
+                    at: NoteAttachmentStore.url(for: file, space: store.spaceFileToken)
+                )
+            }
+            errorText = "原件保存失败：\(error.localizedDescription)"
+        }
     }
 
     private func currentSlot() -> String {

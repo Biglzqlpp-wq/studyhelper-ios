@@ -8,7 +8,7 @@ struct LearningHub: View {
                subtitle: "任务、计时、计划与每日回顾。",
                sideTop: "4 MODULES", sideBottom: "LOCAL", back: false) {
 
-            LSSection(index: "01", title: "学习工具", trailing: "06")
+            LSSection(index: "01", title: "学习工具", trailing: "07")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
@@ -27,8 +27,11 @@ struct LearningHub: View {
                     LSNavRow(icon: "bell.badge", title: "提醒中心", subtitle: "多次通知、免打扰与排程预览", trailing: "60") {
                         ReminderCenterPage()
                     }
-                    LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "拍照/相册 + 本机 OCR", trailing: "OCR") {
+                    LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "原版直传 / 本机 OCR，四个去向", trailing: "OCR") {
                         OCRImportPage()
+                    }
+                    LSNavRow(icon: "note.text", title: "笔记", subtitle: "原件与识别文本分开存，可补 OCR", trailing: "LOCAL") {
+                        NotesPage()
                     }
                     LSNavRow(icon: "calendar", title: "计划", subtitle: "按日期管理任务", trailing: "PLAN") {
                         PlanPage()
