@@ -10,7 +10,6 @@ struct VocabPage: View {
 
     @State private var queue: [VocabWord] = []
     @State private var cursor = 0
-    @State private var revealed = false
     @State private var sessionStarted = false
     @State private var showSettings = false
     @State private var confirmReset = false
@@ -193,33 +192,39 @@ struct VocabPage: View {
                     }
                 }
 
-                if revealed {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(word.cn)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(DS.Palette.text1)
-                        Text(word.example)
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(DS.Palette.text3)
-                            .lineSpacing(3)
-                    }
-                    .padding(.top, 2)
-                    .transition(.opacity)
-                } else {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.18)) { revealed = true }
-                    } label: {
-                        HStack {
-                            Text("显示释义")
-                            Spacer()
-                            Text("TAP")
-                                .font(DS.Typography.label)
+                Text(word.cn)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(DS.Palette.text1)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(word.examples.indices, id: \.self) { index in
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("\(index + 1)")
+                                .font(.system(size: 8, weight: .medium, design: .monospaced))
                                 .foregroundStyle(DS.Palette.text5)
+                                .padding(.top, 4)
+
+                            highlighted(word.examples[index], word: word.word)
+                                .font(DS.Typography.caption)
+                                .lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Spacer(minLength: 0)
+
+                            Button {
+                                SpeechPlayer.shared.speak(word.examples[index])
+                            } label: {
+                                Image(systemName: "play.circle")
+                                    .font(.system(size: 15, weight: .regular))
+                                    .foregroundStyle(DS.Palette.text4)
+                                    .frame(width: 28, height: 28)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("朗读例句 \(index + 1)")
                         }
-                        .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
+                .padding(.top, 2)
 
                 LSProgressBar(value: queue.isEmpty ? 0 : Double(cursor) / Double(queue.count))
             }
@@ -232,8 +237,6 @@ struct VocabPage: View {
             answerButton("模糊", tint: DS.Palette.warning) { answer(word, as: .fuzzy) }
             answerButton("认识", tint: DS.Palette.success) { answer(word, as: .known) }
         }
-        .opacity(revealed ? 1 : 0.45)
-        .disabled(!revealed)
     }
 
     private func answerButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
@@ -259,7 +262,6 @@ struct VocabPage: View {
         let fresh = Array(snap.freshWords().prefix(remainingNew))
         queue = reviews + fresh
         cursor = 0
-        revealed = false
     }
 
     private func answer(_ word: VocabWord, as kind: VocabAnswer) {
@@ -269,7 +271,6 @@ struct VocabPage: View {
 
         if kind == .unknown { queue.append(word) }
         withAnimation(.easeOut(duration: 0.2)) {
-            revealed = false
             cursor += 1
         }
     }
@@ -288,7 +289,6 @@ struct VocabPage: View {
         queue = []
         cursor = 0
         sessionStarted = false
-        revealed = false
     }
 
     // MARK: - 周视图
@@ -400,21 +400,70 @@ struct VocabPage: View {
     }
 }
 
-/// 发音失败时静默降级，不打断背词。
+/// 系统 TTS 朗读。前台可用；静音拨片打开时靠 `.playback` 分类照常出声。
+/// 不做后台续播（未声明 audio 后台模式），退到后台会被系统暂停。
 final class SpeechPlayer {
     static let shared = SpeechPlayer()
     private let synth = AVSpeechSynthesizer()
+    private var sessionReady = false
 
     func speak(_ text: String) {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.ambient, mode: .spokenAudio, options: [.duckOthers])
-        try? session.setActive(true, options: [])
-        let utterance = AVSpeechUtterance(string: text)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        configureSessionIfNeeded()
+
+        let utterance = AVSpeechUtterance(string: trimmed)
+        // en-US 优先，设备缺英文语音包时退回 en-GB，再退回系统默认语音。
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        utterance.rate = 0.46
+            ?? AVSpeechSynthesisVoice(language: "en-GB")
+        utterance.rate = 0.45
+        utterance.volume = 1.0
+
         synth.stopSpeaking(at: .immediate)
         synth.speak(utterance)
     }
+
+    private func configureSessionIfNeeded() {
+        guard !sessionReady else { return }
+        let session = AVAudioSession.sharedInstance()
+        // playback：忽略静音拨片；duckOthers/mixWithOthers：不粗暴打断别的音频。
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .mixWithOthers])
+        try? session.setActive(true, options: [])
+        synth.usesApplicationAudioSession = true
+        sessionReady = true
+    }
+}
+
+/// 例句里的目标词高亮：允许常见词形（-s/-es/-ed/-d/-ing/-ly）。
+private func highlighted(_ sentence: String, word: String) -> Text {
+    let base = DS.Palette.text3
+    let accent = DS.Palette.accent
+    let pattern = "(?i)\\b" + NSRegularExpression.escapedPattern(for: word) + "(?:s|es|ed|d|ing|ly)?\\b"
+    guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        return Text(sentence).foregroundColor(base)
+    }
+
+    let ns = sentence as NSString
+    let matches = regex.matches(in: sentence, range: NSRange(location: 0, length: ns.length))
+    guard !matches.isEmpty else { return Text(sentence).foregroundColor(base) }
+
+    var result = Text("")
+    var cursor = 0
+    for match in matches {
+        let range = match.range
+        if range.location > cursor {
+            let plain = ns.substring(with: NSRange(location: cursor, length: range.location - cursor))
+            result = result + Text(plain).foregroundColor(base)
+        }
+        result = result + Text(ns.substring(with: range))
+            .foregroundColor(accent)
+            .bold()
+        cursor = range.location + range.length
+    }
+    if cursor < ns.length {
+        result = result + Text(ns.substring(from: cursor)).foregroundColor(base)
+    }
+    return result
 }
 
 private struct WeekBar: Identifiable {

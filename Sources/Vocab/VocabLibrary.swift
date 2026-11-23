@@ -1,24 +1,28 @@
 import Foundation
 
-/// 内置高中 / 高考高频词库（第一批 160 词）。
+/// 内置高中 / 高考高频词库（第一批 165 词，每词 1–2 句例句）。
 ///
 /// 刻意不做在线词库：断网也能背，资源缺失只会退化为空列表。
 /// 每行格式：`单词|音标|词性|中文释义|例句`，正文里不允许出现 `|`。
+/// 第二句例句放在 `VocabExtras`，按单词补齐。
 struct VocabWord: Identifiable, Hashable {
     let id: String
     let word: String
     let phonetic: String
     let pos: String
     let cn: String
-    let example: String
+    let examples: [String]
 
-    init(word: String, phonetic: String, pos: String, cn: String, example: String) {
+    /// 主例句，供旧调用点沿用。
+    var example: String { examples.first ?? "" }
+
+    init(word: String, phonetic: String, pos: String, cn: String, examples: [String]) {
         self.id = word.lowercased()
         self.word = word
         self.phonetic = phonetic
         self.pos = pos
         self.cn = cn
-        self.example = example
+        self.examples = examples.filter { !$0.isEmpty }
     }
 }
 
@@ -31,11 +35,15 @@ enum VocabLibrary {
             guard parts.count >= 5 else { return nil }
             let word = parts[0].trimmingCharacters(in: .whitespaces)
             guard !word.isEmpty, !word.hasPrefix("#") else { return nil }
+            var examples = [parts[4]]
+            if let second = VocabExtras.second(for: word), !second.isEmpty {
+                examples.append(second)
+            }
             return VocabWord(word: word,
                              phonetic: parts[1],
                              pos: parts[2],
                              cn: parts[3],
-                             example: parts[4])
+                             examples: examples)
         }
 
     static let byID: [String: VocabWord] = Dictionary(
