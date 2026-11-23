@@ -1,0 +1,1217 @@
+import SwiftUI
+import PhotosUI
+import UIKit
+
+// 统计用的临时结构：Swift 不支持对元组做 keyPath，统一转成 Identifiable。
+private struct MistakePointStat: Identifiable {
+    let id: String
+    let count: Int
+}
+
+private struct MistakeDayStat: Identifiable {
+    let id: String
+    let count: Int
+    var label: String { String(id.suffix(5)) }
+}
+
+// MARK: - 错题数据模型
+
+struct MistakeOption: Codable, Hashable {
+    let k: String
+    let v: String
+}
+
+/// 错题本的一条记录。试卷判错与拍照导入共用同一份结构，存在主存档 `ios.exam.mistakes`。
+struct ExamMistakeRecord: Codable, Identifiable {
+    var id: String
+    var subject: String
+    var point: String
+    var type: String
+    var source: String          // exam / photo
+    var reason: String
+    var stem: String
+    var given: String
+    var answer: String
+    var analysis: String
+    var options: [MistakeOption]
+    var questionId: String
+    var paperId: String
+    var paperTitle: String
+    var firstWrongAt: String
+    var lastWrongAt: String
+    var repeatCount: Int
+    var mastered: Bool
+    var masteredAt: String
+
+    init(id: String = "m-" + UUID().uuidString,
+         subject: String = "未分类",
+         point: String = "未归类",
+         type: String = "solve",
+         source: String = "photo",
+         reason: String = "",
+         stem: String = "",
+         given: String = "",
+         answer: String = "",
+         analysis: String = "",
+         options: [MistakeOption] = [],
+         questionId: String = "",
+         paperId: String = "",
+         paperTitle: String = "",
+         firstWrongAt: String = "",
+         lastWrongAt: String = "",
+         repeatCount: Int = 1,
+         mastered: Bool = false,
+         masteredAt: String = "") {
+        self.id = id
+        self.subject = subject
+        self.point = point
+        self.type = type
+        self.source = source
+        self.reason = reason
+        self.stem = stem
+        self.given = given
+        self.answer = answer
+        self.analysis = analysis
+        self.options = options
+        self.questionId = questionId
+        self.paperId = paperId
+        self.paperTitle = paperTitle
+        self.firstWrongAt = firstWrongAt
+        self.lastWrongAt = lastWrongAt
+        self.repeatCount = repeatCount
+        self.mastered = mastered
+        self.masteredAt = masteredAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, subject, point, type, source, reason, stem, given, answer, analysis
+        case options, questionId, paperId, paperTitle
+        case firstWrongAt, lastWrongAt, repeatCount, mastered, masteredAt
+    }
+
+    /// 容错解码：早期版本只存了 id / stem / answer 等少数字段，缺字段一律补默认值。
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func text(_ key: CodingKeys, _ fallback: String = "") -> String {
+            (try? c.decodeIfPresent(String.self, forKey: key)) ?? fallback
+        }
+        id = text(.id, UUID().uuidString)
+        subject = text(.subject, "未分类")
+        point = text(.point, "未归类")
+        type = text(.type, "solve")
+        source = text(.source, "exam")
+        reason = text(.reason)
+        stem = text(.stem)
+        given = text(.given)
+        answer = text(.answer)
+        analysis = text(.analysis)
+        options = (try? c.decodeIfPresent([MistakeOption].self, forKey: .options)) ?? []
+        questionId = text(.questionId)
+        paperId = text(.paperId)
+        paperTitle = text(.paperTitle)
+        firstWrongAt = text(.firstWrongAt, text(.lastWrongAt))
+        lastWrongAt = text(.lastWrongAt, firstWrongAt)
+        repeatCount = max(1, (try? c.decodeIfPresent(Int.self, forKey: .repeatCount)) ?? 1)
+        mastered = (try? c.decodeIfPresent(Bool.self, forKey: .mastered)) ?? false
+        masteredAt = text(.masteredAt)
+    }
+
+    var subjectText: String { subject.isEmpty ? "未分类" : subject }
+    var pointText: String { point.isEmpty ? "未归类" : point }
+    var sourceText: String { source == "exam" ? "试卷" : "拍照" }
+    var typeText: String { ExamMistakeRecord.typeLabel(type) }
+
+    static func typeLabel(_ type: String) -> String {
+        switch type {
+        case "single": return "单选"
+        case "multiple": return "多选"
+        case "judge": return "判断"
+        case "fill": return "填空"
+        case "solve", "solution": return "解答"
+        default: return type.isEmpty ? "试题" : type
+        }
+    }
+}
+
+// MARK: - 错题存储
+
+@MainActor
+enum ExamMistakeStore {
+    static let key = "ios.exam.mistakes"
+    private static let limit = 300
+
+    private static func now() -> String {
+        TaskDate.stampFormatter.string(from: Date())
+    }
+
+    static func records(from store: LocalStore) -> [ExamMistakeRecord] {
+        guard let raw = store.rawValue(forKey: key),
+              JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw),
+              let rows = try? JSONDecoder().decode([ExamMistakeRecord].self, from: data) else {
+            return []
+        }
+        return rows
+    }
+
+    private static func write(_ rows: [ExamMistakeRecord], to store: LocalStore) {
+        guard let data = try? JSONEncoder().encode(Array(rows.prefix(limit))),
+              let object = try? JSONSerialization.jsonObject(with: data) else {
+            return
+        }
+        store.setRawValue(object, forKey: key)
+    }
+
+    static func update(_ row: ExamMistakeRecord, in store: LocalStore) {
+        var rows = records(from: store)
+        if let index = rows.firstIndex(where: { $0.id == row.id }) {
+            rows[index] = row
+        } else {
+            rows.insert(row, at: 0)
+        }
+        write(rows, to: store)
+    }
+
+    static func delete(id: String, from store: LocalStore) {
+        write(records(from: store).filter { $0.id != id }, to: store)
+    }
+
+    /// 交卷后调用：判错的客观题入库；同题再次做错只累加重错次数，不重复建条。
+    @discardableResult
+    static func recordExam(_ result: ExamSubmitResult,
+                           paper: ExamPaper,
+                           in store: LocalStore) -> Int {
+        let wrong = result.items.filter { $0.ok == false && !$0.answerMissing }
+        guard !wrong.isEmpty else { return 0 }
+
+        var rows = records(from: store)
+        let questions = Dictionary(uniqueKeysWithValues: paper.allQuestions.map { ($0.id, $0) })
+        let stamp = now()
+
+        for item in wrong {
+            let question = questions[item.id]
+            let options = (question?.options ?? []).map { MistakeOption(k: $0.k, v: $0.v) }
+            let subject = result.subject.isEmpty ? paper.subject : result.subject
+            let point = item.point.isEmpty ? "未归类" : item.point
+            let reason = defaultReason(for: item)
+
+            if let index = rows.firstIndex(where: { $0.questionId == item.id && !$0.questionId.isEmpty }) {
+                rows[index].repeatCount += 1
+                rows[index].lastWrongAt = stamp
+                rows[index].mastered = false
+                rows[index].masteredAt = ""
+                rows[index].given = item.given
+                rows[index].answer = item.correct
+                rows[index].analysis = item.analysis
+                rows[index].stem = item.stem
+                rows[index].subject = subject.isEmpty ? rows[index].subject : subject
+                rows[index].point = point
+                rows[index].paperId = result.paperId
+                rows[index].paperTitle = result.title
+                rows[index].reason = reason
+                if rows[index].options.isEmpty { rows[index].options = options }
+            } else {
+                rows.append(ExamMistakeRecord(subject: subject.isEmpty ? "未分类" : subject,
+                                              point: point,
+                                              type: item.type,
+                                              source: "exam",
+                                              reason: reason,
+                                              stem: item.stem,
+                                              given: item.given,
+                                              answer: item.correct,
+                                              analysis: item.analysis,
+                                              options: options,
+                                              questionId: item.id,
+                                              paperId: result.paperId,
+                                              paperTitle: result.title,
+                                              firstWrongAt: stamp,
+                                              lastWrongAt: stamp,
+                                              repeatCount: 1))
+            }
+        }
+
+        rows.sort { $0.lastWrongAt > $1.lastWrongAt }
+        write(rows, to: store)
+        return wrong.count
+    }
+
+    static func addPhoto(subject: String,
+                         point: String,
+                         type: String,
+                         stem: String,
+                         given: String,
+                         answer: String,
+                         analysis: String,
+                         reason: String,
+                         in store: LocalStore) {
+        var rows = records(from: store)
+        let stamp = now()
+        rows.insert(ExamMistakeRecord(subject: subject.isEmpty ? "未分类" : subject,
+                                      point: point.isEmpty ? "未归类" : point,
+                                      type: type,
+                                      source: "photo",
+                                      reason: reason,
+                                      stem: stem,
+                                      given: given,
+                                      answer: answer,
+                                      analysis: analysis,
+                                      paperTitle: "拍照导入",
+                                      firstWrongAt: stamp,
+                                      lastWrongAt: stamp), at: 0)
+        write(rows, to: store)
+    }
+
+    private static func defaultReason(for item: ExamSubmitResult.Item) -> String {
+        if item.given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "未作答" }
+        switch item.type {
+        case "multiple": return "多选组合错误"
+        case "fill": return "填空答案不一致"
+        case "judge": return "判断错误"
+        default: return "选项判断错误"
+        }
+    }
+}
+
+// MARK: - 日期
+
+enum MistakeDate {
+    static func parse(_ text: String) -> Date? {
+        if let date = TaskDate.stampFormatter.date(from: text) { return date }
+        if let date = ISO8601DateFormatter().date(from: text) { return date }
+        if text.count >= 10, let date = TaskDate.dayFormatter.date(from: String(text.prefix(10))) {
+            return date
+        }
+        return nil
+    }
+
+    static func short(_ text: String) -> String {
+        guard let date = parse(text) else {
+            return text.isEmpty ? "—" : String(text.prefix(10))
+        }
+        return TaskDate.dayFormatter.string(from: date)
+    }
+}
+
+// MARK: - 错题本
+
+struct MistakeBookPage: View {
+    @EnvironmentObject private var store: LocalStore
+    @State private var status: StatusFilter = .open
+    @State private var subject = ""
+    @State private var point = ""
+    @State private var detail: ExamMistakeRecord?
+    @State private var showImport = false
+
+    private enum StatusFilter: String, CaseIterable {
+        case all, open, mastered, repeated
+
+        var title: String {
+            switch self {
+            case .all: return "全部"
+            case .open: return "未掌握"
+            case .mastered: return "已掌握"
+            case .repeated: return "重错多次"
+            }
+        }
+
+        func matches(_ row: ExamMistakeRecord) -> Bool {
+            switch self {
+            case .all: return true
+            case .open: return !row.mastered
+            case .mastered: return row.mastered
+            case .repeated: return row.repeatCount >= 2
+            }
+        }
+    }
+
+    private var rows: [ExamMistakeRecord] {
+        ExamMistakeStore.records(from: store)
+    }
+
+    private var subjects: [String] {
+        let order = ["语文", "数学", "英语", "物理", "化学", "生物", "地理", "政治", "历史"]
+        let names = Set(rows.map { $0.subjectText })
+        let known = order.filter { names.contains($0) }
+        let rest = names.subtracting(known).sorted()
+        return known + rest
+    }
+
+    private var points: [String] {
+        Set(rows.filter { subject.isEmpty || $0.subjectText == subject }.map { $0.pointText })
+            .sorted()
+    }
+
+    private var scopeRows: [ExamMistakeRecord] {
+        rows.filter { subject.isEmpty || $0.subjectText == subject }
+            .filter { point.isEmpty || $0.pointText == point }
+    }
+
+    private var visibleRows: [ExamMistakeRecord] {
+        scopeRows.filter { status.matches($0) }
+            .sorted { $0.lastWrongAt > $1.lastWrongAt }
+    }
+
+    var body: some View {
+        LSPage(no: "05", en: "MISTAKE", title: "错题本",
+               subtitle: "判错的题自动入库，按考点筛选、重做、标记掌握。",
+               sideTop: "TO REVIEW", sideBottom: "\(rows.filter { !$0.mastered }.count)") {
+
+            statsCard
+
+            LSSection(index: "01", title: "筛选", trailing: "\(visibleRows.count)/\(rows.count)")
+            statusChips
+            subjectChips
+            if !points.isEmpty {
+                pointChips
+            }
+
+            LSSection(index: "02", title: "错题", trailing: "\(visibleRows.count)")
+            if visibleRows.isEmpty {
+                EmptyStateView(icon: "checkmark.seal",
+                               title: rows.isEmpty ? "错题本还是空的" : "当前筛选没有错题",
+                               message: rows.isEmpty
+                                    ? "交卷后判错的客观题会自动进来，也可以拍照导入。"
+                                    : "换一个科目、考点或状态再试。")
+                importCard
+            } else {
+                ForEach(visibleRows) { record in
+                    Button {
+                        detail = record
+                    } label: {
+                        mistakeRow(record)
+                    }
+                    .buttonStyle(.plain)
+                }
+                importCard
+            }
+        }
+        .sheet(item: $detail) { record in
+            MistakeDetailSheet(record: record)
+        }
+        .sheet(isPresented: $showImport) {
+            MistakeImportSheet()
+        }
+    }
+
+    // MARK: 统计
+
+    private var statsCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 10) {
+                LSCardHeader(kicker: "MISTAKE MAP / 错题分布", tag: "\(rows.count)")
+                LSStatStrip(items: [
+                    .init(value: "\(rows.count)", label: "错题总数", hot: true),
+                    .init(value: "\(rows.filter { !$0.mastered }.count)", label: "未掌握"),
+                    .init(value: "\(rows.filter { $0.repeatCount >= 2 }.count)", label: "重错多次")
+                ])
+                pointStats
+                Rectangle()
+                    .fill(DS.Palette.hairline)
+                    .frame(height: 1)
+                trendStats
+            }
+        }
+    }
+
+    private var pointStats: some View {
+        let grouped = Dictionary(grouping: rows, by: { $0.pointText })
+            .map { MistakePointStat(id: $0.key, count: $0.value.count) }
+            .sorted { $0.count > $1.count }
+            .prefix(5)
+        let maxCount = max(1, grouped.map(\.count).max() ?? 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("按考点分布")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text5)
+            if grouped.isEmpty {
+                Text("还没有错题，暂无分布。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text5)
+            } else {
+                ForEach(Array(grouped)) { item in
+                    HStack(spacing: 8) {
+                        Text(item.id)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineLimit(1)
+                            .frame(width: 88, alignment: .leading)
+                        GeometryReader { geo in
+                            Rectangle()
+                                .fill(DS.Palette.accent)
+                                .frame(width: max(3, geo.size.width * CGFloat(item.count) / CGFloat(maxCount)),
+                                       height: 8)
+                                .frame(maxHeight: .infinity, alignment: .center)
+                        }
+                        .frame(height: 10)
+                        Text("\(item.count)")
+                            .font(DS.Typography.numericSmall)
+                            .foregroundStyle(DS.Palette.text3)
+                            .frame(width: 22, alignment: .trailing)
+                    }
+                }
+            }
+        }
+    }
+
+    private var trendStats: some View {
+        let days = lastSevenDays()
+        let maxCount = max(1, days.map(\.count).max() ?? 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("最近 7 天错题趋势")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text5)
+            HStack(alignment: .bottom, spacing: 6) {
+                ForEach(days) { day in
+                    VStack(spacing: 4) {
+                        Text(day.count == 0 ? "" : "\(day.count)")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.text4)
+                        ZStack(alignment: .bottom) {
+                            Rectangle()
+                                .fill(DS.Palette.accent.opacity(0.10))
+                            Rectangle()
+                                .fill(DS.Palette.accent)
+                                .frame(height: max(2, 38 * CGFloat(day.count) / CGFloat(maxCount)))
+                        }
+                        .frame(height: 40)
+                        Text(day.label)
+                            .font(.system(size: 8, design: .monospaced))
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    private func lastSevenDays() -> [MistakeDayStat] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        return (0..<7).reversed().map { offset in
+            let date = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
+            let key = TaskDate.dayFormatter.string(from: date)
+            let count = rows.filter {
+                MistakeDate.parse($0.lastWrongAt).map { TaskDate.dayFormatter.string(from: $0) } == key
+            }.count
+            return MistakeDayStat(id: key, count: count)
+        }
+    }
+
+    // MARK: 筛选
+
+    private var statusChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(StatusFilter.allCases, id: \.rawValue) { item in
+                    chip(item.title,
+                         selected: status == item,
+                         tint: item == .mastered ? DS.Palette.success : DS.Palette.accent) {
+                        status = item
+                    }
+                }
+            }
+        }
+    }
+
+    private var subjectChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                chip("全部科目", selected: subject.isEmpty, tint: DS.Palette.accent) {
+                    subject = ""
+                    point = ""
+                }
+                ForEach(subjects, id: \.self) { name in
+                    chip(name, selected: subject == name, tint: DS.Palette.subject(name)) {
+                        subject = subject == name ? "" : name
+                        point = ""
+                    }
+                }
+            }
+        }
+    }
+
+    private var pointChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                chip("全部考点", selected: point.isEmpty, tint: DS.Palette.cold) {
+                    point = ""
+                }
+                ForEach(points, id: \.self) { name in
+                    chip(name, selected: point == name, tint: DS.Palette.cold) {
+                        point = point == name ? "" : name
+                    }
+                }
+            }
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, tint: Color,
+                      action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.16)) { action() }
+        } label: {
+            Text(title)
+                .font(DS.Typography.label)
+                .tracking(0.5)
+                .foregroundStyle(selected ? .white : DS.Palette.text3)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(selected ? tint : .clear)
+                .overlay {
+                    Rectangle().stroke(selected ? tint : DS.Palette.separator, lineWidth: 1)
+                }
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: 列表
+
+    private func mistakeRow(_ record: ExamMistakeRecord) -> some View {
+        DSCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 5) {
+                    Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
+                    if record.pointText != "未归类" {
+                        Chip(text: record.pointText)
+                    }
+                    Chip(text: record.typeText)
+                    Chip(text: record.sourceText)
+                    Spacer(minLength: 0)
+                    if record.mastered {
+                        Text("已掌握")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.success)
+                    } else if record.repeatCount >= 2 {
+                        Text("重错 \(record.repeatCount) 次")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.warning)
+                    }
+                }
+                Text(record.stem)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(record.mastered ? DS.Palette.text4 : DS.Palette.text1)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text("错因：\(record.reason.isEmpty ? "未标注" : record.reason)")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(MistakeDate.short(record.lastWrongAt))
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                }
+            }
+        }
+        .overlay(alignment: .leading) {
+            Rectangle()
+                .fill(record.mastered ? DS.Palette.text5 : DS.Palette.accent)
+                .frame(width: 2)
+        }
+        .opacity(record.mastered ? 0.7 : 1)
+    }
+
+    private var importCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "IMPORT / 补充来源", tag: "拍照")
+                Text("拍照或从相册选图，识别题干后手动补齐科目、考点与答案，直接入错题本。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineSpacing(3)
+                Button {
+                    showImport = true
+                } label: {
+                    Text("拍照导入错题")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+            }
+        }
+    }
+}
+
+// MARK: - 错题详情
+
+struct MistakeDetailSheet: View {
+    @EnvironmentObject private var store: LocalStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var record: ExamMistakeRecord
+    @State private var reason: String
+    @State private var showRedo = false
+    @State private var confirmDelete = false
+
+    init(record: ExamMistakeRecord) {
+        _record = State(initialValue: record)
+        _reason = State(initialValue: record.reason)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    metaCard
+                    stemCard
+                    answerCard
+                    reasonCard
+                    actions
+                }
+                .padding(16)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("错题详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { dismiss() }
+                        .foregroundStyle(DS.Palette.text3)
+                }
+            }
+        }
+        .sheet(isPresented: $showRedo) {
+            MistakeRedoSheet(record: record)
+        }
+        .onChange(of: showRedo) { _, showing in
+            guard !showing,
+                  let latest = ExamMistakeStore.records(from: store).first(where: { $0.id == record.id }) else {
+                return
+            }
+            record = latest
+            reason = latest.reason
+        }
+        .confirmationDialog("删除这道错题？", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("删除", role: .destructive) {
+                ExamMistakeStore.delete(id: record.id, from: store)
+                dismiss()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除后不会出现在错题本，也不会影响题库和已交试卷。")
+        }
+    }
+
+    private var metaCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 5) {
+                    Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
+                    Chip(text: record.pointText)
+                    Chip(text: record.typeText)
+                    Chip(text: record.sourceText)
+                    Spacer(minLength: 0)
+                    if record.mastered {
+                        Chip(text: "已掌握", tint: DS.Palette.success)
+                    }
+                }
+                Text("首次错 \(MistakeDate.short(record.firstWrongAt)) · 最近 \(MistakeDate.short(record.lastWrongAt)) · 重错 \(record.repeatCount) 次")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+                if !record.paperTitle.isEmpty {
+                    Text("来源：\(record.paperTitle)")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                }
+            }
+        }
+    }
+
+    private var stemCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "QUESTION / 原题")
+                Text(record.stem)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(DS.Palette.text1)
+                    .lineSpacing(4)
+                    .textSelection(.enabled)
+                ForEach(record.options, id: \.k) { option in
+                    HStack(alignment: .top, spacing: 7) {
+                        Text(option.k.uppercased())
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.text4)
+                        Text(option.v)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                }
+            }
+        }
+    }
+
+    private var answerCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .top, spacing: 8) {
+                    Text("我的答案")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                        .frame(width: 64, alignment: .leading)
+                    Text(record.given.isEmpty ? "未作答" : record.given)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(record.given.isEmpty ? DS.Palette.text5 : DS.Palette.danger)
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    Text("正确答案")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                        .frame(width: 64, alignment: .leading)
+                    Text(record.answer.isEmpty ? "题库暂缺答案" : record.answer)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(record.answer.isEmpty ? DS.Palette.warning : DS.Palette.success)
+                }
+                if !record.analysis.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("解析")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                        Text(record.analysis)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(3)
+                    }
+                }
+            }
+        }
+    }
+
+    private var reasonCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "REASON / 错因")
+                TextField("写一句错因，例如：忽略定义域", text: $reason, axis: .vertical)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text1)
+                    .lineLimit(1...3)
+                    .padding(8)
+                    .background(DS.Palette.accent.opacity(0.03))
+                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                HStack(spacing: 6) {
+                    ForEach(["概念不清", "计算失误", "审题不清", "思路缺失"], id: \.self) { preset in
+                        Button {
+                            reason = preset
+                        } label: {
+                            Chip(text: preset, tint: reason == preset ? DS.Palette.accent : DS.Palette.text4)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer(minLength: 0)
+                    Button("保存") {
+                        record.reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+                        ExamMistakeStore.update(record, in: store)
+                    }
+                    .buttonStyle(LSButtonStyle(compact: true))
+                }
+            }
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 8) {
+            Button {
+                showRedo = true
+            } label: {
+                Text("重做这道题")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle())
+
+            Button {
+                record.mastered.toggle()
+                record.masteredAt = record.mastered ? TaskDate.stampFormatter.string(from: Date()) : ""
+                ExamMistakeStore.update(record, in: store)
+            } label: {
+                Text(record.mastered ? "取消已掌握" : "标记为已掌握")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: record.mastered ? .ghost : .dark))
+
+            Button {
+                confirmDelete = true
+            } label: {
+                Text("删除这道错题")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .danger))
+        }
+    }
+}
+
+// MARK: - 重做
+
+struct MistakeRedoSheet: View {
+    @EnvironmentObject private var store: LocalStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var record: ExamMistakeRecord
+    @State private var given = ""
+    @State private var revealed = false
+    @State private var hint: String?
+
+    init(record: ExamMistakeRecord) {
+        _record = State(initialValue: record)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    DSCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 5) {
+                                Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
+                                Chip(text: record.pointText)
+                                Chip(text: record.typeText)
+                                Spacer(minLength: 0)
+                                Text("只看题面，先自己做")
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.text5)
+                            }
+                            Text(record.stem)
+                                .font(DS.Typography.body)
+                                .foregroundStyle(DS.Palette.text1)
+                                .lineSpacing(4)
+                            ForEach(record.options, id: \.k) { option in
+                                HStack(alignment: .top, spacing: 7) {
+                                    Text(option.k.uppercased())
+                                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(DS.Palette.text4)
+                                    Text(option.v)
+                                        .font(DS.Typography.small)
+                                        .foregroundStyle(DS.Palette.text3)
+                                }
+                            }
+                        }
+                    }
+
+                    DSCard {
+                        VStack(alignment: .leading, spacing: 8) {
+                            LSCardHeader(kicker: "ANSWER / 我的作答")
+                            if record.options.isEmpty {
+                                TextField("写出答案", text: $given, axis: .vertical)
+                                    .font(DS.Typography.small)
+                                    .lineLimit(2...6)
+                                    .padding(8)
+                                    .background(DS.Palette.accent.opacity(0.03))
+                                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                            } else {
+                                HStack(spacing: 6) {
+                                    ForEach(record.options, id: \.k) { option in
+                                        Button {
+                                            select(option.k)
+                                        } label: {
+                                            Chip(text: option.k.uppercased(),
+                                                 tint: selected(option.k)
+                                                    ? DS.Palette.accent : DS.Palette.text4)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                            if let hint {
+                                Text(hint)
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.success)
+                            }
+                            if !revealed {
+                                Button {
+                                    revealed = true
+                                } label: {
+                                    Text("对答案")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(LSButtonStyle())
+                            }
+                        }
+                    }
+
+                    if revealed {
+                        DSCard {
+                            VStack(alignment: .leading, spacing: 9) {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text("正确答案")
+                                        .font(DS.Typography.label)
+                                        .foregroundStyle(DS.Palette.text5)
+                                        .frame(width: 64, alignment: .leading)
+                                    Text(record.answer.isEmpty ? "题库暂缺答案" : record.answer)
+                                        .font(DS.Typography.small)
+                                        .foregroundStyle(record.answer.isEmpty ? DS.Palette.warning : DS.Palette.success)
+                                }
+                                if !record.analysis.isEmpty {
+                                    Text(record.analysis)
+                                        .font(DS.Typography.small)
+                                        .foregroundStyle(DS.Palette.text3)
+                                        .lineSpacing(3)
+                                }
+                                Text("这次做对了吗？")
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.text5)
+                                HStack(spacing: 8) {
+                                    Button {
+                                        record.mastered = true
+                                        record.masteredAt = TaskDate.stampFormatter.string(from: Date())
+                                        ExamMistakeStore.update(record, in: store)
+                                        dismiss()
+                                    } label: {
+                                        Text("答对了，标记掌握")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(LSButtonStyle())
+                                    Button {
+                                        record.repeatCount += 1
+                                        record.lastWrongAt = TaskDate.stampFormatter.string(from: Date())
+                                        record.mastered = false
+                                        record.masteredAt = ""
+                                        ExamMistakeStore.update(record, in: store)
+                                        hint = "已记为第 \(record.repeatCount) 次错误，继续保持未掌握。"
+                                    } label: {
+                                        Text("还是错了")
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("重做")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { dismiss() }
+                        .foregroundStyle(DS.Palette.text3)
+                }
+            }
+        }
+    }
+
+    private func selected(_ key: String) -> Bool {
+        guard let letter = key.uppercased().first else { return false }
+        return given.uppercased().contains(letter)
+    }
+
+    private func select(_ key: String) {
+        guard let letter = key.uppercased().first else { return }
+        if record.type == "multiple" {
+            var set = Set(given.uppercased().filter { $0.isLetter })
+            if set.contains(letter) {
+                set.remove(letter)
+            } else {
+                set.insert(letter)
+            }
+            given = set.sorted().map { String($0) }.joined()
+        } else {
+            given = selected(key) ? "" : key
+        }
+    }
+}
+
+// MARK: - 拍照导入
+
+struct MistakeImportSheet: View {
+    @EnvironmentObject private var store: LocalStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var subject = ""
+    @State private var point = ""
+    @State private var type = "single"
+    @State private var stem = ""
+    @State private var given = ""
+    @State private var answer = ""
+    @State private var analysis = ""
+    @State private var reason = "概念不清"
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showCamera = false
+    @State private var recognizing = false
+    @State private var errorText: String?
+
+    private let subjects = ["语文", "数学", "英语", "物理", "化学", "生物", "地理", "政治", "历史"]
+
+    private var canSave: Bool {
+        !stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    sourceCard
+                    basicCard
+                    contentCard
+                    Button {
+                        ExamMistakeStore.addPhoto(subject: subject,
+                                                  point: point,
+                                                  type: type,
+                                                  stem: stem.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                  given: given,
+                                                  answer: answer.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                  analysis: analysis,
+                                                  reason: reason,
+                                                  in: store)
+                        dismiss()
+                    } label: {
+                        Text("保存到错题本")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+                    .disabled(!canSave)
+                    .opacity(canSave ? 1 : 0.5)
+                }
+                .padding(16)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("拍照导入错题")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("取消") { dismiss() }
+                        .foregroundStyle(DS.Palette.text3)
+                }
+            }
+        }
+        .sheet(isPresented: $showCamera) {
+            CameraPicker { image in
+                Task { await recognize(image) }
+            }
+            .ignoresSafeArea()
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let image = UIImage(data: data) {
+                    await recognize(image)
+                }
+            }
+        }
+    }
+
+    private var sourceCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "PHOTO / 题目图片", tag: recognizing ? "识别中" : "可选")
+                Text("拍照或选相册图片，自动识别题干；答案和考点可以手动补。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                HStack(spacing: 8) {
+                    Button {
+                        showCamera = true
+                    } label: {
+                        Text("拍照")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Text("从相册选")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+                if let errorText {
+                    Text(errorText)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.danger)
+                }
+            }
+        }
+    }
+
+    private var basicCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "META / 分类")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(subjects, id: \.self) { name in
+                            Button {
+                                subject = name
+                            } label: {
+                                Chip(text: name, tint: subject == name ? DS.Palette.subject(name) : DS.Palette.text4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                field("科目", "例如：数学", text: $subject)
+                field("考点", "例如：导数与单调性", text: $point)
+                HStack(spacing: 6) {
+                    Text("题型")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                        .frame(width: 44, alignment: .leading)
+                    ForEach([("single", "单选"), ("multiple", "多选"), ("fill", "填空"), ("solve", "解答")], id: \.0) { item in
+                        Button {
+                            type = item.0
+                        } label: {
+                            Chip(text: item.1, tint: type == item.0 ? DS.Palette.accent : DS.Palette.text4)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var contentCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "CONTENT / 题目与答案")
+                field("题干", "识别后可在这里修改", text: $stem, lines: 4...12)
+                field("我的答案", "当时写的答案（可空）", text: $given)
+                field("正确答案", "必填", text: $answer)
+                field("解析", "可空", text: $analysis, lines: 2...6)
+                HStack(spacing: 6) {
+                    Text("错因")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                    ForEach(["概念不清", "计算失误", "审题不清", "思路缺失"], id: \.self) { preset in
+                        Button {
+                            reason = preset
+                        } label: {
+                            Chip(text: preset, tint: reason == preset ? DS.Palette.accent : DS.Palette.text4)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func field(_ title: String, _ placeholder: String,
+                       text: Binding<String>, lines: ClosedRange<Int> = 1...3) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text5)
+            TextField(placeholder, text: text, axis: .vertical)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text1)
+                .lineLimit(lines)
+                .padding(8)
+                .background(DS.Palette.accent.opacity(0.03))
+                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+        }
+    }
+
+    private func recognize(_ image: UIImage) async {
+        recognizing = true
+        errorText = nil
+        defer { recognizing = false }
+        do {
+            let lines = try await OCRService.recognize(image: image)
+            let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                errorText = "没有识别到文字，可以手动填写题干。"
+            } else {
+                stem = text
+            }
+        } catch {
+            errorText = "识别失败：\(error.localizedDescription)"
+        }
+    }
+}

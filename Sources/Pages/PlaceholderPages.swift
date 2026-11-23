@@ -349,120 +349,6 @@ struct SurveyPage: View {
     }
 }
 
-// MARK: - 05 错题本
-
-struct MistakeBookPage: View {
-    @State private var filter = 1
-
-    var body: some View {
-        LSPage(no: "05", en: "MISTAKE", title: "错题本",
-               subtitle: "错因比答案重要。先归类，再重做。",
-               sideTop: "TO REVIEW", sideBottom: "12") {
-
-            HStack(spacing: 6) {
-                filterChip("全部 41", 0)
-                filterChip("未掌握 12", 1)
-                filterChip("已重做 21", 2)
-                filterChip("已归档 8", 3)
-            }
-
-            LSStatStrip(items: [
-                .init(value: "9", label: "本周新增", hot: true),
-                .init(value: "21", label: "已消灭"),
-                .init(value: "12", label: "待复习")
-            ])
-
-            LSSection(index: "01", title: "数学", trailing: "03")
-
-            mistakeCard(subject: "数学",
-                        title: "已知 f(x)=x³−3x，求极值点与单调区间",
-                        reason: "求导后未讨论定义域端点，直接写了单调递增。",
-                        tag: "计算失误", date: "11-20", done: false)
-            mistakeCard(subject: "数学",
-                        title: "数列 aₙ 满足 a₁=2，aₙ₊₁=2aₙ+1，求通项",
-                        reason: "未识别为等比数列平移，尝试硬算前四项。",
-                        tag: "思路缺失", date: "11-19", done: false)
-            mistakeCard(subject: "数学",
-                        title: "三角函数化简：sin²x + cos²x 的最值",
-                        reason: "重做正确，已从待复习移出。",
-                        tag: "已重做", date: "11-17", done: true)
-
-            LSSection(index: "02", title: "物理", trailing: "02")
-
-            mistakeCard(subject: "物理",
-                        title: "带电粒子在匀强电场中的偏转距离",
-                        reason: "把类平抛当成圆周运动，漏掉竖直方向初速度为零。",
-                        tag: "模型混淆", date: "11-18", done: false)
-
-            EmptyStateView(icon: "checkmark.seal",
-                           title: "地理暂无未掌握错题",
-                           message: "该科目最近 14 天没有新增错题记录。")
-        }
-    }
-
-    private func filterChip(_ title: String, _ index: Int) -> some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.18)) { filter = index }
-        } label: {
-            Text(title)
-                .font(DS.Typography.label)
-                .tracking(0.6)
-                .foregroundStyle(filter == index ? .white : DS.Palette.text3)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
-                .background(filter == index ? DS.Palette.accentSoft : .clear)
-                .overlay {
-                    Rectangle().stroke(filter == index ? DS.Palette.accent : DS.Palette.separator,
-                                       lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func mistakeCard(subject: String, title: String, reason: String,
-                             tag: String, date: String, done: Bool) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title)
-                    .font(DS.Typography.body)
-                    .foregroundStyle(done ? DS.Palette.text4 : DS.Palette.text1)
-                    .lineLimit(2)
-                HStack(spacing: 5) {
-                    Chip(text: subject, tint: DS.Palette.subject(subject))
-                    Chip(text: tag, tint: done ? DS.Palette.text4 : DS.Palette.warning)
-                    Chip(text: date)
-                }
-                Text("错因：" + reason)
-                    .font(DS.Typography.small)
-                    .foregroundStyle(DS.Palette.text4)
-                    .lineLimit(2)
-                if !done {
-                    HStack(spacing: 7) {
-                        Button {
-                            // 重做：原型阶段仅演示
-                        } label: {
-                            Text("重做")
-                        }
-                        .buttonStyle(LSButtonStyle(compact: true))
-                        Button {
-                            // 查看解析：原型阶段仅演示
-                        } label: {
-                            Text("查看解析")
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-                    }
-                }
-            }
-        }
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(done ? DS.Palette.text5 : DS.Palette.accent)
-                .frame(width: 2)
-        }
-        .opacity(done ? 0.68 : 1)
-    }
-}
-
 // MARK: - 06 英语默写
 
 struct DictationPage: View {
@@ -874,6 +760,7 @@ struct AskAIPage: View {
 struct BriefAIPage: View {
     @State private var refreshing = false
     @State private var refreshStamp: String?
+
     var body: some View {
         LSPage(no: "12", en: "BRIEF", title: "对接 AI",
                subtitle: "把重活丢给电脑端，手机只看结果。",

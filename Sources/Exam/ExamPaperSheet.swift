@@ -6,8 +6,13 @@ import UIKit
 struct ExamPaperSheet: View {
     let paper: ExamPaper
 
+    @EnvironmentObject private var localStore: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
     @State private var exportURL: URL?
     @State private var exportFailed = false
+    @State private var showPractice = false
+    @State private var draft: ExamDraftStore.Draft?
+    @State private var submittedScore: Double?
 
     var body: some View {
         LSPage(no: "EXAM", en: "PAPER", title: paper.title,
@@ -15,6 +20,7 @@ struct ExamPaperSheet: View {
                sideTop: "\(paper.questionCount) 题",
                sideBottom: "\(paper.totalScore ?? 0) 分") {
 
+            practiceCard
             exportCard
 
             ForEach(paper.sections) { section in
@@ -31,6 +37,69 @@ struct ExamPaperSheet: View {
         }
         .task {
             if exportURL == nil { generatePDF() }
+            await loadSubmitted()
+        }
+        .onAppear(perform: refreshDraft)
+        .onChange(of: showPractice) { _, showing in
+            guard !showing else { return }
+            refreshDraft()
+            Task { await loadSubmitted() }
+        }
+        .sheet(isPresented: $showPractice) {
+            ExamPracticeSheet(paper: paper, spaceID: localStore.spaceID)
+        }
+    }
+
+    private func refreshDraft() {
+        draft = ExamDraftStore.read(spaceID: localStore.spaceID, paperID: paper.id)
+    }
+
+    private func loadSubmitted() async {
+        guard let client = await sync.activeClient() else { return }
+        if let result = try? await client.examResult(paperID: paper.id) {
+            submittedScore = result.score
+        }
+    }
+
+    private var practiceHint: String {
+        if let submittedScore {
+            let score = submittedScore.rounded() == submittedScore
+                ? String(Int(submittedScore))
+                : String(format: "%.1f", submittedScore)
+            return "这份卷已经交过，客观题得分 \(score) 分；可以查看逐题结果或再做一次。"
+        }
+        if let draft {
+            let answered = draft.answers.values
+                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                .count
+            return "上次做到第 \(draft.index + 1) 题，已答 \(answered) 题；进度已保存在本机，可随时续做。"
+        }
+        return "逐题作答，支持上一题 / 下一题和题号跳转；交卷后客观题立即判分并给出参考答案与解析。"
+    }
+
+    private var practiceButtonTitle: String {
+        if submittedScore != nil { return "查看逐题结果 / 再做一次" }
+        return draft == nil ? "开始做题" : "继续作答"
+    }
+
+    /// 试卷页顶部的「开始做题」入口：有草稿就续做，没草稿就从第一题开始。
+    private var practiceCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                LSCardHeader(kicker: "PRACTICE / 作答",
+                             tag: submittedScore != nil ? "已交卷" : (draft == nil ? "未开始" : "有草稿"))
+                Text(practiceHint)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineSpacing(3)
+                Button {
+                    showPractice = true
+                } label: {
+                    Text(practiceButtonTitle)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle())
+            }
         }
     }
 

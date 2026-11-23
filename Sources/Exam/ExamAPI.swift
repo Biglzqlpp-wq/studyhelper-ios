@@ -43,6 +43,33 @@ extension APIClient {
         return response
     }
 
+    /// 交卷：客观题服务端判分并返回对错 / 参考答案 / 解析；主观题标待批改。
+    func examSubmit(paperID: String, answers: [String: String]) async throws -> ExamSubmitResult {
+        let body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "id": paperID,
+            "answers": answers
+        ]
+        let data = try await examPost(path: "api/exam/submit", body: body, timeout: 60)
+        let result = try JSONDecoder().decode(ExamSubmitResult.self, from: data)
+        guard result.ok else {
+            throw APIError.server(result.error ?? "交卷失败")
+        }
+        return result
+    }
+
+    /// 读取已交卷的结果；没交过会抛出服务端提示，调用方自行吞掉。
+    func examResult(paperID: String) async throws -> ExamSubmitResult {
+        let data = try await examGet(path: "api/exam/result",
+                                     query: [URLQueryItem(name: "id", value: paperID)])
+        let result = try JSONDecoder().decode(ExamSubmitResult.self, from: data)
+        guard result.ok else {
+            throw APIError.server(result.error ?? "还没有交过这份卷")
+        }
+        return result
+    }
+
     // MARK: - 最小请求层
 
     private func examGet(path: String, query: [URLQueryItem]) async throws -> Data {
