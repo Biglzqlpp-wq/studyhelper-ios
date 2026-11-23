@@ -177,8 +177,8 @@ enum VocabExtras {
         extra[word.lowercased()]
     }
 
-    /// 词库里能配上第二句例句的词数，用于自检。
+    /// 词库里能配上第二句例句的精讲词数，用于自检。
     static var coveredWords: Int {
-        VocabLibrary.words.filter { !$0.examples.dropFirst().isEmpty }.count
+        VocabLibrary.curated.filter { !$0.examples.dropFirst().isEmpty }.count
     }
 }

@@ -52,7 +52,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=0.3.2 \
+            MARKETING_VERSION=0.3.4 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
 
@@ -62,10 +62,16 @@ jobs:
           test -d "$APP"
           test -d "$APP/Boost"
           test -d "$APP/Mindmap"
+          test -f "$APP/Vocab/words_a.json"
+          test -f "$APP/Vocab/words_z.json"
+          test -f "$APP/Vocab/words_other.json"
+          echo "词表分组数：$(ls "$APP/Vocab"/words_*.json | wc -l)"
           ls -la "$APP/Boost" | head -20
           ls -la "$APP/Mindmap" | head -10
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :NSSpeechRecognitionUsageDescription" "$APP/Info.plist"
           # 局域网 HTTP 必须放开 ATS，否则运行时一直接离线（-1022）。
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP/Info.plist" | grep -qi true

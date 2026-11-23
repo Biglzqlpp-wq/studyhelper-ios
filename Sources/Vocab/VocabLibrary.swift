@@ -1,8 +1,10 @@
 import Foundation
 
-/// 内置高中 / 高考高频词库（第一批 165 词，每词 1–2 句例句）。
+/// 词汇数据分两层：
+/// 1. `Resources/Vocab/words_<字母>.json`：完整高考词表，按首字母分组存放、按组懒加载。
+/// 2. `curated`：165 个精讲词，带完整音标 / 词性 / 释义 / 1–2 句例句，整条覆盖同名条目。
 ///
-/// 刻意不做在线词库：断网也能背，资源缺失只会退化为空列表。
+/// 刻意不做在线词库：断网也能背；分组资源缺失时只退化成精讲词表，不会白屏。
 /// 每行格式：`单词|音标|词性|中文释义|例句`，正文里不允许出现 `|`。
 /// 第二句例句放在 `VocabExtras`，按单词补齐。
 struct VocabWord: Identifiable, Hashable {
@@ -27,8 +29,11 @@ struct VocabWord: Identifiable, Hashable {
 }
 
 enum VocabLibrary {
-    /// 分批取词时的稳定顺序。
-    static let words: [VocabWord] = raw
+    /// 精讲词表（165 词，含 1–2 句例句）。
+    ///
+    /// 它同时是分组资源的覆盖层：同一个词在 JSON 里缺音标 / 释义 / 例句时，
+    /// 用这里的完整版本顶上；JSON 整体缺失时也只退化成这 165 词，不会白屏。
+    static let curated: [VocabWord] = raw
         .split(separator: "\n")
         .compactMap { line -> VocabWord? in
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
@@ -46,10 +51,103 @@ enum VocabLibrary {
                              examples: examples)
         }
 
-    static let byID: [String: VocabWord] = Dictionary(
-        words.map { ($0.id, $0) },
+    static let curatedByID: [String: VocabWord] = Dictionary(
+        curated.map { ($0.id, $0) },
         uniquingKeysWith: { first, _ in first }
     )
+
+    /// 分组键：a…z 与 other（非字母开头）。
+    static let groupKeys: [String] = (97...122).map { String(UnicodeScalar($0)!) } + ["other"]
+
+    /// 已加载分组的内存缓存；只有被用到的分组才会读盘解析。
+    private static var groupCache: [String: [VocabWord]] = [:]
+    private static var merged: [VocabWord]?
+
+    /// 全量词表（按 a…z、other 顺序拼起来），供进度计算与统计使用。
+    static var words: [VocabWord] { allWords }
+
+    static var allWords: [VocabWord] {
+        if let merged { return merged }
+        var all: [VocabWord] = []
+        for key in groupKeys {
+            all.append(contentsOf: group(key))
+        }
+        merged = all
+        return all
+    }
+
+    static var byID: [String: VocabWord] {
+        Dictionary(allWords.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// 单词所属分组。
+    static func groupKey(for word: String) -> String {
+        guard let first = word.lowercased().unicodeScalars.first,
+              first.value >= 97, first.value <= 122 else { return "other" }
+        return String(Character(first))
+    }
+
+    /// 按组取词：优先读 `Resources/Vocab/words_<key>.json`，再用精讲词覆盖。
+    static func group(_ key: String) -> [VocabWord] {
+        if let cached = groupCache[key] { return cached }
+        let list = loadGroup(key)
+        groupCache[key] = list
+        return list
+    }
+
+    private static func loadGroup(_ key: String) -> [VocabWord] {
+        let curatedInGroup = curated.filter { groupKey(for: $0.word) == key }
+        let rows = jsonRows(key)
+
+        var order: [String] = []
+        var map: [String: VocabWord] = [:]
+        for row in rows {
+            guard let word = row["w"] as? String else { continue }
+            let trimmed = word.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let examples = (row["ex"] as? [String]) ?? []
+            let parsed = VocabWord(word: trimmed,
+                                   phonetic: row["ipa"] as? String ?? "",
+                                   pos: row["pos"] as? String ?? "",
+                                   cn: row["cn"] as? String ?? "",
+                                   examples: examples)
+            if map[parsed.id] == nil { order.append(parsed.id) }
+            map[parsed.id] = parsed
+        }
+
+        // 精讲词整条覆盖，保证 165 词的例句与释义不被精简版冲掉。
+        for word in curatedInGroup {
+            if map[word.id] == nil { order.append(word.id) }
+            map[word.id] = word
+        }
+
+        // 内容热更新：服务端下发的词库叠加。同名以内置/精讲为准，只补新词。
+        for word in ContentCache.shared.cachedVocabWords() where groupKey(for: word.word) == key {
+            if map[word.id] == nil {
+                order.append(word.id)
+                map[word.id] = word
+            }
+        }
+
+        return order.compactMap { map[$0] }
+    }
+
+    /// 内容同步写入新词库后调用，清掉内存缓存，下一次进入词库页生效。
+    static func invalidateContentCache() {
+        groupCache.removeAll()
+        merged = nil
+    }
+
+    private static func jsonRows(_ key: String) -> [[String: Any]] {
+        let name = "words_\(key)"
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "Vocab")
+                ?? Bundle.main.url(forResource: name, withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            return []
+        }
+        return rows
+    }
 
     private static let raw = """
 # 单词|音标|词性|释义|例句
@@ -221,5 +319,8 @@ devote|/dɪˈvəʊt/|v.|投入；献身|He devotes an hour to English daily.
 """
 
     // 词库数量以实际解析结果为准，避免手改行数时对不上。
-    static var count: Int { words.count }
+    static var count: Int { allWords.count }
+
+    /// 解析出的词条里，例句为空的条数（用于交付自检）。
+    static var exampleMissing: Int { allWords.filter { $0.examples.isEmpty }.count }
 }

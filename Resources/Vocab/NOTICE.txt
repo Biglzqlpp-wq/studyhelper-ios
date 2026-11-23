@@ -1,0 +1,38 @@
+高考英语词汇数据说明
+====================
+
+词表来源：pluto0x0/word3500
+仓库：https://github.com/pluto0x0/word3500
+文件：3500.txt（2026-11-23 抓取）
+许可：MIT License, Copyright (c) 2019 pluto0x0
+
+该仓库 README 注明“单词来源互联网”，词表属于流传的高考 3500 词整理版，
+版权链条不完全清晰。本项目按 MIT 许可随包分发，仅建议个人学习使用；
+如需商用，请自行核实上游版权。
+
+交叉校验（未写入字段）：Zay1337-max/word-forest、skywind3000/ECDICT（均 MIT）。
+未采用：RealKai42/qwerty-learner（GPL-3.0）。
+
+字段说明：
+- ipa / pos / cn 来自上述词表原文，未编造；缺失字段保留为空串。
+- 165 个精讲词的例句为项目自制；其余词条例句待补。
+
+MIT License 全文
+----------------
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

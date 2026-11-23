@@ -118,7 +118,7 @@ struct VocabState {
 
     /// 到期复习：已作答过，且下次复习日不晚于今天。
     func dueWords(today: String = VocabDate.key()) -> [VocabWord] {
-        VocabLibrary.words
+        VocabLibrary.allWords
             .filter { word in
                 guard let entry = entries[word.id] else { return false }
                 return entry.state != "new" && !entry.nextDue.isEmpty && entry.nextDue <= today
@@ -128,7 +128,7 @@ struct VocabState {
 
     /// 尚未出现过的新词，按词库顺序。
     func freshWords() -> [VocabWord] {
-        VocabLibrary.words.filter { entries[$0.id] == nil }
+        VocabLibrary.allWords.filter { entries[$0.id] == nil }
     }
 
     func todayRecord(_ today: String = VocabDate.key()) -> VocabDayRecord {

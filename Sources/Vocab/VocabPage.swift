@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import UIKit
 
 /// 英语词汇：每日新词 + 到期复习。
 ///
@@ -7,6 +8,8 @@ import AVFoundation
 /// 所有进度写进 `ios.vocab`，与桌面端共用同一份存档。
 struct VocabPage: View {
     @EnvironmentObject private var store: LocalStore
+    @Environment(\.openURL) private var openURL
+    @StateObject private var coach = PronunciationCoach()
 
     @State private var queue: [VocabWord] = []
     @State private var cursor = 0
@@ -93,6 +96,14 @@ struct VocabPage: View {
         }
         .onAppear {
             if !sessionStarted { buildSession() }
+            if let word = current { coach.prepare(for: word.word) }
+        }
+        .onChange(of: cursor) { _, _ in
+            if let word = current { coach.prepare(for: word.word) }
+        }
+        .onDisappear {
+            coach.cancel()
+            SpeechPlayer.shared.stop()
         }
         .sheet(isPresented: $showSettings) {
             dailySettingsSheet
@@ -197,6 +208,11 @@ struct VocabPage: View {
                     .foregroundStyle(DS.Palette.text1)
 
                 VStack(alignment: .leading, spacing: 8) {
+                    if word.examples.isEmpty {
+                        Text("例句整理中：这个词暂时没有例句。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
                     ForEach(word.examples.indices, id: \.self) { index in
                         HStack(alignment: .top, spacing: 8) {
                             Text("\(index + 1)")
@@ -226,8 +242,161 @@ struct VocabPage: View {
                 }
                 .padding(.top, 2)
 
+                pronunciationBlock(word)
+
                 LSProgressBar(value: queue.isEmpty ? 0 : Double(cursor) / Double(queue.count))
             }
+        }
+    }
+
+    // MARK: - 跟读打分
+
+    private func pronunciationBlock(_ word: VocabWord) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Rectangle()
+                .fill(DS.Palette.separator)
+                .frame(height: 1)
+                .opacity(0.6)
+
+            HStack(spacing: 8) {
+                Text("跟读打分")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text3)
+                Spacer(minLength: 0)
+                if let last = coach.lastVerdict(for: word.word) {
+                    Chip(text: "上次 \(last.rawValue)", tint: verdictTint(last))
+                }
+            }
+
+            switch coach.status {
+            case .idle:
+                Text("读完点停止，系统会认出你读的词再和目标词比对。录音只留在本机。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text5)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    actionButton("开始录音", icon: "mic.fill", tint: DS.Palette.accent) {
+                        coach.start()
+                    }
+                    if coach.recordingURL != nil {
+                        actionButton("听我的", icon: "waveform", tint: DS.Palette.text3) {
+                            coach.playMine()
+                        }
+                    }
+                }
+
+            case .recording:
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(DS.Palette.danger)
+                        .frame(width: 8, height: 8)
+                    Text("正在录音，读完后点停止")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                }
+
+                actionButton("停止并判定", icon: "stop.fill", tint: DS.Palette.danger) {
+                    coach.stop()
+                }
+
+            case .recognizing:
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                        .tint(DS.Palette.text3)
+                    Text("正在识别…")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                }
+
+            case .done(let verdict, let spoken):
+                HStack(spacing: 8) {
+                    Chip(text: verdict.rawValue, tint: verdictTint(verdict))
+                    Text(spoken)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(verdictHint(verdict))
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text5)
+                Text(coach.usedOnDevice ? "本次：设备端识别" : "本次：联网识别")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(DS.Palette.text5)
+
+                HStack(spacing: 8) {
+                    actionButton("听标准音", icon: "speaker.wave.2", tint: DS.Palette.text3) {
+                        SpeechPlayer.shared.speak(word.word)
+                    }
+                    if coach.recordingURL != nil {
+                        actionButton("听我的", icon: "waveform", tint: DS.Palette.text3) {
+                            coach.playMine()
+                        }
+                    }
+                    actionButton("再试", icon: "arrow.clockwise", tint: DS.Palette.accent) {
+                        coach.retry()
+                    }
+                }
+
+            case .failed(let message):
+                Text(message)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.warning)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    actionButton("再试一次", icon: "arrow.clockwise", tint: DS.Palette.accent) {
+                        coach.retry()
+                    }
+                    actionButton("去设置", icon: "gear", tint: DS.Palette.text3) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.top, 3)
+    }
+
+    private func actionButton(_ title: String, icon: String, tint: Color,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .medium))
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(DS.Palette.card)
+            .overlay(Rectangle().stroke(tint.opacity(0.4), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func verdictTint(_ verdict: PronunciationCoach.Verdict) -> Color {
+        switch verdict {
+        case .correct: return DS.Palette.success
+        case .close: return DS.Palette.warning
+        case .retry: return DS.Palette.danger
+        }
+    }
+
+    private func verdictHint(_ verdict: PronunciationCoach.Verdict) -> String {
+        switch verdict {
+        case .correct:
+            return "和标准读音一致，可以过。"
+        case .close:
+            return "基本对，个别音差一点，可以再读一遍对照。"
+        case .retry:
+            return "和目标词对不上，靠近麦克风、放慢一点再读一次。"
         }
     }
 
@@ -411,6 +580,9 @@ final class SpeechPlayer {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         configureSessionIfNeeded()
+        // 录音会把会话停掉（setActive(false)），这里每次发音都重新激活，
+        // 否则跟读一次之后标准音就哑了。
+        try? AVAudioSession.sharedInstance().setActive(true, options: [])
 
         let utterance = AVSpeechUtterance(string: trimmed)
         // en-US 优先，设备缺英文语音包时退回 en-GB，再退回系统默认语音。
@@ -421,6 +593,11 @@ final class SpeechPlayer {
 
         synth.stopSpeaking(at: .immediate)
         synth.speak(utterance)
+    }
+
+    /// 跟读录音前把标准音停掉，避免两路声音叠在一起。
+    func stop() {
+        synth.stopSpeaking(at: .immediate)
     }
 
     private func configureSessionIfNeeded() {
