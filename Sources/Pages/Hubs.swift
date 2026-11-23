@@ -119,8 +119,8 @@ struct BoostHub: View {
                         BoostPage()
                     }
                     LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "知识网格",
-                             subtitle: "力导向图谱（内嵌 HTML）", trailing: "WK") {
-                        MindmapPage()
+                             subtitle: "科目 → 单元 → 考点，原生树与详情", trailing: "NATIVE") {
+                        KnowledgeGridPage()
                     }
                     LSNavRow(icon: "bubble.left.and.bubble.right", title: "问 AI",
                              subtitle: "提问与历史记录", trailing: "AI") {
@@ -135,8 +135,8 @@ struct BoostHub: View {
 
             DSCard {
                 HStack(alignment: .top, spacing: 9) {
-                    LSTag(text: "内嵌", tone: .cold)
-                    Text("六科提高与知识网格保留 WKWebView 局部内嵌，保留原有 Canvas 动效；其余页面为纯原生 SwiftUI。")
+                    LSTag(text: "原生", tone: .cold)
+                    Text("知识网格已改为纯原生 SwiftUI（科目 / 单元折叠、考点详情、BV 绑定与本机计时）；六科提高仍是 WKWebView 局部内嵌。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
