@@ -167,6 +167,7 @@ struct APIClient {
     }
 
     /// 睡眠是独立接口（不并入 Fxerly.json）。
+    /// 服务端失败也返回 HTTP 200 + `{ok:false,error}`，必须解析响应体，不能当成功。
     func pushSleep(date: String, hours: Double) async throws {
         let request = try makeRequest(
             path: "api/sleep",
@@ -174,7 +175,13 @@ struct APIClient {
             query: [URLQueryItem(name: "date", value: date),
                     URLQueryItem(name: "hours", value: String(format: "%.1f", hours))]
         )
-        _ = try await send(request)
+        let (payload, _) = try await send(request)
+        guard let object = try JSONSerialization.jsonObject(with: payload) as? [String: Any] else {
+            throw APIError.badPayload
+        }
+        if let ok = object["ok"] as? Bool, ok == false {
+            throw APIError.server((object["error"] as? String) ?? "睡眠数据推送失败")
+        }
     }
 
     // MARK: - 试卷工坊

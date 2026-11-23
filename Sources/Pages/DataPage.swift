@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// 数据页：睡眠来自本机 `sleep-Fxerly.json`（HealthKit 或导入）。
+/// 数据页：睡眠与科目用时都来自主存档（随 `/api/save` 同步到云端）。
 /// 任务热力、成绩曲线、错题分布按 P3 逐项补。
 struct DataPage: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
 
     private var recentSleep: [SleepEntry] {
         Array(store.sleepEntries().prefix(7)).reversed()
@@ -22,15 +23,25 @@ struct DataPage: View {
         recentSleep.filter { $0.hours < 6.5 }.count
     }
 
+    private var subjectTotals: [SubjectTotal] {
+        SubjectTimeData.summary(store, days: 7)
+    }
+
+    private var hasSubjectData: Bool {
+        subjectTotals.contains { $0.minutes > 0 }
+    }
+
     private var subjectUsage: [SubjectUsage] {
-        [
-            SubjectUsage(name: "数学", ratio: 0.42, color: DS.Palette.subject("数学")),
-            SubjectUsage(name: "物理", ratio: 0.31, color: DS.Palette.subject("物理")),
-            SubjectUsage(name: "英语", ratio: 0.22, color: DS.Palette.subject("英语")),
-            SubjectUsage(name: "化学", ratio: 0.16, color: DS.Palette.subject("化学")),
-            SubjectUsage(name: "语文", ratio: 0.12, color: DS.Palette.subject("语文")),
-            SubjectUsage(name: "地理", ratio: 0.06, color: DS.Palette.subject("地理"))
-        ]
+        let totals = subjectTotals
+        let minutes = Dictionary(uniqueKeysWithValues: totals.map { ($0.subject, $0.minutes) })
+        let peak = max(1, totals.map(\.minutes).max() ?? 0)
+        return SubjectTimeData.subjects.map { name in
+            let value = minutes[name] ?? 0
+            return SubjectUsage(name: name,
+                                minutes: value,
+                                ratio: Double(value) / Double(peak),
+                                color: DS.Palette.subject(name))
+        }
     }
 
     var body: some View {
@@ -59,7 +70,7 @@ struct DataPage: View {
                         HStack {
                             Text("低于 6.5 小时标红")
                             Spacer()
-                            Text("数据源：本机存档")
+                            Text("数据源：云端存档 rev \(store.rev)")
                         }
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -73,7 +84,7 @@ struct DataPage: View {
                 .init(value: "\(store.rev)", label: "存档 rev")
             ])
 
-            LSSection(index: "01", title: "六科用时", trailing: "待接入")
+            LSSection(index: "01", title: "六科用时", trailing: hasSubjectData ? "近 7 天" : "待接入")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 10) {
@@ -84,18 +95,20 @@ struct DataPage: View {
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text2)
                                 Spacer()
-                                Text("— 分")
+                                Text(item.minutes > 0 ? "\(item.minutes) 分" : "— 分")
                                     .font(DS.Typography.label)
-                                    .foregroundStyle(DS.Palette.text5)
+                                    .foregroundStyle(item.minutes > 0 ? DS.Palette.text3 : DS.Palette.text5)
                             }
                             LSProgressBar(value: item.ratio, tint: item.color, height: 3)
                         }
                     }
-                    Text("六科用时需要任务计时回写归档；当前存档只含睡眠数据，接入后自动显示。")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text5)
-                        .lineSpacing(3)
-                        .padding(.top, 2)
+                    if !hasSubjectData {
+                        Text("任务计时或手动记录后自动汇总；数据随主存档同步到云端。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                            .lineSpacing(3)
+                            .padding(.top, 2)
+                    }
                 }
             }
 
@@ -105,11 +118,20 @@ struct DataPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     kv("主存档版本", "rev \(store.rev)")
                     kv("本地状态", store.isDirty ? "有未同步改动" : "已同步",
-                       tint: store.isDirty ? DS.Palette.warning : DS.Palette.success, last: true)
+                       tint: store.isDirty ? DS.Palette.warning : DS.Palette.success)
+                    kv("云端同步", sync.statusText,
+                       tint: sync.lastError == nil ? DS.Palette.success : DS.Palette.danger, last: true)
                     if let lastError = store.lastError {
                         Text(lastError)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.danger)
+                            .padding(.top, 8)
+                    }
+                    if let syncError = sync.lastError {
+                        Text("同步失败：\(syncError)")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.danger)
+                            .lineSpacing(3)
                             .padding(.top, 8)
                     }
                 }
@@ -166,6 +188,7 @@ struct DataPage: View {
 
 private struct SubjectUsage: Identifiable {
     let name: String
+    let minutes: Int
     let ratio: Double
     let color: Color
 

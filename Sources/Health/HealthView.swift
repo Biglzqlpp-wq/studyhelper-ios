@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct HealthView: View {
     @EnvironmentObject private var health: HealthStore
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
     @StateObject private var importer = HealthXMLImporter()
     @State private var showFilePicker = false
 
@@ -22,8 +23,10 @@ struct HealthView: View {
                     kv("设备支持", health.isAvailable ? "是" : "否",
                        tint: health.isAvailable ? DS.Palette.success : DS.Palette.text4)
                     kv("授权", health.authorizationNote,
-                       tint: health.authorizationNote == "未请求" ? DS.Palette.warning : DS.Palette.text2,
-                       last: health.lastError == nil)
+                       tint: health.authorizationNote == "未请求" ? DS.Palette.warning : DS.Palette.text2)
+                    kv("云端同步", sync.statusText,
+                       tint: sync.lastError == nil ? DS.Palette.text2 : DS.Palette.danger,
+                       last: health.lastError == nil && sync.lastError == nil)
 
                     if let error = health.lastError {
                         Text(error)
@@ -31,10 +34,20 @@ struct HealthView: View {
                             .foregroundStyle(DS.Palette.danger)
                             .padding(.top, 8)
                     }
+                    if let syncError = sync.lastError {
+                        Text("同步失败：\(syncError)")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.danger)
+                            .lineSpacing(3)
+                            .padding(.top, 8)
+                    }
 
                     HStack(spacing: 8) {
                         Button {
-                            Task { await health.requestAuthorization() }
+                            Task {
+                                await health.requestAuthorization()
+                                await sync.syncNow(reason: "health-auth")
+                            }
                         } label: {
                             Text("连接 Apple 健康").frame(maxWidth: .infinity)
                         }
@@ -43,7 +56,10 @@ struct HealthView: View {
                         .opacity(health.isAvailable ? 1 : 0.4)
 
                         Button {
-                            Task { await health.refreshSleep() }
+                            Task {
+                                await health.refreshSleep()
+                                await sync.syncNow(reason: "health-refresh")
+                            }
                         } label: {
                             HStack(spacing: 6) {
                                 Text("重新读取")
@@ -178,6 +194,7 @@ struct HealthView: View {
         Task {
             await importer.startImport(into: store)
             health.reloadLocal()
+            await sync.syncNow(reason: "health-import")
         }
     }
 

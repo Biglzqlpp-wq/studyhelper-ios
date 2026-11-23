@@ -63,11 +63,14 @@ final class SyncEngine: ObservableObject {
     private var monitor: NWPathMonitor?
     private var nextRetryAt: Date?
     private var isLoadingSettings = true
+    private var cancellables = Set<AnyCancellable>()
 
     private let defaults = UserDefaults.standard
     private enum Keys {
         static let candidates = "fx.sync.candidates"
         static let probePath = "fx.sync.probePath"
+        // 已成功推到 /api/sleep 的天，值形如 "7.2|2026/11/23 07:20:00"。
+        static let sleepPushed = "fx.sync.sleepPushed"
         // 旧版本单地址配置，仅用于迁移。
         static let legacyLan = "fx.sync.lan"
         static let legacyWan = "fx.sync.wan"
@@ -86,6 +89,22 @@ final class SyncEngine: ObservableObject {
         loadSettings()
         isLoadingSettings = false
         token = tokenStore.ensure()
+        observeLocalChanges()
+    }
+
+    /// 任何本地写入（含健康导入、科目用时、词汇、任务）都自动补发一次。
+    /// 300ms 合并连续写入；冲突未处理时不自动推送，避免覆盖用户待决策的改动。
+    private func observeLocalChanges() {
+        store.$dataVersion
+            .dropFirst()
+            .debounce(for: .seconds(0.3), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.pendingConflict == nil else { return }
+                Task { @MainActor in
+                    await self.syncNow(reason: "local-change")
+                }
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - 生命周期
@@ -135,7 +154,7 @@ final class SyncEngine: ObservableObject {
 
     func syncNow(reason: String = "manual") async {
         guard !isWorking else { return }
-        if reason != "manual", let nextRetryAt, nextRetryAt > Date() { return }
+        if reason != "manual", reason != "local-change", let nextRetryAt, nextRetryAt > Date() { return }
 
         isWorking = true
         state = .syncing
@@ -163,7 +182,9 @@ final class SyncEngine: ObservableObject {
                 }
                 let remote = try await client.load()
                 try store.applyRemote(data: remote, rev: meta.rev)
-                finishSuccess()
+                // 拉下来的睡眠已在云端，不再回推，避免把网页端手填的记录覆盖掉。
+                rememberPulledSleep()
+                await completeSync(client)
                 return
             }
 
@@ -172,7 +193,7 @@ final class SyncEngine: ObservableObject {
                 let result = try await client.save(data: payload, baseRev: store.rev)
                 if result.ok {
                     store.markSynced(rev: result.rev)
-                    finishSuccess()
+                    await completeSync(client)
                 } else {
                     // 推送期间远端又变了：不覆盖，拉影子副本。
                     let remote = (try? await client.load()) ?? Data()
@@ -181,11 +202,50 @@ final class SyncEngine: ObservableObject {
                     lastError = nil
                 }
             } else {
-                finishSuccess()
+                await completeSync(client)
             }
         } catch {
             handle(error)
         }
+    }
+
+    /// 主存档落定后补推睡眠：网页版数据页读的是 `/api/sleep`，
+    /// 不推过去就会「iOS 本地有、网页端没有」。
+    /// 按天做签名去重，只推新增或改过小时数的记录；失败不吞，交给 handle 显示并重试。
+    private func completeSync(_ client: APIClient) async {
+        do {
+            try await pushPendingSleep(client)
+            finishSuccess()
+        } catch {
+            handle(error)
+        }
+    }
+
+    private func pushPendingSleep(_ client: APIClient) async throws {
+        let entries = store.sleepEntries()
+        guard !entries.isEmpty else { return }
+
+        var pushed = (defaults.dictionary(forKey: Keys.sleepPushed) as? [String: String]) ?? [:]
+        var dirty = false
+        for entry in entries {
+            let signature = String(format: "%.1f|%@", entry.hours, entry.at ?? "")
+            if pushed[entry.date] == signature { continue }
+            try await client.pushSleep(date: entry.date, hours: entry.hours)
+            pushed[entry.date] = signature
+            dirty = true
+        }
+        if dirty {
+            defaults.set(pushed, forKey: Keys.sleepPushed)
+        }
+    }
+
+    /// 刚应用完远端快照：把其中的睡眠记成「已推送」，避免回推覆盖网页端手填值。
+    private func rememberPulledSleep() {
+        var pushed = (defaults.dictionary(forKey: Keys.sleepPushed) as? [String: String]) ?? [:]
+        for entry in store.sleepEntries() where pushed[entry.date] == nil {
+            pushed[entry.date] = String(format: "%.1f|%@", entry.hours, entry.at ?? "")
+        }
+        defaults.set(pushed, forKey: Keys.sleepPushed)
     }
 
     // MARK: - 冲突处理
@@ -220,7 +280,7 @@ final class SyncEngine: ObservableObject {
                 store.markSynced(rev: result.rev)
                 pendingConflict = nil
                 lastError = nil
-                finishSuccess()
+                await completeSync(client)
             } else {
                 pendingConflict = ConflictBundle(data: conflict.data, rev: result.rev, detectedAt: Date())
                 state = .conflict

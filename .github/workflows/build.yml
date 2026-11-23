@@ -52,7 +52,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=0.3.5 \
+            MARKETING_VERSION=0.3.6 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
 

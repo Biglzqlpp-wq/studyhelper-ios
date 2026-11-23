@@ -71,6 +71,11 @@ final class LocalStore: ObservableObject {
 
     /// 冷启动：SwiftData → 文件快照 → 空档案。
     func bootstrap() {
+        loadSnapshot()
+        reconcileSleepWithSnapshot()
+    }
+
+    private func loadSnapshot() {
         if let record = fetchRecord() {
             applyLoaded(data: record.json, rev: record.rev, dirty: record.dirty)
             return
@@ -119,7 +124,9 @@ final class LocalStore: ObservableObject {
         hasData = !object.isEmpty
         lastSavedAt = Date()
         lastError = nil
+        dataVersion &+= 1
         try persist()
+        try? writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
     }
 
     /// 推送成功：记录新 rev，清除 dirty。
@@ -265,11 +272,20 @@ final class LocalStore: ObservableObject {
         }
     }
 
-    // MARK: - 睡眠（独立文件）
+    // MARK: - 睡眠（主存档 ios.sleep + 独立文件）
+
+    /// 睡眠既写进主存档 `ios.sleep`（随 `/api/save` 上传到云端），
+    /// 也保留一份 `sleep-Fxerly.json`（与 Windows 端同构，老版本仍可读）。
+    /// 早先只写独立文件，导致「本地能看、云端没有」——以主存档为准。
+    static let sleepKey = "ios.sleep"
 
     func sleepEntries() -> [SleepEntry] {
-        guard let data = try? Data(contentsOf: sleepURL),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        let object: [String: Any]
+        if let snapshot = root[Self.sleepKey] as? [String: Any] {
+            object = snapshot
+        } else {
+            object = legacySleepDictionary()
+        }
         return object.compactMap { key, value in
             guard let dict = value as? [String: Any],
                   let hours = Self.doubleValue(dict["hours"]) else { return nil }
@@ -282,24 +298,47 @@ final class LocalStore: ObservableObject {
     }
 
     func writeSleep(date: String, hours: Double, source: String = "healthkit") {
-        var object: [String: Any] = [:]
-        if let data = try? Data(contentsOf: sleepURL),
-           let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            object = existing
-        }
-        object[date] = [
+        let entry: [String: Any] = [
             "hours": hours,
             "at": TaskDate.stampFormatter.string(from: Date()),
             "source": source
         ]
+        mutate { root in
+            // 兼容老数据：主存档还没有 ios.sleep 时，先把独立文件里的记录带进来。
+            var dict = root[Self.sleepKey] as? [String: Any] ?? legacySleepDictionary()
+            dict[date] = entry
+            root[Self.sleepKey] = dict
+        }
         do {
-            try ensureDirectories()
-            let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .prettyPrinted])
-            try data.write(to: sleepURL, options: .atomic)
-            sleepUpdatedAt = Date()
+            try writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    private func legacySleepDictionary() -> [String: Any] {
+        guard let data = try? Data(contentsOf: sleepURL),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return object
+    }
+
+    private func writeSleepFile(snapshot: [String: Any]) throws {
+        try ensureDirectories()
+        let data = try JSONSerialization.data(withJSONObject: snapshot, options: [.sortedKeys, .prettyPrinted])
+        try data.write(to: sleepURL, options: .atomic)
+        sleepUpdatedAt = Date()
+    }
+
+    /// 启动时对齐两处：主存档有 `ios.sleep` 就刷新独立文件；
+    /// 只有独立文件（老版本导入的健康数据）就并入主存档并标脏，下一次同步自动上传。
+    private func reconcileSleepWithSnapshot() {
+        if let snapshot = root[Self.sleepKey] as? [String: Any] {
+            try? writeSleepFile(snapshot: snapshot)
+            return
+        }
+        let legacy = legacySleepDictionary()
+        guard !legacy.isEmpty else { return }
+        mutate { $0[Self.sleepKey] = legacy }
     }
 
     // MARK: - 持久化
