@@ -178,6 +178,9 @@ struct HealthView: View {
                 await health.refreshSleep()
             }
         }
+        .onChange(of: store.dataVersion) { _, _ in
+            health.reloadLocal()
+        }
         .fileImporter(isPresented: $showFilePicker,
                       allowedContentTypes: [.xml, .data],
                       allowsMultipleSelection: false) { result in
