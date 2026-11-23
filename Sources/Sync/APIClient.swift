@@ -95,6 +95,28 @@ struct ProbeResult: Equatable {
     }
 }
 
+/// 账号接口的统一返回。失败时 `code` 是机器可读错误码，`error` 是人话。
+struct AuthResult: Decodable {
+    let ok: Bool
+    let user: String?
+    let token: String?
+    let code: String?
+    let error: String?
+    let message: String?
+}
+
+/// 头像元信息（头像本体走单独的二进制接口）。
+struct AvatarInfo: Decodable {
+    let ok: Bool
+    let hasAvatar: Bool?
+    let version: Int?
+    let bytes: Int?
+    let mime: String?
+    let updatedAt: String?
+    let code: String?
+    let error: String?
+}
+
 /// 与 Windows 主站 `/api/*` 的薄客户端。
 /// 只做传输与状态映射，不含通道选择与重试策略（那部分在 SyncEngine）。
 struct APIClient {
@@ -241,6 +263,67 @@ struct APIClient {
         let data = try await getData(path: "api/exam/paper",
                                     query: [URLQueryItem(name: "id", value: id)])
         return try JSONDecoder().decode(ExamPaper.self, from: try examPayload(data))
+    }
+
+    // MARK: - 账号与头像
+
+    func login(username: String, password: String) async throws -> AuthResult {
+        let data = try await postData(path: "api/auth/login",
+                                      body: ["u": username, "p": password],
+                                      timeout: 30)
+        return try JSONDecoder().decode(AuthResult.self, from: data)
+    }
+
+    func register(username: String, password: String) async throws -> AuthResult {
+        let data = try await postData(path: "api/auth/register",
+                                      body: ["u": username, "p": password],
+                                      timeout: 30)
+        return try JSONDecoder().decode(AuthResult.self, from: data)
+    }
+
+    /// 校验登录态。成功时返回 ok/user；token 失效时服务端回 code = UNAUTHORIZED。
+    func me() async throws -> AuthResult {
+        let data = try await getData(path: "api/auth/me")
+        return try JSONDecoder().decode(AuthResult.self, from: data)
+    }
+
+    func avatarInfo() async throws -> AvatarInfo {
+        let data = try await getData(path: "api/avatar/info")
+        return try JSONDecoder().decode(AvatarInfo.self, from: data)
+    }
+
+    /// 上传已经裁剪好的 JPEG 原始字节。
+    func uploadAvatar(_ jpeg: Data) async throws -> AvatarInfo {
+        let request = try makeRequest(path: "api/avatar/upload",
+                                      method: "POST",
+                                      body: jpeg,
+                                      contentType: "image/jpeg",
+                                      timeout: 60)
+        let (data, _) = try await send(request)
+        return try JSONDecoder().decode(AvatarInfo.self, from: data)
+    }
+
+    /// 下载头像本体。服务端在「没有头像 / 未登录」时仍返回 200 + JSON，这里要识别出来。
+    func fetchAvatar() async throws -> Data {
+        let data = try await getData(path: "api/avatar")
+        if data.first == 0x7B,
+           let info = try? JSONDecoder().decode(AvatarInfo.self, from: data),
+           info.ok == false {
+            if info.code == "UNAUTHORIZED" { throw APIError.unauthorized }
+            throw APIError.server(info.error ?? "这个账号还没有头像")
+        }
+        return data
+    }
+
+    func deleteAvatar() async throws {
+        _ = try await postData(path: "api/avatar/delete", body: [:], timeout: 20)
+    }
+
+    /// 默认只做客户端清态；allDevices = true 才轮换服务端 token（所有设备重新登录）。
+    func logout(allDevices: Bool = false) async throws {
+        _ = try await postData(path: "api/auth/logout",
+                               body: ["u": user, "token": token ?? "", "all": allDevices],
+                               timeout: 20)
     }
 
     // MARK: - 传输

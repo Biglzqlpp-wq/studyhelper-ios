@@ -49,17 +49,12 @@ final class SyncEngine: ObservableObject {
     @Published private(set) var candidates: [String] = [] { didSet { saveSettings() } }
     /// 探测路径默认 `api/ping`，留出配置口子：服务端换了健康检查路径时不用改 App。
     @Published var probePath: String = "api/ping" { didSet { saveSettings() } }
-    @Published var token: String = "" {
-        didSet {
-            guard !isLoadingSettings else { return }
-            tokenStore.save(token)
-        }
-    }
 
     // MARK: - 私有
 
     private let store: LocalStore
-    private let tokenStore = TokenStore()
+    /// 账号凭据来源。登录后跟账号 token，未登录回落到设置里手填的 token。
+    private weak var auth: AuthStore?
     private var monitor: NWPathMonitor?
     private var nextRetryAt: Date?
     private var isLoadingSettings = true
@@ -88,7 +83,6 @@ final class SyncEngine: ObservableObject {
         self.store = store
         loadSettings()
         isLoadingSettings = false
-        token = tokenStore.ensure()
         observeLocalChanges()
     }
 
@@ -105,6 +99,11 @@ final class SyncEngine: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+    }
+
+    /// 与 AuthStore 互相注入（两者都要用到对方的通道/凭据）。
+    func attach(auth: AuthStore) {
+        self.auth = auth
     }
 
     // MARK: - 生命周期
@@ -380,16 +379,21 @@ final class SyncEngine: ObservableObject {
     private func makeClient(_ url: URL) -> APIClient {
         let path = probePath.trimmingCharacters(in: .whitespacesAndNewlines)
         return APIClient(baseURL: url,
-                         user: store.user,
-                         token: token,
+                         user: auth?.effectiveUser ?? store.user,
+                         token: auth?.effectiveToken,
                          probePath: path.isEmpty ? "api/ping" : path)
+    }
+
+    /// 登录/注册用：只解析通道，不要求已有凭据。
+    func authClient() async -> APIClient? {
+        await activeClient()
     }
 
     /// 识图 → 题库：复用同一条通道解析与 token，避免另造一套地址选择。
     /// 返回 nil 表示当前所有候选地址都不可达。
     func examEndpoint() async -> (baseURL: URL, user: String, token: String)? {
         guard let (_, client) = await resolveChannel() else { return nil }
-        return (client.baseURL, store.user, token)
+        return (client.baseURL, auth?.effectiveUser ?? store.user, auth?.effectiveToken ?? "")
     }
 
     /// 问 AI：与识图题库共用同一条地址选择与 token，不另造连接策略。

@@ -4,6 +4,7 @@ import PhotosUI
 /// 方形头像按钮：点一下选相册，选完直接进裁剪，保存后本地与主存档同时更新。
 struct AvatarButton: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var auth: AuthStore
 
     var size: CGFloat = 46
 
@@ -39,11 +40,18 @@ struct AvatarButton: View {
                 AvatarCropView(source: source) { jpeg in
                     AvatarStore.save(jpeg, store: store)
                     image = UIImage(data: jpeg)
+                    // 登录后同一张头像上传云端，各端同步；未登录只留本机。
+                    guard auth.isSignedIn else { return }
+                    Task {
+                        if let failure = await auth.uploadAvatar(jpeg) {
+                            errorText = failure
+                        }
+                    }
                 }
             }
         }
-        .alert("头像未更新", isPresented: Binding(get: { errorText != nil },
-                                                set: { if !$0 { errorText = nil } })) {
+        .alert("头像提示", isPresented: Binding(get: { errorText != nil },
+                                              set: { if !$0 { errorText = nil } })) {
             Button("知道了", role: .cancel) { errorText = nil }
         } message: {
             Text(errorText ?? "")
@@ -52,12 +60,19 @@ struct AvatarButton: View {
             Button("恢复默认头像", role: .destructive) {
                 AvatarStore.reset(store: store)
                 image = nil
+                if auth.isSignedIn {
+                    Task { await auth.deleteRemoteAvatar() }
+                }
             }
         }
         .task { load() }
         .onChange(of: store.dataVersion) { _, _ in
             // 其它设备同步过来的头像也能即时显示；本地文件优先。
             if image == nil { load() }
+        }
+        .onChange(of: auth.avatarVersion) { _, _ in
+            // 登录 / 换设备后云端头像落到本地，这里重新读一次。
+            load()
         }
     }
 

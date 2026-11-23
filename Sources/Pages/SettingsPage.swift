@@ -4,8 +4,10 @@ import UIKit
 struct SettingsPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var content: ContentStore
 
+    @State private var showLogin = false
     @State private var confirmRegenerate = false
     @State private var didCopy = false
     @State private var newAddress = ""
@@ -16,6 +18,66 @@ struct SettingsPage: View {
         LSPage(no: "15", en: "SETTINGS", title: "设置",
                subtitle: "连接、同步与这台设备。",
                sideTop: "LOCAL", sideBottom: "v\(appVersion)") {
+
+            LSSection(index: "00", title: "账号", trailing: "ACCOUNT")
+
+            DSCard {
+                VStack(alignment: .leading, spacing: 9) {
+                    if auth.isSignedIn {
+                        HStack(spacing: 10) {
+                            AvatarButton(size: 40)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(auth.accountName)
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(DS.Palette.text1)
+                                Text("已登录 · 头像与进度跟随账号")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text4)
+                            }
+                            Spacer(minLength: 0)
+                        }
+
+                        if let message = auth.avatarMessage {
+                            Text(message)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.success)
+                        }
+
+                        HStack(spacing: 8) {
+                            Button {
+                                showLogin = true
+                            } label: {
+                                Text("账号详情").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                            Button {
+                                auth.logout()
+                            } label: {
+                                Text("退出登录").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .danger))
+                        }
+
+                        Text("退出只清这台手机的登录态，电脑和其他设备不受影响；本机数据与头像保留。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                            .lineSpacing(2)
+                    } else {
+                        Text("登录后头像会上传到电脑端，各端显示同一张；不登录则头像只存本机，继续走下面的手填 token。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                            .lineSpacing(2)
+
+                        Button {
+                            showLogin = true
+                        } label: {
+                            Text("登录 / 注册").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle())
+                    }
+                }
+            }
 
             LSSection(index: "01", title: "同步地址", trailing: "ENDPOINTS")
 
@@ -252,7 +314,7 @@ struct SettingsPage: View {
                         .font(DS.Typography.label)
                         .tracking(1.2)
                         .foregroundStyle(DS.Palette.text4)
-                    TextField("X-Fxly-Token", text: $sync.token, axis: .vertical)
+                    TextField("X-Fxly-Token", text: $auth.manualToken, axis: .vertical)
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(DS.Palette.text2)
                         .textInputAutocapitalization(.never)
@@ -262,7 +324,7 @@ struct SettingsPage: View {
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     HStack(spacing: 8) {
                         Button {
-                            UIPasteboard.general.string = sync.token
+                            UIPasteboard.general.string = auth.manualToken
                             didCopy = true
                             Task { @MainActor in
                                 try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -280,7 +342,7 @@ struct SettingsPage: View {
                         }
                         .buttonStyle(LSButtonStyle(kind: .danger, compact: true))
                     }
-                    Text("首次启动自动生成。需要把同一个 token 写进 Windows 端配置；重新生成后两端都要更新。token 存在 Keychain，不导出、不打印日志。")
+                    Text("这是登录前的老通道：把电脑端 users.json 里这个账号的 token 填进来即可同步，不登录也能用。已登录时优先使用账号会话，这里的内容会被忽略。token 存在 Keychain，不导出、不打印日志。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -328,11 +390,14 @@ struct SettingsPage: View {
         }
         .confirmationDialog("重新生成 token？", isPresented: $confirmRegenerate, titleVisibility: .visible) {
             Button("重新生成", role: .destructive) {
-                sync.token = TokenStore.randomHex(byteCount: 32)
+                auth.manualToken = TokenStore.randomHex(byteCount: 32)
             }
             Button("取消", role: .cancel) {}
         } message: {
             Text("生成后旧 token 立即失效；记得同步更新 Windows 端配置，否则会返回 401。")
+        }
+        .sheet(isPresented: $showLogin) {
+            LoginPage().environmentObject(auth)
         }
     }
 

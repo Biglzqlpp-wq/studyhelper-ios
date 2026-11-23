@@ -1,0 +1,268 @@
+import Foundation
+import Combine
+import Security
+import UIKit
+
+/// 账号会话与头像云端状态的唯一入口。
+///
+/// 设计约束（与 Windows 端一致）：
+/// - 登录签发的 token 与「手填 token」走同一套校验，服务端不区分来源；
+/// - 未登录时仍可使用手填 token（老客户端/网页版兼容），只是不显示账号态；
+/// - 会话存 Keychain，不写 UserDefaults、不落日志；
+/// - 本机存档仍是一份，账号只决定「云端数据往哪个用户写」，不做本地多存档切换。
+@MainActor
+final class AuthStore: ObservableObject {
+    struct Session: Codable, Equatable {
+        var user: String
+        var token: String
+    }
+
+    /// 当前登录会话；nil = 未登录。
+    @Published private(set) var session: Session?
+    /// 设置页手填的 token（兼容老流程），未登录时生效。
+    @Published var manualToken: String = "" {
+        didSet {
+            guard !isLoading else { return }
+            tokenStore.save(manualToken)
+        }
+    }
+    /// 云端头像版本；变化时头像按钮重新读本地缓存。
+    @Published private(set) var avatarVersion: Int = 0
+    @Published private(set) var busy = false
+    @Published var lastError: String?
+    @Published private(set) var avatarMessage: String?
+
+    private let store: LocalStore
+    private weak var sync: SyncEngine?
+    private let tokenStore = TokenStore()
+    private let defaults = UserDefaults.standard
+    private var isLoading = true
+
+    private enum Keys {
+        static let avatarVersion = "fx.avatar.version."
+        static let currentUser = "fx.currentUser"
+    }
+
+    init(store: LocalStore) {
+        self.store = store
+        manualToken = tokenStore.ensure()
+        if let data = KeychainSession.read(),
+           let saved = try? JSONDecoder().decode(Session.self, from: data),
+           !saved.user.isEmpty, !saved.token.isEmpty {
+            session = saved
+            avatarVersion = defaults.integer(forKey: Keys.avatarVersion + saved.user)
+        }
+        isLoading = false
+    }
+
+    func attach(sync: SyncEngine) {
+        self.sync = sync
+    }
+
+    // MARK: - 对外状态
+
+    var isSignedIn: Bool { session != nil }
+    var accountName: String { session?.user ?? store.user }
+
+    /// 同步用的 user：登录后跟账号，未登录保持老行为（Fxerly）。
+    var effectiveUser: String { session?.user ?? store.user }
+
+    /// 同步用的 token：登录后用手机会话 token，否则用设置里手填的 token。
+    var effectiveToken: String? {
+        if let session { return session.token }
+        let trimmed = manualToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    // MARK: - 登录 / 注册 / 退出
+
+    func login(username: String, password: String) async {
+        await authenticate(registering: false, username: username, password: password)
+    }
+
+    func register(username: String, password: String) async {
+        await authenticate(registering: true, username: username, password: password)
+    }
+
+    private func authenticate(registering: Bool, username: String, password: String) async {
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !password.isEmpty else {
+            lastError = "用户名和密码都要填。"
+            return
+        }
+        guard let client = await sync?.authClient() else {
+            lastError = "连不上电脑端的服务。先到 设置 → 同步地址 确认电脑在线、地址可达。"
+            return
+        }
+        busy = true
+        lastError = nil
+        defer { busy = false }
+        do {
+            let result = registering
+                ? try await client.register(username: name, password: password)
+                : try await client.login(username: name, password: password)
+            guard result.ok, let user = result.user, let token = result.token else {
+                lastError = Self.message(for: result)
+                return
+            }
+            apply(session: Session(user: user, token: token))
+            await sync?.syncNow(reason: registering ? "register" : "login")
+            await refreshAvatar(force: true)
+        } catch APIError.unauthorized {
+            lastError = registering ? "注册失败，请稍后再试。" : "用户名或密码错误"
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// 退出登录：只清本机会话，不轮换服务端 token，避免把电脑/网页一起踢下线。
+    /// 需要全部设备下线时，服务端支持 `/api/auth/logout` 传 `all=true`。
+    func logout() {
+        guard session != nil else { return }
+        session = nil
+        KeychainSession.clear()
+        avatarVersion = 0
+        avatarMessage = nil
+        lastError = nil
+        Task { await sync?.syncNow(reason: "logout") }
+    }
+
+    /// 冷启动校验登录态：只有服务端明确 401 才清掉，网络不通时保留本地登录态。
+    func restoreAndVerify() async {
+        guard let session else { return }
+        guard let client = await sync?.authClient() else { return }
+        do {
+            let me = try await client.me()
+            if me.code == "UNAUTHORIZED" || (me.ok == false && me.code != nil) {
+                clearExpired(session)
+            }
+        } catch APIError.unauthorized {
+            clearExpired(session)
+        } catch {
+            // 网络抖动不影响本地登录态。
+        }
+    }
+
+    private func clearExpired(_ expired: Session) {
+        guard session == expired else { return }
+        session = nil
+        KeychainSession.clear()
+        avatarVersion = 0
+        lastError = "登录态已失效，请重新登录。"
+    }
+
+    private func apply(session newSession: Session) {
+        session = newSession
+        KeychainSession.save(try? JSONEncoder().encode(newSession))
+        avatarVersion = defaults.integer(forKey: Keys.avatarVersion + newSession.user)
+        avatarMessage = nil
+        lastError = nil
+        defaults.set(newSession.user, forKey: Keys.currentUser)
+    }
+
+    // MARK: - 头像
+
+    /// 拉取云端头像到本地缓存。force = true 时忽略版本号强制刷新。
+    func refreshAvatar(force: Bool = false) async {
+        let user = effectiveUser
+        guard let client = await sync?.activeClient() else { return }
+        do {
+            let info = try await client.avatarInfo()
+            guard info.ok, info.hasAvatar == true, let version = info.version else { return }
+            if !force, version == avatarVersion { return }
+            let data = try await client.fetchAvatar()
+            guard let image = UIImage(data: data) else { return }
+            guard let jpeg = AvatarStore.jpegUnderLimit(image) ?? image.jpegData(compressionQuality: 0.9) else { return }
+            AvatarStore.save(jpeg, store: store)
+            avatarVersion = version
+            defaults.set(version, forKey: Keys.avatarVersion + user)
+        } catch {
+            // 头像拉取失败不影响浏览与同步。
+        }
+    }
+
+    /// 本地裁剪完的头像上传到云端。返回 nil 表示成功，否则是人话失败原因。
+    func uploadAvatar(_ jpeg: Data) async -> String? {
+        let user = effectiveUser
+        guard let client = await sync?.activeClient() else {
+            return "连不上服务，头像已保存在本机。"
+        }
+        do {
+            let info = try await client.uploadAvatar(jpeg)
+            guard info.ok, let version = info.version else {
+                return info.error ?? "头像上传失败，已保存在本机。"
+            }
+            avatarVersion = version
+            defaults.set(version, forKey: Keys.avatarVersion + user)
+            avatarMessage = "头像已同步到云端"
+            return nil
+        } catch APIError.unauthorized {
+            return "登录态无效：头像已保存在本机，登录或填对 token 后会自动换成云端头像。"
+        } catch {
+            return "上传失败：\(error.localizedDescription)。头像已保存在本机。"
+        }
+    }
+
+    func deleteRemoteAvatar() async {
+        guard let client = await sync?.activeClient() else { return }
+        _ = try? await client.deleteAvatar()
+        avatarVersion = 0
+        defaults.set(0, forKey: Keys.avatarVersion + effectiveUser)
+    }
+
+    func clearAvatarMessage() { avatarMessage = nil }
+
+    private static func message(for result: AuthResult) -> String {
+        switch result.code {
+        case "INVALID_CREDENTIALS": return "用户名或密码错误"
+        case "USER_EXISTS": return "这个名字已经被注册了"
+        case "INVALID_USERNAME": return "用户名 2-20 位，只能用字母、数字、下划线或中文"
+        case "WEAK_PASSWORD": return result.error ?? "密码至少 4 位"
+        case "BAD_REQUEST": return result.error ?? "请填写用户名和密码"
+        case "UNAUTHORIZED": return "登录态已失效，请重新登录"
+        default: return result.error ?? result.message ?? "操作失败，请稍后重试"
+        }
+    }
+}
+
+/// 会话的 Keychain 存储（独立于手填 token，互不影响）。
+private enum KeychainSession {
+    static let service = "asia.fxerly.studyhelper"
+    static let account = "auth-session"
+
+    static func read() -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
+        return item as? Data
+    }
+
+    static func save(_ data: Data?) {
+        guard let data else { clear(); return }
+        let key: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(key as CFDictionary)
+        var add = key
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
+    static func clear() {
+        let key: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(key as CFDictionary)
+    }
+}
