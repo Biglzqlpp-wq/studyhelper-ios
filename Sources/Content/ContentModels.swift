@@ -102,3 +102,46 @@ struct VocabDataset: Decodable {
         items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
     }
 }
+
+// MARK: - 每日名句数据集
+//
+// kind = "quote"。items 每条至少给 text；id 缺失时按正文前 24 字生成稳定标识。
+// 未知字段忽略，schemaVersion > 1 的数据集由同步层跳过。
+
+struct QuoteDataset: Decodable {
+    struct Item: Decodable {
+        let id: String?
+        let text: String
+        let source: String?
+        let author: String?
+        let detail: String?
+
+        enum CodingKeys: String, CodingKey {
+            case id, text, source, author, detail
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try? c.decodeIfPresent(String.self, forKey: .id)
+            text = (try? c.decodeIfPresent(String.self, forKey: .text)) ?? ""
+            source = try? c.decodeIfPresent(String.self, forKey: .source)
+            author = try? c.decodeIfPresent(String.self, forKey: .author)
+            detail = try? c.decodeIfPresent(String.self, forKey: .detail)
+        }
+    }
+
+    let schemaVersion: Int?
+    let version: String?
+    let items: [Item]
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion, version, items
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try? c.decodeIfPresent(Int.self, forKey: .schemaVersion)
+        version = try? c.decodeIfPresent(String.self, forKey: .version)
+        items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
+    }
+}

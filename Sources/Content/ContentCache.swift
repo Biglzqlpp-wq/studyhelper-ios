@@ -30,6 +30,7 @@ final class ContentCache {
     private let root: URL
     private var index: Index
     private var vocabMemo: [VocabWord]?
+    private var quoteMemo: [DailyQuote]?
 
     private init() {
         let fm = FileManager.default
@@ -99,6 +100,7 @@ final class ContentCache {
         index.datasets.removeAll { $0.id == meta.id }
         index.datasets.append(copy)
         vocabMemo = nil
+        quoteMemo = nil
         persist()
         return true
     }
@@ -110,6 +112,7 @@ final class ContentCache {
         try? FileManager.default.removeItem(at: root.appendingPathComponent(hit.file))
         index.datasets.removeAll { $0.id == id }
         vocabMemo = nil
+        quoteMemo = nil
         persist()
     }
 
@@ -140,6 +143,37 @@ final class ContentCache {
         }
         vocabMemo = words
         return words
+    }
+
+    // MARK: - 名句叠加
+
+    /// 缓存里的全部名句；任何解析失败都只跳过，不影响内置名句。
+    func cachedQuotes() -> [DailyQuote] {
+        lock.lock(); defer { lock.unlock() }
+        if let quoteMemo { return quoteMemo }
+
+        var seen = Set<String>()
+        var quotes: [DailyQuote] = []
+        for meta in index.datasets where meta.kind == "quote" {
+            guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.file)),
+                  let payload = try? JSONDecoder().decode(QuoteDataset.self, from: data) else { continue }
+            for item in payload.items {
+                let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                let rawID = (item.id ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let id = rawID.isEmpty ? "t:" + String(text.prefix(24)) : rawID
+                guard !seen.contains(id) else { continue }
+                seen.insert(id)
+                quotes.append(DailyQuote(id: id,
+                                         text: text,
+                                         source: (item.source ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                                         author: (item.author ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                                         detail: (item.detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+                                         fromServer: true))
+            }
+        }
+        quoteMemo = quotes
+        return quotes
     }
 
     // MARK: - 私有

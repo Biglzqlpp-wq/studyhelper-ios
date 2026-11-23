@@ -73,6 +73,8 @@ struct OverviewPage: View {
                             hint: actionHint,
                             primary: actionPrimary)
 
+            DailyQuoteCard()
+
             VocabHomeCard()
 
             TimeHomeCard()
