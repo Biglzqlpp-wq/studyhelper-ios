@@ -421,73 +421,159 @@ struct UnitReviewPage: View {
 // MARK: - 11 问 AI
 
 struct AskAIPage: View {
+    @EnvironmentObject private var sync: SyncEngine
     @State private var draft = ""
-    @State private var messages: [(Bool, String)] = [
-        (true, "导数压轴题总在第二问卡住，先补哪一块？"),
-        (false, "先补「极值点偏移」的三个判定，再回到第二问。建议顺序：\n① 用 f′(x)=0 找驻点并画符号表；\n② 构造 g(x)=f(x)−f(2x₀−x) 判单调；\n③ 只在最后一步用不等式放缩。"),
-        (true, "给我一道同类型的练习题，别太难。"),
-        (false, "正在检索错题库与讲义…")
+    @State private var messages: [AIChatMessage] = []
+    @State private var model = "deepseek-flash"
+    @State private var streaming = false
+    @State private var thinking = false
+    @State private var errorText: String?
+    @State private var job: Task<Void, Never>?
+
+    private let starters = [
+        "导数压轴题第二问怎么起手？",
+        "帮我把今天的错题排个优先级",
+        "英语读后续写开头怎么写"
     ]
 
     var body: some View {
         LSPage(no: "11", en: "ASK", title: "问 AI",
                subtitle: "问具体的问题，拿可执行的答案。",
-               sideTop: "CONTEXT", sideBottom: "3 轮") {
+               sideTop: "DEEPSEEK", sideBottom: messages.isEmpty ? "新对话" : "\(userTurns) 轮") {
 
             HStack(spacing: 6) {
-                Chip(text: "今日任务")
-                Chip(text: "数学", tint: DS.Palette.accent)
-                Chip(text: "错题本")
-                Chip(text: "计划")
+                modelChip("deepseek-flash", label: "快速")
+                modelChip("deepseek-v4-pro", label: "深度")
+                Spacer()
+                if !messages.isEmpty {
+                    Button("清空") { reset() }
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                        .buttonStyle(.plain)
+                }
             }
 
-            ForEach(messages.indices, id: \.self) { i in
-                bubble(messages[i].1, mine: messages[i].0, index: i)
+            if messages.isEmpty {
+                DSCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LSCardHeader(kicker: "START / 新对话", tag: "LIVE")
+                        Text("直接问，能连续追问。回答由电脑端转发 DeepSeek，多轮上下文一起带上。")
+                            .font(DS.Typography.body)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(3)
+                        ForEach(starters, id: \.self) { question in
+                            Button { send(question) } label: {
+                                HStack(spacing: 6) {
+                                    Text("›").font(DS.Typography.label).foregroundStyle(DS.Palette.accent)
+                                    Text(question)
+                                        .font(DS.Typography.small)
+                                        .foregroundStyle(DS.Palette.text2)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.vertical, 6)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
 
-            HStack(spacing: 6) {
-                Chip(text: "换一道更基础的")
-                Chip(text: "只要答案")
-                Chip(text: "加入错题本")
+            ForEach(messages) { message in
+                bubble(message)
+            }
+
+            if streaming && thinking {
+                HStack(spacing: 7) {
+                    ProgressView().scaleEffect(0.6).tint(DS.Palette.accent)
+                    Text("PRTS 正在组织答案…")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                    Spacer()
+                }
+                .padding(.vertical, 2)
+            }
+
+            if let errorText {
+                HStack(alignment: .top, spacing: 7) {
+                    Rectangle().fill(DS.Palette.warning).frame(width: 2)
+                    Text(errorText)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text2)
+                        .lineSpacing(2)
+                    Spacer(minLength: 0)
+                }
+                .padding(9)
+                .background(DS.Palette.card)
+                .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }
             }
 
             HStack(spacing: 7) {
                 TextField("继续追问…", text: $draft)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
+                    .submitLabel(.send)
+                    .onSubmit { send() }
                     .padding(10)
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                Button {
-                    guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-                    messages.append((true, draft))
-                    draft = ""
-                } label: {
-                    Image(systemName: "arrow.right")
+                Button { send() } label: {
+                    Image(systemName: streaming ? "hourglass" : "arrow.right")
                         .font(.system(size: 13, weight: .semibold))
                         .frame(width: 38, height: 38)
-                        .foregroundStyle(draft.isEmpty ? DS.Palette.text5 : .white)
-                        .background(draft.isEmpty ? Color(hex: 0x20242B) : DS.Palette.accent)
+                        .foregroundStyle(canSend ? .white : DS.Palette.text5)
+                        .background(canSend ? DS.Palette.accent : Color(hex: 0x20242B))
                 }
                 .buttonStyle(.plain)
-                .disabled(draft.isEmpty)
+                .disabled(!canSend)
             }
+            .padding(.top, 2)
         }
+        .onDisappear { job?.cancel() }
     }
 
-    private func bubble(_ text: String, mine: Bool, index: Int) -> some View {
-        HStack {
+    private var canSend: Bool {
+        !streaming && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var userTurns: Int {
+        messages.filter { $0.role == .user }.count
+    }
+
+    private func modelChip(_ id: String, label: String) -> some View {
+        let active = model == id
+        return Button { model = id } label: {
+            Text(label)
+                .font(DS.Typography.label)
+                .foregroundStyle(active ? Color.white : DS.Palette.text3)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(active ? DS.Palette.accent : DS.Palette.card)
+                .overlay(Rectangle().stroke(active ? Color.clear : DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func bubble(_ message: AIChatMessage) -> some View {
+        let mine = message.role == .user
+        return HStack {
             if mine { Spacer(minLength: 30) }
             VStack(alignment: .leading, spacing: 5) {
-                Text(mine ? "YOU / 09:3\(index)" : "PRTS ASSIST / 09:3\(index)")
+                Text(mine ? "YOU" : "PRTS ASSIST")
                     .font(.system(size: 7, weight: .semibold, design: .monospaced))
                     .tracking(1.4)
                     .foregroundStyle(DS.Palette.text5)
-                Text(text)
-                    .font(DS.Typography.body)
-                    .foregroundStyle(mine ? DS.Palette.text1 : DS.Palette.text2)
-                    .lineSpacing(3)
+                if message.text.isEmpty && !mine {
+                    Text("…")
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Palette.text4)
+                } else {
+                    Text(message.text)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(mine ? DS.Palette.text1 : DS.Palette.text2)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                }
             }
             .padding(11)
             .background(mine ? DS.Palette.raised : DS.Palette.card)
@@ -500,6 +586,59 @@ struct AskAIPage: View {
                 Rectangle().stroke(DS.Palette.separator, lineWidth: 1)
             }
             if !mine { Spacer(minLength: 30) }
+        }
+    }
+
+    private func reset() {
+        job?.cancel()
+        job = nil
+        messages.removeAll()
+        errorText = nil
+        streaming = false
+        thinking = false
+    }
+
+    private func send(_ raw: String? = nil) {
+        let text = (raw ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !streaming else { return }
+        if raw == nil { draft = "" }
+        errorText = nil
+        messages.append(AIChatMessage(role: .user, text: text))
+        let reply = AIChatMessage(role: .assistant, text: "")
+        messages.append(reply)
+        let history = messages.dropLast().map { $0 }
+        let chosenModel = model
+        streaming = true
+        thinking = true
+
+        job = Task { @MainActor in
+            do {
+                guard let endpoint = await sync.chatEndpoint() else {
+                    throw AIChatError.offline
+                }
+                var client = AIChatClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+                client.model = chosenModel
+                for try await delta in client.stream(messages: history) {
+                    thinking = false
+                    if let index = messages.firstIndex(where: { $0.id == reply.id }) {
+                        messages[index].text += delta
+                    }
+                }
+                if let index = messages.firstIndex(where: { $0.id == reply.id }), messages[index].text.isEmpty {
+                    messages.remove(at: index)
+                    errorText = "模型这次没给出正文，换个问法或切到「快速」再试。"
+                }
+            } catch is CancellationError {
+                // 页面关闭或用户清空：静默结束
+            } catch {
+                if let index = messages.firstIndex(where: { $0.id == reply.id }) {
+                    if messages[index].text.isEmpty { messages.remove(at: index) }
+                }
+                errorText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+            streaming = false
+            thinking = false
+            job = nil
         }
     }
 }

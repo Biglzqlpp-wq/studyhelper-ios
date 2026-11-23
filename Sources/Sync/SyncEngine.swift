@@ -392,6 +392,11 @@ final class SyncEngine: ObservableObject {
         return (client.baseURL, store.user, token)
     }
 
+    /// 问 AI：与识图题库共用同一条地址选择与 token，不另造连接策略。
+    func chatEndpoint() async -> (baseURL: URL, user: String, token: String)? {
+        await examEndpoint()
+    }
+
     private func promote(_ raw: String) {
         guard let index = candidates.firstIndex(of: raw), index > 0 else { return }
         var copy = candidates
