@@ -5,6 +5,8 @@ struct PlanPage: View {
     @EnvironmentObject private var store: LocalStore
     @State private var showAddSheet = false
     @State private var selectedDate: String = TaskDate.taskKey(for: Date())
+    @State private var hideDone = false
+    @State private var pendingDelete: PlanTask?
 
     private var dates: [String] {
         // 以今天为终点，展示最近 7 天；有计划的日期也能直接看见。
@@ -23,6 +25,23 @@ struct PlanPage: View {
         store.tasks(onTaskDate: selectedDate)
     }
 
+    /// 工具条「筛选」打开后只保留未完成任务。
+    private var visibleItems: [PlanTask] {
+        hideDone ? items.filter { store.status(for: $0.id) != "done" } : items
+    }
+
+    private var pendingCount: Int {
+        items.filter { store.status(for: $0.id) != "done" }.count
+    }
+
+    private var isToday: Bool {
+        selectedDate == TaskDate.taskKey(for: Date())
+    }
+
+    private var dateLabel: String {
+        isToday ? "今天" : selectedDate.replacingOccurrences(of: ".", with: " / ")
+    }
+
     private let slotOrder = ["上午", "下午", "晚上"]
 
     var body: some View {
@@ -33,13 +52,15 @@ struct PlanPage: View {
 
             dateStrip
 
-            if items.isEmpty {
-                EmptyStateView(icon: "calendar",
-                               title: "这一天还没有任务",
-                               message: "点下面的「添加任务」，或在电脑端排好后同步。")
+            if visibleItems.isEmpty {
+                EmptyStateView(icon: hideDone ? "line.3.horizontal.decrease" : "calendar",
+                               title: hideDone ? "没有未完成的任务" : "这一天还没有任务",
+                               message: hideDone
+                                   ? "关掉底部「筛选」，可以看到已完成的。"
+                                   : "点下面的「添加任务」，或在电脑端排好后同步。")
             } else {
                 ForEach(slotOrder, id: \.self) { slot in
-                    let slotItems = items.filter { $0.slot == slot }
+                    let slotItems = visibleItems.filter { $0.slot == slot }
                     if !slotItems.isEmpty {
                         LSSection(index: slotIndex(slot), title: slot, trailing: "\(slotItems.count) 项")
                         ForEach(slotItems) { task in
@@ -48,7 +69,7 @@ struct PlanPage: View {
                     }
                 }
 
-                let other = items.filter { !slotOrder.contains($0.slot) }
+                let other = visibleItems.filter { !slotOrder.contains($0.slot) }
                 if !other.isEmpty {
                     LSSection(index: "04", title: "其他", trailing: "\(other.count) 项")
                     ForEach(other) { task in
@@ -56,21 +77,41 @@ struct PlanPage: View {
                     }
                 }
             }
-
-            Button {
-                showAddSheet = true
-            } label: {
-                Text("＋ 添加任务")
-                    .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            LSToolbar {
+                LSToolbarInfo(
+                    text: "\(dateLabel) · \(pendingCount) 项待办",
+                    note: hideDone ? "筛选：只看未完成" : nil,
+                    hot: pendingCount > 0
+                )
+            } actions: {
+                LSToolbarIconButton(icon: "line.3.horizontal.decrease",
+                                    title: "筛选",
+                                    active: hideDone) {
+                    withAnimation(.easeOut(duration: 0.18)) { hideDone.toggle() }
+                }
+                Button {
+                    showAddSheet = true
+                } label: {
+                    Text("＋ 添加任务")
+                }
+                .buttonStyle(LSToolbarPrimaryButtonStyle())
             }
-            .buttonStyle(LSButtonStyle(kind: .ghost))
-            .overlay {
-                CutCornerShape(cut: DS.Radius.cutSmall)
-                    .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .foregroundStyle(DS.Palette.hairline)
-                    .allowsHitTesting(false)
+        }
+        .confirmationDialog("删除这个任务？",
+                            isPresented: Binding(get: { pendingDelete != nil },
+                                                 set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("删除任务", role: .destructive) {
+                if let task = pendingDelete {
+                    store.removeTask(id: task.id)
+                }
+                pendingDelete = nil
             }
-            .padding(.top, 2)
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text(pendingDelete?.name ?? "")
         }
         .sheet(isPresented: $showAddSheet) {
             AddTaskSheet(defaultDate: selectedDate)
@@ -146,21 +187,12 @@ struct PlanPage: View {
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.brass)
                     }
-                    Button {
-                        store.removeTask(id: task.id)
-                    } label: {
-                        Image(systemName: "trash")
-                            .font(.system(size: 10))
-                            .foregroundStyle(DS.Palette.text5)
-                            .padding(4)
-                    }
-                    .buttonStyle(.plain)
                 }
             }
         }
         .contextMenu {
             Button(role: .destructive) {
-                store.removeTask(id: task.id)
+                pendingDelete = task
             } label: {
                 Label("删除任务", systemImage: "trash")
             }

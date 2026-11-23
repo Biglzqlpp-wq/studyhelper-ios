@@ -524,6 +524,142 @@ struct LSDisabledButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - 底部工具条（单条 62pt · 左信息 · 右行动）
+
+/// 页面底部工具条：左侧放状态/计数，右侧放次级图标与唯一主行动。
+/// 固定 62pt 高，吸附在页面底部（导航栏之上），接近实底 + 顶部 1px 分隔线。
+struct LSToolbar<Info: View, Actions: View>: View {
+    @ViewBuilder var info: Info
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            info
+            Spacer(minLength: DS.Spacing.sm)
+            HStack(spacing: DS.Spacing.sm) {
+                actions
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 62)
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                Color(hex: 0x07090C)
+                LinearGradient(colors: [Color.white.opacity(0.02), .clear],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea(edges: .horizontal)
+        }
+        .overlay(alignment: .top) {
+            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+        }
+    }
+}
+
+/// 工具条左侧状态：等宽小字，可带一行更小的补充说明。
+struct LSToolbarInfo: View {
+    let text: String
+    var note: String? = nil
+    var hot: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Rectangle()
+                    .fill(hot ? DS.Palette.accent : DS.Palette.text4)
+                    .frame(width: 3, height: 3)
+                    .rotationEffect(.degrees(45))
+                Text(text)
+                    .font(DS.Typography.label)
+                    .tracking(1)
+                    .foregroundStyle(hot ? DS.Palette.accent : DS.Palette.text2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            if let note {
+                Text(note)
+                    .font(DS.Typography.tag)
+                    .foregroundStyle(DS.Palette.text5)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+/// 工具条次级操作：44×44 图标 + 小字说明，语义直白；危险操作整颗变红。
+struct LSToolbarIconButton: View {
+    enum Role: Equatable {
+        case normal, danger
+    }
+
+    let icon: String
+    let title: String
+    var role: Role = .normal
+    var active: Bool = false
+    var disabled: Bool = false
+    let action: () -> Void
+
+    private var tint: Color {
+        if disabled { return DS.Palette.text5 }
+        if role == .danger { return DS.Palette.danger }
+        return active ? DS.Palette.accent : DS.Palette.text2
+    }
+
+    private var border: Color {
+        if disabled { return DS.Palette.separator }
+        if role == .danger { return DS.Palette.danger.opacity(0.55) }
+        return active ? DS.Palette.accent.opacity(0.60) : DS.Palette.hairline
+    }
+
+    private var fill: Color {
+        if role == .danger { return DS.Palette.danger.opacity(0.10) }
+        return active ? DS.Palette.accentSoft : Color.white.opacity(0.02)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .medium))
+                Text(title)
+                    .font(.system(size: 8, weight: .semibold))
+                    .tracking(0.5)
+            }
+            .foregroundStyle(tint)
+            .frame(width: 44, height: 44)
+            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(fill) }
+            .overlay {
+                CutCornerShape(cut: DS.Radius.cutSmall).stroke(border, lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+            .opacity(disabled ? 0.5 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityLabel(title)
+    }
+}
+
+/// 工具条主行动：红实心，高 44pt，宽度随文案（不强制全宽）。
+struct LSToolbarPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 18)
+            .frame(height: 44)
+            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(DS.Palette.accent) }
+            .overlay {
+                CutCornerShape(cut: DS.Radius.cutSmall)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
+            }
+            .clipShape(CutCornerShape(cut: DS.Radius.cutSmall))
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
 // MARK: - 进度与指标
 
 struct LSProgressBar: View {

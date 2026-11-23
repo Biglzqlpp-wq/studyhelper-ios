@@ -646,6 +646,8 @@ struct AskAIPage: View {
 // MARK: - 12 对接 AI
 
 struct BriefAIPage: View {
+    @State private var refreshing = false
+    @State private var refreshStamp: String?
     var body: some View {
         LSPage(no: "12", en: "BRIEF", title: "对接 AI",
                subtitle: "把重活丢给电脑端，手机只看结果。",
@@ -672,13 +674,38 @@ struct BriefAIPage: View {
                       tint: DS.Palette.success, meta: "11-21 20:02 · 耗时 1:40")
             briefCard("导出六科提高答题记录", state: "失败",
                       tint: DS.Palette.danger, meta: "11-20 22:15 · 目录不可写", failed: true)
-
-            Button {
-                // 新建对接：原型阶段仅演示
-            } label: {
-                Text("新建对接 NEW BRIEF").frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            LSToolbar {
+                LSToolbarInfo(text: "QUEUE · 1 进行中",
+                              note: refreshStamp.map { "刷新于 \($0)" },
+                              hot: true)
+            } actions: {
+                LSToolbarIconButton(icon: "arrow.clockwise",
+                                    title: "刷新",
+                                    disabled: refreshing) {
+                    refresh()
+                }
+                Button {
+                    // 新建对接：原型阶段仅演示
+                } label: {
+                    Text("新建对接")
+                }
+                .buttonStyle(LSToolbarPrimaryButtonStyle())
             }
-            .buttonStyle(LSButtonStyle())
+        }
+    }
+
+    /// 原型阶段：本地模拟一次刷新，回填时间戳，不做网络请求。
+    private func refresh() {
+        guard !refreshing else { return }
+        refreshing = true
+        Task {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm"
+            refreshStamp = formatter.string(from: Date())
+            refreshing = false
         }
     }
 
@@ -725,11 +752,12 @@ struct BriefAIPage: View {
                 }
                 if failed {
                     Button {
-                        // 重试：原型阶段仅演示
+                        refresh()
                     } label: {
                         Text("重试")
+                            .frame(maxWidth: .infinity, minHeight: 22)
                     }
-                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
             }
         }

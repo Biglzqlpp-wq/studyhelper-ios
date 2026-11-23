@@ -5,6 +5,7 @@ import SwiftUI
 struct ExamWorkshopPage: View {
     @EnvironmentObject private var sync: SyncEngine
     @StateObject private var store = ExamWorkshopStore()
+    @State private var confirmClear = false
 
     var body: some View {
         LSPage(no: "04", en: "EXAM", title: "试卷工坊",
@@ -26,7 +27,6 @@ struct ExamWorkshopPage: View {
             } else {
                 subjectSection
                 bankSection
-                composeBar
                 historySection
             }
         }
@@ -36,6 +36,19 @@ struct ExamWorkshopPage: View {
         }
         .sheet(item: $store.viewingPaper) { paper in
             ExamPaperSheet(paper: paper)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            toolbar
+        }
+        .confirmationDialog("清空已选题目？",
+                            isPresented: $confirmClear,
+                            titleVisibility: .visible) {
+            Button("清空已选", role: .destructive) {
+                store.clearSelection()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("已选的 \(store.selectedIDs.count) 道题会全部取消，题库本身不受影响。")
         }
     }
 
@@ -199,27 +212,30 @@ struct ExamWorkshopPage: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 组卷
+    // MARK: - 底部工具条
 
-    private var composeBar: some View {
-        HStack(spacing: 8) {
-            Button {
-                store.clearSelection()
-            } label: {
-                Text("清空选择")
-                    .frame(maxWidth: .infinity)
+    private var toolbar: some View {
+        LSToolbar {
+            LSToolbarInfo(
+                text: "已选 \(store.selectedIDs.count) 题",
+                note: store.selectedSubject.isEmpty
+                    ? "先选科目再勾题"
+                    : "\(store.selectedSubject) · 题库 \(store.bank.count) 道",
+                hot: !store.selectedIDs.isEmpty
+            )
+        } actions: {
+            LSToolbarIconButton(icon: "trash",
+                                title: "清空",
+                                role: .danger,
+                                disabled: store.selectedIDs.isEmpty || store.composing) {
+                confirmClear = true
             }
-            .buttonStyle(LSButtonStyle(kind: .ghost))
-            .disabled(store.selectedIDs.isEmpty || store.composing)
-            .opacity(store.selectedIDs.isEmpty ? 0.4 : 1)
-
             Button {
                 Task { await store.compose() }
             } label: {
-                Text(store.composing ? "组卷中…" : "组卷 · 已选 \(store.selectedIDs.count) 题")
-                    .frame(maxWidth: .infinity)
+                Text(store.composing ? "组卷中…" : "组卷")
             }
-            .buttonStyle(LSButtonStyle())
+            .buttonStyle(LSToolbarPrimaryButtonStyle())
             .disabled(store.selectedIDs.isEmpty || store.composing)
             .opacity(store.selectedIDs.isEmpty ? 0.4 : 1)
         }
