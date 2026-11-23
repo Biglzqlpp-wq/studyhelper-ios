@@ -6,6 +6,8 @@ enum APIError: LocalizedError {
     case forbidden
     case http(Int)
     case badPayload
+    /// 业务失败：服务端以 HTTP 200 + `{ok:false,error}` 返回，这里把原始提示交给界面。
+    case server(String)
 
     var errorDescription: String? {
         switch self {
@@ -14,6 +16,7 @@ enum APIError: LocalizedError {
         case .forbidden: return "服务端拒绝访问（检查跨站配置）"
         case .http(let code): return "服务端返回 HTTP \(code)"
         case .badPayload: return "响应格式不兼容"
+        case .server(let message): return message
         }
     }
 }
@@ -174,12 +177,103 @@ struct APIClient {
         _ = try await send(request)
     }
 
+    // MARK: - 试卷工坊
+
+    /// 题库概况 + 历史试卷。GET 走查询串 user，token 由请求头 X-Fxly-Token 兜底。
+    func examState() async throws -> ExamState {
+        let data = try await getData(path: "api/exam/state")
+        return try JSONDecoder().decode(ExamState.self, from: try examPayload(data))
+    }
+
+    /// 按科目取题。
+    func examBank(subject: String, limit: Int = 100) async throws -> ExamBankResponse {
+        let data = try await getData(path: "api/exam/bank", query: [
+            URLQueryItem(name: "subject", value: subject),
+            URLQueryItem(name: "limit", value: String(limit))
+        ])
+        return try JSONDecoder().decode(ExamBankResponse.self, from: try examPayload(data))
+    }
+
+    /// 选题组卷。服务端只按 `spec.onlyIds` 从题库取题，组好的卷会落盘。
+    /// POST 鉴权读的是请求体里的 `u` / `token`，所以这里显式带上。
+    func examGenerate(subject: String,
+                      questionIDs: [String],
+                      types: [String],
+                      title: String,
+                      perScore: Int,
+                      minutes: Int) async throws -> ExamGenerateResponse {
+        let spec: [String: Any] = [
+            "subject": subject,
+            "types": types.isEmpty ? ["single", "solve"] : types,
+            "count": questionIDs.count,
+            "perScore": perScore,
+            "difficulty": 0,
+            "title": title,
+            "minutes": minutes,
+            "stage": "高中",
+            "knowledge": [],
+            "onlyIds": questionIDs,
+            // 题目已按科目筛过，跳过服务端的二次学科猜测，避免误杀。
+            "skipSubjectCheck": true
+        ]
+        let body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "spec": spec
+        ]
+        let data = try await postData(path: "api/exam/generate", body: body, timeout: 120)
+        let response = try JSONDecoder().decode(ExamGenerateResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "组卷失败")
+        }
+        return response
+    }
+
+    /// 试卷详情。服务端为了防作弊不下发答案与解析。
+    func examPaper(id: String) async throws -> ExamPaper {
+        let data = try await getData(path: "api/exam/paper",
+                                    query: [URLQueryItem(name: "id", value: id)])
+        return try JSONDecoder().decode(ExamPaper.self, from: try examPayload(data))
+    }
+
     // MARK: - 传输
 
     private func get(path: String) async throws -> Data {
         let request = try makeRequest(path: path)
         let (data, _) = try await send(request)
         return data
+    }
+
+    private func getData(path: String, query: [URLQueryItem] = []) async throws -> Data {
+        let request = try makeRequest(path: path, query: query)
+        let (data, _) = try await send(request)
+        return data
+    }
+
+    private func postData(path: String, body: [String: Any], timeout: TimeInterval) async throws -> Data {
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        let request = try makeRequest(path: path,
+                                      method: "POST",
+                                      body: payload,
+                                      contentType: "application/json; charset=utf-8",
+                                      timeout: timeout)
+        let (data, _) = try await send(request)
+        return data
+    }
+
+    /// 服务端业务失败统一是 HTTP 200 + `{ok:false,error}`。
+    /// 这里把错误体翻成 `APIError.server`，避免界面拿到 200 就当成功。
+    private func examPayload(_ data: Data) throws -> Data {
+        if let envelope = try? JSONDecoder().decode(ExamEnvelope.self, from: data),
+           envelope.ok == false {
+            throw APIError.server(envelope.error ?? "服务端返回失败")
+        }
+        return data
+    }
+
+    private struct ExamEnvelope: Decodable {
+        let ok: Bool?
+        let error: String?
     }
 
     private func makeRequest(path: String,

@@ -242,6 +242,17 @@ final class SyncEngine: ObservableObject {
 
     // MARK: - 通道
 
+    /// 给试卷工坊等独立业务接口复用：返回当前可用的客户端。
+    /// 已有通道先探活；失效时回落到按候选顺序重新探测，避免地址过期后一直失败。
+    func activeClient() async -> APIClient? {
+        if !activeAddress.isEmpty, let url = Self.normalizeBase(activeAddress) {
+            let client = makeClient(url)
+            if await client.ping() { return client }
+        }
+        guard let pair = await resolveChannel() else { return nil }
+        return pair.1
+    }
+
     /// 按候选顺序逐个探测，第一个通的就是本次通道。
     private func resolveChannel() async -> (Channel, APIClient)? {
         guard !candidates.isEmpty else {
