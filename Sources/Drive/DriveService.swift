@@ -24,13 +24,69 @@ struct DriveService {
 
     // MARK: - 列表与文件操作
 
-    func list() async throws -> DriveListResponse {
-        let data = try await get(path: "api/drive/list")
+    /// folder 传 "root" 表示根目录、传文件夹 id 表示子目录、传 nil 表示老式平铺列表。
+    func list(folder: String? = nil) async throws -> DriveListResponse {
+        var query: [URLQueryItem] = []
+        if let folder, !folder.isEmpty {
+            query.append(URLQueryItem(name: "folder", value: folder))
+        }
+        let data = try await get(path: "api/drive/list", query: query)
         let response = try decode(DriveListResponse.self, from: data)
         guard response.ok else {
             throw APIError.server(response.error ?? "云盘列表加载失败")
         }
         return response
+    }
+
+    // MARK: - 文件夹整理
+
+    func allFolders() async throws -> [DriveFolder] {
+        let data = try await get(path: "api/drive/folders")
+        let response = try decode(DriveFoldersResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "文件夹读取失败")
+        }
+        return response.folders
+    }
+
+    @discardableResult
+    func createFolder(name: String, parent: String) async throws -> DriveFolder? {
+        let data = try await post(path: "api/drive/folder/create",
+                                  body: ["name": name, "parent": parent])
+        let response = try decode(DriveFolderResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "新建文件夹失败")
+        }
+        return response.folder
+    }
+
+    func renameFolder(id: String, name: String) async throws {
+        let data = try await post(path: "api/drive/folder/rename",
+                                  body: ["id": id, "name": name])
+        let response = try decode(DriveSimpleResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "重命名文件夹失败")
+        }
+    }
+
+    /// force=true 时连同里面的文件、子文件夹一起删除（UI 已二次确认）。
+    func deleteFolder(id: String, force: Bool) async throws {
+        let data = try await post(path: "api/drive/folder/delete",
+                                  body: ["id": id, "force": force])
+        let response = try decode(DriveSimpleResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "删除文件夹失败")
+        }
+    }
+
+    /// 移动文件到目标文件夹；folder 为空字符串表示根目录。分享绑定 fileId，移动后链接仍有效。
+    func move(id: String, folder: String) async throws {
+        let data = try await post(path: "api/drive/move",
+                                  body: ["id": id, "folder": folder])
+        let response = try decode(DriveSimpleResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "移动文件失败")
+        }
     }
 
     func textContent(id: String) async throws -> DriveTextContent {
@@ -81,9 +137,9 @@ struct DriveService {
 
     // MARK: - 分片上传
 
-    func uploadInit(name: String, size: Int64, mime: String) async throws -> DriveUploadInit {
+    func uploadInit(name: String, size: Int64, mime: String, folder: String) async throws -> DriveUploadInit {
         let data = try await post(path: "api/drive/upload/init",
-                                  body: ["name": name, "size": size, "mime": mime],
+                                  body: ["name": name, "size": size, "mime": mime, "folder": folder],
                                   timeout: 60)
         let response = try decode(DriveUploadInit.self, from: data)
         guard response.ok else {
@@ -316,6 +372,8 @@ final class DriveUploader: ObservableObject {
         var name: String
         let size: Int64
         let mime: String
+        /// 入队时所在的目录，上传完成后文件就落在这里。
+        let folder: String
         let localURL: URL
         var status: Status
         var progress: Double
@@ -360,7 +418,7 @@ final class DriveUploader: ObservableObject {
     }
 
     /// 选完文件后调用：先做安全作用域读取 + 复制到临时目录，再追加到队列。
-    func enqueue(urls: [URL], service: DriveService, limits: DriveLimits) async {
+    func enqueue(urls: [URL], service: DriveService, limits: DriveLimits, folder: String) async {
         errorText = nil
         let prepared = await Self.prepare(urls: urls, limits: limits)
         let newItems = prepared.files.map { file in
@@ -368,6 +426,7 @@ final class DriveUploader: ObservableObject {
                  name: file.name,
                  size: file.size,
                  mime: file.mime,
+                 folder: folder,
                  localURL: file.localURL,
                  status: .waiting,
                  progress: 0)
@@ -417,7 +476,8 @@ final class DriveUploader: ObservableObject {
         do {
             let initResult = try await service.uploadInit(name: snapshot.name,
                                                           size: snapshot.size,
-                                                          mime: snapshot.mime)
+                                                          mime: snapshot.mime,
+                                                          folder: snapshot.folder)
             guard let uid = initResult.uploadId, initResult.chunks > 0 else {
                 throw APIError.server(initResult.error ?? "服务端没有返回上传会话")
             }

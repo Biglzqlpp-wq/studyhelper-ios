@@ -46,6 +46,7 @@ struct DriveFile: Identifiable, Equatable {
     let size: Int64
     let mime: String?
     let kind: DriveKind
+    let folderId: String
     let createdAt: String?
     let updatedAt: String?
 
@@ -60,7 +61,7 @@ struct DriveFile: Identifiable, Equatable {
 
 extension DriveFile: Decodable {
     private enum CodingKeys: String, CodingKey {
-        case id, name, size, mime, kind, createdAt, updatedAt
+        case id, name, size, mime, kind, folderId, createdAt, updatedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -70,8 +71,64 @@ extension DriveFile: Decodable {
         size = DriveDecode.int64(c, .size)
         mime = try? c.decodeIfPresent(String.self, forKey: .mime)
         kind = (try? c.decodeIfPresent(DriveKind.self, forKey: .kind)) ?? .file
+        folderId = (try? c.decodeIfPresent(String.self, forKey: .folderId)) ?? ""
         createdAt = try? c.decodeIfPresent(String.self, forKey: .createdAt)
         updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
+    }
+}
+
+/// 云盘文件夹。totalFiles / totalFolders 是递归统计，用于删除前二次确认。
+struct DriveFolder: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let parentId: String
+    let createdAt: String?
+    let updatedAt: String?
+    let fileCount: Int
+    let totalFiles: Int
+    let totalFolders: Int
+
+    var hasContent: Bool { totalFiles > 0 || totalFolders > 0 }
+
+    var summaryText: String {
+        var bits: [String] = []
+        if fileCount > 0 { bits.append("\(fileCount) 个文件") }
+        if totalFolders > 0 { bits.append("\(totalFolders) 个子文件夹") }
+        return bits.isEmpty ? "空文件夹" : bits.joined(separator: " · ")
+    }
+}
+
+extension DriveFolder: Decodable {
+    private enum CodingKeys: String, CodingKey {
+        case id, name, parentId, createdAt, updatedAt, fileCount, totalFiles, totalFolders
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? UUID().uuidString
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? "未命名文件夹"
+        parentId = (try? c.decodeIfPresent(String.self, forKey: .parentId)) ?? ""
+        createdAt = try? c.decodeIfPresent(String.self, forKey: .createdAt)
+        updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
+        fileCount = DriveDecode.int(c, .fileCount)
+        totalFiles = DriveDecode.int(c, .totalFiles)
+        totalFolders = DriveDecode.int(c, .totalFolders)
+    }
+}
+
+/// 面包屑的一节：根目录的 id 为空字符串。
+struct DriveBreadcrumb: Identifiable, Equatable {
+    let id: String
+    let name: String
+}
+
+extension DriveBreadcrumb: Decodable {
+    private enum CodingKeys: String, CodingKey { case id, name }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decodeIfPresent(String.self, forKey: .id)) ?? ""
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? "根目录"
     }
 }
 
@@ -122,6 +179,11 @@ extension DriveShare: Decodable {
 struct DriveListResponse: Decodable {
     let ok: Bool
     let files: [DriveFile]
+    let folders: [DriveFolder]
+    let breadcrumb: [DriveBreadcrumb]
+    let folderId: String
+    let parentId: String
+    let totalFiles: Int
     let usedBytes: Int64
     let quotaBytes: Int64
     let maxUploadBytes: Int64
@@ -131,18 +193,62 @@ struct DriveListResponse: Decodable {
     let error: String?
 
     private enum CodingKeys: String, CodingKey {
-        case ok, files, usedBytes, quotaBytes, maxUploadBytes, chunkBytes, shares, code, error
+        case ok, files, folders, breadcrumb, folderId, parentId, totalFiles
+        case usedBytes, quotaBytes, maxUploadBytes, chunkBytes, shares, code, error
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         ok = (try? c.decodeIfPresent(Bool.self, forKey: .ok)) ?? true
         files = (try? c.decodeIfPresent([DriveFile].self, forKey: .files)) ?? []
+        folders = (try? c.decodeIfPresent([DriveFolder].self, forKey: .folders)) ?? []
+        breadcrumb = (try? c.decodeIfPresent([DriveBreadcrumb].self, forKey: .breadcrumb)) ?? []
+        folderId = (try? c.decodeIfPresent(String.self, forKey: .folderId)) ?? ""
+        parentId = (try? c.decodeIfPresent(String.self, forKey: .parentId)) ?? ""
+        totalFiles = DriveDecode.int(c, .totalFiles)
         usedBytes = DriveDecode.int64(c, .usedBytes)
         quotaBytes = DriveDecode.int64(c, .quotaBytes)
         maxUploadBytes = DriveDecode.int64(c, .maxUploadBytes)
         chunkBytes = DriveDecode.int(c, .chunkBytes)
         shares = (try? c.decodeIfPresent([DriveShare].self, forKey: .shares)) ?? []
+        code = try? c.decodeIfPresent(String.self, forKey: .code)
+        error = try? c.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
+/// 全部文件夹的扁平列表，用于移动文件时选目标。
+struct DriveFoldersResponse: Decodable {
+    let ok: Bool
+    let folders: [DriveFolder]
+    let code: String?
+    let error: String?
+
+    private enum CodingKeys: String, CodingKey { case ok, folders, code, error }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = (try? c.decodeIfPresent(Bool.self, forKey: .ok)) ?? true
+        folders = (try? c.decodeIfPresent([DriveFolder].self, forKey: .folders)) ?? []
+        code = try? c.decodeIfPresent(String.self, forKey: .code)
+        error = try? c.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
+/// 新建 / 重命名文件夹的返回。
+struct DriveFolderResponse: Decodable {
+    let ok: Bool
+    let folder: DriveFolder?
+    let name: String?
+    let code: String?
+    let error: String?
+
+    private enum CodingKeys: String, CodingKey { case ok, folder, name, code, error }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = (try? c.decodeIfPresent(Bool.self, forKey: .ok)) ?? true
+        folder = try? c.decodeIfPresent(DriveFolder.self, forKey: .folder)
+        name = try? c.decodeIfPresent(String.self, forKey: .name)
         code = try? c.decodeIfPresent(String.self, forKey: .code)
         error = try? c.decodeIfPresent(String.self, forKey: .error)
     }

@@ -19,6 +19,11 @@ final class DriveStore: ObservableObject {
 
     @Published private(set) var state: LoadState = .idle
     @Published private(set) var files: [DriveFile] = []
+    @Published private(set) var folders: [DriveFolder] = []
+    @Published private(set) var breadcrumb: [DriveBreadcrumb] = []
+    @Published private(set) var folderId = ""
+    @Published private(set) var parentId = ""
+    @Published private(set) var totalFiles = 0
     @Published private(set) var shares: [DriveShare] = []
     @Published private(set) var usedBytes: Int64 = 0
     @Published private(set) var quotaBytes: Int64 = 0
@@ -34,6 +39,17 @@ final class DriveStore: ObservableObject {
         return files.filter { file in
             filter.matches(file) && (keyword.isEmpty || file.name.lowercased().contains(keyword))
         }
+    }
+
+    /// 文件夹只在「全部 + 无搜索」时展示，搜索结果只列文件。
+    var visibleFolders: [DriveFolder] {
+        guard filter == .all else { return [] }
+        let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return folders.filter { keyword.isEmpty || $0.name.lowercased().contains(keyword) }
+    }
+
+    var pathText: String {
+        breadcrumb.map { $0.name }.joined(separator: " / ")
     }
 
     var quotaRatio: Double {
@@ -69,20 +85,95 @@ final class DriveStore: ObservableObject {
         self.service = service
 
         do {
-            let response = try await service.list()
+            let requested = folderId.isEmpty ? "root" : folderId
+            let response = try await service.list(folder: requested)
             usedBytes = response.usedBytes
             quotaBytes = response.quotaBytes
             maxUploadBytes = response.maxUploadBytes
             if response.chunkBytes > 0 { chunkBytes = response.chunkBytes }
             files = response.files.sorted { $0.sortDate > $1.sortDate }
+            folders = response.folders
+            breadcrumb = response.breadcrumb
+            folderId = response.folderId
+            parentId = response.parentId
+            totalFiles = response.totalFiles
             shares = response.shares
             state = .ready
         } catch {
+            let message = DriveErrorText.describe(error)
+            if message.contains("文件夹不存在") {
+                // 当前目录已被别的端删除：退回根目录重试一次。
+                folderId = ""
+                await load(silent: silent)
+                return
+            }
             if let api = error as? APIError, case .unauthorized = api {
                 state = .failed("登录状态已失效，请到「我的 → 设置」检查账号与 token。")
             } else {
-                state = .failed("云盘加载失败：\(DriveErrorText.describe(error))")
+                state = .failed("云盘加载失败：\(message)")
             }
+        }
+    }
+
+    // MARK: - 目录导航与整理
+
+    func open(_ id: String) {
+        guard id != folderId else { return }
+        folderId = id
+        searchText = ""
+        filter = .all
+        Task { await load() }
+    }
+
+    @discardableResult
+    func createFolder(name: String) async -> Bool {
+        guard let service else {
+            setError("尚未连接服务端，暂时不能新建文件夹。")
+            return false
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            setError("文件夹名不能为空。")
+            return false
+        }
+        do {
+            _ = try await service.createFolder(name: trimmed, parent: folderId)
+            await load(silent: true)
+            return true
+        } catch {
+            setError("新建文件夹失败：\(DriveErrorText.describe(error))")
+            return false
+        }
+    }
+
+    func renameFolder(_ folder: DriveFolder, to name: String) async {
+        guard let service else {
+            setError("尚未连接服务端，暂时不能重命名。")
+            return
+        }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            setError("文件夹名不能为空。")
+            return
+        }
+        do {
+            try await service.renameFolder(id: folder.id, name: trimmed)
+            await load(silent: true)
+        } catch {
+            setError("重命名文件夹失败：\(DriveErrorText.describe(error))")
+        }
+    }
+
+    func deleteFolder(_ folder: DriveFolder) async {
+        guard let service else {
+            setError("尚未连接服务端，暂时不能删除。")
+            return
+        }
+        do {
+            try await service.deleteFolder(id: folder.id, force: folder.hasContent)
+            await load(silent: true)
+        } catch {
+            setError("删除文件夹失败：\(DriveErrorText.describe(error))")
         }
     }
 
@@ -149,6 +240,13 @@ struct DrivePage: View {
     @State private var sharedFile: DriveShareFile?
     @State private var loadingFileID: String?
 
+    @State private var showFolderCreate = false
+    @State private var folderNameText = ""
+    @State private var folderRenameTarget: DriveFolder?
+    @State private var folderRenameText = ""
+    @State private var folderDeleteTarget: DriveFolder?
+    @State private var moveTarget: DriveFile?
+
     var body: some View {
         LSPage(no: "17",
                en: "DRIVE",
@@ -157,11 +255,13 @@ struct DrivePage: View {
                sideTop: "\(store.files.count) FILES",
                sideBottom: DriveFormat.bytes(store.usedBytes)) {
             storageCard
+            folderNavCard
             uploadCard
             if let errorText = store.errorText {
                 ErrorBanner(message: errorText)
             }
             searchCard
+            foldersSection
             filesSection
             shareSection
         }
@@ -198,6 +298,15 @@ struct DrivePage: View {
         }
         .sheet(item: $sharedFile) { item in
             DriveActivityView(url: item.url)
+        }
+        .sheet(item: $moveTarget) { file in
+            if let service = store.service {
+                DriveMoveSheet(file: file,
+                               service: service,
+                               currentFolderId: store.folderId) {
+                    Task { await store.load(silent: true) }
+                }
+            }
         }
         .alert("重命名文件", isPresented: renameBinding) {
             TextField("文件名", text: $renameText)
@@ -273,6 +382,66 @@ struct DrivePage: View {
         }
     }
 
+    private var folderNavCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                LSCardHeader(kicker: "FOLDERS / 目录",
+                             tag: store.folderId.isEmpty ? "ROOT" : "LEVEL \(max(store.breadcrumb.count - 1, 1))")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(store.breadcrumb.enumerated()), id: \.element.id) { index, crumb in
+                            if index > 0 {
+                                Text("/")
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.text5)
+                            }
+                            Button {
+                                store.open(crumb.id)
+                            } label: {
+                                Text(crumb.name)
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(crumb.id == store.folderId ? DS.Palette.accent : DS.Palette.text3)
+                                    .lineLimit(1)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button {
+                            folderNameText = ""
+                            showFolderCreate = true
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "folder.badge.plus")
+                                    .font(.system(size: 10))
+                                Text("新建文件夹")
+                                    .font(DS.Typography.label)
+                            }
+                            .foregroundStyle(DS.Palette.text2)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 6)
+                    }
+                }
+                Text("共 \(store.totalFiles) 个文件；上传会保存到「\(store.pathText)」。")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+                    .lineSpacing(2)
+            }
+        }
+        .alert("新建文件夹", isPresented: $showFolderCreate) {
+            TextField("文件夹名", text: $folderNameText)
+            Button("取消", role: .cancel) { folderNameText = "" }
+            Button("创建") {
+                let name = folderNameText
+                Task { _ = await store.createFolder(name: name) }
+            }
+        } message: {
+            Text("建在当前目录：\(store.pathText)")
+        }
+    }
+
     private var uploadCard: some View {
         DSCard {
             VStack(alignment: .leading, spacing: 10) {
@@ -314,7 +483,7 @@ struct DrivePage: View {
                 }
 
                 if uploader.items.isEmpty {
-                    Text("支持多选；文件按 4MB 分片顺序串行上传，失败会中止并显示原因。")
+                    Text("文件会保存到「\(store.pathText)」；支持多选，按 4MB 分片顺序串行上传，失败会中止并显示原因。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -427,8 +596,117 @@ struct DrivePage: View {
     // MARK: - 文件列表
 
     @ViewBuilder
+    private var foldersSection: some View {
+        if !store.visibleFolders.isEmpty {
+            LSSection(index: "01", title: "文件夹", trailing: "\(store.visibleFolders.count)")
+            DSCard(padding: 12) {
+                VStack(spacing: 0) {
+                    ForEach(store.visibleFolders) { folder in
+                        folderRow(folder)
+                    }
+                }
+            }
+        }
+    }
+
+    private func folderRow(_ folder: DriveFolder) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                store.open(folder.id)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "folder.fill")
+                        .font(.system(size: 15))
+                        .foregroundStyle(DS.Palette.warning)
+                        .frame(width: 28, height: 28)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(folder.name)
+                            .font(DS.Typography.bodyStrong)
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Text(folder.summaryText)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(DS.Palette.text5)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Menu {
+                Button {
+                    folderRenameTarget = folder
+                    folderRenameText = folder.name
+                } label: {
+                    Label("重命名", systemImage: "pencil")
+                }
+                Button(role: .destructive) {
+                    folderDeleteTarget = folder
+                } label: {
+                    Label("删除", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(DS.Palette.text4)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+        }
+        .padding(.vertical, 9)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+        }
+        .alert("重命名文件夹", isPresented: folderRenameBinding(folder)) {
+            TextField("文件夹名", text: $folderRenameText)
+            Button("取消", role: .cancel) {
+                if folderRenameTarget?.id == folder.id { folderRenameTarget = nil }
+            }
+            Button("保存") {
+                let name = folderRenameText
+                Task {
+                    await store.renameFolder(folder, to: name)
+                    folderRenameTarget = nil
+                }
+            }
+        } message: {
+            Text("只改显示名，里面文件和已生成的分享链接都不受影响。")
+        }
+        .confirmationDialog("删除文件夹", isPresented: folderDeleteBinding(folder), titleVisibility: .visible) {
+            Button(folder.hasContent ? "仍然删除" : "删除", role: .destructive) {
+                Task {
+                    await store.deleteFolder(folder)
+                    folderDeleteTarget = nil
+                }
+            }
+            Button("取消", role: .cancel) { folderDeleteTarget = nil }
+        } message: {
+            if folder.hasContent {
+                Text("「\(folder.name)」里还有 \(folder.totalFiles) 个文件、\(folder.totalFolders) 个子文件夹。删除会一起清空，相关分享链接立即失效，且不可恢复。")
+            } else {
+                Text("「\(folder.name)」是空文件夹，删除后不可恢复。")
+            }
+        }
+    }
+
+    private func folderRenameBinding(_ folder: DriveFolder) -> Binding<Bool> {
+        Binding(get: { folderRenameTarget?.id == folder.id },
+                set: { if !$0, folderRenameTarget?.id == folder.id { folderRenameTarget = nil } })
+    }
+
+    private func folderDeleteBinding(_ folder: DriveFolder) -> Binding<Bool> {
+        Binding(get: { folderDeleteTarget?.id == folder.id },
+                set: { if !$0, folderDeleteTarget?.id == folder.id { folderDeleteTarget = nil } })
+    }
+
+    @ViewBuilder
     private var filesSection: some View {
-        LSSection(index: "01",
+        LSSection(index: "02",
                   title: store.filter == .all && store.searchText.isEmpty ? "全部文件" : "筛选结果",
                   trailing: "\(store.visibleFiles.count)")
 
@@ -448,7 +726,7 @@ struct DrivePage: View {
                     Task { await store.load() }
                 }
             }
-        } else if store.visibleFiles.isEmpty {
+        } else if store.visibleFolders.isEmpty && store.visibleFiles.isEmpty {
             DSCard {
                 EmptyStateView(icon: "externaldrive",
                                title: emptyTitle,
@@ -472,14 +750,20 @@ struct DrivePage: View {
         if store.filter != .all {
             return "这个分类下还没有文件"
         }
+        if !store.folderId.isEmpty {
+            return "这个文件夹是空的"
+        }
         return "云盘还是空的"
     }
 
     private var emptyMessage: String {
-        if store.searchText.isEmpty && store.filter == .all {
-            return "点上面的「选择文件」上传第一份资料；文本文件支持像小说一样分页阅读。"
+        if !store.searchText.isEmpty || store.filter != .all {
+            return "换一个关键词或类型再试。"
         }
-        return "换一个关键词或类型再试。"
+        if !store.folderId.isEmpty {
+            return "点上面的「选择文件」，上传会保存到「\(store.pathText)」。"
+        }
+        return "点上面的「选择文件」上传第一份资料；文本文件支持像小说一样分页阅读。"
     }
 
     private func fileRow(_ file: DriveFile) -> some View {
@@ -532,6 +816,11 @@ struct DrivePage: View {
                         Label("生成分享链接", systemImage: "link")
                     }
                     Button {
+                        moveTarget = file
+                    } label: {
+                        Label("移动到…", systemImage: "folder")
+                    }
+                    Button {
                         renameTarget = file
                         renameText = file.name
                     } label: {
@@ -573,7 +862,7 @@ struct DrivePage: View {
 
     @ViewBuilder
     private var shareSection: some View {
-        LSSection(index: "02", title: "分享链接", trailing: "\(store.shares.count)")
+        LSSection(index: "03", title: "分享链接", trailing: "\(store.shares.count)")
 
         DSCard(padding: 12) {
             if store.shares.isEmpty {
@@ -606,12 +895,9 @@ struct DrivePage: View {
         }
     }
 
-    private var textFileIDs: Set<String> {
-        Set(store.files.filter { $0.kind == .text }.map { $0.id })
-    }
-
     private func canReadShare(_ share: DriveShare) -> Bool {
-        textFileIDs.contains(share.fileId)
+        let ext = (share.name as NSString).pathExtension.lowercased()
+        return ["txt", "md", "markdown", "log", "csv"].contains(ext)
     }
 
     private func shareURLText(_ share: DriveShare) -> String {
@@ -670,7 +956,10 @@ struct DrivePage: View {
             var limits = store.limits
             limits.pendingBytes = uploader.pendingBytes
             Task {
-                await uploader.enqueue(urls: urls, service: service, limits: limits)
+                await uploader.enqueue(urls: urls,
+                                       service: service,
+                                       limits: limits,
+                                       folder: store.folderId)
             }
         case .failure(let error):
             store.setError("选择文件失败：\(error.localizedDescription)")
@@ -698,6 +987,155 @@ struct DrivePage: View {
     private var revokeBinding: Binding<Bool> {
         Binding(get: { revokeTarget != nil },
                 set: { if !$0 { revokeTarget = nil } })
+    }
+}
+
+// MARK: - 移动文件
+
+private struct DriveMoveRow: Identifiable {
+    let id: String
+    let name: String
+    let depth: Int
+}
+
+struct DriveMoveSheet: View {
+    let file: DriveFile
+    let service: DriveService
+    let currentFolderId: String
+    let onMoved: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [DriveMoveRow] = []
+    @State private var target = ""
+    @State private var loading = true
+    @State private var saving = false
+    @State private var errorText: String?
+
+    var body: some View {
+        LSWrapped {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("移动文件")
+                            .font(DS.Typography.sectionTitle)
+                            .foregroundStyle(DS.Palette.text1)
+                        Text(file.name)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    Button("关闭") { dismiss() }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                }
+
+                if let errorText {
+                    ErrorBanner(message: errorText)
+                }
+
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if loading {
+                            HStack(spacing: 8) {
+                                ProgressView().tint(DS.Palette.accent)
+                                Text("正在读取文件夹…")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text3)
+                            }
+                            .padding(.vertical, 24)
+                        } else {
+                            ForEach(rows) { row in
+                                Button {
+                                    target = row.id
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: row.id.isEmpty ? "externaldrive" : "folder")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(row.id == target ? DS.Palette.accent : DS.Palette.text4)
+                                        Text(row.name)
+                                            .font(DS.Typography.small)
+                                            .foregroundStyle(row.id == target ? DS.Palette.accent : DS.Palette.text2)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 4)
+                                        if row.id == target {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(DS.Palette.accent)
+                                        }
+                                    }
+                                    .padding(.leading, CGFloat(row.depth) * 16 + 4)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 11)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .overlay(alignment: .bottom) {
+                                    Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                                }
+                            }
+                        }
+                    }
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .frame(maxHeight: 360)
+
+                Text("分享链接只绑定文件本身，移动后仍然有效。")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+
+                HStack(spacing: 8) {
+                    Button("取消") { dismiss() }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                    Button {
+                        Task { await move() }
+                    } label: {
+                        Text(saving ? "移动中…" : "移动到这里")
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .primary))
+                    .disabled(saving || loading || target == currentFolderId)
+                }
+            }
+            .padding(18)
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        loading = true
+        errorText = nil
+        target = currentFolderId
+        do {
+            let all = try await service.allFolders()
+            var byParent: [String: [DriveFolder]] = [:]
+            for item in all {
+                byParent[item.parentId, default: []].append(item)
+            }
+            var built: [DriveMoveRow] = [DriveMoveRow(id: "", name: "根目录", depth: 0)]
+            func walk(_ parent: String, _ depth: Int) {
+                for item in (byParent[parent] ?? []).sorted(by: { $0.name < $1.name }) {
+                    built.append(DriveMoveRow(id: item.id, name: item.name, depth: depth))
+                    walk(item.id, depth + 1)
+                }
+            }
+            walk("", 1)
+            rows = built
+        } catch {
+            errorText = "文件夹读取失败：\(DriveErrorText.describe(error))"
+        }
+        loading = false
+    }
+
+    private func move() async {
+        saving = true
+        errorText = nil
+        do {
+            try await service.move(id: file.id, folder: target)
+            onMoved()
+            dismiss()
+        } catch {
+            errorText = "移动失败：\(DriveErrorText.describe(error))"
+        }
+        saving = false
     }
 }
 
