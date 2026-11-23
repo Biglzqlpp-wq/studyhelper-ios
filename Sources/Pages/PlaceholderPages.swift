@@ -428,105 +428,614 @@ struct DictationPage: View {
 
 // MARK: - 07 单元讲评
 
+@MainActor
+final class UnitReviewStore: ObservableObject {
+    @Published private(set) var subjects: [ExamState.Subject] = []
+    @Published var selectedSubject = ""
+    @Published private(set) var units: [ExamUnit] = []
+    @Published var selectedUnitID = ""
+    @Published private(set) var detail: ExamUnitReview?
+    @Published private(set) var loadingUnits = false
+    @Published private(set) var loadingDetail = false
+    @Published private(set) var refreshing = false
+    @Published private(set) var composing = false
+    @Published private(set) var errorText: String?
+    @Published var practicePaper: ExamPaper?
+
+    private var client: APIClient?
+
+    private static let subjectOrder = ["数学", "物理", "化学", "生物", "语文", "英语", "地理", "政治", "历史", "通用技术"]
+
+    var sideTopText: String {
+        if let detail { return "\(detail.unit.pointCount) 考点" }
+        return selectedSubject.isEmpty ? "UNIT" : selectedSubject
+    }
+
+    var sideBottomText: String {
+        if let detail { return "\(detail.mastery.attempts) 次作答" }
+        return "待选单元"
+    }
+
+    var reviewSourceText: String {
+        guard let detail else { return "" }
+        let source = detail.review.source == "ai" ? "AI 初稿" : "本地数据讲评"
+        let state = detail.review.cached ? "已缓存" : "刚生成"
+        return "\(source) · \(state)"
+    }
+
+    func reload(client: APIClient?) async {
+        guard let client else {
+            errorText = "还没有连接上学习助手服务，先确认手机和电脑在同一个网络。"
+            return
+        }
+        self.client = client
+        errorText = nil
+        loadingUnits = true
+        do {
+            let state = try await client.examState()
+            subjects = state.subjects
+                .filter { $0.count > 0 }
+                .sorted { lhs, rhs in
+                    let li = Self.subjectOrder.firstIndex(of: lhs.name) ?? 99
+                    let ri = Self.subjectOrder.firstIndex(of: rhs.name) ?? 99
+                    return li == ri ? lhs.name < rhs.name : li < ri
+                }
+            if subjects.isEmpty {
+                subjects = Self.subjectOrder.map { ExamState.Subject(name: $0, count: 0) }
+            }
+            if selectedSubject.isEmpty || !subjects.contains(where: { $0.name == selectedSubject }) {
+                selectedSubject = subjects.first?.name ?? ""
+            }
+            loadingUnits = false
+            await loadUnits()
+        } catch {
+            loadingUnits = false
+            errorText = "科目加载失败：" + Self.describe(error)
+        }
+    }
+
+    func selectSubject(_ name: String) async {
+        guard name != selectedSubject else { return }
+        selectedSubject = name
+        selectedUnitID = ""
+        detail = nil
+        units = []
+        await loadUnits()
+    }
+
+    func selectUnit(_ id: String) async {
+        guard id != selectedUnitID else { return }
+        selectedUnitID = id
+        await loadDetail(refresh: false)
+    }
+
+    func loadUnits() async {
+        guard let client, !selectedSubject.isEmpty else { return }
+        loadingUnits = true
+        errorText = nil
+        defer { loadingUnits = false }
+        do {
+            let list = try await client.examUnits(subject: selectedSubject)
+            units = list.rows
+            if selectedUnitID.isEmpty || !units.contains(where: { $0.id == selectedUnitID }) {
+                selectedUnitID = units.first(where: { $0.hasData })?.id ?? units.first?.id ?? ""
+            }
+            if selectedUnitID.isEmpty {
+                detail = nil
+            } else {
+                await loadDetail(refresh: false)
+            }
+        } catch {
+            units = []
+            detail = nil
+            errorText = "单元加载失败：" + Self.describe(error)
+        }
+    }
+
+    func loadDetail(refresh: Bool) async {
+        guard let client, !selectedSubject.isEmpty, !selectedUnitID.isEmpty else { return }
+        loadingDetail = true
+        if refresh { refreshing = true }
+        errorText = nil
+        defer {
+            loadingDetail = false
+            refreshing = false
+        }
+        do {
+            detail = try await client.examUnitReview(subject: selectedSubject,
+                                                     unit: selectedUnitID,
+                                                     refresh: refresh)
+            if let list = try? await client.examUnits(subject: selectedSubject) {
+                units = list.rows
+            }
+        } catch {
+            errorText = "单元讲评加载失败：" + Self.describe(error)
+        }
+    }
+
+    func startPractice() async {
+        guard let client else {
+            errorText = "还没有连接上学习助手服务。"
+            return
+        }
+        guard let spec = detail?.recommend?.spec?.dictionary else {
+            errorText = "这个单元暂时没有可抽的题。"
+            return
+        }
+        composing = true
+        errorText = nil
+        defer { composing = false }
+        do {
+            let response = try await client.examSmart(spec: spec)
+            guard let paper = response.paper else {
+                errorText = "补练卷生成失败：" + (response.error ?? "服务端没有返回试卷。")
+                return
+            }
+            practicePaper = paper
+        } catch {
+            errorText = "补练卷生成失败：" + Self.describe(error)
+        }
+    }
+
+    static func describe(_ error: Error) -> String {
+        if let api = error as? APIError {
+            return api.localizedDescription
+        }
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain || ns.domain == NSPOSIXErrorDomain {
+            let failure = APIClient.classify(ns)
+            return "\(failure.title)。\(failure.advice)"
+        }
+        return error.localizedDescription
+    }
+}
+
 struct UnitReviewPage: View {
+    @EnvironmentObject private var localStore: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
+    @StateObject private var store = UnitReviewStore()
+
     var body: some View {
         LSPage(no: "07", en: "UNIT", title: "单元讲评",
                subtitle: "按单元回看：讲了什么，还差什么。",
-               sideTop: "GEO · B3", sideBottom: "9.2 进行中") {
+               sideTop: store.sideTopText, sideBottom: store.sideBottomText) {
 
-            HStack(spacing: 6) {
-                Chip(text: "地理", tint: DS.Palette.accent)
-                Chip(text: "物理")
-                Chip(text: "化学")
-            }
-
-            LSSection(index: "01", title: "必修三", trailing: "03 单元")
-
-            DSCard(padding: 12) {
-                VStack(spacing: 0) {
-                    unitRow("9.1 电场 电场强度", "已讲评", 0.82, true, false)
-                    unitRow("9.2 电场 电场线", "进行中", 0.61, false, true)
-                    unitRow("9.3 电势 电势差", "未开始", 0, false, false, locked: true)
+            if let errorText = store.errorText {
+                ErrorBanner(message: errorText) {
+                    Task { await store.reload(client: await sync.activeClient()) }
                 }
             }
 
-            LSSection(index: "02", title: "9.2 知识点", trailing: "04")
+            subjectSection
 
-            DSCard {
-                VStack(spacing: 0) {
-                    LSCardHeader(kicker: "KNOWLEDGE POINTS", tag: "掌握度")
-                        .padding(.bottom, 12)
-                    knowledgeBar("电场线的画法", 0.78, DS.Palette.cold)
-                    knowledgeBar("匀强电场的判定", 0.64, DS.Palette.cold)
-                    knowledgeBar("点电荷场强叠加", 0.41, DS.Palette.rust)
-                    knowledgeBar("电场线与轨迹的关系", 0.22, DS.Palette.rust)
-                }
+            if store.loadingUnits && store.units.isEmpty {
+                loadingCard("正在读取单元…")
+            } else if store.units.isEmpty {
+                EmptyStateView(icon: "text.book.closed",
+                               title: "这个科目还没有单元数据",
+                               message: "服务端会按考点图推导单元；先在电脑端补齐考点数据，再回来刷新。")
+            } else {
+                unitSection
+            }
+
+            if store.loadingDetail && store.detail == nil {
+                loadingCard("正在汇总你的作答记录…")
+            }
+
+            if let detail = store.detail {
+                reviewHeader(detail)
+                knowledgeSection(detail)
+                masterySection(detail)
+                mistakeSection(detail)
+                recommendSection(detail)
+            }
+        }
+        .task {
+            guard store.detail == nil && store.units.isEmpty && !store.loadingUnits else { return }
+            await store.reload(client: await sync.activeClient())
+        }
+        .sheet(item: $store.practicePaper) { paper in
+            ExamPracticeSheet(paper: paper, spaceID: localStore.spaceID)
+        }
+    }
+
+    // MARK: - 选择科目 / 单元
+
+    private var subjectSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSCardHeader(kicker: "SUBJECT / 科目", tag: store.selectedSubject.isEmpty ? "未选" : store.selectedSubject)
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    LSTag(text: "重点")
-                    LSTag(text: "易错", tone: .rust)
-                    LSTag(text: "已讲", tone: .cold)
-                }
-                .padding(.top, 12)
-            }
-
-            DSCard {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("TEACHER NOTE / 讲评备注")
-                        .font(DS.Typography.label)
-                        .tracking(1.6)
-                        .foregroundStyle(DS.Palette.text4)
-                    Text("电场线不是运动轨迹。下一轮先做 3 道「轨迹判断」再回到叠加计算。")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text3)
-                        .lineSpacing(3)
+                    ForEach(store.subjects) { subject in
+                        Button {
+                            Task { await store.selectSubject(subject.name) }
+                        } label: {
+                            Chip(text: subject.count > 0 ? "\(subject.name) \(subject.count)" : subject.name,
+                                 tint: store.selectedSubject == subject.name ? DS.Palette.accent : DS.Palette.text3)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
     }
 
-    private func unitRow(_ title: String, _ state: String, _ progress: Double,
-                         _ done: Bool, _ active: Bool, locked: Bool = false) -> some View {
-        HStack(spacing: 9) {
-            LSTaskTick(state: done ? .done : (active ? .running : .locked))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title)
-                    .font(DS.Typography.body)
-                    .foregroundStyle(locked ? DS.Palette.text4 : DS.Palette.text1)
-                HStack(spacing: 6) {
-                    Chip(text: state, tint: done ? DS.Palette.success : (active ? DS.Palette.accent : DS.Palette.text4))
-                    if progress > 0 {
-                        Text("\(Int(progress * 100))%")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.text4)
+    private var unitSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSSection(index: "00", title: "选择单元", trailing: "\(store.units.count) 个")
+            DSCard(padding: 10) {
+                VStack(spacing: 0) {
+                    ForEach(store.units) { unit in
+                        Button {
+                            Task { await store.selectUnit(unit.id) }
+                        } label: {
+                            HStack(spacing: 9) {
+                                Text(String(format: "%02d", unit.order))
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(store.selectedUnitID == unit.id ? DS.Palette.accent : DS.Palette.text5)
+                                    .frame(width: 22, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(unit.name)
+                                        .font(DS.Typography.body)
+                                        .foregroundStyle(store.selectedUnitID == unit.id ? DS.Palette.text1 : DS.Palette.text2)
+                                        .multilineTextAlignment(.leading)
+                                    Text("\(unit.pointCount) 个考点" + (unit.hasData ? " · 已答 \(unit.attempts) 题 · \(unit.accuracyText)" : " · 暂无作答"))
+                                        .font(DS.Typography.label)
+                                        .foregroundStyle(unit.hasData ? DS.Palette.text4 : DS.Palette.text5)
+                                }
+                                Spacer(minLength: 4)
+                                if store.selectedUnitID == unit.id {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(DS.Palette.accent)
+                                }
+                            }
+                            .padding(.vertical, 9)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                        }
                     }
                 }
             }
-            Spacer()
-            if active {
-                Text("›").font(.system(size: 13)).foregroundStyle(DS.Palette.text5)
+        }
+    }
+
+    private func loadingCard(_ text: String) -> some View {
+        DSCard {
+            HStack(spacing: 9) {
+                ProgressView().tint(DS.Palette.accent)
+                Text(text)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
             }
         }
-        .padding(.vertical, 9)
-        .opacity(locked ? 0.5 : 1)
+    }
+
+    // MARK: - 讲评来源
+
+    private func reviewHeader(_ detail: ExamUnitReview) -> some View {
+        DSCard {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(detail.unit.name)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Palette.text1)
+                    Text(store.reviewSourceText + dateSuffix(detail.review.generatedAt))
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                }
+                Spacer()
+                Button {
+                    Task { await store.loadDetail(refresh: true) }
+                } label: {
+                    Label(store.refreshing ? "刷新中" : "刷新讲评",
+                          systemImage: "arrow.clockwise")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(store.refreshing ? DS.Palette.text5 : DS.Palette.accent)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .overlay(Rectangle().stroke(store.refreshing ? DS.Palette.separator : DS.Palette.accent.opacity(0.5), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(store.refreshing)
+            }
+            if !detail.review.note.isEmpty {
+                Text(detail.review.note)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.warning)
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    // MARK: - 01 知识脉络
+
+    private func knowledgeSection(_ detail: ExamUnitReview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSSection(index: "01", title: "单元知识脉络", trailing: "\(detail.knowledge.count) 考点")
+            DSCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !detail.review.knowledge.isEmpty {
+                        Text(detail.review.knowledge)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(4)
+                    }
+                    ForEach(detail.knowledge) { point in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(point.name)
+                                .font(DS.Typography.body)
+                                .foregroundStyle(DS.Palette.text1)
+                            if !point.desc.isEmpty {
+                                Text(point.desc)
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text4)
+                                    .lineSpacing(3)
+                            }
+                            if !point.pre.isEmpty {
+                                Text("前置：" + point.pre.joined(separator: "、"))
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.text5)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 7)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 02 掌握度
+
+    private func masterySection(_ detail: ExamUnitReview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSSection(index: "02", title: "我的掌握度", trailing: masteryTrailing(detail.mastery))
+            DSCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    LSStatStrip(items: [
+                        .init(value: "\(detail.mastery.attempts)", label: "已答客观题"),
+                        .init(value: "\(detail.mastery.correct)", label: "答对"),
+                        .init(value: detail.mastery.attempts > 0 ? "\(Int((detail.mastery.accuracy * 100).rounded()))%" : "—",
+                              label: "正确率", hot: true)
+                    ])
+                    if !detail.review.mastery.isEmpty {
+                        Text(detail.review.mastery)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(4)
+                    }
+                    ForEach(detail.mastery.points) { point in
+                        masteryRow(point)
+                    }
+                }
+            }
+        }
+    }
+
+    private func masteryTrailing(_ mastery: ExamUnitMastery) -> String {
+        if mastery.attempts == 0 { return "暂无作答" }
+        return "\(mastery.points.count) 考点 · 薄弱 \(mastery.weakCount)"
+    }
+
+    private func masteryRow(_ point: ExamUnitMasteryPoint) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(point.name)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(DS.Palette.text1)
+                Spacer(minLength: 4)
+                if point.hasData {
+                    Text("\(point.correct)/\(point.attempts) · \(point.accuracyText)")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                } else {
+                    Chip(text: "暂无作答", tint: DS.Palette.text4)
+                }
+            }
+            if point.hasData {
+                LSProgressBar(value: point.accuracy, tint: accuracyTint(point.accuracy))
+                HStack(spacing: 8) {
+                    if point.wrong > 0 {
+                        Text("错 \(point.wrong) 题")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.danger)
+                    }
+                    if !point.trendText.isEmpty {
+                        Text(point.trendText)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(trendTint(point.trend))
+                    }
+                    Spacer(minLength: 4)
+                    if !point.lastAt.isEmpty {
+                        Text("最近 " + shortDate(point.lastAt))
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 8)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
     }
 
-    private func knowledgeBar(_ title: String, _ progress: Double, _ tint: Color) -> some View {
-        VStack(spacing: 5) {
-            HStack {
-                Text(title)
-                    .font(DS.Typography.small)
-                    .foregroundStyle(DS.Palette.text2)
-                Spacer()
-                Text("\(Int(progress * 100))%")
-                    .font(DS.Typography.label)
-                    .foregroundStyle(DS.Palette.text4)
+    // MARK: - 03 典型错题
+
+    private func mistakeSection(_ detail: ExamUnitReview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSSection(index: "03", title: "典型错题精讲", trailing: "\(detail.mistakes.count) 题")
+            if detail.mistakes.isEmpty {
+                DSCard {
+                    Text(detail.mastery.attempts == 0
+                         ? "本单元还没有作答记录。做完补练后再回来，这里会挑出你的真实错题讲评。"
+                         : "本单元目前没有判错的客观题，保持住。")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                        .lineSpacing(3)
+                }
+            } else {
+                ForEach(detail.mistakes) { mistake in
+                    mistakeCard(mistake)
+                }
             }
-            LSProgressBar(value: progress, tint: tint)
         }
-        .padding(.bottom, 10)
+    }
+
+    private func mistakeCard(_ mistake: ExamUnitMistake) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Chip(text: mistake.pointName.isEmpty ? "未标考点" : mistake.pointName,
+                         tint: DS.Palette.danger)
+                    Chip(text: mistake.typeLabel)
+                    Spacer(minLength: 4)
+                    if !mistake.submitted.isEmpty {
+                        Text(shortDate(mistake.submitted))
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+                Text(mistake.stem)
+                    .font(DS.Typography.body)
+                    .foregroundStyle(DS.Palette.text2)
+                    .lineSpacing(3)
+                HStack(spacing: 10) {
+                    Text("我的答案：\(mistake.given.isEmpty ? "未作答" : mistake.given)")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.danger)
+                    Text("正确答案：\(mistake.correct.isEmpty ? "—" : mistake.correct)")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.success)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    if !mistake.cause.isEmpty {
+                        labelledText("错因", mistake.cause, tint: DS.Palette.danger)
+                    }
+                    if !mistake.approach.isEmpty {
+                        labelledText("正确思路", mistake.approach, tint: DS.Palette.accent)
+                    }
+                    if !mistake.tip.isEmpty {
+                        labelledText("同类题避坑", mistake.tip, tint: DS.Palette.warning)
+                    }
+                    if mistake.cause.isEmpty && mistake.approach.isEmpty && mistake.tip.isEmpty && !mistake.analysis.isEmpty {
+                        labelledText("解析", mistake.analysis, tint: DS.Palette.accent)
+                    }
+                }
+            }
+        }
+    }
+
+    private func labelledText(_ label: String, _ text: String, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Text(label)
+                .font(DS.Typography.label)
+                .foregroundStyle(tint)
+                .frame(width: 58, alignment: .leading)
+            Text(text)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text3)
+                .lineSpacing(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - 04 推荐补练
+
+    private func recommendSection(_ detail: ExamUnitReview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LSSection(index: "04", title: "推荐补练",
+                      trailing: detail.recommend.map { "\($0.points.count) 考点" } ?? "暂无")
+            DSCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let recommend = detail.recommend, !recommend.points.isEmpty {
+                        if !recommend.reason.isEmpty {
+                            Text(recommend.reason)
+                                .font(DS.Typography.label)
+                                .foregroundStyle(DS.Palette.text5)
+                        }
+                        ForEach(recommend.points) { point in
+                            HStack(spacing: 8) {
+                                Text(point.name)
+                                    .font(DS.Typography.body)
+                                    .foregroundStyle(DS.Palette.text1)
+                                Spacer(minLength: 4)
+                                Text(point.attempts > 0 ? "正确率 \(Int((point.accuracy * 100).rounded()))%" : "暂无作答")
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(point.attempts > 0 ? accuracyTint(point.accuracy) : DS.Palette.text5)
+                                Text("题库 \(point.available) 题")
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.text5)
+                            }
+                            .padding(.vertical, 6)
+                            .overlay(alignment: .bottom) {
+                                Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                            }
+                        }
+                        if !detail.review.practice.isEmpty {
+                            Text(detail.review.practice)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineSpacing(3)
+                        }
+                        Button {
+                            Task { await store.startPractice() }
+                        } label: {
+                            if store.composing {
+                                HStack(spacing: 7) {
+                                    ProgressView().tint(.white)
+                                    Text("正在组卷…")
+                                }
+                                .frame(maxWidth: .infinity)
+                            } else {
+                                Text("生成补练卷并开始做题")
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .buttonStyle(LSButtonStyle())
+                        .disabled(store.composing)
+                    } else {
+                        Text("本单元题库里暂时没有可抽的题。先去试卷工坊补题，再回来做推荐补练。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text4)
+                            .lineSpacing(3)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 小工具
+
+    private func accuracyTint(_ accuracy: Double) -> Color {
+        if accuracy >= 0.8 { return DS.Palette.success }
+        if accuracy >= 0.5 { return DS.Palette.warning }
+        return DS.Palette.danger
+    }
+
+    private func trendTint(_ trend: String) -> Color {
+        switch trend {
+        case "up": return DS.Palette.success
+        case "down": return DS.Palette.danger
+        default: return DS.Palette.text5
+        }
+    }
+
+    private func shortDate(_ raw: String) -> String {
+        let text = raw.replacingOccurrences(of: "T", with: " ")
+        return text.count >= 16 ? String(text.prefix(16)) : text
+    }
+
+    private func dateSuffix(_ raw: String) -> String {
+        guard !raw.isEmpty else { return "" }
+        return " · 生成于 " + shortDate(raw)
     }
 }
 

@@ -70,6 +70,32 @@ extension APIClient {
         return result
     }
 
+    /// 单元列表：服务端按考点图推导，客户端不维护单元归属表。
+    func examUnits(subject: String) async throws -> ExamUnitList {
+        let data = try await examGet(path: "api/exam/units",
+                                     query: [URLQueryItem(name: "subject", value: subject)])
+        let response = try JSONDecoder().decode(ExamUnitList.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "单元列表加载失败")
+        }
+        return response
+    }
+
+    /// 单元讲评：知识脉络 / 掌握度 / 典型错题 / 推荐补练；refresh = true 强制重新生成讲评。
+    func examUnitReview(subject: String, unit: String, refresh: Bool = false) async throws -> ExamUnitReview {
+        var query: [URLQueryItem] = [
+            URLQueryItem(name: "subject", value: subject),
+            URLQueryItem(name: "unit", value: unit)
+        ]
+        if refresh { query.append(URLQueryItem(name: "refresh", value: "1")) }
+        let data = try await examGet(path: "api/exam/unit/review", query: query)
+        let response = try JSONDecoder().decode(ExamUnitReview.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "单元讲评加载失败")
+        }
+        return response
+    }
+
     // MARK: - 最小请求层
 
     private func examGet(path: String, query: [URLQueryItem]) async throws -> Data {
