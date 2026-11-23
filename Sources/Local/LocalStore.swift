@@ -31,7 +31,15 @@ final class SnapshotRecord {
 /// 4. `sleep-Fxerly.json` 是独立文件，不并入主存档（与 Windows 同构）。
 @MainActor
 final class LocalStore: ObservableObject {
+    /// 网络身份：未登录时沿用历史值，账号态由 AuthStore 覆盖。
     let user = "Fxerly"
+
+    /// 未登录空间沿用历史命名（Fxerly），老数据、老文件名零迁移。
+    static let anonymousSpace = "Fxerly"
+    static func accountSpace(_ account: String) -> String { "account-" + account }
+
+    /// 当前本地存档分区：未登录 = `Fxerly`，登录后 = `account-<用户名>`。
+    @Published private(set) var spaceID: String = LocalStore.anonymousSpace
 
     @Published private(set) var rev: Int = 0
     @Published private(set) var isDirty: Bool = false
@@ -47,6 +55,9 @@ final class LocalStore: ObservableObject {
     private var root: [String: Any] = [:]
     private var context: ModelContext?
     private let fileManager = FileManager.default
+    /// 是否已经装载过某个空间。冷启动时 AuthStore 先切空间、后 bootstrap，
+    /// 未装载前不能回写，否则会拿空档覆盖磁盘上的匿名存档。
+    private var loaded = false
 
     init() {
         let schema = Schema([SnapshotRecord.self])
@@ -63,8 +74,23 @@ final class LocalStore: ObservableObject {
         return docs.appendingPathComponent("StudyHelper", isDirectory: true)
     }
 
-    var snapshotURL: URL { baseDir.appendingPathComponent("snapshots/Fxerly.json") }
-    var sleepURL: URL { baseDir.appendingPathComponent("sleep-Fxerly.json") }
+    /// 空间名进文件名前做最小净化；账号名本身只允许字母/数字/下划线/中文。
+    private static func fileToken(_ space: String) -> String {
+        space
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+            .replacingOccurrences(of: "\\", with: "_")
+    }
+
+    /// 供头像等旁路文件复用同一个空间命名，保证「一个账号一套文件」。
+    var spaceFileToken: String { Self.fileToken(spaceID) }
+
+    private func snapshotURL(for space: String) -> URL {
+        baseDir.appendingPathComponent("snapshots/\(Self.fileToken(space)).json")
+    }
+
+    var snapshotURL: URL { snapshotURL(for: spaceID) }
+    var sleepURL: URL { baseDir.appendingPathComponent("sleep-\(Self.fileToken(spaceID)).json") }
     private var backupsDir: URL { baseDir.appendingPathComponent("Backups", isDirectory: true) }
 
     // MARK: - 启动
@@ -72,7 +98,79 @@ final class LocalStore: ObservableObject {
     /// 冷启动：SwiftData → 文件快照 → 空档案。
     func bootstrap() {
         loadSnapshot()
+        loaded = true
         reconcileSleepWithSnapshot()
+    }
+
+    // MARK: - 账号空间
+
+    struct SpaceOutcome {
+        /// 是否真的换了空间（同名切换为 false）。
+        let switched: Bool
+        /// 是否把匿名空间的数据归到了新账号名下。
+        let claimed: Bool
+    }
+
+    /// 切换本地存档分区。
+    ///
+    /// - 已有存档的账号：直接装载它自己的计划/任务/词汇/健康等；
+    /// - 首次登录的账号（`claimingCurrentData` 且当前是匿名空间）：把当前匿名数据
+    ///   复制一份归到该账号名下，并标记待上传，让云端也按这个账号落库；
+    /// - 其余情况：开一份空档案，等首次写入或云端拉取。
+    ///
+    /// 匿名空间在「认领」后保留原样，退出登录仍能回到原来的匿名存档。
+    @discardableResult
+    func activateSpace(_ target: String, claimingCurrentData: Bool = false) -> SpaceOutcome {
+        let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
+        let next = trimmed.isEmpty ? LocalStore.anonymousSpace : trimmed
+        guard next != spaceID else { return SpaceOutcome(switched: false, claimed: false) }
+
+        // 先固化当前空间，避免切换丢掉最后一次未落盘的写入。
+        if loaded { try? persist() }
+
+        let previous = spaceID
+        spaceID = next
+        lastError = nil
+        var claimed = false
+
+        if let record = fetchRecord(space: next) {
+            applyLoaded(data: record.json, rev: record.rev, dirty: record.dirty)
+            loaded = true
+            lastSavedAt = record.updatedAt
+            reconcileSleepWithSnapshot()
+        } else if let data = try? Data(contentsOf: snapshotURL(for: next)),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  !object.isEmpty {
+            root = object
+            rev = 0
+            isDirty = false
+            hasData = true
+            loaded = true
+            lastSavedAt = nil
+            reconcileSleepWithSnapshot()
+        } else if claimingCurrentData, previous == LocalStore.anonymousSpace, hasData {
+            rev = 0
+            isDirty = true
+            loaded = true
+            lastSavedAt = Date()
+            do {
+                try persist()
+                try writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
+            } catch {
+                lastError = error.localizedDescription
+            }
+            claimed = true
+        } else {
+            root = Self.emptyDocument
+            rev = 0
+            isDirty = false
+            hasData = false
+            loaded = true
+            lastSavedAt = nil
+        }
+
+        dataVersion &+= 1
+        return SpaceOutcome(switched: true, claimed: claimed)
     }
 
     private func loadSnapshot() {
@@ -275,7 +373,7 @@ final class LocalStore: ObservableObject {
     // MARK: - 睡眠（主存档 ios.sleep + 独立文件）
 
     /// 睡眠既写进主存档 `ios.sleep`（随 `/api/save` 上传到云端），
-    /// 也保留一份 `sleep-Fxerly.json`（与 Windows 端同构，老版本仍可读）。
+    /// 也保留一份 `sleep-<空间>.json`（与 Windows 端同构，老版本仍可读）。
     /// 早先只写独立文件，导致「本地能看、云端没有」——以主存档为准。
     static let sleepKey = "ios.sleep"
 
@@ -355,33 +453,39 @@ final class LocalStore: ObservableObject {
                                         withIntermediateDirectories: true)
     }
 
-    private func fetchRecord() -> SnapshotRecord? {
+    private func fetchRecord() -> SnapshotRecord? { fetchRecord(space: spaceID) }
+
+    private func fetchRecord(space: String) -> SnapshotRecord? {
         guard let context else { return nil }
-        let user = self.user
-        var descriptor = FetchDescriptor<SnapshotRecord>(predicate: #Predicate<SnapshotRecord> { $0.user == user })
+        var descriptor = FetchDescriptor<SnapshotRecord>(predicate: #Predicate<SnapshotRecord> { $0.user == space })
         descriptor.fetchLimit = 1
         return try? context.fetch(descriptor).first
     }
 
     private func upsertRecord(json: Data) {
         guard let context else { return }
-        if let record = fetchRecord() {
+        if let record = fetchRecord(space: spaceID) {
             record.json = json
             record.rev = rev
             record.dirty = isDirty
             record.updatedAt = Date()
         } else {
-            context.insert(SnapshotRecord(user: user, json: json, rev: rev, dirty: isDirty))
+            context.insert(SnapshotRecord(user: spaceID, json: json, rev: rev, dirty: isDirty))
         }
         try? context.save()
     }
 
     private func applyLoaded(data: Data, rev: Int, dirty: Bool) {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-        root = object
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            root = object
+            hasData = !object.isEmpty
+        } else {
+            // 存档坏了也不能把上一个空间的残留留在内存里。
+            root = Self.emptyDocument
+            hasData = false
+        }
         self.rev = rev
         isDirty = dirty
-        hasData = !object.isEmpty
     }
 
     /// 覆盖远端前保留最近 10 份本地快照，供设置页「恢复上一份」。
@@ -390,7 +494,7 @@ final class LocalStore: ObservableObject {
         do {
             try fileManager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
             let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-            let target = backupsDir.appendingPathComponent("Fxerly-\(stamp).json")
+            let target = backupsDir.appendingPathComponent("\(Self.fileToken(spaceID))-\(stamp).json")
             try fileManager.copyItem(at: snapshotURL, to: target)
 
             let files = try fileManager.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)

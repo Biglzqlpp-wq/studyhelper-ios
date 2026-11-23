@@ -9,7 +9,7 @@ import UIKit
 /// - 登录签发的 token 与「手填 token」走同一套校验，服务端不区分来源；
 /// - 未登录时仍可使用手填 token（老客户端/网页版兼容），只是不显示账号态；
 /// - 会话存 Keychain，不写 UserDefaults、不落日志；
-/// - 本机存档仍是一份，账号只决定「云端数据往哪个用户写」，不做本地多存档切换。
+/// - 本机存档按账号分区：登录/退出即切换 LocalStore 的空间，匿名空间保留给未登录。
 @MainActor
 final class AuthStore: ObservableObject {
     struct Session: Codable, Equatable {
@@ -51,6 +51,9 @@ final class AuthStore: ObservableObject {
            !saved.user.isEmpty, !saved.token.isEmpty {
             session = saved
             avatarVersion = defaults.integer(forKey: Keys.avatarVersion + saved.user)
+            // 冷启动直接进入该账号的存档空间；不认领匿名数据，避免覆盖老存档。
+            store.activateSpace(LocalStore.accountSpace(saved.user))
+            FocusSessionEngine.shared.activateSpace(store.spaceID)
         }
         isLoading = false
     }
@@ -124,6 +127,7 @@ final class AuthStore: ObservableObject {
         avatarVersion = 0
         avatarMessage = nil
         lastError = nil
+        activateSpace(forAccount: nil, claiming: false)
         Task { await sync?.syncNow(reason: "logout") }
     }
 
@@ -149,6 +153,7 @@ final class AuthStore: ObservableObject {
         KeychainSession.clear()
         avatarVersion = 0
         lastError = "登录态已失效，请重新登录。"
+        activateSpace(forAccount: nil, claiming: false)
     }
 
     private func apply(session newSession: Session) {
@@ -158,6 +163,22 @@ final class AuthStore: ObservableObject {
         avatarMessage = nil
         lastError = nil
         defaults.set(newSession.user, forKey: Keys.currentUser)
+        // 首次登录把当前匿名数据归到该账号名下；已有存档的账号直接装载自己的。
+        activateSpace(forAccount: newSession.user, claiming: true)
+    }
+
+    /// 切换本地存档分区，并同步收拾上一个空间的残留：
+    /// 冲突、专注会话、任务提醒都属于具体账号，不能跟着带到下一个账号。
+    private func activateSpace(forAccount account: String?, claiming: Bool) {
+        let space = account.map(LocalStore.accountSpace) ?? LocalStore.anonymousSpace
+        let outcome = store.activateSpace(space, claimingCurrentData: claiming)
+        guard outcome.switched else { return }
+        FocusSessionEngine.shared.activateSpace(store.spaceID)
+        sync?.resetAfterSpaceSwitch()
+        Task {
+            await ReminderScheduler.shared.reschedule(store: store)
+            ScheduledTaskActivity.shared.reschedule(store: store)
+        }
     }
 
     // MARK: - 头像

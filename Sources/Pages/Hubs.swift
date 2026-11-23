@@ -148,6 +148,7 @@ struct BoostHub: View {
 struct MePage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
 
     var body: some View {
         LSPage(no: "13", en: "ME", title: "我的",
@@ -229,11 +230,11 @@ struct MePage: View {
             }
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(store.user)
+                Text(auth.accountName)
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(1)
-                Text("PRTS AUTHORIZED · STUDENT")
+                Text(auth.isSignedIn ? "PRTS AUTHORIZED · 已登录" : "PRTS AUTHORIZED · 匿名存档")
                     .font(DS.Typography.label)
                     .tracking(1.4)
                     .foregroundStyle(DS.Palette.text4)
@@ -250,7 +251,7 @@ struct MePage: View {
     }
 
     private var initials: String {
-        let trimmed = store.user.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = auth.accountName.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "FZ" : String(trimmed.prefix(2)).uppercased()
     }
 

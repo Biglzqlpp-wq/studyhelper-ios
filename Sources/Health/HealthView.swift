@@ -105,7 +105,7 @@ struct HealthView: View {
                             }
                         }
                     }
-                    Text("睡眠记录会写入本机 sleep-Fxerly.json，与电脑端同构。低于 6.5 小时的记录标红。")
+                    Text("睡眠记录会写入本机睡眠文件（按账号分区），并随主存档同步。低于 6.5 小时的记录标红。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -117,7 +117,7 @@ struct HealthView: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("健康 App → 右上角头像 → 导出所有健康数据，会得到一个 zip。在「文件」里解压后，选里面的 export.xml。解析只取睡眠记录，写入本机 sleep-Fxerly.json。")
+                    Text("健康 App → 右上角头像 → 导出所有健康数据，会得到一个 zip。在「文件」里解压后，选里面的 export.xml。解析只取睡眠记录，写入本机睡眠文件。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)

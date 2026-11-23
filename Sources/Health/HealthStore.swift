@@ -8,7 +8,7 @@ import HealthKit
 /// - 只申请 read，不写回健康 App（`toShare: []`）；
 /// - 睡眠只累加 `asleep*`，跳过 `inBed` / `awake`，否则时长翻倍；
 /// - iOS 不暴露「读权限是否已授予」，查询为空只能提示「无数据或未授权」；
-/// - 结果落成与 Windows 同构的 `sleep-Fxerly.json`。
+/// - 结果落成与 Windows 同构的 `sleep-<空间>.json`（按账号分区）。
 @MainActor
 final class HealthStore: ObservableObject {
     @Published private(set) var authorizationNote: String = "未请求"
@@ -19,10 +19,21 @@ final class HealthStore: ObservableObject {
 
     private let health = HKHealthStore()
     private let local: LocalStore
+    private var cancellables = Set<AnyCancellable>()
 
     init(store: LocalStore) {
         self.local = store
         self.sleepByDay = store.sleepEntries()
+        // 登录/退出会切换存档空间，睡眠列表属于账号，必须重新读。
+        local.$spaceID
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.sleepByDay = self.local.sleepEntries()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private var readTypes: Set<HKObjectType> {

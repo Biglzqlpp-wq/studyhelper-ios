@@ -15,10 +15,23 @@ enum AvatarStore {
             .appendingPathComponent("StudyHelper", isDirectory: true)
     }
 
-    static var fileURL: URL { directory.appendingPathComponent("avatar.jpg") }
+    /// 头像文件也按存档空间分开：换账号不会看到上一个账号的本机头像。
+    static func fileURL(store: LocalStore) -> URL {
+        directory.appendingPathComponent("avatar-\(store.spaceFileToken).jpg")
+    }
 
-    static func loadLocalImage() -> UIImage? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+    static func loadLocalImage(store: LocalStore) -> UIImage? {
+        let url = fileURL(store: store)
+        if !FileManager.default.fileExists(atPath: url.path),
+           store.spaceID == LocalStore.anonymousSpace {
+            // 升级前只有一张全局 avatar.jpg，归到匿名空间继续可用。
+            let legacy = directory.appendingPathComponent("avatar.jpg")
+            if FileManager.default.fileExists(atPath: legacy.path) {
+                try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: legacy, to: url)
+            }
+        }
+        guard let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
     }
 
@@ -31,7 +44,7 @@ enum AvatarStore {
 
     static func save(_ jpeg: Data, store: LocalStore) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? jpeg.write(to: fileURL, options: .atomic)
+        try? jpeg.write(to: fileURL(store: store), options: .atomic)
 
         var profile = store.rawValue(forKey: snapshotKey) as? [String: Any] ?? [:]
         profile["avatar"] = jpeg.base64EncodedString()
@@ -40,7 +53,7 @@ enum AvatarStore {
     }
 
     static func reset(store: LocalStore) {
-        try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: fileURL(store: store))
         var profile = store.rawValue(forKey: snapshotKey) as? [String: Any] ?? [:]
         profile.removeValue(forKey: "avatar")
         profile.removeValue(forKey: "avatarUpdatedAt")

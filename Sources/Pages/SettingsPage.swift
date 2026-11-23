@@ -76,6 +76,12 @@ struct SettingsPage: View {
                         }
                         .buttonStyle(LSButtonStyle())
                     }
+
+                    Text("本机存档：\(auth.isSignedIn ? auth.accountName : "匿名") · 换账号会加载各自的计划、任务、词汇与健康记录")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
+                        .lineSpacing(2)
+                        .padding(.top, 2)
                 }
             }
 

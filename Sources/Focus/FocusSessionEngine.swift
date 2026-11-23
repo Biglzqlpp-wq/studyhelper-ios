@@ -38,12 +38,32 @@ final class FocusSessionEngine: ObservableObject {
     @Published var lastError: String?
 
     private var activity: Activity<FocusActivityAttributes>?
-    private let storageKey = "fx.focus.snapshot"
+    /// 专注会话按存档空间分开存：A 的进行中计时不会在切到 B 后被 B 收尾。
+    private var space = LocalStore.anonymousSpace
+    private var storageKey: String { "fx.focus.snapshot." + space }
+    private static let legacyStorageKey = "fx.focus.snapshot"
     private let center = UNUserNotificationCenter.current()
 
     private init() {
         load()
         adoptExistingActivity()
+    }
+
+    /// 账号空间切换：把当前空间的会话按原空间存好，再装载目标空间的会话，
+    /// 连灵动岛与结束提醒一起换，避免跨账号串数据。
+    func activateSpace(_ spaceID: String) {
+        guard spaceID != space else { return }
+        save()
+        endActivity()
+        cancelEndNotifications()
+        space = spaceID
+        snapshot = nil
+        load()
+        guard let snap = snapshot else { return }
+        if !snap.isPaused { startActivity(for: snap) }
+        if let endAt = snap.endAt {
+            scheduleEndNotifications(seconds: Int(endAt.timeIntervalSinceNow), title: snap.title)
+        }
     }
 
     // MARK: - 状态读取
@@ -269,7 +289,16 @@ final class FocusSessionEngine: ObservableObject {
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: storageKey) else { return }
+        let defaults = UserDefaults.standard
+        var data = defaults.data(forKey: storageKey)
+        // 老版本的单一快照属于匿名空间，首次升级时就地搬过来。
+        if data == nil, space == LocalStore.anonymousSpace,
+           let legacy = defaults.data(forKey: Self.legacyStorageKey) {
+            defaults.set(legacy, forKey: storageKey)
+            defaults.removeObject(forKey: Self.legacyStorageKey)
+            data = legacy
+        }
+        guard let data else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         snapshot = try? decoder.decode(FocusSessionSnapshot.self, from: data)

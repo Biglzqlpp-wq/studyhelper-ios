@@ -224,7 +224,8 @@ final class SyncEngine: ObservableObject {
         let entries = store.sleepEntries()
         guard !entries.isEmpty else { return }
 
-        var pushed = (defaults.dictionary(forKey: Keys.sleepPushed) as? [String: String]) ?? [:]
+        let key = sleepPushedKey
+        var pushed = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
         var dirty = false
         for entry in entries {
             let signature = String(format: "%.1f|%@", entry.hours, entry.at ?? "")
@@ -234,17 +235,23 @@ final class SyncEngine: ObservableObject {
             dirty = true
         }
         if dirty {
-            defaults.set(pushed, forKey: Keys.sleepPushed)
+            defaults.set(pushed, forKey: key)
         }
+    }
+
+    /// 睡眠去重签名按账号空间分开记，A 推过的日期不会挡住 B。
+    private var sleepPushedKey: String {
+        Keys.sleepPushed + "." + store.spaceID
     }
 
     /// 刚应用完远端快照：把其中的睡眠记成「已推送」，避免回推覆盖网页端手填值。
     private func rememberPulledSleep() {
-        var pushed = (defaults.dictionary(forKey: Keys.sleepPushed) as? [String: String]) ?? [:]
+        let key = sleepPushedKey
+        var pushed = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
         for entry in store.sleepEntries() where pushed[entry.date] == nil {
             pushed[entry.date] = String(format: "%.1f|%@", entry.hours, entry.at ?? "")
         }
-        defaults.set(pushed, forKey: Keys.sleepPushed)
+        defaults.set(pushed, forKey: key)
     }
 
     // MARK: - 冲突处理
@@ -296,6 +303,15 @@ final class SyncEngine: ObservableObject {
 
     func discardConflict() {
         pendingConflict = nil
+        state = store.isDirty ? .offline(pending: true) : .idle
+    }
+
+    /// 账号/空间切换：清掉上一个空间的冲突、错误与重试，避免把 A 的远端快照确认到 B。
+    func resetAfterSpaceSwitch() {
+        pendingConflict = nil
+        lastError = nil
+        retryCount = 0
+        nextRetryAt = nil
         state = store.isDirty ? .offline(pending: true) : .idle
     }
 

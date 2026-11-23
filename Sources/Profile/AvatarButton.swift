@@ -74,6 +74,10 @@ struct AvatarButton: View {
             // 登录 / 换设备后云端头像落到本地，这里重新读一次。
             load()
         }
+        .onChange(of: store.spaceID) { _, _ in
+            // 换账号即换本机头像文件，不能继续显示上一个账号的。
+            load()
+        }
     }
 
     private var face: some View {
@@ -108,12 +112,12 @@ struct AvatarButton: View {
     }
 
     private var initials: String {
-        let trimmed = store.user.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = auth.accountName.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "SH" : String(trimmed.prefix(2)).uppercased()
     }
 
     private func load() {
-        image = AvatarStore.loadLocalImage()
+        image = AvatarStore.loadLocalImage(store: store)
             ?? AvatarStore.loadSnapshotImage(store.rawValue(forKey: AvatarStore.snapshotKey))
     }
 }
