@@ -128,6 +128,10 @@ final class LocalStore: ObservableObject {
         // 先固化当前空间，避免切换丢掉最后一次未落盘的写入。
         if loaded { try? persist() }
 
+        // 只有这台设备还没有任何账号存档时，才允许把匿名数据认领给首个账号。
+        // 否则每建一个账号都会复制同一份匿名数据，看起来像没隔离。
+        let canClaim = claimingCurrentData && !hasAnyAccountSpace()
+
         let previous = spaceID
         spaceID = next
         lastError = nil
@@ -148,7 +152,7 @@ final class LocalStore: ObservableObject {
             loaded = true
             lastSavedAt = nil
             reconcileSleepWithSnapshot()
-        } else if claimingCurrentData, previous == LocalStore.anonymousSpace, hasData {
+        } else if canClaim, previous == LocalStore.anonymousSpace, hasData {
             rev = 0
             isDirty = true
             loaded = true
@@ -451,6 +455,24 @@ final class LocalStore: ObservableObject {
     private func ensureDirectories() throws {
         try fileManager.createDirectory(at: snapshotURL.deletingLastPathComponent(),
                                         withIntermediateDirectories: true)
+    }
+
+    /// 本机是否已经存在任何「账号空间」存档。
+    /// 匿名数据只允许被本机第一个账号认领一次；之后再登录新账号一律从空档开始，
+    /// 否则每个新账号都会拿到同一份匿名存档，看起来像没做隔离。
+    private func hasAnyAccountSpace() -> Bool {
+        let prefix = "account-"
+        if let context,
+           let all = try? context.fetch(FetchDescriptor<SnapshotRecord>()),
+           all.contains(where: { $0.user.hasPrefix(prefix) }) {
+            return true
+        }
+        let dir = baseDir.appendingPathComponent("snapshots", isDirectory: true)
+        if let names = try? fileManager.contentsOfDirectory(atPath: dir.path),
+           names.contains(where: { $0.hasPrefix(prefix) }) {
+            return true
+        }
+        return false
     }
 
     private func fetchRecord() -> SnapshotRecord? { fetchRecord(space: spaceID) }
