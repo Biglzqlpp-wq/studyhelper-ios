@@ -323,6 +323,44 @@ struct APIClient {
         }
     }
 
+    // MARK: - 内容热更新（纯数据）
+
+    func contentManifest(etag: String?) async throws -> ContentFetch {
+        try await contentFetch(path: "api/content/manifest", query: [], etag: etag)
+    }
+
+    func contentDataset(id: String, etag: String?) async throws -> ContentFetch {
+        try await contentFetch(path: "api/content/dataset",
+                               query: [URLQueryItem(name: "id", value: id)],
+                               etag: etag)
+    }
+
+    private func contentFetch(path: String,
+                              query: [URLQueryItem],
+                              etag: String?) async throws -> ContentFetch {
+        var request = try makeRequest(path: path, query: query, timeout: 30)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if let etag, !etag.isEmpty {
+            request.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
+        let newEtag = http.value(forHTTPHeaderField: "ETag")
+        if http.statusCode == 304 {
+            return ContentFetch(notModified: true, data: Data(), etag: newEtag)
+        }
+        switch http.statusCode {
+        case 200..<300:
+            return ContentFetch(notModified: false, data: data, etag: newEtag)
+        case 401:
+            throw APIError.unauthorized
+        case 403:
+            throw APIError.forbidden
+        default:
+            throw APIError.http(http.statusCode)
+        }
+    }
+
     // MARK: - 错误归类
 
     /// 把 URLSession 的错误翻译成可操作的分类。

@@ -4,6 +4,7 @@ import UIKit
 struct SettingsPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var content: ContentStore
 
     @State private var confirmRegenerate = false
     @State private var didCopy = false
@@ -188,6 +189,32 @@ struct SettingsPage: View {
                         }
                         .buttonStyle(LSButtonStyle())
                     }
+                    .padding(.top, 10)
+
+                    rowDivider
+                        .padding(.top, 10)
+
+                    kv("内容数据", content.summary,
+                       tint: content.phase == .failed || content.phase == .partial
+                            ? DS.Palette.warning : DS.Palette.text2,
+                       last: content.lastSyncAt == nil)
+                    if let contentSyncAt = content.lastSyncAt {
+                        kv("内容上次同步", Self.stamp.string(from: contentSyncAt), last: true)
+                    }
+
+                    Button {
+                        Task { await content.syncNow() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("同步内容")
+                            if content.phase == .syncing {
+                                ProgressView().controlSize(.mini)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                    .disabled(content.phase == .syncing)
                     .padding(.top, 10)
                 }
             }

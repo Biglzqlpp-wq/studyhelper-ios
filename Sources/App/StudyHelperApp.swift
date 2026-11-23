@@ -6,14 +6,17 @@ struct StudyHelperApp: App {
     @StateObject private var store: LocalStore
     @StateObject private var sync: SyncEngine
     @StateObject private var health: HealthStore
+    @StateObject private var content: ContentStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var launched = false
 
     init() {
         let store = LocalStore()
+        let sync = SyncEngine(store: store)
         _store = StateObject(wrappedValue: store)
-        _sync = StateObject(wrappedValue: SyncEngine(store: store))
+        _sync = StateObject(wrappedValue: sync)
         _health = StateObject(wrappedValue: HealthStore(store: store))
+        _content = StateObject(wrappedValue: ContentStore(sync: sync))
         NotificationRouter.shared.configure(store: store)
     }
 
@@ -25,9 +28,12 @@ struct StudyHelperApp: App {
                     .environmentObject(store)
                     .environmentObject(sync)
                     .environmentObject(health)
+                    .environmentObject(content)
                     .task {
                         store.bootstrap()
                         await sync.bootstrap()
+                        // 内容热更新：只拉纯数据，失败自动回退内置内容，不阻塞启动。
+                        await content.bootstrap()
                         // 冷启动：恢复计时会话并按最新任务重排提醒。
                         FocusSessionEngine.shared.reconcile(store: store)
                         await ReminderScheduler.shared.reschedule(store: store)
