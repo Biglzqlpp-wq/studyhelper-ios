@@ -1054,6 +1054,11 @@ struct AskAIPage: View {
     @State private var stoppedByUser = false
     @State private var runID = 0
 
+    // 历史对话：本机保存，可回看并接着旧对话继续问
+    @StateObject private var chatHistory = AIChatHistoryStore()
+    @State private var conversationID: String?
+    @State private var showHistory = false
+
     // 提示配置档（只改 system 提示词）
     @State private var promptCfg: AIPromptConfig?
     @State private var promptEff: AIPromptEffective?
@@ -1091,12 +1096,22 @@ struct AskAIPage: View {
                 modelChip("deepseek-flash", label: "快速")
                 modelChip("deepseek-v4-pro", label: "深度")
                 Spacer()
+                Button("历史") { showHistory = true }
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.accent)
+                    .buttonStyle(.plain)
                 if !messages.isEmpty {
-                    Button("清空") { reset() }
+                    Button("新对话") { reset() }
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
                         .buttonStyle(.plain)
                 }
+            }
+            .sheet(isPresented: $showHistory) {
+                AIChatHistorySheet(store: chatHistory,
+                                   currentID: conversationID,
+                                   onPick: { loadConversation($0) },
+                                   onNew: { reset() })
             }
 
             promptCard
@@ -1182,8 +1197,12 @@ struct AskAIPage: View {
         .onDisappear {
             stoppedByUser = false
             job?.cancel()
+            persistConversation()
         }
-        .task { await loadPromptConfig() }
+        .task {
+            await loadPromptConfig()
+            restoreLastConversation()
+        }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
         }
@@ -1676,7 +1695,47 @@ struct AskAIPage: View {
         }
     }
 
+    // MARK: - 历史对话
+
+    @MainActor
+    private func restoreLastConversation() {
+        chatHistory.load()
+        guard let id = chatHistory.lastOpenedID,
+              let saved = chatHistory.conversation(id: id) else { return }
+        messages = saved.messages.map {
+            AIChatMessage(role: $0.role == "user" ? .user : .assistant, text: $0.text)
+        }
+        conversationID = saved.id
+    }
+
+    @MainActor
+    private func persistConversation() {
+        guard !messages.isEmpty else { return }
+        if let id = chatHistory.upsert(id: conversationID, messages: messages) {
+            conversationID = id
+            chatHistory.markOpened(id)
+        }
+    }
+
+    @MainActor
+    private func loadConversation(_ saved: AIChatConversation) {
+        stoppedByUser = false
+        runID += 1
+        job?.cancel()
+        job = nil
+        streaming = false
+        thinking = false
+        errorText = nil
+        messages = saved.messages.map {
+            AIChatMessage(role: $0.role == "user" ? .user : .assistant, text: $0.text)
+        }
+        conversationID = saved.id
+        chatHistory.markOpened(saved.id)
+    }
+
+    @MainActor
     private func reset() {
+        persistConversation()
         stoppedByUser = false
         runID += 1
         job?.cancel()
@@ -1685,6 +1744,8 @@ struct AskAIPage: View {
         errorText = nil
         streaming = false
         thinking = false
+        conversationID = nil
+        chatHistory.markOpened(nil)
     }
 
     private func stop() {
@@ -1704,6 +1765,7 @@ struct AskAIPage: View {
         errorText = nil
     }
 
+    @MainActor
     private func send(_ raw: String? = nil) {
         let text = (raw ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !streaming else { return }
@@ -1713,6 +1775,8 @@ struct AskAIPage: View {
         messages.append(AIChatMessage(role: .user, text: text))
         let reply = AIChatMessage(role: .assistant, text: "")
         messages.append(reply)
+        // 先落一次用户提问，避免答到一半退出时整段丢失。
+        persistConversation()
         let history = messages.dropLast().map { $0 }
         let chosenModel = model
         streaming = true
@@ -1757,6 +1821,7 @@ struct AskAIPage: View {
                 }
                 errorText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
+            persistConversation()
             if runID == myRun {
                 streaming = false
                 thinking = false

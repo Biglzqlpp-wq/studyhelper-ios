@@ -72,7 +72,8 @@ struct AIChatClient {
                 do {
                     let request = try makeRequest(messages: messages)
                     let config = URLSessionConfiguration.default
-                    config.timeoutIntervalForRequest = 45
+                    // 长提问的 prefill 可能几十秒没有新数据，首包等待放宽到 120 秒。
+                    config.timeoutIntervalForRequest = 120
                     config.timeoutIntervalForResource = 180
                     config.requestCachePolicy = .reloadIgnoringLocalCacheData
                     let session = URLSession(configuration: config)
