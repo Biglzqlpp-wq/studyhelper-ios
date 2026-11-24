@@ -1070,6 +1070,11 @@ struct AskAIPage: View {
     @State private var showSaveAs = false
     @State private var newPresetName = ""
 
+    // 回答产物
+    @State private var answerFormat = "md"
+    @State private var savedDrive: [UUID: String] = [:]
+    @State private var busyAnswer: UUID?
+    @State private var shareItem: ShareItem?
 
     private let starters = [
         "导数压轴题第二问怎么起手？",
@@ -1179,6 +1184,9 @@ struct AskAIPage: View {
             job?.cancel()
         }
         .task { await loadPromptConfig() }
+        .sheet(item: $shareItem) { item in
+            ShareSheet(items: [item.url])
+        }
     }
 
     private var canSend: Bool {
@@ -1508,6 +1516,109 @@ struct AskAIPage: View {
         savePrompt(silent: false)
     }
 
+    // MARK: - 回答产物
+
+    private func answerActions(_ message: AIChatMessage) -> some View {
+        HStack(spacing: 7) {
+            Menu {
+                Button("Markdown (.md)") { answerFormat = "md" }
+                Button("纯文本 (.txt)") { answerFormat = "txt" }
+            } label: {
+                Text(answerFormat)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text4)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            }
+            Button {
+                downloadAnswer(message)
+            } label: {
+                Text("下载")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text2)
+            }
+            .buttonStyle(.plain)
+            Button {
+                saveAnswerToDrive(message)
+            } label: {
+                HStack(spacing: 3) {
+                    if busyAnswer == message.id {
+                        ProgressView().scaleEffect(0.45)
+                    }
+                    Text("存到云盘")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.accent)
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(busyAnswer != nil)
+            if let name = savedDrive[message.id] {
+                Text("已存 · " + name)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.success)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func answerTitle(for message: AIChatMessage) -> String {
+        guard let index = messages.firstIndex(where: { $0.id == message.id }) else { return "问AI回答" }
+        for i in stride(from: index - 1, through: 0, by: -1) {
+            if messages[i].role == .user {
+                let t = messages[i].text
+                    .replacingOccurrences(of: "\n", with: " ")
+                    .trimmingCharacters(in: .whitespaces)
+                if !t.isEmpty { return String(t.prefix(36)) }
+            }
+        }
+        return "问AI回答"
+    }
+
+    private func answerFileName(for message: AIChatMessage) -> String {
+        let format = answerFormat == "txt" ? "txt" : "md"
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmm"
+        var base = "问AI-" + answerTitle(for: message) + "-" + formatter.string(from: Date())
+        base = base.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|")).joined(separator: "-")
+        if base.count > 90 { base = String(base.prefix(90)) }
+        return base + "." + format
+    }
+
+    private func downloadAnswer(_ message: AIChatMessage) {
+        do {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(answerFileName(for: message))
+            try message.text.write(to: url, atomically: true, encoding: .utf8)
+            shareItem = ShareItem(url: url)
+        } catch {
+            errorText = "下载失败：" + error.localizedDescription
+        }
+    }
+
+    private func saveAnswerToDrive(_ message: AIChatMessage) {
+        guard busyAnswer == nil, !message.text.isEmpty else { return }
+        busyAnswer = message.id
+        let format = answerFormat == "txt" ? "txt" : "md"
+        let title = answerTitle(for: message)
+        let text = message.text
+        Task { @MainActor in
+            defer { busyAnswer = nil }
+            do {
+                guard let endpoint = await sync.chatEndpoint() else { throw AIChatError.offline }
+                guard !endpoint.token.isEmpty else {
+                    throw AIChatError.server("先在设置里登录，再存到云盘。")
+                }
+                let client = AIDriveClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+                let saved = try await client.save(title: title, text: text, format: format)
+                savedDrive[message.id] = saved.name
+                errorText = nil
+            } catch {
+                errorText = "没存上：" + messageText(error)
+            }
+        }
+    }
+
     private func messageText(_ error: Error) -> String {
         (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
@@ -1545,6 +1656,10 @@ struct AskAIPage: View {
                         .foregroundStyle(mine ? DS.Palette.text1 : DS.Palette.text2)
                         .lineSpacing(3)
                         .textSelection(.enabled)
+                }
+                if !mine && !message.text.isEmpty {
+                    answerActions(message)
+                        .padding(.top, 4)
                 }
             }
             .padding(11)
