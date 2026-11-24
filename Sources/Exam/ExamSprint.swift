@@ -419,7 +419,7 @@ final class SprintStore: ObservableObject {
             if selectedSubject.isEmpty || !subjects.contains(where: { $0.name == selectedSubject }) {
                 selectedSubject = subjects.first?.name ?? ""
             }
-            if let latest = try? await client.examSprintLatest(), let view = latest {
+            if let view = try? await client.examSprintLatest() {
                 apply(view)
                 if view.sprint?.status == "testing" {
                     await attachSilently()
