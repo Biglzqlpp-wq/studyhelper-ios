@@ -427,12 +427,21 @@ struct DriveLimits: Equatable {
 // MARK: - 展示格式
 
 enum DriveFormat {
+    /// 统一按 1024 进制显示（KB/MB/GB），与网页、服务端口径一致。
+    /// 例：10 GiB 显示「10 GB」，不再出现 ByteCountFormatter 的十进制 2.15 GB。
     static func bytes(_ value: Int64) -> String {
         guard value > 0 else { return "0 B" }
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        formatter.allowsNonnumericFormatting = false
-        return formatter.string(fromByteCount: value)
+        if value < 1024 { return "\(value) B" }
+        let units = ["KB", "MB", "GB", "TB"]
+        var size = Double(value) / 1024.0
+        var unit = 0
+        while size >= 1024 && unit < units.count - 1 {
+            size /= 1024
+            unit += 1
+        }
+        var text = String(format: "%.1f", size)
+        if text.hasSuffix(".0") { text.removeLast(2) }
+        return text + " " + units[unit]
     }
 
     private static let utcFormatter: DateFormatter = {
