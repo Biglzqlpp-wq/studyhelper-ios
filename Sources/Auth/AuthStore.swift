@@ -80,17 +80,23 @@ final class AuthStore: ObservableObject {
     // MARK: - 登录 / 注册 / 退出
 
     func login(username: String, password: String) async {
-        await authenticate(registering: false, username: username, password: password)
+        await authenticate(registering: false, username: username, password: password, inviteCode: "")
     }
 
-    func register(username: String, password: String) async {
-        await authenticate(registering: true, username: username, password: password)
+    /// 注册必须带邀请码（服务端强制），缺失/无效会返回 INVITE_*。
+    func register(username: String, password: String, inviteCode: String) async {
+        await authenticate(registering: true, username: username, password: password, inviteCode: inviteCode)
     }
 
-    private func authenticate(registering: Bool, username: String, password: String) async {
+    private func authenticate(registering: Bool, username: String, password: String, inviteCode: String) async {
         let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let invite = inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !name.isEmpty, !password.isEmpty else {
             lastError = "用户名和密码都要填。"
+            return
+        }
+        if registering && invite.isEmpty {
+            lastError = "注册需要邀请码，请向管理员索取。"
             return
         }
         guard let client = await sync?.authClient() else {
@@ -102,7 +108,7 @@ final class AuthStore: ObservableObject {
         defer { busy = false }
         do {
             let result = registering
-                ? try await client.register(username: name, password: password)
+                ? try await client.register(username: name, password: password, inviteCode: invite)
                 : try await client.login(username: name, password: password)
             guard result.ok, let user = result.user, let token = result.token else {
                 lastError = Self.message(for: result)
@@ -237,6 +243,11 @@ final class AuthStore: ObservableObject {
         switch result.code {
         case "INVALID_CREDENTIALS": return "用户名或密码错误"
         case "USER_EXISTS": return "这个名字已经被注册了"
+        case "INVITE_REQUIRED": return "注册需要邀请码，请向管理员索取"
+        case "INVITE_INVALID": return "邀请码无效，请检查后重试"
+        case "INVITE_REVOKED": return "这个邀请码已被管理员吊销"
+        case "INVITE_EXPIRED": return "这个邀请码已过期"
+        case "INVITE_USED": return "这个邀请码的使用次数已用完"
         case "INVALID_USERNAME": return "用户名 2-20 位，只能用字母、数字、下划线或中文"
         case "WEAK_PASSWORD": return result.error ?? "密码至少 4 位"
         case "BAD_REQUEST": return result.error ?? "请填写用户名和密码"

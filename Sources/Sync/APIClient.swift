@@ -285,9 +285,9 @@ struct APIClient {
         return try JSONDecoder().decode(AuthResult.self, from: data)
     }
 
-    func register(username: String, password: String) async throws -> AuthResult {
+    func register(username: String, password: String, inviteCode: String) async throws -> AuthResult {
         let data = try await postData(path: "api/auth/register",
-                                      body: ["u": username, "p": password],
+                                      body: ["u": username, "p": password, "code": inviteCode],
                                       timeout: 30)
         return try JSONDecoder().decode(AuthResult.self, from: data)
     }

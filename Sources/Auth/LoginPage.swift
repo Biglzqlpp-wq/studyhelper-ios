@@ -9,6 +9,7 @@ struct LoginPage: View {
     @State private var username = ""
     @State private var password = ""
     @State private var confirming = ""
+    @State private var inviteCode = ""
 
     var body: some View {
         LSPage(no: "ME", en: "ACCOUNT", title: mode.title,
@@ -91,6 +92,7 @@ struct LoginPage: View {
                 field("密码", text: $password, placeholder: "至少 4 位", secure: true)
                 if mode == .register {
                     field("确认密码", text: $confirming, placeholder: "再输一遍", secure: true)
+                    field("邀请码", text: $inviteCode, placeholder: "向管理员索取，8 位")
                 }
 
                 if let error = auth.lastError {
@@ -139,12 +141,12 @@ struct LoginPage: View {
         var subtitle: String {
             self == .login
                 ? "登进自己的账号，头像和进度在各端一致。"
-                : "第一次用先在电脑端建一个账号，密码至少 4 位。"
+                : "注册需要管理员签发的邀请码，密码至少 4 位。"
         }
         var footnote: String {
             self == .login
                 ? "手机和电脑要在同一网络，或电脑的公网地址可达。连接地址在设置里维护。"
-                : "注册成功后自动登录；同一个名字只能注册一次。"
+                : "邀请码一次性使用、可设有效期；注册成功后自动登录，同一个名字只能注册一次。"
         }
     }
 
@@ -154,7 +156,10 @@ struct LoginPage: View {
         guard !auth.busy else { return false }
         let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.count >= 2, password.count >= 4 else { return false }
-        if mode == .register { return password == confirming }
+        if mode == .register {
+            return password == confirming
+                && !inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         return true
     }
 
@@ -163,7 +168,7 @@ struct LoginPage: View {
         let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             if mode == .register {
-                await auth.register(username: name, password: password)
+                await auth.register(username: name, password: password, inviteCode: inviteCode)
             } else {
                 await auth.login(username: name, password: password)
             }
