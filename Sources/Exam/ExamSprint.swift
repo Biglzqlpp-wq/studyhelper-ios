@@ -363,7 +363,6 @@ final class SprintStore: ObservableObject {
 
     private var client: APIClient?
     private var spaceID = ""
-    private var cachedClientKey = ""
 
     private static let subjectOrder = ["数学", "物理", "化学", "生物", "语文", "英语", "地理", "政治", "历史", "通用技术"]
     private static let durations = [30, 45, 60, 90, 120]
@@ -425,7 +424,13 @@ final class SprintStore: ObservableObject {
                 if view.sprint?.status == "testing" {
                     await attachSilently()
                 }
-            } else if sprint == nil {
+            } else if sprint == nil || sprint?.isFinished == false {
+                // 服务端没有未结束会话：缓存里还没收尾的旧会话已经作废，清掉后回到开局设定；
+                // 已收尾的缓存保留，方便离线回看小结。
+                if sprint?.isFinished == false {
+                    sprint = nil
+                    paper = nil
+                }
                 await loadScope()
             }
         } catch {
