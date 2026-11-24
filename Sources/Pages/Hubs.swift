@@ -8,7 +8,7 @@ struct LearningHub: View {
                subtitle: "任务、计时、计划与每日回顾。",
                sideTop: "4 MODULES", sideBottom: "LOCAL", back: false) {
 
-            LSSection(index: "01", title: "学习工具", trailing: "10")
+            LSSection(index: "01", title: "学习工具", trailing: "11")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
@@ -32,6 +32,9 @@ struct LearningHub: View {
                     }
                     LSNavRow(icon: "note.text", title: "笔记", subtitle: "原件与识别文本分开存，可补 OCR", trailing: "LOCAL") {
                         NotesPage()
+                    }
+                    LSNavRow(icon: "doc.viewfinder", title: "扫描", subtitle: "连拍多页、找边校正，导出 PDF", trailing: "SCAN") {
+                        ScanPage()
                     }
                     LSNavRow(icon: "externaldrive.connected.to.line.below", title: "云盘", subtitle: "上传资料，在线阅读与链接分享", trailing: "CLOUD") {
                         DrivePage()
