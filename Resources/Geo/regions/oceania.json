@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "continent": {
+    "id": "oceania",
+    "name": "大洋洲",
+    "en": "OCEANIA",
+    "center": [140, -25],
+    "area": "约 897 万 km²",
+    "summary": "以澳大利亚为主体、岛屿众多的大洲，干旱内陆与湿润沿海对比明显。",
+    "natural": {
+      "landform": "澳大利亚西部高原、中部平原、东部大分水岭；岛屿多为火山或珊瑚岛。",
+      "climate": "澳大利亚内陆干旱，沿海湿润，北部热带，南部温带。",
+      "hydrology": "墨累—达令河为重要水系，内陆多季节性河流。",
+      "vegetation": "荒漠、稀树草原、桉树林与热带雨林。"
+    },
+    "human": {
+      "population": "约 4500 万（量级估计），高度集中在沿海城市。",
+      "economy": "澳大利亚与新西兰为发达经济体，矿业、农牧业与旅游突出。",
+      "agriculture": "小麦、羊毛、牛肉、乳制品与热带作物。",
+      "cities": ["悉尼", "墨尔本", "奥克兰", "布里斯班"]
+    },
+    "keywords": ["大分水岭", "干旱内陆", "羊毛"]
+  },
+  "countries": [
+    {
+      "id": "AU",
+      "name": "澳大利亚",
+      "en": "Australia",
+      "center": [134, -25],
+      "capital": "堪培拉",
+      "area": "约 769 万 km²",
+      "hitRadiusDeg": 22,
+      "natural": {
+        "landform": "西部高原、中部平原、东部大分水岭。",
+        "climate": "内陆热带沙漠与草原，沿海湿润，北部热带。",
+        "hydrology": "墨累—达令河为主要水系，内陆河流多为季节性。",
+        "vegetation": "荒漠、稀树草原与桉树林。"
+      },
+      "human": {
+        "population": "约 2600 万（量级估计），集中在东南沿海。",
+        "economy": "矿产（铁、煤、锂）与农牧业、教育、旅游并重。",
+        "agriculture": "小麦、羊毛、牛肉、葡萄酒与乳制品。",
+        "cities": ["悉尼", "墨尔本", "布里斯班", "珀斯", "堪培拉"]
+      },
+      "keywords": ["大分水岭", "矿产", "羊毛"]
+    },
+    {
+      "id": "NZ",
+      "name": "新西兰",
+      "en": "New Zealand",
+      "center": [172, -42],
+      "capital": "惠灵顿",
+      "area": "约 27 万 km²",
+      "hitRadiusDeg": 8,
+      "natural": {
+        "landform": "南北两岛，山地丘陵为主，多火山与冰川地貌。",
+        "climate": "温带海洋性气候，全年温和湿润。",
+        "hydrology": "河流短小湍急，水能资源丰富。",
+        "vegetation": "温带雨林、草甸与高山植被。"
+      },
+      "human": {
+        "population": "约 500 万（量级估计）。",
+        "economy": "乳制品出口、旅游与农业科技突出。",
+        "agriculture": "乳畜业、羊毛、羊肉、猕猴桃与葡萄酒。",
+        "cities": ["奥克兰", "惠灵顿", "基督城"]
+      },
+      "keywords": ["温带海洋性", "乳畜业", "火山"]
+    },
+    {
+      "id": "PG",
+      "name": "巴布亚新几内亚",
+      "en": "Papua New Guinea",
+      "center": [144, -6],
+      "capital": "莫尔兹比港",
+      "area": "约 46 万 km²",
+      "hitRadiusDeg": 8,
+      "natural": {
+        "landform": "新几内亚岛东部，山地高原为主，沿海有平原。",
+        "climate": "热带雨林气候，全年高温多雨。",
+        "hydrology": "河流水量大，水能资源丰富。",
+        "vegetation": "热带雨林广布，生物多样性高。"
+      },
+      "human": {
+        "population": "约 1000 万（量级估计）。",
+        "economy": "矿产、油气与农业为主，基础设施较薄弱。",
+        "agriculture": "咖啡、可可、油棕、椰子与薯类。",
+        "cities": ["莫尔兹比港", "莱城"]
+      },
+      "keywords": ["热带雨林", "新几内亚岛", "矿产"]
+    }
+  ]
+}

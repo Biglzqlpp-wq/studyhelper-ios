@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "zones": [
+    { "id": "tropicalRainforest", "name": "热带雨林气候", "latRanges": [[-10, 10]], "color": "#2F7D52", "summary": "全年高温多雨，受赤道低气压带控制。" },
+    { "id": "tropicalSavanna", "name": "热带草原气候", "latRanges": [[10, 20], [-20, -10]], "color": "#7A8B3A", "summary": "全年高温，干湿季分明，受赤道低压与信风交替控制。" },
+    { "id": "tropicalDesert", "name": "热带沙漠气候", "latRanges": [[20, 30], [-30, -20]], "color": "#B08A4A", "summary": "全年炎热干燥，受副热带高压或信风控制。" },
+    { "id": "mediterranean", "name": "地中海气候", "latRanges": [[30, 40], [-40, -30]], "color": "#C9A227", "summary": "夏季炎热干燥，冬季温和多雨，受西风与副热带高压交替控制。" },
+    { "id": "subtropicalMonsoon", "name": "亚热带季风气候", "latRanges": [[22, 35]], "color": "#3C8F6A", "summary": "夏季高温多雨，冬季温和少雨。" },
+    { "id": "temperateMonsoon", "name": "温带季风气候", "latRanges": [[35, 50]], "color": "#4E9B8C", "summary": "夏季暖热多雨，冬季寒冷干燥。" },
+    { "id": "temperateOceanic", "name": "温带海洋性气候", "latRanges": [[40, 60], [-60, -40]], "color": "#4F7FA8", "summary": "全年温和湿润，受西风带控制。" },
+    { "id": "temperateContinental", "name": "温带大陆性气候", "latRanges": [[40, 55], [-55, -40]], "color": "#8A7B63", "summary": "冬冷夏热，降水少且集中夏季。" },
+    { "id": "subarctic", "name": "亚寒带针叶林气候", "latRanges": [[55, 70], [-70, -55]], "color": "#3F6B55", "summary": "冬季严寒漫长，夏季短促。" },
+    { "id": "tundra", "name": "苔原气候", "latRanges": [[70, 80], [-80, -70]], "color": "#7E8C8A", "summary": "全年严寒，降水稀少，以苔藓地衣为主。" },
+    { "id": "iceCap", "name": "冰原气候", "latRanges": [[80, 90], [-90, -80]], "color": "#CDD6D8", "summary": "全年酷寒，冰雪覆盖。" }
+  ],
+  "patches": [
+    { "id": "amazon", "name": "亚马孙平原", "zoneId": "tropicalRainforest", "center": [-62, -4], "radiusDeg": 9 },
+    { "id": "westEurope", "name": "西欧", "zoneId": "temperateOceanic", "center": [5, 50], "radiusDeg": 8 },
+    { "id": "mediterraneanSea", "name": "地中海沿岸", "zoneId": "mediterranean", "center": [18, 38], "radiusDeg": 7 }
+  ]
+}

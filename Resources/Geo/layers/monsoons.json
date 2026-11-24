@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "systems": [
+    {
+      "id": "eastAsia",
+      "name": "东亚季风",
+      "branches": [
+        { "id": "eaSummer", "season": "summer", "months": [5, 6, 7, 8, 9], "label": "东南季风", "path": [[122, 8], [120, 18], [118, 28], [115, 36], [112, 42]] },
+        { "id": "eaWinter", "season": "winter", "months": [11, 12, 1, 2, 3], "label": "西北季风", "path": [[105, 48], [110, 38], [115, 28], [118, 18], [120, 8]] }
+      ]
+    },
+    {
+      "id": "southAsia",
+      "name": "南亚季风",
+      "branches": [
+        { "id": "saSummer", "season": "summer", "months": [5, 6, 7, 8, 9], "label": "西南季风", "path": [[45, -5], [60, 5], [72, 15], [82, 20], [90, 22]] },
+        { "id": "saWinter", "season": "winter", "months": [11, 12, 1, 2, 3], "label": "东北季风", "path": [[92, 25], [85, 18], [78, 10], [68, 2], [55, -5]] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "bands": [
+    { "id": "equatorialWet", "name": "赤道多雨带", "latRange": [-10, 10], "annualMm": [1800, 2600], "kind": "wet" },
+    { "id": "subtropicalDry", "name": "副热带少雨带", "latRanges": [[20, 30], [-30, -20]], "annualMm": [200, 600], "kind": "dry" },
+    { "id": "midLatitudeWet", "name": "中纬多雨带", "latRanges": [[40, 60], [-60, -40]], "annualMm": [700, 1200], "kind": "wet" },
+    { "id": "polarDry", "name": "极地少雨带", "latRanges": [[70, 90], [-90, -70]], "annualMm": [100, 300], "kind": "dry" }
+  ],
+  "itcz": {
+    "baseLat": 0,
+    "shiftLat": 8,
+    "northwardMonths": [6, 7, 8],
+    "southwardMonths": [12, 1, 2]
+  },
+  "hotspots": [
+    { "id": "amazon", "name": "亚马孙", "center": [-62, -4], "radiusDeg": 10, "intensity": 1.0 },
+    { "id": "congo", "name": "刚果盆地", "center": [22, 0], "radiusDeg": 8, "intensity": 0.9 },
+    { "id": "southeastAsia", "name": "东南亚", "center": [110, 5], "radiusDeg": 9, "intensity": 0.9 },
+    { "id": "bengal", "name": "孟加拉湾", "center": [90, 20], "radiusDeg": 7, "intensity": 1.0 }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "belts": [
+    { "id": "equatorialLow", "name": "赤道低气压带", "centerLat": 0, "heightLat": 9, "kind": "low" },
+    { "id": "subtropicalHighN", "name": "副热带高气压带（北）", "centerLat": 30, "heightLat": 10, "kind": "high" },
+    { "id": "subtropicalHighS", "name": "副热带高气压带（南）", "centerLat": -30, "heightLat": 10, "kind": "high" },
+    { "id": "subpolarLowN", "name": "副极地低气压带（北）", "centerLat": 60, "heightLat": 9, "kind": "low" },
+    { "id": "subpolarLowS", "name": "副极地低气压带（南）", "centerLat": -60, "heightLat": 9, "kind": "low" },
+    { "id": "polarHighN", "name": "极地高气压带（北）", "centerLat": 85, "heightLat": 8, "kind": "high" },
+    { "id": "polarHighS", "name": "极地高气压带（南）", "centerLat": -85, "heightLat": 8, "kind": "high" }
+  ],
+  "windBelts": [
+    { "id": "neTrade", "name": "东北信风带", "fromLat": 5, "toLat": 25, "bearing": 225 },
+    { "id": "seTrade", "name": "东南信风带", "fromLat": 5, "toLat": 25, "bearing": 315 },
+    { "id": "westerliesN", "name": "盛行西风带（北）", "fromLat": 35, "toLat": 55, "bearing": 70 },
+    { "id": "westerliesS", "name": "盛行西风带（南）", "fromLat": 35, "toLat": 55, "bearing": 290 },
+    { "id": "polarEasterliesN", "name": "极地东风带（北）", "fromLat": 65, "toLat": 80, "bearing": 225 },
+    { "id": "polarEasterliesS", "name": "极地东风带（南）", "fromLat": 65, "toLat": 80, "bearing": 315 }
+  ],
+  "season": {
+    "maxShiftLat": 5,
+    "shiftFormula": "shift = maxShift * sin(2π * (month - 4) / 12)"
+  }
+}

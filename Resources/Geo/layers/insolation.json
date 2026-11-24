@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "months": [
+    { "month": 1, "declination": -23.0, "label": "1 月" },
+    { "month": 2, "declination": -13.0, "label": "2 月" },
+    { "month": 3, "declination": -2.0, "label": "3 月" },
+    { "month": 4, "declination": 11.0, "label": "4 月" },
+    { "month": 5, "declination": 20.0, "label": "5 月" },
+    { "month": 6, "declination": 23.4, "label": "6 月" },
+    { "month": 7, "declination": 21.0, "label": "7 月" },
+    { "month": 8, "declination": 13.0, "label": "8 月" },
+    { "month": 9, "declination": 2.0, "label": "9 月" },
+    { "month": 10, "declination": -11.0, "label": "10 月" },
+    { "month": 11, "declination": -20.0, "label": "11 月" },
+    { "month": 12, "declination": -23.4, "label": "12 月" }
+  ],
+  "subsolarLongitude": 0,
+  "terminatorSoftness": 0.08
+}

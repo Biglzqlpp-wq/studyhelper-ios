@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "continent": {
+    "id": "antarctica",
+    "name": "南极洲",
+    "en": "ANTARCTICA",
+    "center": [0, -80],
+    "area": "约 1400 万 km²",
+    "summary": "地球最南端、平均海拔最高的大洲，冰雪覆盖，无常住人口。",
+    "natural": {
+      "landform": "南极大陆与周围岛屿，冰盖覆盖大部分地区，平均海拔最高。",
+      "climate": "冰原气候，全年酷寒、干燥、多大风。",
+      "hydrology": "以固态淡水（冰盖）为主，占全球淡水资源的很大比重。",
+      "vegetation": "几乎无高等植物，仅有苔藓、地衣与藻类。"
+    },
+    "human": {
+      "population": "无常住人口，仅有科考站季节性人员。",
+      "economy": "无常规经济活动，以科学考察为主。",
+      "agriculture": "不适用。",
+      "cities": ["无（仅科考站季节性人员）"]
+    },
+    "keywords": ["冰盖", "极昼极夜", "科考"]
+  },
+  "countries": []
+}

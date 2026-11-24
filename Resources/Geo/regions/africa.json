@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "continent": {
+    "id": "africa",
+    "name": "非洲",
+    "en": "AFRICA",
+    "center": [20, 3],
+    "area": "约 3020 万 km²",
+    "summary": "赤道横穿中部、以高原为主的大洲，热带草原与热带沙漠气候广布。",
+    "natural": {
+      "landform": "以高原为主，东非高原与埃塞俄比亚高原较高，北部撒哈拉沙漠广阔。",
+      "climate": "赤道两侧对称分布，热带雨林、热带草原、热带沙漠依次过渡。",
+      "hydrology": "尼罗河、刚果河、尼日尔河、赞比西河等，水资源分布不均。",
+      "vegetation": "热带雨林、热带草原、荒漠与地中海灌丛。"
+    },
+    "human": {
+      "population": "约 14 亿（量级估计），人口增长快。",
+      "economy": "矿产资源出口占重要地位，制造业与服务业发展不均衡。",
+      "agriculture": "可可、咖啡、棉花、油棕与粮食作物并存，灌溉水平较低。",
+      "cities": ["开罗", "拉各斯", "约翰内斯堡", "内罗毕"]
+    },
+    "keywords": ["赤道", "热带草原", "高原大陆"]
+  },
+  "countries": [
+    {
+      "id": "EG",
+      "name": "埃及",
+      "en": "Egypt",
+      "center": [30, 27],
+      "capital": "开罗",
+      "area": "约 100 万 km²",
+      "hitRadiusDeg": 7,
+      "natural": {
+        "landform": "大部分为沙漠高原，尼罗河谷与三角洲是主要绿洲带。",
+        "climate": "热带沙漠气候，终年炎热干燥，北部沿海略湿润。",
+        "hydrology": "尼罗河纵贯南北，是主要水源与航运通道。",
+        "vegetation": "荒漠为主，河谷与三角洲为灌溉农业植被。"
+      },
+      "human": {
+        "population": "约 1.1 亿（量级估计），高度集中在尼罗河谷。",
+        "economy": "旅游、苏伊士运河、油气与侨汇重要。",
+        "agriculture": "长绒棉、小麦、水稻与蔬菜，依赖尼罗河灌溉。",
+        "cities": ["开罗", "亚历山大", "吉萨"]
+      },
+      "keywords": ["尼罗河", "苏伊士运河", "绿洲"]
+    },
+    {
+      "id": "ZA",
+      "name": "南非",
+      "en": "South Africa",
+      "center": [24, -29],
+      "capital": "比勒陀利亚",
+      "area": "约 122 万 km²",
+      "hitRadiusDeg": 9,
+      "natural": {
+        "landform": "内陆高原为主，东岸德拉肯斯山脉，西南端开普山脉。",
+        "climate": "热带草原与地中海气候并存，降水自东向西减少。",
+        "hydrology": "奥兰治河为主要河流，西部干旱。",
+        "vegetation": "草原、稀树草原与地中海硬叶灌丛。"
+      },
+      "human": {
+        "population": "约 6000 万（量级估计）。",
+        "economy": "矿产（黄金、铂、钻石）与制造业、农业并重。",
+        "agriculture": "玉米、小麦、葡萄、柑橘与畜牧业。",
+        "cities": ["约翰内斯堡", "开普敦", "德班", "比勒陀利亚"]
+      },
+      "keywords": ["好望角", "矿产", "地中海气候"]
+    },
+    {
+      "id": "NG",
+      "name": "尼日利亚",
+      "en": "Nigeria",
+      "center": [8, 9],
+      "capital": "阿布贾",
+      "area": "约 92 万 km²",
+      "hitRadiusDeg": 7,
+      "natural": {
+        "landform": "南部沿海平原与尼日尔三角洲，中部高原，北部草原。",
+        "climate": "南部热带雨林，中部热带草原，北部干旱。",
+        "hydrology": "尼日尔河及其支流为主，三角洲湿地广布。",
+        "vegetation": "热带雨林、稀树草原与荒漠草原。"
+      },
+      "human": {
+        "population": "约 2.2 亿（量级估计），非洲人口最多。",
+        "economy": "石油与天然气出口主导，农业与服务业比重大。",
+        "agriculture": "木薯、山药、可可、油棕与谷物。",
+        "cities": ["拉各斯", "阿布贾", "卡诺"]
+      },
+      "keywords": ["尼日尔河", "石油", "人口最多"]
+    },
+    {
+      "id": "KE",
+      "name": "肯尼亚",
+      "en": "Kenya",
+      "center": [38, 0],
+      "capital": "内罗毕",
+      "area": "约 58 万 km²",
+      "hitRadiusDeg": 7,
+      "natural": {
+        "landform": "东非高原，东非大裂谷纵贯，沿海有狭窄平原。",
+        "climate": "热带草原气候为主，高原地区较凉爽。",
+        "hydrology": "河流短小，湖泊较多，图尔卡纳湖为重要内陆湖。",
+        "vegetation": "稀树草原与山地森林。"
+      },
+      "human": {
+        "population": "约 5500 万（量级估计）。",
+        "economy": "旅游、农业、园艺出口与移动支付突出。",
+        "agriculture": "茶叶、咖啡、花卉、玉米与畜牧业。",
+        "cities": ["内罗毕", "蒙巴萨"]
+      },
+      "keywords": ["东非大裂谷", "野生动物", "茶叶"]
+    },
+    {
+      "id": "ET",
+      "name": "埃塞俄比亚",
+      "en": "Ethiopia",
+      "center": [39, 9],
+      "capital": "亚的斯亚贝巴",
+      "area": "约 110 万 km²",
+      "hitRadiusDeg": 8,
+      "natural": {
+        "landform": "埃塞俄比亚高原为主体，东非大裂谷穿过中部。",
+        "climate": "高原温和，低地炎热，降水集中在夏季。",
+        "hydrology": "青尼罗河发源于此，水资源较丰富。",
+        "vegetation": "高原草原、灌丛与山地森林。"
+      },
+      "human": {
+        "population": "约 1.2 亿（量级估计）。",
+        "economy": "农业主导，咖啡出口与基础设施投资重要。",
+        "agriculture": "咖啡、苔麸、小麦、玉米与畜牧业。",
+        "cities": ["亚的斯亚贝巴", "贡德尔"]
+      },
+      "keywords": ["青尼罗河", "高原", "咖啡"]
+    }
+  ]
+}

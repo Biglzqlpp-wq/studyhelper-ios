@@ -74,6 +74,12 @@ jobs:
           test -f "$APP/Vocab/words_z.json"
           test -f "$APP/Vocab/words_other.json"
           echo "词表分组数：$(ls "$APP/Vocab"/words_*.json | wc -l)"
+          # 地理地图：资源目录必须整包进 Bundle，否则 App 内打开是空白地球。
+          test -f "$APP/Geo/manifest.json"
+          test -f "$APP/Geo/base/land.json"
+          test "$(ls "$APP/Geo/layers"/*.json | wc -l)" -ge 6
+          test "$(ls "$APP/Geo/regions"/*.json | wc -l)" -ge 7
+          echo "地理图层数：$(ls "$APP/Geo/layers"/*.json | wc -l)，大洲文件数：$(ls "$APP/Geo/regions"/*.json | wc -l)"
           ls -la "$APP/Boost" | head -20
           ls -la "$APP/Mindmap" | head -10
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"

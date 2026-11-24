@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-24",
+  "dataNote": "教学口径：自然与人文描述取高中地理通用结论；人口与经济只写量级，不作为实时统计。",
+  "earth": {
+    "landFile": "base/land.json",
+    "textureSize": 2048,
+    "initialCameraDistance": 3.1
+  },
+  "layers": [
+    { "id": "currents", "title": "洋流", "file": "layers/currents.json", "defaultOn": true },
+    { "id": "pressureWinds", "title": "气压带风带", "file": "layers/pressure-winds.json", "defaultOn": false },
+    { "id": "monsoon", "title": "季风", "file": "layers/monsoons.json", "defaultOn": false },
+    { "id": "climate", "title": "气候类型", "file": "layers/climate.json", "defaultOn": false },
+    { "id": "precipitation", "title": "降水", "file": "layers/precipitation.json", "defaultOn": false },
+    { "id": "insolation", "title": "日照", "file": "layers/insolation.json", "defaultOn": false }
+  ],
+  "regions": [
+    { "id": "asia", "title": "亚洲", "file": "regions/asia.json" },
+    { "id": "europe", "title": "欧洲", "file": "regions/europe.json" },
+    { "id": "africa", "title": "非洲", "file": "regions/africa.json" },
+    { "id": "north-america", "title": "北美洲", "file": "regions/north-america.json" },
+    { "id": "south-america", "title": "南美洲", "file": "regions/south-america.json" },
+    { "id": "oceania", "title": "大洋洲", "file": "regions/oceania.json" },
+    { "id": "antarctica", "title": "南极洲", "file": "regions/antarctica.json" }
+  ]
+}

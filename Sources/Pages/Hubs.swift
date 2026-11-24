@@ -8,7 +8,7 @@ struct LearningHub: View {
                subtitle: "任务、计时、计划与每日回顾。",
                sideTop: "4 MODULES", sideBottom: "LOCAL", back: false) {
 
-            LSSection(index: "01", title: "学习工具", trailing: "13")
+            LSSection(index: "01", title: "学习工具", trailing: "14")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
@@ -38,6 +38,9 @@ struct LearningHub: View {
                     }
                     LSNavRow(icon: "externaldrive.connected.to.line.below", title: "云盘", subtitle: "上传资料，在线阅读与链接分享", trailing: "CLOUD") {
                         DrivePage()
+                    }
+                    LSNavRow(icon: "globe.asia.australia", title: "地理地图", subtitle: "3D 地球 · 六图层 · 区域详情", trailing: "3D") {
+                        GeoMapPage()
                     }
                     LSNavRow(icon: "calendar", title: "计划", subtitle: "按日期管理任务", trailing: "PLAN") {
                         PlanPage()

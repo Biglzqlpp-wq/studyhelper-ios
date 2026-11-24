@@ -57,6 +57,10 @@ targets:
       - path: Resources/Vocab
         type: folder
         buildPhase: resources
+      # 地理地图：图层与区域内容全部走 Bundle 内 JSON，运行时按需读取。
+      - path: Resources/Geo
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StudyHelperWidget
         embed: true

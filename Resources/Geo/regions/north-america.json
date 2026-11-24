@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "continent": {
+    "id": "north-america",
+    "name": "北美洲",
+    "en": "NORTH AMERICA",
+    "center": [-100, 45],
+    "area": "约 2470 万 km²",
+    "summary": "西高东低、南北纵列的大洲，温带大陆性气候与飓风、寒潮影响显著。",
+    "natural": {
+      "landform": "西部科迪勒拉山系，中部大平原，东部阿巴拉契亚山地。",
+      "climate": "温带大陆性气候为主，南部亚热带，北部寒带，西岸海洋性明显。",
+      "hydrology": "密西西比河、五大湖、圣劳伦斯河等，水运条件好。",
+      "vegetation": "由北方针叶林、温带草原到南部亚热带常绿林。"
+    },
+    "human": {
+      "population": "约 6 亿（量级估计），城市化程度高。",
+      "economy": "美国与加拿大为发达经济体，制造业、金融、科技与农业并重。",
+      "agriculture": "大平原商品谷物农业、乳畜带与南部经济作物带典型。",
+      "cities": ["纽约", "洛杉矶", "多伦多", "墨西哥城"]
+    },
+    "keywords": ["大平原", "五大湖", "寒潮"]
+  },
+  "countries": [
+    {
+      "id": "US",
+      "name": "美国",
+      "en": "United States",
+      "center": [-98, 39],
+      "capital": "华盛顿",
+      "area": "约 937 万 km²",
+      "hitRadiusDeg": 22,
+      "natural": {
+        "landform": "西部山地高原，中部大平原，东部低缓山地与沿海平原。",
+        "climate": "温带大陆性为主，南部亚热带，西部干旱，太平洋沿岸海洋性。",
+        "hydrology": "密西西比河纵贯中部，五大湖为重要淡水与航运资源。",
+        "vegetation": "针叶林、草原、荒漠与亚热带常绿林。"
+      },
+      "human": {
+        "population": "约 3.4 亿（量级估计）。",
+        "economy": "世界最大经济体，科技、金融、能源、农业与服务业发达。",
+        "agriculture": "商品谷物、棉花、大豆与畜牧业，机械化程度高。",
+        "cities": ["纽约", "洛杉矶", "芝加哥", "休斯敦", "旧金山"]
+      },
+      "keywords": ["大平原", "商品谷物", "飓风"]
+    },
+    {
+      "id": "CA",
+      "name": "加拿大",
+      "en": "Canada",
+      "center": [-106, 56],
+      "capital": "渥太华",
+      "area": "约 998 万 km²",
+      "hitRadiusDeg": 26,
+      "natural": {
+        "landform": "西部落基山，中部平原，东部低高原与五大湖。",
+        "climate": "亚寒带与寒带气候为主，冬季严寒漫长。",
+        "hydrology": "湖泊众多，圣劳伦斯河与五大湖水系重要。",
+        "vegetation": "针叶林广布，北部苔原。"
+      },
+      "human": {
+        "population": "约 4000 万（量级估计），集中在南部边境带。",
+        "economy": "资源出口（能源、矿产、木材）与服务业并重。",
+        "agriculture": "小麦、油菜、玉米与乳畜业，商品化程度高。",
+        "cities": ["多伦多", "温哥华", "蒙特利尔", "渥太华"]
+      },
+      "keywords": ["针叶林", "五大湖", "资源出口"]
+    },
+    {
+      "id": "MX",
+      "name": "墨西哥",
+      "en": "Mexico",
+      "center": [-102, 23],
+      "capital": "墨西哥城",
+      "area": "约 196 万 km²",
+      "hitRadiusDeg": 14,
+      "natural": {
+        "landform": "中部墨西哥高原，两侧山脉，沿海平原狭窄。",
+        "climate": "北部干旱，南部热带，高原温和。",
+        "hydrology": "河流较少，北部水资源紧张。",
+        "vegetation": "荒漠、灌丛、热带草原与雨林。"
+      },
+      "human": {
+        "population": "约 1.3 亿（量级估计）。",
+        "economy": "制造业（汽车、电子）与石油、旅游、侨汇重要。",
+        "agriculture": "玉米、豆类、辣椒、龙舌兰与水果。",
+        "cities": ["墨西哥城", "瓜达拉哈拉", "蒙特雷"]
+      },
+      "keywords": ["墨西哥高原", "玉米", "汽车制造"]
+    },
+    {
+      "id": "CU",
+      "name": "古巴",
+      "en": "Cuba",
+      "center": [-79, 22],
+      "capital": "哈瓦那",
+      "area": "约 11 万 km²",
+      "hitRadiusDeg": 5,
+      "natural": {
+        "landform": "岛屿国家，地形以平原和丘陵为主。",
+        "climate": "热带海洋性气候，全年温暖，飓风影响明显。",
+        "hydrology": "河流短小，地下水较丰富。",
+        "vegetation": "热带雨林与稀树草原。"
+      },
+      "human": {
+        "population": "约 1100 万（量级估计）。",
+        "economy": "旅游、糖业、烟草与医疗服务出口。",
+        "agriculture": "甘蔗、烟草、咖啡与水果。",
+        "cities": ["哈瓦那", "圣地亚哥"]
+      },
+      "keywords": ["加勒比", "甘蔗", "飓风"]
+    }
+  ]
+}
