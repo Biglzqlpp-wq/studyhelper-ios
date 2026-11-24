@@ -26,7 +26,6 @@ final class GlobeSceneController: NSObject, SCNSceneRendererDelegate {
 
     func configureIfNeeded(land: GeoLandFile?, currents: [GeoCurrent], cameraDistance: Double) {
         guard !configured else { return }
-        guard let land = land else { return }
         configured = true
 
         scene.background.contents = UIColor.clear
@@ -46,6 +45,8 @@ final class GlobeSceneController: NSObject, SCNSceneRendererDelegate {
         material.diffuse.mipFilter = .linear
         material.isDoubleSided = true
         material.locksAmbientWithDiffuse = true
+        // 环境光只作用于 ambient，不显式给白色时背光面接近全黑。
+        material.ambient.contents = UIColor(white: 1, alpha: 1)
 
         earthNode.name = "earth"
         earthNode.geometry = GeoGeometry.sphere(radius: 1, latSteps: 96, lonSteps: 192)
@@ -59,7 +60,8 @@ final class GlobeSceneController: NSObject, SCNSceneRendererDelegate {
         camera.zFar = 100
         camera.fieldOfView = 45
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(0, 0, Float(cameraDistance))
+        let distance = min(max(Float(cameraDistance), minCameraDistance), maxCameraDistance)
+        cameraNode.position = SCNVector3(0, 0, distance)
         scene.rootNode.addChildNode(cameraNode)
 
         // 灯光：环境光保留夜间轮廓，方向光给晨昏线打底。
@@ -80,6 +82,15 @@ final class GlobeSceneController: NSObject, SCNSceneRendererDelegate {
         sunNode.position = SCNVector3(2.5, 1.6, 3.0)
         sunNode.look(at: SCNVector3Zero)
         scene.rootNode.addChildNode(sunNode)
+
+        // 从相机方向补一盏弱光，保证正面始终可辨。
+        let fill = SCNLight()
+        fill.type = .directional
+        fill.color = UIColor(red: 0.52, green: 0.63, blue: 0.78, alpha: 1)
+        fill.intensity = 320
+        let fillNode = SCNNode()
+        fillNode.light = fill
+        scene.rootNode.addChildNode(fillNode)
 
         // 洋流层
         currentsRoot.name = "currents"
@@ -162,30 +173,33 @@ final class GlobeSceneController: NSObject, SCNSceneRendererDelegate {
         return GeoGeometry.coordinate(from: local)
     }
 
-    // MARK: - 相机距离
+    // MARK: - 交互
 
     private let minCameraDistance: Float = 1.55
     private let maxCameraDistance: Float = 5.0
 
-    /// SCNCameraController 没有最小/最大距离属性，这里每帧把相机拉回允许的球壳范围，
-    /// 防止推进地球内部或拉得过远。
-    private func clampCameraDistance() {
-        let position = cameraNode.position
-        let distance = vectorLength(position)
-        guard distance > 0.0001 else { return }
-        if distance < minCameraDistance {
-            cameraNode.position = vectorScale(vectorNormalize(position), minCameraDistance)
-        } else if distance > maxCameraDistance {
-            cameraNode.position = vectorScale(vectorNormalize(position), maxCameraDistance)
-        }
+    /// 单指拖动：转地球本体，相机固定在 +Z 不动；
+    /// 拾取仍按世界坐标转回 earthRoot 局部坐标计算，所以旋转后依然准确。
+    func orbit(deltaX: Float, deltaY: Float) {
+        guard configured else { return }
+        let radiansPerPoint = Float.pi / 180 * 0.32
+        earthRoot.eulerAngles.y += deltaX * radiansPerPoint
+        let nextPitch = earthRoot.eulerAngles.x + deltaY * radiansPerPoint
+        earthRoot.eulerAngles.x = min(max(nextPitch, -1.2), 1.2)
+    }
+
+    /// 双指捏合：推拉相机，距离锁在 1.55–5.0，避免穿进地球或拉飞。
+    func zoom(by factor: Float) {
+        guard configured, factor > 0.0001 else { return }
+        let current = vectorLength(cameraNode.position)
+        let target = min(max(current / factor, minCameraDistance), maxCameraDistance)
+        cameraNode.position = SCNVector3(0, 0, target)
     }
 
     // MARK: - 逐帧动画
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
-        guard configured else { return }
-        clampCameraDistance()
-        guard !flowMaterials.isEmpty else { return }
+        guard configured, !flowMaterials.isEmpty else { return }
         let elapsed = Float(time - startedAt)
         for binding in flowMaterials {
             var offset = elapsed * 0.22 * binding.speed + binding.phase

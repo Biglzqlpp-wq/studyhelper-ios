@@ -115,6 +115,15 @@ struct GeoMapPage: View {
                                 .foregroundStyle(DS.Palette.text4)
                         }
                     }
+
+                    // 数据读取失败时直接把原因摆在球面上，不留一块无法解释的黑屏。
+                    if let error = store.errors.first {
+                        Text("数据：\(error)")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.rust)
+                            .lineLimit(1)
+                    }
+
                     Spacer()
                     HStack {
                         Text(pickLabel)
@@ -302,7 +311,10 @@ struct GeoMapPage: View {
             visibleLayers.insert(ref.id)
             if ref.id != "currents" {
                 let count = store.layerCounts[ref.id] ?? 0
-                notice = "\(ref.title)：已读取 \(count) 条数据，渲染在 P1–P2 接入。"
+                let text = "\(ref.title)：已读取 \(count) 条数据，渲染在 P1–P2 接入。"
+                notice = text
+                // 图层栏在地球下方，先把反馈打到球面底部，避免以为点击没生效。
+                pickLabel = text
             }
         }
     }

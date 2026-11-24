@@ -232,12 +232,12 @@ struct GeoRegion: Decodable, Identifiable {
     let natural: GeoNatural?
     let human: GeoHuman?
     let keywords: [String]?
-    /// 点击命中半径（度）。大国有更大的容差；缺省 8°。
+    /// 点击命中半径（度）。大国有更大的容差；缺省 10°。
     let hitRadiusDeg: Double?
 
     var latitude: Double? { center?.count == 2 ? center?[1] : nil }
     var longitude: Double? { center?.count == 2 ? center?[0] : nil }
-    var hitRadius: Double { hitRadiusDeg ?? 8 }
+    var hitRadius: Double { hitRadiusDeg ?? 10 }
 }
 
 struct GeoNatural: Decodable {
