@@ -11,9 +11,11 @@ struct ScanPage: View {
     @State private var cover: ScanCover?
     @State private var replaceIndex: Int?
     @State private var previewPage: ScannedPage?
+    @State private var previewImage: UIImage?
     @State private var shareFile: ScanShareFile?
     @State private var pendingDelete: Int?
     @State private var busyText: String?
+    @State private var processingPages: Set<UUID> = []
     @State private var errorText: String?
     @State private var message: String?
     @State private var alertTitle = "扫描"
@@ -32,7 +34,7 @@ struct ScanPage: View {
 
     var body: some View {
         LSPage(no: "09", en: "SCAN", title: "扫描",
-               subtitle: "连拍多页，自动找纸边、透视校正；导出 PDF 或存进笔记。",
+               subtitle: "连拍多页，自动找纸边、透视校正；扫完自动变白底干净文档，可去手写。",
                sideTop: pages.isEmpty ? "NO PAGE" : "\(pages.count) PAGES",
                sideBottom: "LOCAL") {
 
@@ -47,10 +49,10 @@ struct ScanPage: View {
                 exportCard
             }
 
-            if let busyText {
+            if let text = busyHint {
                 HStack(spacing: 8) {
                     ProgressView().tint(DS.Palette.text2)
-                    Text(busyText)
+                    Text(text)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                 }
@@ -97,7 +99,7 @@ struct ScanPage: View {
                         Text("连续拍摄多页纸张")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text2)
-                        Text("每页自动找四角，识别不准可手动拖角；校正后可选原色 / 增强 / 黑白。")
+                        Text("每页自动找四角，识别不准可手动拖角；校正后自动压平纸面、提亮白底，并尝试去掉手写笔迹。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                             .lineSpacing(3)
@@ -112,7 +114,7 @@ struct ScanPage: View {
                 }
                 .buttonStyle(LSButtonStyle())
 
-                Text("只做图像：需要文字时，把扫描件存进笔记后在笔记页补 OCR。")
+                Text("去手写：蓝 / 红 / 绿彩笔基本可全去；黑笔只处理长笔画与涂改，手写小字会保留。含印刷图表长线的页面若发现误删，可关掉该页「去手写」。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
@@ -236,6 +238,31 @@ struct ScanPage: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            Button {
+                toggleHandwriting(index: index)
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: page.removeHandwriting ? "eraser.fill" : "eraser")
+                        .font(.system(size: 8))
+                    Text("去手写")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .foregroundStyle(page.removeHandwriting ? DS.Palette.text1 : DS.Palette.text4)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(page.removeHandwriting
+                            ? DS.Palette.accentSoft
+                            : Color.white.opacity(0.02))
+                .overlay {
+                    Rectangle().stroke(page.removeHandwriting
+                                       ? DS.Palette.accent.opacity(0.5)
+                                       : DS.Palette.separator,
+                                       lineWidth: 1)
+                }
+            }
+            .buttonStyle(.plain)
+
             Spacer(minLength: 2)
         }
     }
@@ -291,13 +318,13 @@ struct ScanPage: View {
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
 
-                Text("PDF / 图片走系统分享面板，可存到「文件」或 iCloud Drive；存云盘直接上传到当前账号的云盘根目录。")
+                Text("PDF / 图片都按当前档位导出为白底文档；存云盘上传的是白底 PDF。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
             }
         }
-        .disabled(busyText != nil)
+        .disabled(busyText != nil || !processingPages.isEmpty)
     }
 
     private func secondaryButton(_ title: String,
@@ -346,12 +373,17 @@ struct ScanPage: View {
                                  let old = pages[index]
                                  pages[index] = ScannedPage(base: corrected,
                                                             filter: old.filter,
-                                                            rotation: old.rotation)
+                                                            rotation: old.rotation,
+                                                            removeHandwriting: old.removeHandwriting)
                                  replaceIndex = nil
                                  cover = nil
+                                 if old.removeHandwriting {
+                                     prepareHandwriting(at: index)
+                                 }
                              } else {
                                  pages.append(ScannedPage(base: corrected))
                                  cover = .camera
+                                 prepareHandwriting(at: pages.count - 1)
                              }
                          })
                 .ignoresSafeArea()
@@ -374,7 +406,7 @@ struct ScanPage: View {
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
 
-                Image(uiImage: page.rendered())
+                Image(uiImage: previewImage ?? page.thumbnail)
                     .resizable()
                     .scaledToFit()
                     .padding(.horizontal, 12)
@@ -383,6 +415,15 @@ struct ScanPage: View {
             }
         }
         .preferredColorScheme(.dark)
+        .task(id: page.id) {
+            previewImage = nil
+            let snapshot = page
+            previewImage = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    continuation.resume(returning: snapshot.rendered())
+                }
+            }
+        }
     }
 
     // MARK: - 动作
@@ -404,14 +445,47 @@ struct ScanPage: View {
         pages.swapAt(index, target)
     }
 
+    private func toggleHandwriting(index: Int) {
+        guard pages.indices.contains(index) else { return }
+        if pages[index].removeHandwriting {
+            pages[index].setRemoveHandwriting(false)
+            return
+        }
+        pages[index].setRemoveHandwriting(true)
+        prepareHandwriting(at: index)
+    }
+
+    /// 后台生成去手写底图；同一页只处理一次，失败则保持 nil 退回原底图。
+    private func prepareHandwriting(at index: Int) {
+        guard pages.indices.contains(index),
+              pages[index].removeHandwriting,
+              pages[index].prepared == nil else { return }
+
+        let id = pages[index].id
+        guard !processingPages.contains(id) else { return }
+        let base = pages[index].base
+        processingPages.insert(id)
+
+        ScanProcessor.prepareHandwriting(base) { image in
+            processingPages.remove(id)
+            guard let current = pages.firstIndex(where: { $0.id == id }) else { return }
+            pages[current].applyPrepared(image)
+        }
+    }
+
     private func exportPDF() {
         guard !pages.isEmpty else { return }
+        guard processingPages.isEmpty else {
+            errorText = "还在生成干净文档，等这一页处理完再导出。"
+            return
+        }
         errorText = nil
         busyText = "正在合成 PDF…"
-        let images = pages.map { $0.rendered() }
+        let snapshot = pages
         let name = "扫描件-\(Self.stamp()).pdf"
 
         DispatchQueue.global(qos: .userInitiated).async {
+            let images = snapshot.map { $0.rendered() }
             let data = ScanProcessor.pdfData(from: images, title: name)
             DispatchQueue.main.async {
                 busyText = nil
@@ -431,12 +505,17 @@ struct ScanPage: View {
 
     private func exportImages() {
         guard !pages.isEmpty else { return }
+        guard processingPages.isEmpty else {
+            errorText = "还在生成干净文档，等这一页处理完再导出。"
+            return
+        }
         errorText = nil
         busyText = "正在导出图片…"
-        let images = pages.map { $0.rendered() }
+        let snapshot = pages
         let stamp = Self.stamp()
 
         DispatchQueue.global(qos: .userInitiated).async {
+            let images = snapshot.map { $0.rendered() }
             do {
                 let urls = try ScanProcessor.writeTemporaryImages(images, prefix: "scan-\(stamp)")
                 DispatchQueue.main.async {
@@ -459,12 +538,16 @@ struct ScanPage: View {
     @MainActor
     private func saveToDrive() async {
         guard !pages.isEmpty, busyText == nil else { return }
+        guard processingPages.isEmpty else {
+            errorText = "还在生成干净文档，等这一页处理完再上传。"
+            return
+        }
         errorText = nil
         busyText = "正在生成 PDF…"
 
-        let images = pages.map { $0.rendered() }
+        let images = await renderAllPages()
         let name = "扫描件-\(Self.stamp()).pdf"
-        guard let data = ScanProcessor.pdfData(from: images, title: name) else {
+        guard let data = await makePDFData(images, title: name) else {
             busyText = nil
             errorText = "PDF 合成失败，请重试。"
             return
@@ -512,16 +595,20 @@ struct ScanPage: View {
     @MainActor
     private func saveToNotes() async {
         guard !pages.isEmpty, busyText == nil else { return }
+        guard processingPages.isEmpty else {
+            errorText = "还在生成干净文档，等这一页处理完再存。"
+            return
+        }
         errorText = nil
         busyText = "正在存入笔记…"
 
         let noteId = UUID().uuidString
         var attachments: [[String: Any]] = []
         var savedFiles: [String] = []
+        let images = await renderAllPages()
 
         do {
-            for (index, page) in pages.enumerated() {
-                let image = page.rendered()
+            for (index, image) in images.enumerated() {
                 guard let data = image.jpegData(compressionQuality: 0.9) else {
                     throw NoteAttachmentError.emptyImage
                 }
@@ -567,6 +654,30 @@ struct ScanPage: View {
     }
 
     // MARK: - 辅助
+
+    private var busyHint: String? {
+        if let busyText { return busyText }
+        return processingPages.isEmpty ? nil : "正在生成白底文档 / 去手写…"
+    }
+
+    /// 多页成品图离主线程渲染，避免白底处理把界面卡住。
+    private func renderAllPages() async -> [UIImage] {
+        let snapshot = pages
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let images = snapshot.map { $0.rendered() }
+                continuation.resume(returning: images)
+            }
+        }
+    }
+
+    private func makePDFData(_ images: [UIImage], title: String) async -> Data? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: ScanProcessor.pdfData(from: images, title: title))
+            }
+        }
+    }
 
     private var deleteBinding: Binding<Bool> {
         Binding(get: { pendingDelete != nil },

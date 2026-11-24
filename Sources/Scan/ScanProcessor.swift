@@ -12,6 +12,9 @@ enum ScanProcessor {
 
     private static let context = CIContext(options: [.useSoftwareRenderer: false])
 
+    /// 去手写等重活放串行队列，避免连拍多页时同时抢占 CPU。
+    private static let workQueue = DispatchQueue(label: "scan.process", qos: .userInitiated)
+
     // MARK: - 纸张四角
 
     /// 返回归一化四角（左上、右上、右下、左下），原点在图片左上；识别不到返回 nil。
@@ -69,69 +72,27 @@ enum ScanProcessor {
 
     // MARK: - 效果
 
+    /// 渲染成品：白底 / 柔和 / 黑白三档统一走文档化渲染，输出都是干净纸面。
     static func render(_ image: UIImage, filter: ScanFilter, rotation: Int) -> UIImage {
-        let filtered: UIImage
-        switch filter {
-        case .original:
-            filtered = image
-        case .enhanced:
-            filtered = enhanced(image) ?? image
-        case .mono:
-            filtered = mono(image) ?? image
-        }
-        return rotated(filtered, degrees: rotation)
+        let rendered = ScanDocumentRenderer.renderDocument(image,
+                                                           filter: filter,
+                                                           maxEdge: maxLongEdge) ?? image
+        return rotated(rendered, degrees: rotation)
     }
 
     static func thumbnail(_ image: UIImage, filter: ScanFilter, rotation: Int) -> UIImage {
-        downscaled(render(image, filter: filter, rotation: rotation), maxEdge: thumbnailEdge)
+        let rendered = ScanDocumentRenderer.renderDocument(image,
+                                                           filter: filter,
+                                                           maxEdge: thumbnailEdge) ?? image
+        return rotated(rendered, degrees: rotation)
     }
 
-    /// 去阴影 + 提对比：先把暗部抬起来，再统一加对比。
-    private static func enhanced(_ image: UIImage) -> UIImage? {
-        guard let source = CIImage(image: image) else { return nil }
-
-        let shadow = CIFilter.highlightShadowAdjust()
-        shadow.inputImage = source
-        shadow.shadowAmount = 0.85
-        shadow.highlightAmount = 0.9
-        shadow.radius = 6
-
-        let controls = CIFilter.colorControls()
-        controls.inputImage = shadow.outputImage ?? source
-        controls.brightness = 0.03
-        controls.contrast = 1.16
-        controls.saturation = 1.04
-        return rasterize(controls.outputImage)
-    }
-
-    /// 黑白二值：先转灰度提对比，再走 CIColorThreshold；
-    /// 系统没有该滤镜时回退为高对比灰度，保证仍然可用。
-    private static func mono(_ image: UIImage) -> UIImage? {
-        guard let source = CIImage(image: image) else { return nil }
-
-        let gray = CIFilter.colorControls()
-        gray.inputImage = source
-        gray.brightness = 0.05
-        gray.contrast = 1.2
-        gray.saturation = 0
-        guard let grayImage = gray.outputImage else { return nil }
-
-        if let threshold = CIFilter(name: "CIColorThreshold") {
-            threshold.setValue(grayImage, forKey: kCIInputImageKey)
-            threshold.setValue(0.52, forKey: "inputThreshold")
-            if let output = threshold.outputImage, let result = rasterize(output) {
-                return result
-            }
+    /// 后台去手写：返回带彩色的底图，结果回主线程。
+    static func prepareHandwriting(_ image: UIImage, completion: @escaping (UIImage?) -> Void) {
+        workQueue.async {
+            let result = ScanDocumentRenderer.removeHandwriting(image, maxEdge: maxLongEdge)
+            DispatchQueue.main.async { completion(result) }
         }
-        return rasterize(grayImage)
-    }
-
-    private static func rasterize(_ image: CIImage?) -> UIImage? {
-        guard let image else { return nil }
-        let rect = image.extent.integral
-        guard rect.width > 0, rect.height > 0,
-              let cgImage = context.createCGImage(image, from: rect) else { return nil }
-        return UIImage(cgImage: cgImage, scale: 1, orientation: .up)
     }
 
     // MARK: - 缩放 / 旋转
