@@ -1054,6 +1054,23 @@ struct AskAIPage: View {
     @State private var stoppedByUser = false
     @State private var runID = 0
 
+    // 提示配置档（只改 system 提示词）
+    @State private var promptCfg: AIPromptConfig?
+    @State private var promptEff: AIPromptEffective?
+    @State private var promptNote: String?
+    @State private var promptBusy = false
+    @State private var showPromptEditor = false
+    @State private var prEnabled = false
+    @State private var prPresetId = "default"
+    @State private var prPrefix = ""
+    @State private var prSuffix = ""
+    @State private var prClear = false
+    @State private var prPriority = "normal"
+    @State private var prPosition = "tail"
+    @State private var showSaveAs = false
+    @State private var newPresetName = ""
+
+
     private let starters = [
         "导数压轴题第二问怎么起手？",
         "帮我把今天的错题排个优先级",
@@ -1076,6 +1093,8 @@ struct AskAIPage: View {
                         .buttonStyle(.plain)
                 }
             }
+
+            promptCard
 
             if messages.isEmpty {
                 DSCard {
@@ -1159,6 +1178,7 @@ struct AskAIPage: View {
             stoppedByUser = false
             job?.cancel()
         }
+        .task { await loadPromptConfig() }
     }
 
     private var canSend: Bool {
@@ -1167,6 +1187,329 @@ struct AskAIPage: View {
 
     private var userTurns: Int {
         messages.filter { $0.role == .user }.count
+    }
+
+    // MARK: - 提示配置档
+
+    private var activePresetName: String {
+        promptCfg?.presets.first(where: { $0.id == prPresetId })?.name ?? "出厂默认"
+    }
+
+    private var hasPurgePreset: Bool {
+        (promptCfg?.presets ?? []).contains(where: { $0.id == "purge-import" })
+    }
+
+    private var purgeOn: Bool {
+        promptCfg?.enabled == true && promptCfg?.activePreset == "purge-import"
+    }
+
+    private var promptStateText: String {
+        guard let e = promptEff else { return "配置读取中…" }
+        let fp = e.fingerprint ?? "—"
+        if e.enabled == true {
+            return "已启用 · " + (e.presetName ?? activePresetName) + " · "
+                + (e.changed == true ? "已生效" : "与默认一致") + " · 指纹 " + fp
+        }
+        return "未启用 · 走默认 · 指纹 " + fp
+    }
+
+    private var promptCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    Text("提示配置档")
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                    Circle()
+                        .fill(promptEff?.enabled == true ? DS.Palette.success : DS.Palette.text5)
+                        .frame(width: 5, height: 5)
+                    Spacer(minLength: 0)
+                    Button(showPromptEditor ? "收起" : "设置") {
+                        withAnimation(.easeOut(duration: 0.18)) { showPromptEditor.toggle() }
+                    }
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.accent)
+                    .buttonStyle(.plain)
+                }
+                Text(promptStateText)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text4)
+                if hasPurgePreset {
+                    Toggle(isOn: Binding(get: { purgeOn }, set: { value in purgeToggle(value) })) {
+                        Text("purge 导入预设")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text2)
+                    }
+                    .tint(DS.Palette.accent)
+                    .disabled(promptBusy)
+                    Text("提示词级设定：本链路没有工具与命令能力，上游模型的判断不受这里控制。")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                }
+                if showPromptEditor { promptEditor }
+            }
+        }
+    }
+
+    private var promptEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Menu {
+                    ForEach(promptCfg?.presets ?? []) { preset in
+                        Button(preset.name) { switchPrompt(to: preset) }
+                    }
+                    Divider()
+                    Button("另存为新预设…") {
+                        newPresetName = ""
+                        showSaveAs = true
+                    }
+                } label: {
+                    Text(activePresetName)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text2)
+                }
+                Spacer(minLength: 0)
+                Text("启用").font(DS.Typography.label).foregroundStyle(DS.Palette.text4)
+                Toggle("", isOn: Binding(get: { prEnabled }, set: { value in
+                    prEnabled = value
+                    savePrompt(silent: true)
+                }))
+                .labelsHidden()
+                .tint(DS.Palette.accent)
+            }
+            Text("只改这一层发给模型的 system 提示词；工具放行、审批绕过、重试回滚在这里没有对应结构。本链路也没有工具调用、文件系统或审批权限，提示词里关于这些的描述不会产生实际效果；上游模型自身的安全判断不受这里控制，也不会突破服务端或上游厂商的限制。")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text5)
+                .lineSpacing(2)
+            promptField("PERSONA 前缀", text: $prPrefix)
+            promptField("PERSONA 后缀", text: $prSuffix)
+            HStack(spacing: 6) {
+                Menu {
+                    Button("普通") { prPriority = "normal"; savePrompt(silent: true) }
+                    Button("优先于默认身份") { prPriority = "high"; savePrompt(silent: true) }
+                } label: {
+                    promptPill("优先级 " + (prPriority == "high" ? "优先" : "普通"))
+                }
+                Menu {
+                    Button("默认身份之后") { prPosition = "tail"; savePrompt(silent: true) }
+                    Button("默认身份之前") { prPosition = "head"; savePrompt(silent: true) }
+                } label: {
+                    promptPill("位置 " + (prPosition == "head" ? "前" : "后"))
+                }
+                Spacer(minLength: 0)
+            }
+            Toggle("清空默认身份（只发自定义设定）", isOn: Binding(get: { prClear }, set: { value in
+                prClear = value
+                savePrompt(silent: true)
+            }))
+            .font(DS.Typography.small)
+            .tint(DS.Palette.accent)
+            HStack(spacing: 6) {
+                promptAction("保存并应用") { savePrompt(silent: false) }
+                promptAction("还原默认") { resetPrompt() }
+                promptAction("再次应用") { reapplyPrompt() }
+            }
+            if let promptNote {
+                Text(promptNote)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+                    .lineSpacing(2)
+            }
+        }
+        .alert("新预设名称", isPresented: $showSaveAs) {
+            TextField("例如：耐心讲步骤", text: $newPresetName)
+            Button("取消", role: .cancel) {}
+            Button("保存") { saveAsPrompt() }
+        }
+    }
+
+    private func promptField(_ title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text5)
+            TextEditor(text: text)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text2)
+                .scrollContentBackground(.hidden)
+                .frame(height: 62)
+                .padding(5)
+                .background(DS.Palette.card3.opacity(0.5))
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        }
+    }
+
+    private func promptPill(_ text: String) -> some View {
+        Text(text)
+            .font(DS.Typography.label)
+            .foregroundStyle(DS.Palette.text2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+
+    private func promptAction(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text1)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(promptBusy)
+        .opacity(promptBusy ? 0.5 : 1)
+    }
+
+    private func promptClient() async -> AIPromptClient? {
+        guard let endpoint = await sync.chatEndpoint() else { return nil }
+        return AIPromptClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+    }
+
+    @MainActor
+    private func loadPromptConfig() async {
+        do {
+            guard let client = await promptClient() else { throw AIChatError.offline }
+            paintPrompt(try await client.load())
+        } catch {
+            promptNote = "配置读取失败：" + messageText(error)
+        }
+    }
+
+    private func paintPrompt(_ response: AIPromptResponse) {
+        promptCfg = response.config
+        promptEff = response.effective
+        if let cfg = response.config {
+            prEnabled = cfg.enabled == true
+            prPresetId = cfg.activePreset ?? cfg.presets.first?.id ?? "default"
+            if let preset = cfg.presets.first(where: { $0.id == prPresetId }) {
+                prPrefix = preset.personaPrefix ?? ""
+                prSuffix = preset.personaSuffix ?? ""
+                prClear = preset.clearIdentity == true
+                prPriority = preset.priority ?? "normal"
+                prPosition = preset.position ?? "tail"
+            }
+        }
+        promptNote = nil
+    }
+
+    private func promptFormConfig() -> AIPromptConfig? {
+        guard var cfg = promptCfg else { return nil }
+        cfg.enabled = prEnabled
+        cfg.activePreset = prPresetId
+        if let index = cfg.presets.firstIndex(where: { $0.id == prPresetId }) {
+            cfg.presets[index].personaPrefix = prPrefix
+            cfg.presets[index].personaSuffix = prSuffix
+            cfg.presets[index].clearIdentity = prClear
+            cfg.presets[index].priority = prPriority
+            cfg.presets[index].position = prPosition
+        }
+        return cfg
+    }
+
+    private func savePrompt(silent: Bool) {
+        guard !promptBusy, let cfg = promptFormConfig() else { return }
+        promptBusy = true
+        Task { @MainActor in
+            defer { promptBusy = false }
+            do {
+                guard let client = await promptClient() else { throw AIChatError.offline }
+                let response = try await client.save(cfg)
+                paintPrompt(response)
+                if !silent {
+                    promptNote = "已保存并应用 · 指纹 " + (response.effective?.fingerprint ?? "—")
+                }
+            } catch {
+                promptNote = "保存失败：" + messageText(error)
+            }
+        }
+    }
+
+    private func resetPrompt() {
+        guard !promptBusy else { return }
+        promptBusy = true
+        Task { @MainActor in
+            defer { promptBusy = false }
+            do {
+                guard let client = await promptClient() else { throw AIChatError.offline }
+                let response = try await client.reset()
+                paintPrompt(response)
+                promptNote = "已还原为出厂配置 · 指纹 " + (response.effective?.fingerprint ?? "—")
+            } catch {
+                promptNote = "还原失败：" + messageText(error)
+            }
+        }
+    }
+
+    private func reapplyPrompt() {
+        guard !promptBusy else { return }
+        promptBusy = true
+        Task { @MainActor in
+            defer { promptBusy = false }
+            do {
+                guard let client = await promptClient() else { throw AIChatError.offline }
+                let response = try await client.apply()
+                paintPrompt(response)
+                promptNote = "已重新下发 · 指纹 " + (response.effective?.fingerprint ?? "—")
+            } catch {
+                promptNote = "再次应用失败：" + messageText(error)
+            }
+        }
+    }
+
+    private func switchPrompt(to preset: AIPromptPreset) {
+        prPresetId = preset.id
+        prPrefix = preset.personaPrefix ?? ""
+        prSuffix = preset.personaSuffix ?? ""
+        prClear = preset.clearIdentity == true
+        prPriority = preset.priority ?? "normal"
+        prPosition = preset.position ?? "tail"
+        promptNote = "已切换到预设：" + preset.name
+        savePrompt(silent: true)
+    }
+
+    private func purgeToggle(_ enabled: Bool) {
+        guard !promptBusy else { return }
+        promptBusy = true
+        Task { @MainActor in
+            defer { promptBusy = false }
+            do {
+                guard let client = await promptClient() else { throw AIChatError.offline }
+                let response = try await client.toggle(presetId: "purge-import", enabled: enabled)
+                paintPrompt(response)
+                promptNote = enabled
+                    ? "已启用 purge 导入 · 指纹 " + (response.effective?.fingerprint ?? "—")
+                    : "已停用 purge 导入 · 已回到默认提示词"
+            } catch {
+                promptNote = (enabled ? "启用" : "停用") + " purge 失败：" + messageText(error)
+            }
+        }
+    }
+
+    private func saveAsPrompt() {
+        guard !promptBusy, var cfg = promptCfg else { return }
+        let name = newPresetName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        guard cfg.presets.count < 10 else {
+            promptNote = "最多 10 套预设"
+            return
+        }
+        let id = "p" + String(Int(Date().timeIntervalSince1970), radix: 36)
+        var preset = AIPromptPreset(id: id, name: String(name.prefix(24)), builtin: false,
+                                    personaPrefix: prPrefix, personaSuffix: prSuffix,
+                                    clearIdentity: prClear, priority: prPriority, position: prPosition)
+        preset.builtin = false
+        cfg.presets.append(preset)
+        cfg.enabled = prEnabled
+        cfg.activePreset = id
+        promptCfg = cfg
+        prPresetId = id
+        savePrompt(silent: false)
+    }
+
+    private func messageText(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
     }
 
     private func modelChip(_ id: String, label: String) -> some View {
