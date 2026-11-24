@@ -28,6 +28,8 @@ final class AuthStore: ObservableObject {
     }
     /// 云端头像版本；变化时头像按钮重新读本地缓存。
     @Published private(set) var avatarVersion: Int = 0
+    /// 服务端判定的管理员身份。仅用于控制入口显隐，真正的权限校验始终在服务端。
+    @Published private(set) var isAdmin = false
     @Published private(set) var busy = false
     @Published var lastError: String?
     @Published private(set) var avatarMessage: String?
@@ -115,6 +117,7 @@ final class AuthStore: ObservableObject {
                 return
             }
             apply(session: Session(user: user, token: token))
+            await refreshAdminStatus()
             await sync?.syncNow(reason: registering ? "register" : "login")
             await refreshAvatar(force: true)
         } catch APIError.unauthorized {
@@ -133,6 +136,7 @@ final class AuthStore: ObservableObject {
         avatarVersion = 0
         avatarMessage = nil
         lastError = nil
+        isAdmin = false
         activateSpace(forAccount: nil, claiming: false)
         Task { await sync?.syncNow(reason: "logout") }
     }
@@ -145,6 +149,8 @@ final class AuthStore: ObservableObject {
             let me = try await client.me()
             if me.code == "UNAUTHORIZED" || (me.ok == false && me.code != nil) {
                 clearExpired(session)
+            } else {
+                await refreshAdminStatus()
             }
         } catch APIError.unauthorized {
             clearExpired(session)
@@ -153,11 +159,27 @@ final class AuthStore: ObservableObject {
         }
     }
 
+    /// 向服务端确认管理员身份。失败一律按非管理员处理：
+    /// 入口隐藏只是体验，真正的权限校验在服务端逐项执行。
+    func refreshAdminStatus() async {
+        guard let client = await sync?.activeClient() else {
+            isAdmin = false
+            return
+        }
+        do {
+            let status = try await client.adminStatus()
+            isAdmin = status.ok && (status.admin ?? false)
+        } catch {
+            isAdmin = false
+        }
+    }
+
     private func clearExpired(_ expired: Session) {
         guard session == expired else { return }
         session = nil
         KeychainSession.clear()
         avatarVersion = 0
+        isAdmin = false
         lastError = "登录态已失效，请重新登录。"
         activateSpace(forAccount: nil, claiming: false)
     }

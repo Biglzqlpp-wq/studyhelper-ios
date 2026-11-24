@@ -47,6 +47,8 @@ struct StudyHelperApp: App {
                         await sync.bootstrap()
                         // 冷启动校验登录态；只有服务端明确 401 才清，断网时保留。
                         await auth.restoreAndVerify()
+                        // 管理员身份也由服务端判定；失败按非管理员处理，只影响入口显隐。
+                        await auth.refreshAdminStatus()
                         // 强制对齐一次云端头像，避免换账号后仍显示上一张。
                         await auth.refreshAvatar(force: true)
                         // 复习计划与成绩档案都落主存档；登录态确认后再同步与补录提示。

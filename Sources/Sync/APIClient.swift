@@ -346,6 +346,158 @@ struct APIClient {
         return try examPayload(data)
     }
 
+    // MARK: - 管理员（入口显隐只是体验，服务端逐项校验管理员身份）
+
+    private func adminGet<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let data = try await getData(path: path, query: query)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func adminPost<T: Decodable>(_ path: String, body: [String: Any]) async throws -> T {
+        var payload = body
+        // 管理接口的 POST 同样认请求体里的 u/token，显式带上更稳。
+        payload["u"] = user
+        payload["token"] = token ?? ""
+        let data = try await postData(path: path, body: payload, timeout: 60)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func ensureAdminOK(_ ok: Bool, _ error: String?) throws {
+        if !ok { throw APIError.server(error ?? "仅管理员可用：当前账号不是管理员") }
+    }
+
+    func adminStatus() async throws -> AdminStatus {
+        let r: AdminStatus = try await adminGet("api/admin/status")
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 成员管理
+    func adminMembers() async throws -> AdminMembersResponse {
+        let r: AdminMembersResponse = try await adminGet("api/admin/members")
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func adminRemoveMember(user target: String) async throws -> AdminActionResult {
+        let r: AdminActionResult = try await adminPost("api/admin/members/remove", body: ["user": target])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func adminCleanTempMembers() async throws -> AdminTempCleanResult {
+        let r: AdminTempCleanResult = try await adminPost("api/admin/members/clean-temp", body: [:])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 云盘清理
+    func adminDriveUsage() async throws -> AdminDriveUsage {
+        let r: AdminDriveUsage = try await adminGet("api/admin/drive/usage")
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func adminDriveClean(mode: String) async throws -> AdminDriveCleanResult {
+        let r: AdminDriveCleanResult = try await adminPost("api/admin/drive/clean", body: ["mode": mode])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 热更新发布
+    func adminContentStatus() async throws -> AdminContentStatus {
+        let r: AdminContentStatus = try await adminGet("api/admin/content/status")
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func adminPublishContent() async throws -> AdminContentStatus {
+        let r: AdminContentStatus = try await adminPost("api/admin/content/publish", body: [:])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 更新日志
+    func adminChangelog(limit: Int = 50) async throws -> AdminChangelogResponse {
+        let r: AdminChangelogResponse = try await adminGet("api/admin/changelog",
+                                                          query: [URLQueryItem(name: "limit", value: String(limit))])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func adminAppendChangelog(version: String, build: String, date: String, items: [String]) async throws -> AdminChangelogAppendResult {
+        let r: AdminChangelogAppendResult = try await adminPost("api/admin/changelog", body: [
+            "version": version,
+            "build": build,
+            "date": date,
+            "items": items
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 题库导入
+    func adminImportQuestions(text: String, subject: String, stage: String, grade: String) async throws -> AdminExamImportResult {
+        let r: AdminExamImportResult = try await adminPost("api/admin/exam/import", body: [
+            "text": text,
+            "subject": subject,
+            "stage": stage,
+            "grade": grade
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 审核入库
+    func adminIntakeList(status: String = "pending", limit: Int = 80) async throws -> AdminIntakeListResponse {
+        let r: AdminIntakeListResponse = try await adminGet("api/exam/intake/list", query: [
+            URLQueryItem(name: "status", value: status),
+            URLQueryItem(name: "limit", value: String(limit))
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func adminIntakeReview(ids: [String], action: String, reason: String) async throws -> AdminActionResult {
+        let r: AdminActionResult = try await adminPost("api/exam/intake/review", body: [
+            "ids": ids,
+            "action": action,
+            "reason": reason
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    // 邀请码（契约由账号线提供，存储在后端 data\invite-codes.json）
+    func inviteCreate(count: Int, maxUses: Int, expiresInDays: Int, note: String) async throws -> InviteCreateResult {
+        let r: InviteCreateResult = try await adminPost("api/invite/create", body: [
+            "count": count,
+            "maxUses": maxUses,
+            "expiresInDays": expiresInDays,
+            "note": note
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func inviteList(status: String = "all", limit: Int = 100) async throws -> InviteListResult {
+        let r: InviteListResult = try await adminGet("api/invite/list", query: [
+            URLQueryItem(name: "status", value: status),
+            URLQueryItem(name: "limit", value: String(limit))
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
+    func inviteRevoke(code: String, reason: String) async throws -> AdminActionResult {
+        let r: AdminActionResult = try await adminPost("api/invite/revoke", body: [
+            "code": code,
+            "reason": reason
+        ])
+        try ensureAdminOK(r.ok, r.error)
+        return r
+    }
+
     // MARK: - 传输
 
     private func get(path: String) async throws -> Data {

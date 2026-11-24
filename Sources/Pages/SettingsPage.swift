@@ -403,6 +403,19 @@ struct SettingsPage: View {
                     ChangelogPage()
                 }
             }
+
+            // 管理员入口：只在服务端确认身份后显示；非管理员即使进来，接口也会逐项拒绝。
+            if auth.isAdmin {
+                LSSection(index: "10", title: "管理员", trailing: "ADMIN")
+
+                DSCard(padding: 12) {
+                    LSRouteRow(title: "管理员控制台",
+                               subtitle: "审核入库、题库、成员、云盘、热更新、邀请码",
+                               value: "进入", icon: "shield.lefthalf.filled") {
+                        AdminPage()
+                    }
+                }
+            }
         }
         .confirmationDialog("重新生成 token？", isPresented: $confirmRegenerate, titleVisibility: .visible) {
             Button("重新生成", role: .destructive) {
