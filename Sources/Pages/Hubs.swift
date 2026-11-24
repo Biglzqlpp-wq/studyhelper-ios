@@ -66,10 +66,10 @@ struct LearningHub: View {
 struct PracticeHub: View {
     var body: some View {
         LSPage(no: "03", en: "PRACTICE", title: "练习",
-               subtitle: "组卷、错题、默写与单元讲评。",
-               sideTop: "4 MODULES", sideBottom: "DRILL", back: false) {
+               subtitle: "组卷、错题、默写、讲评与冲刺。",
+               sideTop: "5 MODULES", sideBottom: "DRILL", back: false) {
 
-            LSSection(index: "01", title: "练习工具", trailing: "04")
+            LSSection(index: "01", title: "练习工具", trailing: "05")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
@@ -88,6 +88,10 @@ struct PracticeHub: View {
                     LSNavRow(icon: "text.book.closed", title: "单元讲评",
                              subtitle: "单元选择与讲评标记", trailing: "9.2") {
                         UnitReviewPage()
+                    }
+                    LSNavRow(icon: "flag.checkered", title: "考试冲刺",
+                             subtitle: "范围速览、循环补弱与收尾小结", trailing: "SPRINT") {
+                        SprintPage()
                     }
                 }
             }

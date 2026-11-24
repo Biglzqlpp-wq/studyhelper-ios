@@ -96,6 +96,78 @@ extension APIClient {
         return response
     }
 
+    // MARK: - 考试冲刺（会话状态存服务端，客户端只推进）
+
+    /// 开局：科目 + 范围（考点名或单元 id）+ 截止时间/可用时长，返回速览与会话。
+    func examSprintStart(subject: String,
+                         points: [String],
+                         chapters: [String],
+                         deadline: String?,
+                         durationMin: Int,
+                         ai: Bool) async throws -> ExamSprintView {
+        var body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "subject": subject,
+            "points": points,
+            "chapters": chapters,
+            "durationMin": durationMin,
+            "ai": ai ? "auto" : "off"
+        ]
+        if let deadline, !deadline.isEmpty { body["deadline"] = deadline }
+        let data = try await examPost(path: "api/exam/sprint/start", body: body, timeout: 240)
+        return try decodeSprint(data, fallback: "冲刺开局失败")
+    }
+
+    /// 指定会话；用于断点续做。
+    func examSprint(id: String) async throws -> ExamSprintView {
+        let data = try await examGet(path: "api/exam/sprint",
+                                     query: [URLQueryItem(name: "id", value: id)])
+        return try decodeSprint(data, fallback: "冲刺会话加载失败")
+    }
+
+    /// 最近一份未结束的会话；没有时返回 nil。
+    func examSprintLatest() async throws -> ExamSprintView? {
+        let data = try await examGet(path: "api/exam/sprint", query: [])
+        let view = try JSONDecoder().decode(ExamSprintView.self, from: data)
+        if view.ok { return view }
+        if view.code == "SPRINT_NONE" { return nil }
+        throw APIError.server(view.error ?? "冲刺会话加载失败")
+    }
+
+    /// 下发一轮题：首轮按范围，后续按薄弱点。
+    func examSprintRound(id: String, count: Int = 0) async throws -> ExamSprintView {
+        var body: [String: Any] = ["u": user, "token": token ?? "", "id": id]
+        if count > 0 { body["count"] = count }
+        let data = try await examPost(path: "api/exam/sprint/round", body: body, timeout: 180)
+        return try decodeSprint(data, fallback: "本轮出题失败")
+    }
+
+    /// 用现有 /submit 交卷后，把结果挂回冲刺会话。
+    func examSprintAttach(id: String, paperID: String? = nil) async throws -> ExamSprintView {
+        var body: [String: Any] = ["u": user, "token": token ?? "", "id": id]
+        if let paperID, !paperID.isEmpty { body["paperId"] = paperID }
+        let data = try await examPost(path: "api/exam/sprint/attach", body: body, timeout: 120)
+        return try decodeSprint(data, fallback: "本轮结果回填失败")
+    }
+
+    /// 主动结束并生成收尾小结。
+    func examSprintFinish(id: String) async throws -> ExamSprintView {
+        let body: [String: Any] = ["u": user, "token": token ?? "", "id": id, "reason": "user"]
+        let data = try await examPost(path: "api/exam/sprint/finish", body: body, timeout: 180)
+        return try decodeSprint(data, fallback: "冲刺收尾失败")
+    }
+
+    private func decodeSprint(_ data: Data, fallback: String) throws -> ExamSprintView {
+        let view = try JSONDecoder().decode(ExamSprintView.self, from: data)
+        guard view.ok else { throw APIError.server(view.error ?? fallback) }
+        // 本地只留一份原始响应副本，断网时还能看到上次的进度。
+        if view.sprint != nil {
+            UserDefaults.standard.set(data, forKey: "sprint.raw.\(user).last")
+        }
+        return view
+    }
+
     // MARK: - 最小请求层
 
     private func examGet(path: String, query: [URLQueryItem]) async throws -> Data {
