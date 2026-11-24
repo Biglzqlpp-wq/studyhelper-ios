@@ -130,24 +130,28 @@ struct DataPage: View {
                     if !review.aggregateRetention(days: 14).isEmpty {
                         ReviewSparkline(values: review.aggregateRetention(days: 14), height: 44)
                     }
-                    NavigationLink {
-                        ReviewDataPage()
-                    } label: {
-                        Text("打开复习数据").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .ghost))
 
-                    NavigationLink {
-                        StudyAdvicePage()
-                            .environmentObject(store)
-                            .environmentObject(sync)
-                            .environmentObject(review)
-                    } label: {
-                        Text(placement.canGenerateAdvice ? "查看学习攻略" : "补填成绩，生成攻略")
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
+                    // 两个次级入口并排，避免纵向堆叠成两排满宽按钮。
+                    HStack(spacing: 8) {
+                        NavigationLink {
+                            ReviewDataPage()
+                        } label: {
+                            Text("复习数据").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                        NavigationLink {
+                            StudyAdvicePage()
+                                .environmentObject(store)
+                                .environmentObject(sync)
+                                .environmentObject(review)
+                        } label: {
+                            Text(placement.canGenerateAdvice ? "学习攻略" : "补填成绩")
+                                .frame(maxWidth: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
                     }
-                    .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
             }
 

@@ -924,6 +924,116 @@ struct LSNavRow<Destination: View>: View {
     }
 }
 
+// MARK: - 入口磁贴与折叠（按钮做减法）
+
+/// 两列入口磁贴：图标 + 标题 + 一行副标题。
+/// 用于各 Hub 与主页的「常用」区，替代一长串并列的行内按钮。
+struct LSEntryTile<Destination: View>: View {
+    let icon: String
+    let title: String
+    var subtitle: String? = nil
+    var trailing: String? = nil
+    @ViewBuilder var destination: Destination
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 8) {
+                    LSIconBadge(systemName: icon, size: 26)
+                    Spacer(minLength: 0)
+                    if let trailing {
+                        Text(trailing)
+                            .font(DS.Typography.tag)
+                            .tracking(1)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text4)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+            }
+            .padding(11)
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(DS.Palette.card) }
+            .overlay {
+                CutCornerShape(cut: DS.Radius.cutSmall).stroke(DS.Palette.separator, lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 折叠行：把同类次要入口收起来，默认只露出主要操作。
+struct LSExpandRow: View {
+    let title: String
+    var count: Int? = nil
+    let expanded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(DS.Palette.text4)
+                Text(title)
+                    .font(DS.Typography.label)
+                    .tracking(1.2)
+                    .foregroundStyle(DS.Palette.text3)
+                if let count, !expanded {
+                    Text("+\(count)")
+                        .font(DS.Typography.tag)
+                        .foregroundStyle(DS.Palette.accent)
+                }
+                Spacer(minLength: 0)
+                Text(expanded ? "收起" : "展开")
+                    .font(DS.Typography.tag)
+                    .tracking(1)
+                    .foregroundStyle(DS.Palette.text5)
+            }
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 卡片内的分组小标题：把一长串入口切成 2–3 段，保持页面节奏。
+struct LSCardGroupLabel: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Rectangle()
+                .fill(DS.Palette.accent.opacity(0.65))
+                .frame(width: 2, height: 9)
+            Text(text)
+                .font(DS.Typography.label)
+                .tracking(1.4)
+                .foregroundStyle(DS.Palette.text4)
+            Rectangle()
+                .fill(DS.Palette.separator)
+                .frame(height: 1)
+        }
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+    }
+}
+
 struct LSRouteRow<Destination: View>: View {
     let title: String
     var subtitle: String? = nil

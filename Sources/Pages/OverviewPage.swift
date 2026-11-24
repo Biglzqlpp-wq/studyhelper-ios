@@ -7,6 +7,17 @@ struct OverviewPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
 
+    /// 快捷入口默认只露 4 个主要入口，其余收进「更多入口」。
+    @State private var showAllEntries = false
+
+    private static let primaryEntryCount = 4
+
+    private var visibleEntries: [QuickEntry] {
+        showAllEntries
+            ? QuickEntry.allCases
+            : Array(QuickEntry.allCases.prefix(Self.primaryEntryCount))
+    }
+
     private var tasks: [PlanTask] { store.todayTasks() }
     private var doneTasks: [PlanTask] { tasks.filter { store.status(for: $0.id) == "done" } }
     private var pendingTasks: [PlanTask] { tasks.filter { store.status(for: $0.id) != "done" } }
@@ -86,15 +97,15 @@ struct OverviewPage: View {
             StudyAdviceCard()
 
             LSSection(index: "01", title: "快捷入口",
-                      trailing: String(format: "%02d", QuickEntry.allCases.count))
+                      trailing: "\(visibleEntries.count)/\(QuickEntry.allCases.count)")
 
             // 显式两列排版：LazyVGrid 在外层按高度测量时容易裁掉最后一行。
             VStack(spacing: 8) {
-                ForEach(Array(stride(from: 0, to: QuickEntry.allCases.count, by: 2)), id: \.self) { start in
+                ForEach(Array(stride(from: 0, to: visibleEntries.count, by: 2)), id: \.self) { start in
                     HStack(alignment: .top, spacing: 8) {
-                        QuickLink(entry: QuickEntry.allCases[start])
-                        if start + 1 < QuickEntry.allCases.count {
-                            QuickLink(entry: QuickEntry.allCases[start + 1])
+                        QuickLink(entry: visibleEntries[start])
+                        if start + 1 < visibleEntries.count {
+                            QuickLink(entry: visibleEntries[start + 1])
                         } else {
                             Color.clear.frame(maxWidth: .infinity)
                         }
@@ -102,7 +113,15 @@ struct OverviewPage: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.bottom, 6)
+
+            if QuickEntry.allCases.count > Self.primaryEntryCount {
+                LSExpandRow(title: "更多入口",
+                            count: showAllEntries ? nil : QuickEntry.allCases.count - Self.primaryEntryCount,
+                            expanded: showAllEntries) {
+                    withAnimation(.easeOut(duration: 0.18)) { showAllEntries.toggle() }
+                }
+                .padding(.horizontal, 2)
+            }
 
             LSSection(index: "02", title: "今日任务", trailing: "完成 \(doneTasks.count)/\(tasks.count)")
 
@@ -224,7 +243,7 @@ private enum QuickEntry: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .vocab: return "英语词汇"
+        case .vocab: return "每日学习"
         case .timer: return "计时器"
         case .calendar: return "日历"
         case .exam: return "试卷工坊"

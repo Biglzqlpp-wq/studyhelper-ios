@@ -452,21 +452,27 @@ struct SettingsPage: View {
                 .foregroundStyle(statusColor(address))
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 6) {
+            // 每条地址的次要操作收进一个菜单，避免每行并排两颗按钮。
+            Menu {
                 if sync.candidates.first != address {
                     Button {
                         sync.promoteCandidate(address)
                     } label: {
-                        Text("优先")
+                        Label("设为优先", systemImage: "arrow.up")
                     }
-                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                 }
-                Button {
+                Button(role: .destructive) {
                     sync.removeCandidate(address)
                 } label: {
-                    Text("删除")
+                    Label("删除地址", systemImage: "trash")
                 }
-                .buttonStyle(LSButtonStyle(kind: .danger, compact: true))
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(DS.Palette.text3)
+                    .frame(width: 30, height: 30)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .contentShape(Rectangle())
             }
         }
         .padding(.horizontal, 13)

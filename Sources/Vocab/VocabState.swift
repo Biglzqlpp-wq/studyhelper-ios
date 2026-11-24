@@ -12,6 +12,19 @@ enum VocabAnswer {
     case unknown
 }
 
+/// 每日学习的两条词线：高考篇目单词（内置词库）与短期要求背的单词（自建词表）。
+enum VocabPool: String {
+    case gaokao
+    case short
+
+    var title: String {
+        switch self {
+        case .gaokao: return "高考篇目"
+        case .short: return "短期"
+        }
+    }
+}
+
 struct VocabEntry: Equatable {
     var state: String = "new"
     var nextDue: String = ""
@@ -24,6 +37,8 @@ struct VocabDayRecord: Equatable {
     var newCount: Int = 0
     var reviewCount: Int = 0
     var doneCount: Int = 0
+    /// 短期词表当日新词数；旧存档没有这个字段时按 0 处理。
+    var shortNewCount: Int = 0
 }
 
 enum VocabDate {
@@ -77,7 +92,8 @@ struct VocabState {
                 daily[key] = VocabDayRecord(
                     newCount: Self.int(row["new"]) ?? 0,
                     reviewCount: Self.int(row["review"]) ?? 0,
-                    doneCount: Self.int(row["done"]) ?? 0
+                    doneCount: Self.int(row["done"]) ?? 0,
+                    shortNewCount: Self.int(row["shortNew"]) ?? 0
                 )
             }
         }
@@ -99,7 +115,12 @@ struct VocabState {
         }
         var days: [String: Any] = [:]
         for (key, row) in daily {
-            days[key] = ["new": row.newCount, "review": row.reviewCount, "done": row.doneCount]
+            days[key] = [
+                "new": row.newCount,
+                "review": row.reviewCount,
+                "done": row.doneCount,
+                "shortNew": row.shortNewCount
+            ]
         }
         return [
             "version": 1,
@@ -118,7 +139,12 @@ struct VocabState {
 
     /// 到期复习：已作答过，且下次复习日不晚于今天。
     func dueWords(today: String = VocabDate.key()) -> [VocabWord] {
-        VocabLibrary.allWords
+        due(from: VocabLibrary.allWords, today: today)
+    }
+
+    /// 指定词表内的到期复习；短期词表走这里。
+    func due(from words: [VocabWord], today: String = VocabDate.key()) -> [VocabWord] {
+        words
             .filter { word in
                 guard let entry = entries[word.id] else { return false }
                 return entry.state != "new" && !entry.nextDue.isEmpty && entry.nextDue <= today
@@ -128,7 +154,11 @@ struct VocabState {
 
     /// 尚未出现过的新词，按词库顺序。
     func freshWords() -> [VocabWord] {
-        VocabLibrary.allWords.filter { entries[$0.id] == nil }
+        fresh(from: VocabLibrary.allWords)
+    }
+
+    func fresh(from words: [VocabWord]) -> [VocabWord] {
+        words.filter { entries[$0.id] == nil }
     }
 
     func todayRecord(_ today: String = VocabDate.key()) -> VocabDayRecord {
@@ -145,7 +175,7 @@ struct VocabState {
 
     // MARK: - 作答
 
-    mutating func record(_ word: VocabWord, answer: VocabAnswer, today: String = VocabDate.key()) {
+    mutating func record(_ word: VocabWord, answer: VocabAnswer, pool: VocabPool = .gaokao, today: String = VocabDate.key()) {
         let wasNew = entries[word.id] == nil
         var entry = entries[word.id] ?? VocabEntry()
         entry.seen += 1
@@ -168,7 +198,11 @@ struct VocabState {
         entries[word.id] = entry
 
         var row = daily[today] ?? VocabDayRecord()
-        if wasNew { row.newCount += 1 } else { row.reviewCount += 1 }
+        if wasNew {
+            if pool == .short { row.shortNewCount += 1 } else { row.newCount += 1 }
+        } else {
+            row.reviewCount += 1
+        }
         row.doneCount += 1
         daily[today] = row
 
@@ -196,6 +230,7 @@ struct VocabState {
 
 enum VocabSettings {
     static let defaultDailyNewWords = 10
+    static let defaultDailyNewShortWords = 5
 
     static func dailyNewWords(from raw: Any?) -> Int {
         guard let settings = raw as? [String: Any],
@@ -210,6 +245,24 @@ enum VocabSettings {
         var settings = raw as? [String: Any] ?? [:]
         var study = settings["study"] as? [String: Any] ?? [:]
         study["dailyNewWords"] = min(30, max(5, value))
+        settings["study"] = study
+        return settings
+    }
+
+    /// 短期词每日新词数，允许 0（暂停新词，只复习已有短期词）。
+    static func dailyNewShortWords(from raw: Any?) -> Int {
+        guard let settings = raw as? [String: Any],
+              let study = settings["study"] as? [String: Any],
+              let value = study["dailyNewShortWords"] as? NSNumber else {
+            return defaultDailyNewShortWords
+        }
+        return min(30, max(0, value.intValue))
+    }
+
+    static func setDailyNewShortWords(_ value: Int, raw: Any?) -> [String: Any] {
+        var settings = raw as? [String: Any] ?? [:]
+        var study = settings["study"] as? [String: Any] ?? [:]
+        study["dailyNewShortWords"] = min(30, max(0, value))
         settings["study"] = study
         return settings
     }

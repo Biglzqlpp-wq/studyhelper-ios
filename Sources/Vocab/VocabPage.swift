@@ -2,10 +2,11 @@ import SwiftUI
 import AVFoundation
 import UIKit
 
-/// 英语词汇：每日新词 + 到期复习。
+/// 每日学习：英语单词（高考篇目 + 短期词表）与语文篇目背诵合并在同一页。
 ///
-/// 短期提升口径：默认每天 10 个新词，先把到期复习清掉，再学新词；
-/// 所有进度写进 `ios.vocab`，与桌面端共用同一份存档。
+/// 英语侧拆成两条词线，各自有每日新词额度；语文侧按日期轮换已选篇目，
+/// 英语范文由用户自行录入，也进入每日背诵清单。
+/// 所有进度写进 `ios.vocab` / `ios.vocabShort` / `ios.recite`，不改动原有词库格式。
 struct VocabPage: View {
     @EnvironmentObject private var store: LocalStore
     @Environment(\.openURL) private var openURL
@@ -14,13 +15,30 @@ struct VocabPage: View {
     @State private var queue: [VocabWord] = []
     @State private var cursor = 0
     @State private var sessionStarted = false
-    @State private var showSettings = false
+    @State private var activeSheet: VocabSheet?
     @State private var confirmReset = false
+    @State private var tab: StudyTab = .words
+    @State private var recite = ReciteStore(raw: nil)
+    @State private var reciteLoaded = false
+
+    private enum StudyTab { case words, recite }
+
+    private enum VocabSheet: String, Identifiable {
+        case settings
+        case shortWords
+        var id: String { rawValue }
+    }
 
     private var today: String { VocabDate.key() }
     private var snapshot: VocabState { VocabState(raw: store.rawValue(forKey: "ios.vocab")) }
     private var dailyNew: Int {
         VocabSettings.dailyNewWords(from: store.rawValue(forKey: "ios.settings"))
+    }
+    private var dailyNewShort: Int {
+        VocabSettings.dailyNewShortWords(from: store.rawValue(forKey: "ios.settings"))
+    }
+    private var shortWords: [VocabWord] {
+        ShortVocabStore.load(from: store.rawValue(forKey: "ios.vocabShort"))
     }
 
     private var current: VocabWord? {
@@ -28,95 +46,213 @@ struct VocabPage: View {
         return queue[cursor]
     }
 
-    private var dueCount: Int { snapshot.dueWords(today: today).count }
+    private var dueCount: Int {
+        snapshot.dueWords(today: today).count + snapshot.due(from: shortWords, today: today).count
+    }
     private var todayRow: VocabDayRecord { snapshot.todayRecord(today) }
     private var knownCount: Int { snapshot.entries.values.filter { $0.state == "known" }.count }
     private var learnedCount: Int { snapshot.entries.count }
 
     var body: some View {
-        LSPage(no: "15", en: "VOCABULARY", title: "英语词汇",
-               subtitle: "每天 10 个词，先把到期的复习清掉。",
-               sideTop: "DAILY \(dailyNew)",
+        LSPage(no: "15", en: "VOCAB & RECITE", title: "每日学习",
+               subtitle: "高考单词、短期词表、语文篇目与英语范文，一页完成。",
+               sideTop: "DAILY \(dailyNew)+\(dailyNewShort)",
                sideBottom: "STREAK \(snapshot.streak)") {
 
-            LSStatStrip(items: [
-                .init(value: "\(todayRow.newCount)/\(dailyNew)", label: "今日新词", hot: true),
-                .init(value: "\(dueCount)", label: "待复习", hot: dueCount > 0),
-                .init(value: "\(learnedCount)", label: "已学 / \(VocabLibrary.count)")
-            ])
-
-            if !sessionStarted {
-                startCard
-            } else if let word = current {
-                wordCard(word)
-                answerRow(word)
+            tabBar
+            if tab == .words {
+                wordsContent
             } else {
-                finishCard
-            }
-
-            LSSection(index: "01", title: "复习曲线", trailing: "最近 7 天")
-
-            DSCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    weeklyBars
-                    Text("认识 → 间隔 3/6/12/24/45/90 天；模糊 → 次日再见；不认识 → 当天再出现一次，次日复习。")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text5)
-                        .lineSpacing(3)
-                }
-            }
-
-            LSSection(index: "02", title: "今日明细", trailing: "来源：本机存档")
-
-            DSCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    kv("今日新词", "\(todayRow.newCount)")
-                    kv("今日复习", "\(todayRow.reviewCount)")
-                    kv("今日总数", "\(todayRow.doneCount)")
-                    kv("掌握度", learnedCount == 0 ? "—" : "\(Int(Double(knownCount) / Double(learnedCount) * 100))%")
-                    kv("连续天数", "\(snapshot.streak) 天", tint: snapshot.streak > 0 ? DS.Palette.success : DS.Palette.text3, last: true)
-                }
-            }
-
-            HStack(spacing: 8) {
-                Button {
-                    showSettings = true
-                } label: {
-                    Text("每日词量").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LSButtonStyle(kind: .ghost))
-
-                Button {
-                    confirmReset = true
-                } label: {
-                    Text("重置词库").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LSButtonStyle(kind: .danger))
+                RecitePanel(recite: $recite)
             }
         }
         .onAppear {
+            if !reciteLoaded {
+                recite = ReciteStore(raw: store.rawValue(forKey: "ios.recite"))
+                reciteLoaded = true
+            }
             if !sessionStarted { buildSession() }
             if let word = current { coach.prepare(for: word.word) }
         }
         .onChange(of: cursor) { _, _ in
             if let word = current { coach.prepare(for: word.word) }
         }
+        .onChange(of: recite) { _, value in
+            guard reciteLoaded else { return }
+            store.setRawValue(value.payload, forKey: "ios.recite")
+        }
         .onDisappear {
             coach.cancel()
             SpeechPlayer.shared.stop()
         }
-        .sheet(isPresented: $showSettings) {
-            dailySettingsSheet
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .settings:
+                dailySettingsSheet
+            case .shortWords:
+                ShortVocabSheet(words: shortWords) { updated in
+                    store.setRawValue(ShortVocabStore.payload(updated), forKey: "ios.vocabShort")
+                    buildSession()
+                }
+            }
         }
         .alert("重置词库？", isPresented: $confirmReset) {
             Button("取消", role: .cancel) {}
             Button("确认重置", role: .destructive) { resetVocab() }
         } message: {
-            Text("会清空本机的词汇进度与连续天数，词库本身不受影响。这个操作不会回滚。")
+            Text("会清空本机的词汇进度与连续天数，词库本身与短期词表不受影响。这个操作不会回滚。")
         }
     }
 
+    // MARK: - 页签
+
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            tabButton(title: "英语单词", sub: "高考 · 短期", kind: .words)
+            tabButton(title: "每日背诵", sub: "语文 · 范文", kind: .recite)
+        }
+        .padding(3)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+
+    private func tabButton(title: String, sub: String, kind: StudyTab) -> some View {
+        let selected = tab == kind
+        return Button {
+            withAnimation(.easeOut(duration: 0.18)) { tab = kind }
+        } label: {
+            VStack(spacing: 3) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selected ? DS.Palette.text1 : DS.Palette.text4)
+                Text(sub)
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(selected ? DS.Palette.accent : DS.Palette.text5)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(selected ? DS.Palette.card3 : Color.clear)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(selected ? DS.Palette.accent : Color.clear)
+                    .frame(height: 2)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var wordsContent: some View {
+        LSStatStrip(items: [
+            .init(value: "\(todayRow.newCount)/\(dailyNew)", label: "高考新词", hot: true),
+            .init(value: "\(todayRow.shortNewCount)/\(dailyNewShort)", label: "短期新词", hot: dailyNewShort > 0),
+            .init(value: "\(dueCount)", label: "待复习", hot: dueCount > 0),
+            .init(value: "\(learnedCount)", label: "已学")
+        ])
+
+        HStack(spacing: 8) {
+            poolCard(title: "高考篇目单词",
+                     tint: DS.Palette.accent,
+                     used: todayRow.newCount,
+                     limit: dailyNew,
+                     due: snapshot.dueWords(today: today).count)
+            poolCard(title: "短期要求背的单词",
+                     tint: DS.Palette.brass,
+                     used: todayRow.shortNewCount,
+                     limit: dailyNewShort,
+                     due: snapshot.due(from: shortWords, today: today).count)
+        }
+
+        if !sessionStarted {
+            startCard
+        } else if let word = current {
+            wordCard(word)
+            answerRow(word)
+        } else {
+            finishCard
+        }
+
+        LSSection(index: "01", title: "复习曲线", trailing: "最近 7 天")
+
+        DSCard {
+            VStack(alignment: .leading, spacing: 10) {
+                weeklyBars
+                Text("认识 → 间隔 3/6/12/24/45/90 天；模糊 → 次日再见；不认识 → 当天再出现一次，次日复习。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text5)
+                    .lineSpacing(3)
+            }
+        }
+
+        LSSection(index: "02", title: "今日明细", trailing: "来源：本机存档")
+
+        DSCard {
+            VStack(alignment: .leading, spacing: 0) {
+                kv("高考篇目新词", "\(todayRow.newCount) / \(dailyNew)")
+                kv("短期词表新词", "\(todayRow.shortNewCount) / \(dailyNewShort)")
+                kv("今日复习", "\(todayRow.reviewCount)")
+                kv("今日总数", "\(todayRow.doneCount)")
+                kv("掌握度", learnedCount == 0 ? "—" : "\(Int(Double(knownCount) / Double(learnedCount) * 100))%")
+                kv("连续天数", "\(snapshot.streak) 天", tint: snapshot.streak > 0 ? DS.Palette.success : DS.Palette.text3, last: true)
+            }
+        }
+
+        HStack(spacing: 8) {
+            Button {
+                activeSheet = .settings
+            } label: {
+                Text("每日词量").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+
+            Button {
+                activeSheet = .shortWords
+            } label: {
+                Text("短期词表").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+        }
+
+        Button {
+            confirmReset = true
+        } label: {
+            Text("重置词汇进度").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(LSButtonStyle(kind: .danger))
+    }
+
     // MARK: - 开始 / 结束
+
+    private func poolCard(title: String, tint: Color, used: Int, limit: Int, due: Int) -> some View {
+        Button {
+            activeSheet = .settings
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(tint)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(used)/\(limit)")
+                        .font(.system(size: 20, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DS.Palette.text1)
+                    Text("今日")
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .foregroundStyle(DS.Palette.text5)
+                }
+                Text("待复习 \(due) 个 · 点此改数量")
+                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(DS.Palette.text5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+            .padding(11)
+            .background(DS.Palette.card)
+            .overlay(Rectangle().stroke(tint.opacity(0.32), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
 
     private var startCard: some View {
         DSCard {
@@ -127,9 +263,7 @@ struct VocabPage: View {
                     .font(DS.Typography.cardTitle)
                     .foregroundStyle(DS.Palette.text1)
 
-                Text(dueCount > 200
-                     ? "积压超过 200 个，今天先清 20 个，别一次压垮。"
-                     : "一次只做当前这一张卡，做完自动进入下一个。")
+                Text("先清到期复习，再学新的 \(dailyNew) 个高考篇目词 + \(dailyNewShort) 个短期词；两个额度互不占用。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
                     .lineSpacing(3)
@@ -138,7 +272,7 @@ struct VocabPage: View {
                     buildSession()
                     sessionStarted = true
                 } label: {
-                    Text("开始今日词汇").frame(maxWidth: .infinity)
+                    Text("开始今日单词").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle())
             }
@@ -152,7 +286,7 @@ struct VocabPage: View {
                 Text("今天的词清完了")
                     .font(DS.Typography.cardTitle)
                     .foregroundStyle(DS.Palette.text1)
-                Text("明天会先复习今天标记为「模糊 / 不认识」的词，再学新的 \(dailyNew) 个。")
+                Text("明天会先复习今天标记为「模糊 / 不认识」的词，再学新的 \(dailyNew) 个高考词 + \(dailyNewShort) 个短期词。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
                     .lineSpacing(3)
@@ -197,6 +331,8 @@ struct VocabPage: View {
                 }
 
                 HStack(spacing: 7) {
+                    Chip(text: pool(of: word) == .short ? "短期词表" : "高考篇目",
+                         tint: pool(of: word) == .short ? DS.Palette.brass : DS.Palette.text3)
                     if !word.phonetic.isEmpty { Chip(text: word.phonetic) }
                     if !word.pos.isEmpty {
                         Chip(text: word.pos.uppercased(), tint: DS.Palette.brass)
@@ -425,17 +561,29 @@ struct VocabPage: View {
 
     private func buildSession() {
         let snap = snapshot
-        let due = snap.dueWords(today: today)
+        let short = shortWords
+        let dueGaokao = snap.dueWords(today: today)
+        let dueShort = snap.due(from: short, today: today)
+        let due = (dueGaokao + dueShort).sorted {
+            (snap.entries[$0.id]?.nextDue ?? "") < (snap.entries[$1.id]?.nextDue ?? "")
+        }
         let reviews = due.count > 200 ? Array(due.prefix(20)) : due
-        let remainingNew = max(0, dailyNew - snap.todayRecord(today).newCount)
-        let fresh = Array(snap.freshWords().prefix(remainingNew))
-        queue = reviews + fresh
+        let row = snap.todayRecord(today)
+        let remainingGaokao = max(0, dailyNew - row.newCount)
+        let remainingShort = max(0, dailyNewShort - row.shortNewCount)
+        let freshGaokao = Array(snap.freshWords().prefix(remainingGaokao))
+        let freshShort = Array(snap.fresh(from: short).prefix(remainingShort))
+        queue = reviews + freshGaokao + freshShort
         cursor = 0
+    }
+
+    private func pool(of word: VocabWord) -> VocabPool {
+        word.id.hasPrefix(ShortVocabStore.prefix) ? .short : .gaokao
     }
 
     private func answer(_ word: VocabWord, as kind: VocabAnswer) {
         var snap = snapshot
-        snap.record(word, answer: kind)
+        snap.record(word, answer: kind, pool: pool(of: word))
         store.setRawValue(snap.payload, forKey: "ios.vocab")
 
         if kind == .unknown { queue.append(word) }
@@ -500,37 +648,28 @@ struct VocabPage: View {
 
     private var dailySettingsSheet: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("每日新词")
+            Text("每日词量")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(DS.Palette.text1)
-            Text("范围 5–30。改小可以减轻压力，改大只在当天剩余额度里生效。")
+            Text("两条词线各自计数、互不占用；只影响之后的新词，已排进队列的不会撤回。")
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text4)
                 .lineSpacing(3)
 
-            HStack(spacing: 10) {
-                Button {
-                    updateDailyNew(dailyNew - 5)
-                } label: {
-                    Text("− 5").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LSButtonStyle(kind: .ghost))
+            counterBlock(title: "高考篇目单词",
+                         note: "范围 5–30",
+                         value: dailyNew,
+                         step: 5,
+                         range: 5...30) { updateDailyNew($0) }
 
-                Text("\(dailyNew)")
-                    .font(DS.Typography.numeric)
-                    .foregroundStyle(DS.Palette.text1)
-                    .frame(minWidth: 60)
-
-                Button {
-                    updateDailyNew(dailyNew + 5)
-                } label: {
-                    Text("+ 5").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(LSButtonStyle(kind: .ghost))
-            }
+            counterBlock(title: "短期要求背的单词",
+                         note: "范围 0–30，0 = 暂停新词、只复习",
+                         value: dailyNewShort,
+                         step: 5,
+                         range: 0...30) { updateDailyNewShort($0) }
 
             Button {
-                showSettings = false
+                activeSheet = nil
             } label: {
                 Text("完成").frame(maxWidth: .infinity)
             }
@@ -540,13 +679,54 @@ struct VocabPage: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(DS.Palette.canvas)
-        .presentationDetents([.height(260)])
+        .presentationDetents([.height(430)])
         .preferredColorScheme(.dark)
+    }
+
+    private func counterBlock(title: String, note: String, value: Int, step: Int,
+                              range: ClosedRange<Int>, update: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(title)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text3)
+                Spacer()
+                Text(note)
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(DS.Palette.text5)
+            }
+            HStack(spacing: 10) {
+                Button { update(value - step) } label: {
+                    Text("− \(step)").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+                .disabled(value <= range.lowerBound)
+
+                Text("\(value)")
+                    .font(DS.Typography.numeric)
+                    .foregroundStyle(DS.Palette.text1)
+                    .frame(minWidth: 60)
+
+                Button { update(value + step) } label: {
+                    Text("+ \(step)").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+                .disabled(value >= range.upperBound)
+            }
+        }
+        .padding(12)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
     private func updateDailyNew(_ value: Int) {
         let raw = store.rawValue(forKey: "ios.settings")
         store.setRawValue(VocabSettings.setDailyNewWords(value, raw: raw), forKey: "ios.settings")
+    }
+
+    private func updateDailyNewShort(_ value: Int) {
+        let raw = store.rawValue(forKey: "ios.settings")
+        store.setRawValue(VocabSettings.setDailyNewShortWords(value, raw: raw), forKey: "ios.settings")
     }
 
     private func kv(_ key: String, _ value: String,
@@ -576,7 +756,7 @@ final class SpeechPlayer {
     private let synth = AVSpeechSynthesizer()
     private var sessionReady = false
 
-    func speak(_ text: String) {
+    func speak(_ text: String, language: String = "en-US") {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         configureSessionIfNeeded()
@@ -585,10 +765,15 @@ final class SpeechPlayer {
         try? AVAudioSession.sharedInstance().setActive(true, options: [])
 
         let utterance = AVSpeechUtterance(string: trimmed)
-        // en-US 优先，设备缺英文语音包时退回 en-GB，再退回系统默认语音。
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-            ?? AVSpeechSynthesisVoice(language: "en-GB")
-        utterance.rate = 0.45
+        // 英语默认 en-US，缺英文语音包时退回 en-GB；中文朗读传入 zh-CN。
+        if language.hasPrefix("zh") {
+            utterance.voice = AVSpeechSynthesisVoice(language: "zh-CN")
+                ?? AVSpeechSynthesisVoice(language: "zh-Hans")
+        } else {
+            utterance.voice = AVSpeechSynthesisVoice(language: language)
+                ?? AVSpeechSynthesisVoice(language: "en-GB")
+        }
+        utterance.rate = language.hasPrefix("zh") ? 0.42 : 0.45
         utterance.volume = 1.0
 
         synth.stopSpeaking(at: .immediate)

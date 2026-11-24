@@ -18,8 +18,8 @@ struct VocabWord: Identifiable, Hashable {
     /// 主例句，供旧调用点沿用。
     var example: String { examples.first ?? "" }
 
-    init(word: String, phonetic: String, pos: String, cn: String, examples: [String]) {
-        self.id = word.lowercased()
+    init(word: String, phonetic: String, pos: String, cn: String, examples: [String], id: String? = nil) {
+        self.id = id ?? word.lowercased()
         self.word = word
         self.phonetic = phonetic
         self.pos = pos

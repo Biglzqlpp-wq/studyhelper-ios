@@ -3,56 +3,84 @@ import SwiftUI
 // MARK: - 学习 Tab
 
 struct LearningHub: View {
+    @State private var showAllTools = false
+
     var body: some View {
         LSPage(no: "02", en: "STUDY", title: "学习",
                subtitle: "任务、计时、计划与每日回顾。",
-               sideTop: "4 MODULES", sideBottom: "LOCAL", back: false) {
+               sideTop: "4 + 10", sideBottom: "LOCAL", back: false) {
 
-            LSSection(index: "01", title: "学习工具", trailing: "14")
+            LSSection(index: "01", title: "常用", trailing: "04")
+
+            VStack(spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "character.book.closed", title: "每日学习",
+                                subtitle: "单词 · 背诵 · 范文", trailing: "DAILY") {
+                        VocabPage()
+                    }
+                    LSEntryTile(icon: "arrow.triangle.2.circlepath", title: "考点复习",
+                                subtitle: "三档自测 · 遗忘曲线", trailing: "SM-2") {
+                        ReviewPage()
+                    }
+                }
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "timer", title: "计时器",
+                                subtitle: "一个任务一段专注", trailing: "RUN") {
+                        TimerPage()
+                    }
+                    LSEntryTile(icon: "calendar", title: "日历",
+                                subtitle: "任务与专注叠层", trailing: "MONTH") {
+                        CalendarPage()
+                    }
+                }
+            }
+
+            LSSection(index: "02", title: "全部工具", trailing: "MORE")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "calendar", title: "日历", subtitle: "任务、专注与学习记录叠加", trailing: "MONTH") {
-                        CalendarPage()
+                    if showAllTools {
+                        LSCardGroupLabel(text: "输入与资料")
+                        LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "原版直传 / 本机 OCR，四个去向", trailing: "OCR") {
+                            OCRImportPage()
+                        }
+                        LSNavRow(icon: "doc.viewfinder", title: "扫描", subtitle: "连拍多页、找边校正，导出 PDF", trailing: "SCAN") {
+                            ScanPage()
+                        }
+                        LSNavRow(icon: "note.text", title: "笔记", subtitle: "原件与识别文本分开存，可补 OCR", trailing: "LOCAL") {
+                            NotesPage()
+                        }
+                        LSNavRow(icon: "externaldrive.connected.to.line.below", title: "云盘", subtitle: "上传资料，在线阅读与链接分享", trailing: "CLOUD") {
+                            DrivePage()
+                        }
+
+                        LSCardGroupLabel(text: "记录与提醒")
+                        LSNavRow(icon: "lock.shield", title: "专注锁", subtitle: "专注计时 + 灵动岛倒计时", trailing: "FOCUS") {
+                            FocusView()
+                        }
+                        LSNavRow(icon: "bell.badge", title: "提醒中心", subtitle: "多次通知、免打扰与排程预览", trailing: "60") {
+                            ReminderCenterPage()
+                        }
+                        LSNavRow(icon: "calendar", title: "计划", subtitle: "按日期管理任务", trailing: "PLAN") {
+                            PlanPage()
+                        }
+                        LSNavRow(icon: "list.bullet.clipboard", title: "每日问卷", subtitle: "每天一分钟回顾", trailing: "1 MIN") {
+                            SurveyPage()
+                        }
+
+                        LSCardGroupLabel(text: "拓展")
+                        LSNavRow(icon: "chart.bar.doc.horizontal", title: "成绩档案", subtitle: "填分数 / 卷子图片 · 生成攻略", trailing: "7 SUBJ") {
+                            PlacementPage()
+                        }
+                        LSNavRow(icon: "globe.asia.australia", title: "地理地图", subtitle: "3D 地球 · 六图层 · 区域详情", trailing: "3D") {
+                            GeoMapPage()
+                        }
                     }
-                    LSNavRow(icon: "character.book.closed", title: "英语词汇", subtitle: "每日新词 + 复习曲线", trailing: "DAILY") {
-                        VocabPage()
-                    }
-                    LSNavRow(icon: "timer", title: "计时器", subtitle: "记录每个任务的用时", trailing: "RUN") {
-                        TimerPage()
-                    }
-                    LSNavRow(icon: "lock.shield", title: "专注锁", subtitle: "专注计时 + 灵动岛倒计时", trailing: "FOCUS") {
-                        FocusView()
-                    }
-                    LSNavRow(icon: "bell.badge", title: "提醒中心", subtitle: "多次通知、免打扰与排程预览", trailing: "60") {
-                        ReminderCenterPage()
-                    }
-                    LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "原版直传 / 本机 OCR，四个去向", trailing: "OCR") {
-                        OCRImportPage()
-                    }
-                    LSNavRow(icon: "note.text", title: "笔记", subtitle: "原件与识别文本分开存，可补 OCR", trailing: "LOCAL") {
-                        NotesPage()
-                    }
-                    LSNavRow(icon: "doc.viewfinder", title: "扫描", subtitle: "连拍多页、找边校正，导出 PDF", trailing: "SCAN") {
-                        ScanPage()
-                    }
-                    LSNavRow(icon: "externaldrive.connected.to.line.below", title: "云盘", subtitle: "上传资料，在线阅读与链接分享", trailing: "CLOUD") {
-                        DrivePage()
-                    }
-                    LSNavRow(icon: "globe.asia.australia", title: "地理地图", subtitle: "3D 地球 · 六图层 · 区域详情", trailing: "3D") {
-                        GeoMapPage()
-                    }
-                    LSNavRow(icon: "calendar", title: "计划", subtitle: "按日期管理任务", trailing: "PLAN") {
-                        PlanPage()
-                    }
-                    LSNavRow(icon: "list.bullet.clipboard", title: "每日问卷", subtitle: "每天一分钟回顾", trailing: "1 MIN") {
-                        SurveyPage()
-                    }
-                    LSNavRow(icon: "arrow.triangle.2.circlepath", title: "考点复习", subtitle: "三档自测 · 遗忘曲线 · 每日检测", trailing: "SM-2") {
-                        ReviewPage()
-                    }
-                    LSNavRow(icon: "chart.bar.doc.horizontal", title: "成绩档案", subtitle: "填分数 / 卷子图片 · 生成攻略", trailing: "7 SUBJ") {
-                        PlacementPage()
+
+                    LSExpandRow(title: "全部工具",
+                                count: showAllTools ? nil : 10,
+                                expanded: showAllTools) {
+                        withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
                 }
             }
@@ -73,34 +101,49 @@ struct LearningHub: View {
 // MARK: - 练习 Tab
 
 struct PracticeHub: View {
+    @State private var showAllTools = false
+
     var body: some View {
         LSPage(no: "03", en: "PRACTICE", title: "练习",
                subtitle: "组卷、错题、默写、讲评与冲刺。",
                sideTop: "5 MODULES", sideBottom: "DRILL", back: false) {
 
-            LSSection(index: "01", title: "练习工具", trailing: "05")
+            LSSection(index: "01", title: "常用", trailing: "02")
+
+            HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷工坊",
+                            subtitle: "组卷、答题与判分", trailing: "EXAM") {
+                    ExamWorkshopPage()
+                }
+                LSEntryTile(icon: "exclamationmark.bubble", title: "错题本",
+                            subtitle: "筛选、重做与标签", trailing: "12") {
+                    MistakeBookPage()
+                }
+            }
+
+            LSSection(index: "02", title: "更多练习", trailing: "MORE")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "doc.text.magnifyingglass", title: "试卷工坊",
-                             subtitle: "组卷、答题、判分与历史", trailing: "12 题") {
-                        ExamWorkshopPage()
+                    if showAllTools {
+                        LSNavRow(icon: "character.book.closed", title: "英语默写",
+                                 subtitle: "词表、听写与统计", trailing: "U5") {
+                            DictationPage()
+                        }
+                        LSNavRow(icon: "text.book.closed", title: "单元讲评",
+                                 subtitle: "单元选择与讲评标记", trailing: "9.2") {
+                            UnitReviewPage()
+                        }
+                        LSNavRow(icon: "flag.checkered", title: "考试冲刺",
+                                 subtitle: "范围速览、循环补弱与收尾小结", trailing: "SPRINT") {
+                            SprintPage()
+                        }
                     }
-                    LSNavRow(icon: "exclamationmark.bubble", title: "错题本",
-                             subtitle: "筛选、重做、标签", trailing: "12") {
-                        MistakeBookPage()
-                    }
-                    LSNavRow(icon: "character.book.closed", title: "英语默写",
-                             subtitle: "词表、听写与统计", trailing: "U5") {
-                        DictationPage()
-                    }
-                    LSNavRow(icon: "text.book.closed", title: "单元讲评",
-                             subtitle: "单元选择与讲评标记", trailing: "9.2") {
-                        UnitReviewPage()
-                    }
-                    LSNavRow(icon: "flag.checkered", title: "考试冲刺",
-                             subtitle: "范围速览、循环补弱与收尾小结", trailing: "SPRINT") {
-                        SprintPage()
+
+                    LSExpandRow(title: "更多练习",
+                                count: showAllTools ? nil : 3,
+                                expanded: showAllTools) {
+                        withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
                 }
             }
@@ -131,22 +174,24 @@ struct BoostHub: View {
 
             LSSection(index: "01", title: "提高工具", trailing: "04")
 
-            DSCard(padding: 12) {
-                VStack(spacing: 0) {
-                    LSNavRow(icon: "books.vertical", title: "六科提高",
-                             subtitle: "六科独立交互页（内嵌 HTML）", trailing: "WK") {
+            VStack(spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "books.vertical", title: "六科提高",
+                                subtitle: "六科独立交互页", trailing: "WK") {
                         BoostPage()
                     }
-                    LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "知识网格",
-                             subtitle: "科目 → 单元 → 考点，原生树与详情", trailing: "NATIVE") {
+                    LSEntryTile(icon: "point.3.connected.trianglepath.dotted", title: "知识网格",
+                                subtitle: "科目 → 单元 → 考点", trailing: "NATIVE") {
                         KnowledgeGridPage()
                     }
-                    LSNavRow(icon: "bubble.left.and.bubble.right", title: "问 AI",
-                             subtitle: "提问与历史记录", trailing: "AI") {
+                }
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "bubble.left.and.bubble.right", title: "问 AI",
+                                subtitle: "提问与历史记录", trailing: "AI") {
                         AskAIPage()
                     }
-                    LSNavRow(icon: "wand.and.stars", title: "对接 AI",
-                             subtitle: "配置与任务结果", trailing: "QUEUE") {
+                    LSEntryTile(icon: "wand.and.stars", title: "对接 AI",
+                                subtitle: "配置与任务结果", trailing: "QUEUE") {
                         BriefAIPage()
                     }
                 }
@@ -234,22 +279,8 @@ struct MePage: View {
 
     private var identityCard: some View {
         HStack(spacing: 12) {
-            ZStack {
-                Rectangle()
-                    .fill(LinearGradient(colors: [DS.Palette.accentSoft, .clear],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                Text(initials)
-                    .font(.system(size: 16, weight: .bold, design: .monospaced))
-                    .foregroundStyle(DS.Palette.text1)
-            }
-            .frame(width: 54, height: 54)
-            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
-            .overlay(alignment: .bottomTrailing) {
-                Rectangle()
-                    .fill(DS.Palette.brass)
-                    .frame(width: 1, height: 9)
-                    .offset(x: -1, y: -1)
-            }
+            // 未设置头像时显示姓名首字，点按可进相册更换。
+            AvatarButton(size: 54)
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(auth.accountName)
@@ -270,11 +301,6 @@ struct MePage: View {
         .padding(13)
         .background(DS.Palette.card)
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-    }
-
-    private var initials: String {
-        let trimmed = auth.accountName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "FZ" : String(trimmed.prefix(2)).uppercased()
     }
 
     private var appVersion: String {
