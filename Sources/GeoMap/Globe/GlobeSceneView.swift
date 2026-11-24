@@ -34,8 +34,7 @@ struct GlobeSceneView: UIViewRepresentable {
         let camera = view.defaultCameraController
         camera.interactionMode = .orbitTurntable
         camera.inertiaEnabled = true
-        camera.minimumDistance = 1.55
-        camera.maximumDistance = 5.0
+        // SCNCameraController 没有距离上限属性，缩放范围由 GlobeSceneController 每帧兜住。
         camera.target = SCNVector3Zero
         camera.maximumVerticalAngle = 88
         camera.minimumVerticalAngle = -88

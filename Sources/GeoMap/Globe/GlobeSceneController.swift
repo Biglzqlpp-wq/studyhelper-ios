@@ -162,10 +162,30 @@ final class GlobeSceneController: NSObject, SCNSceneRendererDelegate {
         return GeoGeometry.coordinate(from: local)
     }
 
+    // MARK: - 相机距离
+
+    private let minCameraDistance: Float = 1.55
+    private let maxCameraDistance: Float = 5.0
+
+    /// SCNCameraController 没有最小/最大距离属性，这里每帧把相机拉回允许的球壳范围，
+    /// 防止推进地球内部或拉得过远。
+    private func clampCameraDistance() {
+        let position = cameraNode.position
+        let distance = vectorLength(position)
+        guard distance > 0.0001 else { return }
+        if distance < minCameraDistance {
+            cameraNode.position = vectorScale(vectorNormalize(position), minCameraDistance)
+        } else if distance > maxCameraDistance {
+            cameraNode.position = vectorScale(vectorNormalize(position), maxCameraDistance)
+        }
+    }
+
     // MARK: - 逐帧动画
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
-        guard configured, !flowMaterials.isEmpty else { return }
+        guard configured else { return }
+        clampCameraDistance()
+        guard !flowMaterials.isEmpty else { return }
         let elapsed = Float(time - startedAt)
         for binding in flowMaterials {
             var offset = elapsed * 0.22 * binding.speed + binding.phase
