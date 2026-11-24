@@ -77,9 +77,13 @@ struct OverviewPage: View {
 
             VocabHomeCard()
 
+            ReviewHomeCard()
+
             TimeHomeCard()
 
             HomeSuggestionCard()
+
+            StudyAdviceCard()
 
             LSSection(index: "01", title: "快捷入口",
                       trailing: String(format: "%02d", QuickEntry.allCases.count))

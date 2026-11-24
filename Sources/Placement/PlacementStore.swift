@@ -1,0 +1,342 @@
+import Foundation
+import Combine
+import UIKit
+
+/// 成绩档案门面：本地先写、后台补传、按账号拉回。
+@MainActor
+final class PlacementStore: ObservableObject {
+    static let storageKey = "ios.placement"
+
+    @Published private(set) var doc = PlacementDocument()
+    @Published private(set) var lastMessage: String?
+    @Published private(set) var syncing = false
+    /// 首次登录 / 老账号缺数据时的补录提示；不阻断使用。
+    @Published var showOnboarding = false
+
+    private weak var store: LocalStore?
+    private weak var sync: SyncEngine?
+    private weak var auth: AuthStore?
+
+    // MARK: - 装载
+
+    func prepare(store: LocalStore, sync: SyncEngine, auth: AuthStore) {
+        self.store = store
+        self.sync = sync
+        self.auth = auth
+        reload()
+    }
+
+    func reload() {
+        guard let store else { return }
+        guard let raw = store.rawValue(forKey: Self.storageKey),
+              JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw),
+              let decoded = try? JSONDecoder().decode(PlacementDocument.self, from: data) else {
+            doc = PlacementDocument()
+            return
+        }
+        doc = decoded
+    }
+
+    private func write() {
+        guard let store else { return }
+        guard let data = try? JSONEncoder().encode(doc),
+              let object = try? JSONSerialization.jsonObject(with: data) else { return }
+        store.setRawValue(object, forKey: Self.storageKey)
+    }
+
+    // MARK: - 查询
+
+    var visibleRecords: [PlacementRecord] {
+        doc.records.filter { $0.syncState != "deleted" }
+    }
+
+    var hasAny: Bool { !visibleRecords.isEmpty }
+
+    func latest(for subject: String) -> PlacementRecord? {
+        visibleRecords
+            .filter { $0.subject == subject }
+            .sorted { $0.sortKey > $1.sortKey }
+            .first
+    }
+
+    var completedSubjects: [String] {
+        var seen: Set<String> = []
+        for record in visibleRecords.sorted(by: { $0.sortKey > $1.sortKey }) {
+            seen.insert(record.subject)
+        }
+        return KnowledgeSubject.allCases.map(\.rawValue).filter { seen.contains($0) }
+    }
+
+    /// 至少 3 科、且包含语文/数学/英语之一。
+    var canGenerateAdvice: Bool {
+        let done = Set(completedSubjects)
+        guard done.count >= 3 else { return false }
+        return done.contains("语文") || done.contains("数学") || done.contains("英语")
+    }
+
+    var pendingCount: Int {
+        doc.records.filter { $0.syncState == "pending" || $0.syncState == "failed" || $0.syncState == "deleted" }.count
+    }
+
+    /// 数据不足（少于 3 科或缺语数英之一）且不在免打扰期时才提示补录。
+    var shouldPrompt: Bool {
+        guard !canGenerateAdvice else { return false }
+        let today = ReviewDate.key()
+        return doc.snoozeUntil.isEmpty || doc.snoozeUntil < today
+    }
+
+    // MARK: - 写入
+
+    @discardableResult
+    func addRecord(subject: String,
+                   score: Double,
+                   fullScore: Double,
+                   examName: String,
+                   examDate: String,
+                   source: String,
+                   image: PlacementImage?,
+                   editingID: String? = nil) -> PlacementRecord? {
+        guard PlacementDefaults.validSubject(subject) else {
+            lastMessage = "科目不在七科范围内"
+            return nil
+        }
+        guard fullScore >= 1, fullScore <= 750, score >= 0, score <= fullScore else {
+            lastMessage = "分数需满足 0 ≤ 分数 ≤ 满分（满分 1–750）"
+            return nil
+        }
+
+        let now = ReviewDate.now()
+        let existing = editingID.flatMap { id in doc.records.first { $0.id == id } }
+        let id = existing?.id ?? ("plc_" + Self.stamp() + "_" + UUID().uuidString.prefix(4).lowercased())
+
+        var record = PlacementRecord(
+            id: id,
+            subject: subject,
+            subjectCode: KnowledgeSubject(rawValue: subject)?.serverCode ?? subject,
+            score: score,
+            fullScore: fullScore,
+            examName: examName.trimmingCharacters(in: .whitespacesAndNewlines),
+            examDate: examDate,
+            source: source,
+            image: image ?? existing?.image,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+            syncState: "pending"
+        )
+        if record.createdAt.isEmpty { record.createdAt = now }
+        if record.source == "manual", record.image == nil {
+            record.image = existing?.image
+        }
+
+        if let index = doc.records.firstIndex(where: { $0.id == id }) {
+            doc.records[index] = record
+        } else {
+            doc.records.append(record)
+        }
+
+        // 每科只留最新 1 张卷子图片。
+        for index in doc.records.indices where doc.records[index].subject == subject && doc.records[index].id != id {
+            if doc.records[index].image != nil {
+                doc.records[index].image?.data = nil
+                doc.records[index].image?.dropped = true
+            }
+        }
+
+        trimRecords()
+        write()
+        lastMessage = "已保存 \(subject) 成绩"
+        Task { await self.upload(id: id) }
+        return record
+    }
+
+    func deleteRecord(id: String) {
+        guard let index = doc.records.firstIndex(where: { $0.id == id }) else { return }
+        doc.records[index].syncState = "deleted"
+        doc.records[index].updatedAt = ReviewDate.now()
+        write()
+        Task { await self.upload(id: id) }
+    }
+
+    /// 每科保留最新 1 条，总量上限 24 条。
+    private func trimRecords() {
+        let subjects = KnowledgeSubject.allCases.map(\.rawValue)
+        var keep = Set<String>()
+        for subject in subjects {
+            if let latest = doc.records.filter({ $0.subject == subject && $0.syncState != "deleted" })
+                .max(by: { $0.sortKey < $1.sortKey }) {
+                keep.insert(latest.id)
+            }
+        }
+        while doc.records.count > 24 {
+            let removable = doc.records.indices.filter { !keep.contains(doc.records[$0].id) }
+            guard let index = removable.min(by: { doc.records[$0].sortKey < doc.records[$1].sortKey }) else { break }
+            doc.records.remove(at: index)
+        }
+    }
+
+    // MARK: - 提示
+
+    func maybePrompt() {
+        guard auth?.isSignedIn == true, shouldPrompt else { return }
+        doc.lastPromptAt = ReviewDate.now()
+        write()
+        showOnboarding = true
+    }
+
+    func snooze(days: Int = 7) {
+        doc.snoozeUntil = ReviewDate.add(ReviewDate.key(), days: days)
+        write()
+        showOnboarding = false
+    }
+
+    func markOnboarded() {
+        doc.onboardedAt = ReviewDate.now()
+        // 已填过但仍不满足出攻略条件时，给 7 天缓冲，避免反复弹窗。
+        doc.snoozeUntil = ReviewDate.add(ReviewDate.key(), days: 7)
+        write()
+        showOnboarding = false
+    }
+
+    // MARK: - 同步
+
+    func bootstrap() async {
+        reload()
+        maybePrompt()
+        await syncNow()
+    }
+
+    func syncNow() async {
+        guard !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+
+        guard let sync, let endpoint = await sync.examEndpoint() else {
+            lastMessage = "连不上服务，成绩已保存在本机，稍后自动补传。"
+            return
+        }
+        let api = PlacementAPI(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+
+        await pushPending(api: api)
+        await pull(api: api)
+    }
+
+    private func upload(id: String) async {
+        guard let sync, let endpoint = await sync.examEndpoint(),
+              let record = doc.records.first(where: { $0.id == id }) else { return }
+        let api = PlacementAPI(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+        await push(record: record, api: api)
+    }
+
+    private func pushPending(api: PlacementAPI) async {
+        let pending = doc.records.filter {
+            $0.syncState == "pending" || $0.syncState == "failed" || $0.syncState == "deleted"
+        }
+        for record in pending.prefix(8) {
+            await push(record: record, api: api)
+        }
+    }
+
+    private func push(record: PlacementRecord, api: PlacementAPI) async {
+        if record.syncState == "deleted" {
+            do {
+                let result = try await api.delete(id: record.id)
+                // 服务端本来就没有这条（ok=false 且无 error）也算删除成功，别留墓碑。
+                if result.ok || result.error == nil {
+                    doc.records.removeAll { $0.id == record.id }
+                    write()
+                }
+            } catch {
+                // 服务端不可达时保留墓碑，下次继续。
+            }
+            return
+        }
+
+        do {
+            let result = try await api.save(record: record, image: record.image)
+            guard let index = doc.records.firstIndex(where: { $0.id == record.id }) else { return }
+            if result.ok {
+                doc.records[index].syncState = "synced"
+                if let updated = result.updatedAt { doc.records[index].updatedAt = updated }
+            } else if result.stale == true {
+                doc.records[index].syncState = "synced"
+                if let updated = result.updatedAt { doc.records[index].updatedAt = updated }
+            } else {
+                doc.records[index].syncState = "failed"
+            }
+            write()
+        } catch {
+            if let index = doc.records.firstIndex(where: { $0.id == record.id }) {
+                doc.records[index].syncState = "failed"
+                write()
+            }
+        }
+    }
+
+    private func pull(api: PlacementAPI) async {
+        guard let response = try? await api.fetch(), response.ok else { return }
+        doc.serverUpdatedAt = response.updatedAt ?? doc.serverUpdatedAt
+
+        for remote in response.records where !remote.id.isEmpty {
+            if let index = doc.records.firstIndex(where: { $0.id == remote.id }) {
+                let local = doc.records[index]
+                let remoteUpdated = remote.updatedAt ?? ""
+                if local.syncState == "synced" && remoteUpdated >= local.updatedAt {
+                    var merged = Self.local(from: remote)
+                    merged.image = local.image
+                    merged.syncState = "synced"
+                    doc.records[index] = merged
+                }
+            } else {
+                var record = Self.local(from: remote)
+                record.syncState = "synced"
+                doc.records.append(record)
+            }
+        }
+
+        trimRecords()
+        write()
+
+        // 只补拉每科最新 1 张图，避免一次拉太多。
+        for subject in KnowledgeSubject.allCases.map(\.rawValue) {
+            guard let latest = latest(for: subject),
+                  latest.image?.data == nil,
+                  let remote = response.records.first(where: { $0.id == latest.id }),
+                  remote.hasImage == true else { continue }
+            if let data = try? await api.image(id: latest.id),
+               let index = doc.records.firstIndex(where: { $0.id == latest.id }) {
+                doc.records[index].image = PlacementImage(mime: "image/jpeg",
+                                                          bytes: data.count,
+                                                          data: data.base64EncodedString(),
+                                                          dropped: false)
+                write()
+            }
+        }
+    }
+
+    private static func local(from remote: PlacementRemoteRecord) -> PlacementRecord {
+        PlacementRecord(
+            id: remote.id,
+            subject: remote.subject,
+            subjectCode: remote.subjectCode.isEmpty
+                ? (KnowledgeSubject(rawValue: remote.subject)?.serverCode ?? "")
+                : remote.subjectCode,
+            score: remote.score,
+            fullScore: remote.fullScore,
+            examName: remote.examName ?? "",
+            examDate: remote.examDate ?? "",
+            source: remote.source ?? "manual",
+            image: nil,
+            createdAt: remote.createdAt ?? "",
+            updatedAt: remote.updatedAt ?? "",
+            syncState: "synced"
+        )
+    }
+
+    private static func stamp() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyyMMdd_HHmm"
+        return f.string(from: Date())
+    }
+}

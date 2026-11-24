@@ -5,6 +5,8 @@ import SwiftUI
 struct DataPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var review: ReviewStore
+    @EnvironmentObject private var placement: PlacementStore
 
     private var recentSleep: [SleepEntry] {
         Array(store.sleepEntries().prefix(7)).reversed()
@@ -84,7 +86,7 @@ struct DataPage: View {
                 .init(value: "\(store.rev)", label: "存档 rev")
             ])
 
-            LSSection(index: "01", title: "六科用时", trailing: hasSubjectData ? "近 7 天" : "待接入")
+            LSSection(index: "01", title: "七科用时", trailing: hasSubjectData ? "近 7 天" : "待接入")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 10) {
@@ -112,7 +114,40 @@ struct DataPage: View {
                 }
             }
 
-            LSSection(index: "02", title: "数据状态")
+            LSSection(index: "02", title: "考点复习与成绩", trailing: "SM-2")
+
+            DSCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        LSKPI(label: "STRENGTH / 记忆强度", value: "\(review.averageStrength)", hot: review.averageStrength > 0)
+                        LSKPI(label: "DUE / 今日到期",
+                              value: "\(ReviewEngine.todayDueCount(review.doc, today: ReviewDate.key()))")
+                    }
+                    HStack(spacing: 8) {
+                        LSKPI(label: "REVIEW / 复习目标", value: "\(review.doc.targets.count)")
+                        LSKPI(label: "SCORE / 已填科目", value: "\(placement.completedSubjects.count)/7")
+                    }
+                    if !review.aggregateRetention(days: 14).isEmpty {
+                        ReviewSparkline(values: review.aggregateRetention(days: 14), height: 44)
+                    }
+                    NavigationLink {
+                        ReviewDataPage()
+                    } label: {
+                        Text("打开复习数据").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                    NavigationLink {
+                        StudyAdvicePage()
+                    } label: {
+                        Text(placement.canGenerateAdvice ? "查看学习攻略" : "补填成绩，生成攻略")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+            }
+
+            LSSection(index: "03", title: "数据状态")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {

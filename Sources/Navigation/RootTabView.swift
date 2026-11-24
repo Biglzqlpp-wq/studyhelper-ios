@@ -29,6 +29,7 @@ enum AppSettingKey {
 /// 5 个 Tab + 自定义底部导航。
 /// 主站是 6 组导航，这里收敛为：概览 / 学习 / 练习 / 提高 / 我的。
 struct RootTabView: View {
+    @EnvironmentObject private var placement: PlacementStore
     @State private var selection: Int = 0
     @AppStorage(AppSettingKey.tabBarAppearance) private var appearanceRaw = TabBarAppearance.glass.rawValue
 
@@ -59,6 +60,10 @@ struct RootTabView: View {
         }
         .preferredColorScheme(.dark)
         .tint(DS.Palette.accent)
+        .sheet(isPresented: $placement.showOnboarding) {
+            PlacementOnboardingView()
+                .environmentObject(placement)
+        }
     }
 }
 

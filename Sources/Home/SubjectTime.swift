@@ -22,6 +22,7 @@ struct SubjectTotal: Identifiable {
             switch source {
             case "timer": return "计时"
             case "ocr": return "截图导入"
+            case "review": return "考点复习"
             default: return "手动"
             }
         }
@@ -32,7 +33,7 @@ struct SubjectTotal: Identifiable {
 @MainActor
 enum SubjectTimeData {
     static let storageKey = "ios.subjectTime"
-    static let subjects = ["语文", "数学", "英语", "物理", "化学", "地理"]
+    static let subjects = ["语文", "数学", "英语", "物理", "化学", "生物", "地理"]
 
     static func load(_ store: LocalStore) -> [SubjectTimeEntry] {
         guard let rows = store.rawValue(forKey: storageKey) as? [[String: Any]] else { return [] }

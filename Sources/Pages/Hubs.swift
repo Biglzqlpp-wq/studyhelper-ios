@@ -8,7 +8,7 @@ struct LearningHub: View {
                subtitle: "任务、计时、计划与每日回顾。",
                sideTop: "4 MODULES", sideBottom: "LOCAL", back: false) {
 
-            LSSection(index: "01", title: "学习工具", trailing: "11")
+            LSSection(index: "01", title: "学习工具", trailing: "13")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
@@ -44,6 +44,12 @@ struct LearningHub: View {
                     }
                     LSNavRow(icon: "list.bullet.clipboard", title: "每日问卷", subtitle: "每天一分钟回顾", trailing: "1 MIN") {
                         SurveyPage()
+                    }
+                    LSNavRow(icon: "arrow.triangle.2.circlepath", title: "考点复习", subtitle: "三档自测 · 遗忘曲线 · 每日检测", trailing: "SM-2") {
+                        ReviewPage()
+                    }
+                    LSNavRow(icon: "chart.bar.doc.horizontal", title: "成绩档案", subtitle: "填分数 / 卷子图片 · 生成攻略", trailing: "7 SUBJ") {
+                        PlacementPage()
                     }
                 }
             }

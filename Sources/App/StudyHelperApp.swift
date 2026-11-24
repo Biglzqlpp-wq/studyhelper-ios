@@ -8,6 +8,8 @@ struct StudyHelperApp: App {
     @StateObject private var auth: AuthStore
     @StateObject private var health: HealthStore
     @StateObject private var content: ContentStore
+    @StateObject private var review: ReviewStore
+    @StateObject private var placement: PlacementStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var launched = false
 
@@ -23,6 +25,8 @@ struct StudyHelperApp: App {
         _auth = StateObject(wrappedValue: auth)
         _health = StateObject(wrappedValue: HealthStore(store: store))
         _content = StateObject(wrappedValue: ContentStore(sync: sync))
+        _review = StateObject(wrappedValue: ReviewStore())
+        _placement = StateObject(wrappedValue: PlacementStore())
         NotificationRouter.shared.configure(store: store)
     }
 
@@ -36,6 +40,8 @@ struct StudyHelperApp: App {
                     .environmentObject(auth)
                     .environmentObject(health)
                     .environmentObject(content)
+                    .environmentObject(review)
+                    .environmentObject(placement)
                     .task {
                         store.bootstrap()
                         await sync.bootstrap()
@@ -43,12 +49,24 @@ struct StudyHelperApp: App {
                         await auth.restoreAndVerify()
                         // 强制对齐一次云端头像，避免换账号后仍显示上一张。
                         await auth.refreshAvatar(force: true)
+                        // 复习计划与成绩档案都落主存档；登录态确认后再同步与补录提示。
+                        review.prepare(store: store)
+                        review.materialize()
+                        placement.prepare(store: store, sync: sync, auth: auth)
+                        await placement.bootstrap()
                         // 内容热更新：只拉纯数据，失败自动回退内置内容，不阻塞启动。
                         await content.bootstrap()
                         // 冷启动：恢复计时会话并按最新任务重排提醒。
                         FocusSessionEngine.shared.reconcile(store: store)
                         await ReminderScheduler.shared.reschedule(store: store)
                         ScheduledTaskActivity.shared.reschedule(store: store)
+                    }
+                    // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
+                    .onChange(of: store.spaceID) { _, _ in
+                        review.prepare(store: store)
+                        review.materialize()
+                        placement.prepare(store: store, sync: sync, auth: auth)
+                        Task { await placement.bootstrap() }
                     }
 
                 if !launched {
@@ -65,6 +83,7 @@ struct StudyHelperApp: App {
             Task {
                 await ReminderScheduler.shared.reschedule(store: store)
                 ScheduledTaskActivity.shared.reschedule(store: store)
+                await placement.syncNow()
             }
         }
     }

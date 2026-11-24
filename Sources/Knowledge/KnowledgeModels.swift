@@ -10,9 +10,10 @@ enum KnowledgeSubject: String, CaseIterable, Identifiable, Hashable {
     case math = "数学"
     case physics = "物理"
     case chemistry = "化学"
-    case geography = "地理"
+    case biology = "生物"
     case chinese = "语文"
     case english = "英语"
+    case geography = "地理"
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum KnowledgeSubject: String, CaseIterable, Identifiable, Hashable {
         case .math: return "MATH"
         case .physics: return "PHYS"
         case .chemistry: return "CHEM"
+        case .biology: return "BIO"
         case .geography: return "GEO"
         case .chinese: return "CHIN"
         case .english: return "ENGL"

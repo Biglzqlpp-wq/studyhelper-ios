@@ -11,8 +11,10 @@ struct KnowledgePointPage: View {
     let fallback: KnowledgePoint
 
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var review: ReviewStore
 
     @State private var level: KnowledgeLesson.Level = .basic
+    @State private var reviewAdded = false
     @State private var bvInput = ""
     @State private var bindMessage: String?
     @State private var openError: String?
@@ -343,6 +345,38 @@ struct KnowledgePointPage: View {
     private var actionsCard: some View {
         DSCard(padding: 12) {
             VStack(spacing: 0) {
+                Button {
+                    review.prepare(store: store)
+                    review.add(points: [point], subject: subject,
+                               autoSchedule: review.doc.settings.defaultMode == "auto")
+                    reviewAdded = true
+                } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 14))
+                            .foregroundStyle(DS.Palette.accent)
+                            .frame(width: 22)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("加入考点复习")
+                                .font(DS.Typography.bodyStrong)
+                                .foregroundStyle(DS.Palette.text1)
+                            Text(reviewAdded ? "已加入，可在「考点复习」里自测" : "按遗忘曲线排每日复习与检测")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text5)
+                        }
+                        Spacer(minLength: 4)
+                        Text(reviewAdded ? "已加入" : "ADD")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(reviewAdded ? DS.Palette.success : DS.Palette.text4)
+                    }
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                    .overlay(alignment: .bottom) {
+                        Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+
                 LSNavRow(icon: "note.text", title: "笔记",
                          subtitle: "记下这个考点的要点与易错", trailing: "LOCAL") {
                     NotesPage()

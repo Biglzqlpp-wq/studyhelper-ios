@@ -45,6 +45,7 @@ enum DS {
             case "英语": return Color(hex: 0x3FB3A6)
             case "物理": return Color(hex: 0x9A7FE0)
             case "化学": return Color(hex: 0xE0A33E)
+            case "生物": return Color(hex: 0xA8B04A)
             case "地理": return Color(hex: 0x69B56E)
             default: return accent
             }
