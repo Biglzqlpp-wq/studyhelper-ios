@@ -82,7 +82,7 @@ struct ReviewDataContent: View {
                                         .font(DS.Typography.label)
                                         .foregroundStyle(DS.Palette.text4)
                                         .lineLimit(1)
-                                    if record.image?.data != nil {
+                                    if record.image != nil {
                                         Image(systemName: "photo")
                                             .font(.system(size: 10))
                                             .foregroundStyle(DS.Palette.brass)

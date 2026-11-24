@@ -17,10 +17,11 @@ struct PlacementRemoteRecord: Decodable {
     let createdAt: String?
     let updatedAt: String?
     let hasImage: Bool?
+    let imageUpdatedAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id, subject, subjectCode, score, fullScore, examName, examDate,
-             source, createdAt, updatedAt, hasImage
+             source, createdAt, updatedAt, hasImage, imageUpdatedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -36,6 +37,7 @@ struct PlacementRemoteRecord: Decodable {
         createdAt = try? c.decodeIfPresent(String.self, forKey: .createdAt)
         updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
         hasImage = try? c.decodeIfPresent(Bool.self, forKey: .hasImage)
+        imageUpdatedAt = try? c.decodeIfPresent(String.self, forKey: .imageUpdatedAt)
     }
 }
 
@@ -94,7 +96,7 @@ struct PlacementAPI {
         return try JSONDecoder().decode(PlacementFetchResponse.self, from: data)
     }
 
-    func save(record: PlacementRecord, image: PlacementImage?) async throws -> PlacementSaveResponse {
+    func save(record: PlacementRecord) async throws -> PlacementSaveResponse {
         var row: [String: Any] = [
             "id": record.id,
             "subject": record.subject,
@@ -108,15 +110,34 @@ struct PlacementAPI {
             "updatedAt": record.updatedAt
         ]
         row["syncState"] = record.syncState
-        var body: [String: Any] = [
+        row["imageRemoved"] = record.imageRemoved ?? false
+        let body: [String: Any] = [
             "u": user,
             "token": token,
             "record": row
         ]
-        if let image, let data = image.data {
-            body["image"] = ["mime": image.mime, "data": data]
-        }
         return try await post(path: "api/exam/placement/save", body: body)
+    }
+
+    /// 卷子原图单独走文件接口，请求体就是原始字节，不做 base64、不设小图上限。
+    func uploadImage(id: String, data: Data, mime: String) async throws -> PlacementSaveResponse {
+        guard var components = URLComponents(url: url("api/exam/placement/image"),
+                                             resolvingAgainstBaseURL: false) else {
+            throw PlacementAPIError.badURL
+        }
+        components.queryItems = [
+            URLQueryItem(name: "user", value: user),
+            URLQueryItem(name: "token", value: token),
+            URLQueryItem(name: "id", value: id)
+        ]
+        guard let final = components.url else { throw PlacementAPIError.badURL }
+        var req = request(for: final)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 300
+        req.setValue(mime, forHTTPHeaderField: "Content-Type")
+        req.httpBody = data
+        let resp = try await send(req)
+        return try JSONDecoder().decode(PlacementSaveResponse.self, from: resp)
     }
 
     func delete(id: String) async throws -> PlacementSaveResponse {
@@ -135,7 +156,9 @@ struct PlacementAPI {
             URLQueryItem(name: "id", value: id)
         ]
         guard let final = components.url else { throw PlacementAPIError.badURL }
-        return try await send(request(for: final))
+        var req = request(for: final)
+        req.timeoutInterval = 120
+        return try await send(req)
     }
 
     // MARK: 内部

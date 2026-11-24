@@ -129,7 +129,7 @@ struct PlacementPage: View {
                     Text("\(Self.number(record.score)) / \(Self.number(record.fullScore))")
                         .font(DS.Typography.numericSmall)
                         .foregroundStyle(DS.Palette.text2)
-                    if record.image?.data != nil {
+                    if record.image != nil {
                         Image(systemName: "photo")
                             .font(.system(size: 10))
                             .foregroundStyle(DS.Palette.brass)
@@ -211,14 +211,23 @@ struct PlacementEditorPage: View {
     @State private var fullScore = ""
     @State private var examName = ""
     @State private var examDate = ""
-    @State private var image: PlacementImage?
+    @State private var pickedData: Data?
+    @State private var pickedImage: UIImage?
+    @State private var removeImage = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var error: String?
-    @State private var compressing = false
+
+    private var displayImage: UIImage? {
+        pickedImage ?? record.flatMap { placement.image(for: $0.id) }
+    }
+
+    private var displayBytes: Int {
+        pickedData?.count ?? record?.image?.bytes ?? 0
+    }
 
     var body: some View {
         LSPage(no: "16.1", en: "SCORE", title: subject,
-               subtitle: "分数必填；卷子图片可选，压缩后单张 ≤300KB。",
+               subtitle: "分数必填；卷子图片可选，存原图不压缩。",
                sideTop: record == nil ? "NEW" : "EDIT",
                sideBottom: "LOCAL + CLOUD") {
             DSCard {
@@ -247,23 +256,34 @@ struct PlacementEditorPage: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    LSCardHeader(kicker: "PAPER / 卷子图片", tag: image == nil ? "未选" : "已选")
-                    if let ui = image?.uiImage {
+                    LSCardHeader(kicker: "PAPER / 卷子图片",
+                                 tag: displayImage == nil ? "未选" : "已选")
+                    if let ui = displayImage {
                         Image(uiImage: ui)
                             .resizable()
                             .scaledToFit()
-                            .frame(maxHeight: 180)
+                            .frame(maxHeight: 220)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                        Text("已压缩至 \(image?.bytes ?? 0) 字节")
+                        Text("原图保存，不压缩 · \(Self.sizeText(displayBytes))")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text4)
                     }
                     PhotosPicker(selection: $pickerItem, matching: .images) {
-                        Text(image == nil ? "选择卷子图片" : "更换图片")
+                        Text(displayImage == nil ? "选择卷子图片" : "更换图片")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
-                    Text("每科只保留最新 1 张，旧图会从档案里移除。")
+
+                    if displayImage != nil {
+                        Button("移除图片") {
+                            pickedData = nil
+                            pickedImage = nil
+                            removeImage = true
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .danger))
+                    }
+
+                    Text("原图原样保存；每科只保留最新 1 张，旧图会从档案里移除。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                 }
@@ -275,7 +295,6 @@ struct PlacementEditorPage: View {
 
             Button("保存") { save() }
                 .buttonStyle(LSButtonStyle(kind: .primary))
-                .disabled(compressing)
 
             if let record {
                 Button("删除这条记录") {
@@ -288,18 +307,25 @@ struct PlacementEditorPage: View {
         .onAppear(perform: load)
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
-            compressing = true
             Task {
-                defer { compressing = false }
                 guard let data = try? await item.loadTransferable(type: Data.self),
-                      let ui = UIImage(data: data),
-                      let compressed = PlacementImageTool.compress(ui) else {
-                    error = "这张图片压缩后仍然太大，换一张清晰但体积更小的。"
+                      let ui = UIImage(data: data) else {
+                    error = "读不到这张图片，换一张试试。"
                     return
                 }
-                image = compressed
+                pickedData = data
+                pickedImage = ui
+                removeImage = false
+                error = nil
             }
         }
+    }
+
+    private static func sizeText(_ bytes: Int) -> String {
+        guard bytes > 0 else { return "0 B" }
+        let kb = Double(bytes) / 1024
+        if kb < 1024 { return String(format: "%.0f KB", kb) }
+        return String(format: "%.1f MB", kb / 1024)
     }
 
     private func field(_ label: String, text: Binding<String>, placeholder: String) -> some View {
@@ -327,7 +353,6 @@ struct PlacementEditorPage: View {
         fullScore = PlacementPage.number(record.fullScore)
         examName = record.examName
         examDate = record.examDate
-        image = record.image
     }
 
     private func save() {
@@ -337,13 +362,15 @@ struct PlacementEditorPage: View {
             error = "分数和满分都要填数字。"
             return
         }
+        let hasImageAfterSave = pickedData != nil || (!removeImage && record?.image != nil)
         guard let saved = placement.addRecord(subject: subject,
                                               score: scoreValue,
                                               fullScore: fullValue,
                                               examName: examName,
                                               examDate: examDate,
-                                              source: image == nil ? "manual" : "paper",
-                                              image: image,
+                                              source: hasImageAfterSave ? "paper" : "manual",
+                                              imageData: pickedData,
+                                              removeImage: removeImage,
                                               editingID: record?.id) else {
             error = placement.lastMessage ?? "保存失败，检查分数范围。"
             return
@@ -468,7 +495,7 @@ struct PlacementOnboardingView: View {
                                 examName: "",
                                 examDate: "",
                                 source: "manual",
-                                image: nil)
+                                imageData: nil)
             savedCount += 1
         }
         guard savedCount > 0 else {
