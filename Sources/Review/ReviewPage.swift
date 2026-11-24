@@ -23,6 +23,7 @@ extension ReviewGrade {
 struct ReviewPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var review: ReviewStore
+    @EnvironmentObject private var sync: SyncEngine
 
     @State private var tab: ReviewTab = .today
     @State private var showPicker = false
@@ -63,11 +64,13 @@ struct ReviewPage: View {
             ReviewPickerPage()
                 .environmentObject(store)
                 .environmentObject(review)
+                .environmentObject(sync)
         }
         .sheet(isPresented: $showSession) {
             ReviewSessionPage(keys: sessionKeys)
                 .environmentObject(store)
                 .environmentObject(review)
+                .environmentObject(sync)
         }
         .sheet(isPresented: $showSettings) {
             ReviewSettingsPage()
@@ -499,12 +502,17 @@ struct ReviewSessionPage: View {
     let keys: [String]
 
     @EnvironmentObject private var review: ReviewStore
+    @EnvironmentObject private var sync: SyncEngine
     @Environment(\.dismiss) private var dismiss
 
     @State private var index = 0
     @State private var accuracyOn = false
     @State private var accuracy = 0.8
     @State private var feedback: ReviewLog?
+    @State private var questions: [ExamQuestion] = []
+    @State private var loadingQuestions = false
+    @State private var questionError: String?
+    @State private var showAnswer = false
 
     private var current: ReviewTarget? {
         guard keys.indices.contains(index) else { return nil }
@@ -538,6 +546,43 @@ struct ReviewSessionPage: View {
                         Text("上次间隔 \(target.intervalDays) 天 · 已复习 \(target.reviewCount) 次 · 忘记 \(target.lapses) 次")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+
+                DSCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        LSCardHeader(kicker: "QUESTIONS / 本考点题目",
+                                     tag: loadingQuestions ? "取题中" : "\(questions.count) 题")
+                        if loadingQuestions {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("正在从题库取题…")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text4)
+                            }
+                        } else if let questionError {
+                            Text(questionError)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.danger)
+                                .lineSpacing(3)
+                            Button("重试") {
+                                Task { await loadQuestions() }
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+                        } else if questions.isEmpty {
+                            Text("题库里还没有「\(target.name)」的题目。可以先按印象自评，题目补齐后会自动出现在这里。")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text5)
+                                .lineSpacing(3)
+                        } else {
+                            ForEach(Array(questions.enumerated()), id: \.element.id) { offset, question in
+                                questionBlock(offset: offset, question: question)
+                            }
+                            Button(showAnswer ? "隐藏答案" : "查看答案") {
+                                showAnswer.toggle()
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+                        }
                     }
                 }
 
@@ -606,6 +651,100 @@ struct ReviewSessionPage: View {
                     .buttonStyle(LSButtonStyle(kind: .primary))
             }
         }
+        .task(id: current?.key) {
+            await loadQuestions()
+        }
+    }
+
+    /// 真取题：优先按考点 id（与服务端「考点清单」的题量同一套匹配），
+    /// 再退回 knowledge 标签、题干关键词，最后全科兜底过滤。
+    private func loadQuestions() async {
+        guard let target = current else {
+            questions = []
+            return
+        }
+        questions = []
+        questionError = nil
+        showAnswer = false
+        loadingQuestions = true
+        defer { loadingQuestions = false }
+
+        guard let client = await sync.activeClient() else {
+            questionError = "还没连上服务端，暂时取不到题目；可以先按印象自评。"
+            return
+        }
+        do {
+            var rows: [ExamQuestion] = []
+            if !target.pointId.isEmpty {
+                rows = try await client.examBank(subject: target.subject,
+                                                 point: target.pointId,
+                                                 limit: 20).rows
+            }
+            if rows.isEmpty {
+                rows = try await client.examBank(subject: target.subject,
+                                                 knowledge: target.name,
+                                                 limit: 20).rows
+            }
+            if rows.isEmpty {
+                rows = try await client.examBank(subject: target.subject,
+                                                 kw: target.name,
+                                                 limit: 20).rows
+            }
+            if rows.isEmpty {
+                let all = try await client.examBank(subject: target.subject, limit: 200).rows
+                rows = all.filter { question in
+                    question.knowledge.contains(target.name)
+                        || question.stem.contains(target.name)
+                }
+            }
+            questions = Array(rows
+                .filter { !$0.stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                .prefix(3))
+        } catch {
+            questionError = "题目加载失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func questionBlock(offset: Int, question: ExamQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Text("第 \(offset + 1) 题")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+                Chip(text: question.typeLabel, tint: DS.Palette.brass)
+                Spacer(minLength: 4)
+            }
+            Text(question.stem)
+                .font(DS.Typography.body)
+                .foregroundStyle(DS.Palette.text1)
+                .lineSpacing(4)
+            ForEach(Array(question.options.enumerated()), id: \.offset) { optionIndex, option in
+                HStack(alignment: .top, spacing: 6) {
+                    Text(option.k.isEmpty ? Self.optionLetter(optionIndex) : option.k)
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text4)
+                        .frame(width: 16, alignment: .leading)
+                    Text(option.v)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Palette.text2)
+                        .lineSpacing(3)
+                }
+            }
+            if showAnswer {
+                Text("答案：\(question.hasAnswer ? (question.answer ?? "") : "暂无")")
+                    .font(DS.Typography.bodyStrong)
+                    .foregroundStyle(DS.Palette.success)
+            }
+        }
+        .padding(.vertical, 5)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+        }
+    }
+
+    private static func optionLetter(_ index: Int) -> String {
+        let letters = Array("ABCDEFGH")
+        return index < letters.count ? String(letters[index]) : "\(index + 1)"
     }
 
     private func submit(_ grade: ReviewGrade) {

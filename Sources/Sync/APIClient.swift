@@ -214,12 +214,23 @@ struct APIClient {
         return try JSONDecoder().decode(ExamState.self, from: try examPayload(data))
     }
 
-    /// 按科目取题。
-    func examBank(subject: String, limit: Int = 100) async throws -> ExamBankResponse {
-        let data = try await getData(path: "api/exam/bank", query: [
+    /// 按科目取题；可再按知识点标签（knowledge）或题干关键词（kw）收窄。
+    func examBank(subject: String, knowledge: String? = nil, kw: String? = nil,
+                  point: String? = nil, limit: Int = 100) async throws -> ExamBankResponse {
+        var query = [
             URLQueryItem(name: "subject", value: subject),
             URLQueryItem(name: "limit", value: String(limit))
-        ])
+        ]
+        if let knowledge, !knowledge.isEmpty {
+            query.append(URLQueryItem(name: "knowledge", value: knowledge))
+        }
+        if let kw, !kw.isEmpty {
+            query.append(URLQueryItem(name: "kw", value: kw))
+        }
+        if let point, !point.isEmpty {
+            query.append(URLQueryItem(name: "point", value: point))
+        }
+        let data = try await getData(path: "api/exam/bank", query: query)
         return try JSONDecoder().decode(ExamBankResponse.self, from: try examPayload(data))
     }
 

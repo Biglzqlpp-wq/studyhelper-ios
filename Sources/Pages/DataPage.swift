@@ -139,9 +139,13 @@ struct DataPage: View {
 
                     NavigationLink {
                         StudyAdvicePage()
+                            .environmentObject(store)
+                            .environmentObject(sync)
+                            .environmentObject(review)
                     } label: {
                         Text(placement.canGenerateAdvice ? "查看学习攻略" : "补填成绩，生成攻略")
                             .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 }

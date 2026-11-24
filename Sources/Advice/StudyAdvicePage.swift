@@ -9,16 +9,21 @@ struct StudyAdvicePage: View {
     @EnvironmentObject private var placement: PlacementStore
     @EnvironmentObject private var review: ReviewStore
 
-    @State private var report: StudyAdviceReport?
+    @State private var pulling = false
+
+    /// 直接用当前数据算，首帧就有内容；不再依赖 onAppear 里写入的 @State。
+    private var report: StudyAdviceReport {
+        StudyAdviceEngine.build(store: store,
+                                placement: placement.doc,
+                                review: review.doc)
+    }
 
     var body: some View {
         LSPage(no: "17", en: "ADVICE", title: "学习攻略",
                subtitle: "成绩、错题、记忆强度、停学天数综合排序，结论带数字。",
-               sideTop: report?.confidence ?? "—",
+               sideTop: placement.canGenerateAdvice ? report.confidence : "—",
                sideBottom: "4 SIGNALS") {
-            if !placement.canGenerateAdvice {
-                needDataCard
-            } else if let report {
+            if placement.canGenerateAdvice {
                 conclusionCard(report)
                 priorityCard(report)
                 stagesCard(report)
@@ -27,36 +32,61 @@ struct StudyAdvicePage: View {
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
+            } else {
+                needDataCard
             }
         }
         .onAppear {
             placement.prepare(store: store, sync: sync, auth: auth)
-            refresh()
+            review.prepare(store: store)
+            // 本地没有足够成绩时，从服务端补拉一次（换机/重装后本地可能为空）
+            if !placement.canGenerateAdvice {
+                Task { await pullPlacement() }
+            }
         }
-        .onChange(of: store.dataVersion) { _, _ in refresh() }
     }
 
-    private func refresh() {
+    private func pullPlacement() async {
+        guard !pulling else { return }
+        pulling = true
+        defer { pulling = false }
+        await placement.syncNow()
         review.prepare(store: store)
-        report = StudyAdviceEngine.build(store: store,
-                                         placement: placement.doc,
-                                         review: review.doc)
     }
 
     private var needDataCard: some View {
         DSCard {
             VStack(alignment: .leading, spacing: 12) {
-                LSCardHeader(kicker: "NEED DATA / 还差一点", tag: "\(placement.completedSubjects.count)/7")
+                LSCardHeader(kicker: "NEED DATA / 还差一点",
+                             tag: pulling ? "同步中" : "\(placement.completedSubjects.count)/7")
                 Text("至少填 3 科成绩，且包含语文/数学/英语之一，才会按数据排序。现在填的是 \(placement.completedSubjects.joined(separator: "、"))。")
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
                     .lineSpacing(3)
+                if pulling {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("正在从服务端同步成绩…")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text4)
+                    }
+                }
                 NavigationLink {
                     PlacementPage()
+                        .environmentObject(store)
+                        .environmentObject(sync)
+                        .environmentObject(auth)
+                        .environmentObject(placement)
                 } label: {
                     Text("去填成绩").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle(kind: .primary))
+                if !pulling {
+                    Button("从服务端同步成绩") {
+                        Task { await pullPlacement() }
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
                 Button("稍后 7 天再提示") { placement.snooze() }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
             }
@@ -186,6 +216,8 @@ struct StudyAdvicePage: View {
 
 struct StudyAdviceCard: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var placement: PlacementStore
     @EnvironmentObject private var review: ReviewStore
 
@@ -201,6 +233,10 @@ struct StudyAdviceCard: View {
                     HStack(spacing: 8) {
                         NavigationLink {
                             PlacementPage()
+                                .environmentObject(store)
+                                .environmentObject(sync)
+                                .environmentObject(auth)
+                                .environmentObject(placement)
                         } label: {
                             Text("去填写").frame(maxWidth: .infinity)
                         }
@@ -218,6 +254,7 @@ struct StudyAdviceCard: View {
                 adviceContent
             }
         }
+        .onAppear { review.prepare(store: store) }
     }
 
     private var adviceContent: some View {
@@ -239,8 +276,15 @@ struct StudyAdviceCard: View {
             }
             NavigationLink {
                 StudyAdvicePage()
+                    .environmentObject(store)
+                    .environmentObject(sync)
+                    .environmentObject(auth)
+                    .environmentObject(placement)
+                    .environmentObject(review)
             } label: {
-                Text("查看攻略").frame(maxWidth: .infinity)
+                Text("查看攻略")
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(LSButtonStyle(kind: .ghost))
         }
