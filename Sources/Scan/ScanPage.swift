@@ -338,8 +338,8 @@ struct ScanPage: View {
         case .crop(let image):
             ScanCropView(image: image,
                          onCancel: {
-                             replaceIndex = nil
-                             cover = nil
+                             // 放弃这张，直接回到取景继续拍；重拍时保留 replaceIndex。
+                             cover = .camera
                          },
                          onConfirm: { corrected in
                              if let index = replaceIndex, pages.indices.contains(index) {

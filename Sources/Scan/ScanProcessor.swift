@@ -16,7 +16,8 @@ enum ScanProcessor {
 
     /// 返回归一化四角（左上、右上、右下、左下），原点在图片左上；识别不到返回 nil。
     static func detectCorners(in image: UIImage) -> [CGPoint]? {
-        let upright = normalized(image)
+        // 找边不需要全分辨率，先降到 1600px，明显更快。
+        let upright = downscaled(normalized(image), maxEdge: 1600)
         guard let cgImage = upright.cgImage else { return nil }
 
         let request = VNDetectRectanglesRequest()
@@ -184,22 +185,49 @@ enum ScanProcessor {
 
     // MARK: - 导出
 
+    /// 每页先按 A4 排版渲染成单页 PDF，再用 PDFKit 合并，保证 PDF 是标准 A4 尺寸。
     static func pdfData(from images: [UIImage], title: String) -> Data? {
         guard !images.isEmpty else { return nil }
         let document = PDFDocument()
+        let pageSize = CGSize(width: 595.2, height: 841.8)
+
         for image in images {
             autoreleasepool {
-                if let page = PDFPage(image: image) {
+                let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: pageSize))
+                let pageData = renderer.pdfData { context in
+                    context.beginPage()
+                    context.cgContext.setFillColor(UIColor.white.cgColor)
+                    context.cgContext.fill(CGRect(origin: .zero, size: pageSize))
+                    image.draw(in: aspectFitRect(image.size,
+                                                 in: CGRect(origin: .zero, size: pageSize)))
+                }
+                if let single = PDFDocument(data: pageData),
+                   let page = single.page(at: 0) {
                     document.insert(page, at: document.pageCount)
                 }
             }
         }
+
         guard document.pageCount > 0 else { return nil }
         document.documentAttributes = [
             PDFDocumentAttribute.titleAttribute: title,
             PDFDocumentAttribute.creatorAttribute: "StudyHelper"
         ]
         return document.dataRepresentation()
+    }
+
+    private static func aspectFitRect(_ imageSize: CGSize, in bounds: CGRect) -> CGRect {
+        let inset: CGFloat = 18
+        let available = bounds.insetBy(dx: inset, dy: inset)
+        guard imageSize.width > 0, imageSize.height > 0 else { return available }
+        let scale = min(available.width / imageSize.width,
+                        available.height / imageSize.height)
+        let size = CGSize(width: imageSize.width * scale,
+                          height: imageSize.height * scale)
+        return CGRect(x: available.midX - size.width / 2,
+                      y: available.midY - size.height / 2,
+                      width: size.width,
+                      height: size.height)
     }
 
     static func writeTemporaryPDF(_ data: Data, name: String) throws -> URL {
