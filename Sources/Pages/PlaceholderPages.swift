@@ -1051,6 +1051,8 @@ struct AskAIPage: View {
     @State private var thinking = false
     @State private var errorText: String?
     @State private var job: Task<Void, Never>?
+    @State private var stoppedByUser = false
+    @State private var runID = 0
 
     private let starters = [
         "导数压轴题第二问怎么起手？",
@@ -1139,19 +1141,24 @@ struct AskAIPage: View {
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                Button { send() } label: {
-                    Image(systemName: streaming ? "hourglass" : "arrow.right")
+                Button {
+                    if streaming { stop() } else { send() }
+                } label: {
+                    Image(systemName: streaming ? "stop.fill" : "arrow.right")
                         .font(.system(size: 13, weight: .semibold))
                         .frame(width: 38, height: 38)
-                        .foregroundStyle(canSend ? .white : DS.Palette.text5)
-                        .background(canSend ? DS.Palette.accent : Color(hex: 0x20242B))
+                        .foregroundStyle(streaming || canSend ? .white : DS.Palette.text5)
+                        .background(streaming ? DS.Palette.danger : (canSend ? DS.Palette.accent : Color(hex: 0x20242B)))
                 }
                 .buttonStyle(.plain)
-                .disabled(!canSend)
+                .disabled(!streaming && !canSend)
             }
             .padding(.top, 2)
         }
-        .onDisappear { job?.cancel() }
+        .onDisappear {
+            stoppedByUser = false
+            job?.cancel()
+        }
     }
 
     private var canSend: Bool {
@@ -1212,6 +1219,8 @@ struct AskAIPage: View {
     }
 
     private func reset() {
+        stoppedByUser = false
+        runID += 1
         job?.cancel()
         job = nil
         messages.removeAll()
@@ -1220,11 +1229,29 @@ struct AskAIPage: View {
         thinking = false
     }
 
+    private func stop() {
+        stoppedByUser = true
+        job?.cancel()
+        job = nil
+        streaming = false
+        thinking = false
+    }
+
+    /// 用户主动停止：删掉空气泡，留一条「已停止」，不要报成模型失败。
+    private func markStopped(_ reply: AIChatMessage) {
+        if let index = messages.firstIndex(where: { $0.id == reply.id }), messages[index].text.isEmpty {
+            messages.remove(at: index)
+        }
+        messages.append(AIChatMessage(role: .assistant, text: "（已停止这一轮）"))
+        errorText = nil
+    }
+
     private func send(_ raw: String? = nil) {
         let text = (raw ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !streaming else { return }
         if raw == nil { draft = "" }
         errorText = nil
+        stoppedByUser = false
         messages.append(AIChatMessage(role: .user, text: text))
         let reply = AIChatMessage(role: .assistant, text: "")
         messages.append(reply)
@@ -1232,7 +1259,8 @@ struct AskAIPage: View {
         let chosenModel = model
         streaming = true
         thinking = true
-
+        runID += 1
+        let myRun = runID
         job = Task { @MainActor in
             do {
                 guard let endpoint = await sync.chatEndpoint() else {
@@ -1240,27 +1268,42 @@ struct AskAIPage: View {
                 }
                 var client = AIChatClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
                 client.model = chosenModel
-                for try await delta in client.stream(messages: history) {
-                    thinking = false
-                    if let index = messages.firstIndex(where: { $0.id == reply.id }) {
-                        messages[index].text += delta
+                var finishReason: String?
+                for try await event in client.stream(messages: history) {
+                    switch event {
+                    case .delta(let delta):
+                        thinking = false
+                        if let index = messages.firstIndex(where: { $0.id == reply.id }) {
+                            messages[index].text += delta
+                        }
+                    case .thinking:
+                        thinking = true
+                    case .done(let finish, _):
+                        finishReason = finish
                     }
                 }
-                if let index = messages.firstIndex(where: { $0.id == reply.id }), messages[index].text.isEmpty {
+                if stoppedByUser {
+                    markStopped(reply)
+                } else if let index = messages.firstIndex(where: { $0.id == reply.id }), messages[index].text.isEmpty {
                     messages.remove(at: index)
                     errorText = "模型这次没给出正文，换个问法或切到「快速」再试。"
+                } else if finishReason == "length" {
+                    errorText = "回答达到长度上限，可能被截断。可以追问「继续」，或切到「深度」再问。"
                 }
             } catch is CancellationError {
-                // 页面关闭或用户清空：静默结束
+                // 用户点停止或页面关闭：不要把「主动停止」当成失败
+                if stoppedByUser { markStopped(reply) }
             } catch {
                 if let index = messages.firstIndex(where: { $0.id == reply.id }) {
                     if messages[index].text.isEmpty { messages.remove(at: index) }
                 }
                 errorText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
-            streaming = false
-            thinking = false
-            job = nil
+            if runID == myRun {
+                streaming = false
+                thinking = false
+                job = nil
+            }
         }
     }
 }

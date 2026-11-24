@@ -39,9 +39,25 @@ enum AIChatError: LocalizedError {
     }
 }
 
+/// 服务端 `done` 事件里的用量（字段名以 ai-deepseek-api.ps1 为准）。
+struct AIChatUsage: Equatable {
+    var prompt: Int?
+    var completion: Int?
+    var reasoning: Int?
+    var total: Int?
+}
+
+/// SSE 事件：正文增量 / 思考心跳 / 收尾（带 finish 与 usage）。
+enum AIChatEvent {
+    case delta(String)
+    case thinking
+    case done(finish: String?, usage: AIChatUsage?)
+}
+
 /// 与 Windows 主站 `POST /api/ai/deepseek/chat` 的流式客户端。
 /// - 一次请求带完整多轮 messages，服务端不保存会话；
 /// - 逐条解析 SSE：`delta` 追加正文、`thinking` 表示模型在思考、`done` 收尾；
+/// - `finish_reason=length` 要在界面上提示「可能被截断」，不能静默丢掉；
 /// - 401 直接映射成「凭据无效」，业务错误原样显示服务端中文提示。
 struct AIChatClient {
     let baseURL: URL
@@ -50,7 +66,7 @@ struct AIChatClient {
     var model: String = "deepseek-flash"
     var effort: String = "low"
 
-    func stream(messages: [AIChatMessage]) -> AsyncThrowingStream<String, Error> {
+    func stream(messages: [AIChatMessage]) -> AsyncThrowingStream<AIChatEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -92,8 +108,17 @@ struct AIChatClient {
                             let message = object["error"] as? String ?? "服务端返回失败"
                             throw AIChatError.server(message)
                         }
+                        if (object["thinking"] as? Bool) == true {
+                            continuation.yield(.thinking)
+                            continue
+                        }
+                        if (object["done"] as? Bool) == true {
+                            continuation.yield(.done(finish: object["finish"] as? String,
+                                                     usage: Self.usage(from: object["usage"])))
+                            continue
+                        }
                         if let delta = object["delta"] as? String, !delta.isEmpty {
-                            continuation.yield(delta)
+                            continuation.yield(.delta(delta))
                         }
                     }
                     continuation.finish()
@@ -133,6 +158,19 @@ struct AIChatClient {
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
+    }
+
+    private static func usage(from raw: Any?) -> AIChatUsage? {
+        guard let dict = raw as? [String: Any] else { return nil }
+        func number(_ key: String) -> Int? {
+            if let n = dict[key] as? Int { return n }
+            if let n = dict[key] as? NSNumber { return n.intValue }
+            return nil
+        }
+        return AIChatUsage(prompt: number("prompt"),
+                           completion: number("completion"),
+                           reasoning: number("reasoning"),
+                           total: number("total"))
     }
 
     private static func errorMessage(from body: String) -> String {
