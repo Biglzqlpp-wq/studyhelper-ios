@@ -155,12 +155,12 @@ enum ReviewEngine {
         for (subject, list) in grouped {
             let avg = list.isEmpty ? 0 : Int((Double(list.reduce(0) { $0 + $1.strength }) / Double(list.count)).rounded())
             let due = list.filter { isDue($0, today: today) }.count
-            let retention = list.isEmpty ? 0 : list.reduce(0.0) { partial, target in
-                partial + retention(target, on: today, today: today, algorithm: doc.settings.algorithm)
+            let retentionRate = list.isEmpty ? 0 : list.reduce(0.0) { partial, target in
+                partial + Self.retention(target, on: today, today: today, algorithm: doc.settings.algorithm)
             } / Double(list.count)
             stats.append(ReviewSubjectStat(subject: subject, total: list.count,
                                            due: due, averageStrength: avg,
-                                           retention: retention))
+                                           retention: retentionRate))
         }
         return stats.sorted { ReviewSubject.order($0.subject) < ReviewSubject.order($1.subject) }
     }
