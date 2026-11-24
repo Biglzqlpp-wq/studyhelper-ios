@@ -18,6 +18,10 @@ struct AIChatConversation: Codable, Identifiable, Equatable {
     var createdAt: Date
     var updatedAt: Date
     var messages: [AIChatStoredMessage]
+    /// 云端会话代号（服务端 /api/ask/session），首次上传时生成。
+    var code: String? = nil
+    /// 上次与云端对齐时服务端的 updatedAt（yyyy-MM-dd HH:mm），用于判断谁更新。
+    var remoteUpdatedAt: String? = nil
 }
 
 @MainActor
@@ -30,6 +34,19 @@ final class AIChatHistoryStore: ObservableObject {
     private static let lastOpenedKey = "ios.ai.chat.lastConversation"
     private var loaded = false
     private let fileURL: URL
+
+    // 云端同步（复用网页端已有的 /api/ask/session 会话接口，按账号隔离）
+    private var syncBaseURL: URL?
+    private var syncUser = ""
+    private var syncToken = ""
+    private var syncConfigured = false
+
+    private static let stampFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f
+    }()
 
     init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -69,27 +86,201 @@ final class AIChatHistoryStore: ObservableObject {
             conversations[index].messages = stored
             conversations[index].updatedAt = now
             sortAndPersist()
+            scheduleUpload(id: id)
             return id
         }
         let conversation = AIChatConversation(id: UUID().uuidString,
                                               title: Self.title(from: stored),
                                               createdAt: now,
                                               updatedAt: now,
-                                              messages: stored)
+                                              messages: stored,
+                                              code: Self.newCode())
         conversations.insert(conversation, at: 0)
         sortAndPersist()
+        scheduleUpload(id: conversation.id)
         return conversation.id
     }
 
     func delete(_ id: String) {
+        let code = conversations.first { $0.id == id }?.code
         conversations.removeAll { $0.id == id }
         if lastOpenedID == id { markOpened(nil) }
         persist()
+        if let code, !code.isEmpty, syncConfigured {
+            Task { await self.deleteRemote(code: code) }
+        }
     }
 
     func markOpened(_ id: String?) {
         lastOpenedID = id
         UserDefaults.standard.set(id, forKey: Self.lastOpenedKey)
+    }
+
+    // MARK: - 云端同步
+
+    /// 由问 AI 页在拿到当前账号通道后调用；未登录（user 为空）时保持纯本机模式。
+    func configure(baseURL: URL, user: String, token: String) {
+        let name = user.trimmingCharacters(in: .whitespacesAndNewlines)
+        syncBaseURL = baseURL
+        syncUser = name
+        syncToken = token
+        syncConfigured = !name.isEmpty
+    }
+
+    /// 拉云端会话列表与内容，合并到本机；本机独有且未同步过的会话会补传。
+    /// 全程静默失败：断网时仍可正常使用本机历史。
+    func syncFromCloud() async {
+        guard syncConfigured else { return }
+        load()
+
+        // 早期只存本机的对话补一个云端代号，稍后统一上传。
+        var pendingPersist = false
+        for index in conversations.indices where (conversations[index].code ?? "").isEmpty {
+            conversations[index].code = Self.newCode()
+            pendingPersist = true
+        }
+        if pendingPersist { persist() }
+
+        let rows = await fetchSessionList()
+        for row in rows {
+            guard let rawCode = row.code, !rawCode.isEmpty else { continue }
+            let code = rawCode.uppercased()
+            let remoteStamp = row.updatedAt ?? ""
+            if let index = conversations.firstIndex(where: { ($0.code ?? "").uppercased() == code }) {
+                let localStamp = conversations[index].remoteUpdatedAt ?? ""
+                if remoteStamp > localStamp {
+                    if let detail = await fetchSession(code: code) {
+                        conversations[index].messages = detail.messages
+                        if let title = detail.title, !title.isEmpty {
+                            conversations[index].title = title
+                        }
+                        conversations[index].updatedAt = Self.parseStamp(remoteStamp) ?? Date()
+                        conversations[index].remoteUpdatedAt = remoteStamp
+                    }
+                } else if remoteStamp < localStamp {
+                    await uploadConversation(id: conversations[index].id)
+                } else {
+                    // 同一分钟内又改过：以本机为准补传。
+                    let base = Self.parseStamp(localStamp) ?? .distantPast
+                    if conversations[index].updatedAt.timeIntervalSince(base) > 60 {
+                        await uploadConversation(id: conversations[index].id)
+                    }
+                }
+            } else if let detail = await fetchSession(code: code) {
+                let created = Self.parseStamp(detail.createdAt ?? row.createdAt ?? "") ?? Date()
+                let updated = Self.parseStamp(detail.updatedAt ?? remoteStamp) ?? created
+                let title = (detail.title?.isEmpty == false ? detail.title : nil) ?? row.title ?? "历史对话"
+                let conversation = AIChatConversation(id: UUID().uuidString,
+                                                      title: title,
+                                                      createdAt: created,
+                                                      updatedAt: updated,
+                                                      messages: detail.messages,
+                                                      code: code,
+                                                      remoteUpdatedAt: remoteStamp)
+                conversations.append(conversation)
+            }
+        }
+        sortAndPersist()
+
+        // 本机有、云端没有（或从未成功同步）的会话补传，覆盖换机前只存本机的历史。
+        for id in conversations.filter({ $0.remoteUpdatedAt == nil }).map({ $0.id }) {
+            await uploadConversation(id: id)
+        }
+    }
+
+    private func scheduleUpload(id: String) {
+        guard syncConfigured else { return }
+        Task { await self.uploadConversation(id: id) }
+    }
+
+    private func uploadConversation(id: String) async {
+        guard syncConfigured,
+              let conversation = conversation(id: id),
+              let code = conversation.code, !code.isEmpty,
+              let url = apiURL("api/ask/session") else { return }
+        // 与网页端共用同一份 msgs 结构：role=me/ai，text 为正文。
+        let msgs: [[String: Any]] = conversation.messages.map { message in
+            ["role": message.role == "user" ? "me" : "ai",
+             "text": message.text,
+             "t": Int(Date().timeIntervalSince1970 * 1000)]
+        }
+        let body: [String: Any] = [
+            "user": syncUser,
+            "token": syncToken,
+            "code": code,
+            "title": conversation.title,
+            "createdAt": Self.stampFormatter.string(from: conversation.createdAt),
+            "msgs": msgs
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = payload
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (object["ok"] as? Bool) == true else { return }
+        if let index = conversations.firstIndex(where: { $0.id == id }) {
+            conversations[index].remoteUpdatedAt = Self.stampFormatter.string(from: Date())
+            persist()
+        }
+    }
+
+    private func deleteRemote(code: String) async {
+        guard let url = apiURL("api/ask/session/delete") else { return }
+        let body: [String: Any] = ["user": syncUser, "token": syncToken, "code": code]
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = payload
+        _ = try? await URLSession.shared.data(for: request)
+    }
+
+    private func fetchSessionList() async -> [RemoteSessionRow] {
+        guard let url = apiURL("api/ask/sessions", query: [URLQueryItem(name: "user", value: syncUser)]) else { return [] }
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let response = try? JSONDecoder().decode(RemoteListResponse.self, from: data),
+              response.ok else { return [] }
+        return response.rows ?? []
+    }
+
+    private func fetchSession(code: String) async -> RemoteSessionDetail? {
+        guard let url = apiURL("api/ask/session",
+                               query: [URLQueryItem(name: "user", value: syncUser),
+                                       URLQueryItem(name: "code", value: code)]) else { return nil }
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let response = try? JSONDecoder().decode(RemoteSessionResponse.self, from: data),
+              response.ok else { return nil }
+        let messages = (response.msgs ?? []).compactMap { message -> AIChatStoredMessage? in
+            let text = (message.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            return AIChatStoredMessage(role: message.role == "me" ? "user" : "assistant", text: text)
+        }
+        return RemoteSessionDetail(title: response.title,
+                                   createdAt: response.createdAt,
+                                   updatedAt: response.updatedAt,
+                                   messages: messages)
+    }
+
+    private func apiURL(_ path: String, query: [URLQueryItem] = []) -> URL? {
+        guard let base = syncBaseURL else { return nil }
+        var raw = base.absoluteString
+        if raw.hasSuffix("/") { raw.removeLast() }
+        guard var components = URLComponents(string: raw + "/" + path) else { return nil }
+        if !query.isEmpty { components.queryItems = query }
+        return components.url
+    }
+
+    private static func newCode() -> String {
+        UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(8).uppercased()
+    }
+
+    private static func parseStamp(_ raw: String) -> Date? {
+        guard !raw.isEmpty else { return nil }
+        return stampFormatter.date(from: raw)
     }
 
     private func sortAndPersist() {
@@ -112,6 +303,41 @@ final class AIChatHistoryStore: ObservableObject {
         if flat.isEmpty { return "新对话" }
         return String(flat.prefix(24))
     }
+}
+
+// MARK: - 云端会话接口的数据结构（web 端同一套 /api/ask/*）
+
+private struct RemoteSessionRow: Decodable {
+    let code: String?
+    let createdAt: String?
+    let updatedAt: String?
+    let title: String?
+    let count: Int?
+}
+
+private struct RemoteListResponse: Decodable {
+    let ok: Bool
+    let rows: [RemoteSessionRow]?
+}
+
+private struct RemoteMessage: Decodable {
+    let role: String?
+    let text: String?
+}
+
+private struct RemoteSessionResponse: Decodable {
+    let ok: Bool
+    let title: String?
+    let createdAt: String?
+    let updatedAt: String?
+    let msgs: [RemoteMessage]?
+}
+
+private struct RemoteSessionDetail {
+    let title: String?
+    let createdAt: String?
+    let updatedAt: String?
+    let messages: [AIChatStoredMessage]
 }
 
 // MARK: - 历史对话列表

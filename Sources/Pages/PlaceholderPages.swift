@@ -1201,7 +1201,7 @@ struct AskAIPage: View {
         }
         .task {
             await loadPromptConfig()
-            restoreLastConversation()
+            await restoreLastConversation()
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
@@ -1698,8 +1698,13 @@ struct AskAIPage: View {
     // MARK: - 历史对话
 
     @MainActor
-    private func restoreLastConversation() {
+    private func restoreLastConversation() async {
         chatHistory.load()
+        // 登录状态下把本机历史与云端按账号对齐；断网时只用本机缓存。
+        if let endpoint = await sync.chatEndpoint() {
+            chatHistory.configure(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+            await chatHistory.syncFromCloud()
+        }
         guard let id = chatHistory.lastOpenedID,
               let saved = chatHistory.conversation(id: id) else { return }
         messages = saved.messages.map {
