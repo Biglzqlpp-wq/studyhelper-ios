@@ -7,6 +7,8 @@ enum ReminderSettingsKey {
     static let quietFrom = "fx.notify.quietFrom"
     static let quietTo = "fx.notify.quietTo"
     static let extraTen = "fx.notify.extraTen"
+    /// 新增任务时「提醒时间」的默认值，记住上一次的选择。
+    static let lastReminderTime = "fx.notify.lastReminderTime"
 
     static func defaults() -> UserDefaults { .standard }
 
@@ -19,6 +21,10 @@ enum ReminderSettingsKey {
     static var currentQuietFrom: String { defaults().string(forKey: quietFrom) ?? "22:30" }
     static var currentQuietTo: String { defaults().string(forKey: quietTo) ?? "06:30" }
     static var extraTenEnabled: Bool { defaults().bool(forKey: extraTen) }
+    static var lastReminderTimeValue: String {
+        let text = defaults().string(forKey: lastReminderTime) ?? ""
+        return text.isEmpty ? "20:30" : text
+    }
 }
 
 /// 任务多次提醒调度器。
@@ -180,8 +186,8 @@ final class ReminderScheduler: ObservableObject {
         let offsets: [Int] = extraTen ? [-1440, -120, -10, 0, 10] : [-1440, -120, -10, 0]
         var out: [Planned] = []
 
-        for task in tasks {
-            guard let base = taskDateTime(dayKey: task.date, time: task.time, now: now) else { continue }
+        for task in tasks where task.reminderEnabled {
+            guard let base = taskDateTime(dayKey: task.date, time: task.reminderBaseTime, now: now) else { continue }
             for offset in offsets {
                 guard let fireAt = Calendar.current.date(byAdding: .minute, value: offset, to: base) else { continue }
                 if fireAt <= now.addingTimeInterval(5) { continue }
@@ -196,7 +202,7 @@ final class ReminderScheduler: ObservableObject {
                 default: label = "补提醒 · 已经 10 分钟"
                 }
 
-                let timeText = task.time?.isEmpty == false ? task.time! : "未定时间"
+                let timeText = task.reminderBaseTime ?? "未定时间"
                 out.append(Planned(
                     identifier: "\(identifierPrefix)\(task.id).\(offset)",
                     taskID: task.id,

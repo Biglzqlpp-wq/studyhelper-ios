@@ -52,7 +52,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     @MainActor
     private static func fingerprint(_ store: LocalStore) -> String {
         store.allTasks().map { task in
-            "\(task.id)|\(task.time ?? "")|\(store.timer(for: task.id).status)"
+            "\(task.id)|\(task.time ?? "")|\(task.reminderEnabled)|\(task.reminderTime ?? "")|\(store.timer(for: task.id).status)"
         }.joined(separator: ";")
     }
 

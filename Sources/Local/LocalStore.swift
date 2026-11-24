@@ -273,22 +273,42 @@ final class LocalStore: ObservableObject {
         Array(Set(allTasks().map(\.date))).sorted(by: >)
     }
 
+    /// 新增任务。
+    /// - reminderEnabled：是否排到点提醒。存档写 `提醒`，缺省视为开启（兼容旧数据）。
+    /// - reminderTime：单独的提醒时间 HH:mm；留空则沿用任务时间。
     func addTask(date: String, slot: String, name: String,
                  type: String = "作业", minutes: Int? = nil,
-                 floor: String = "", time: String = "") {
+                 floor: String = "", time: String = "",
+                 reminderEnabled: Bool = true, reminderTime: String = "") {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        let reminder = reminderTime.trimmingCharacters(in: .whitespacesAndNewlines)
         mutate { root in
             var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
             var tasks = plan["任务"] as? [[String: Any]] ?? []
             var item: [String: Any] = [
                 "日期": date, "时段": slot, "名称": trimmed,
-                "类型": type, "保底": floor, "时间": time
+                "类型": type, "保底": floor, "时间": time,
+                "提醒": reminderEnabled
             ]
+            if reminderEnabled, !reminder.isEmpty { item["提醒时间"] = reminder }
             if let minutes { item["预计分钟"] = minutes }
             tasks.append(item)
             plan["任务"] = tasks
             root["计划"] = plan
+        }
+    }
+
+    /// 勾选/取消勾选完成。
+    /// 勾上走 `finishTask`：结算当前这段并补一条完成记录（与计时页「完成」一致）；
+    /// 取消只把状态退回待办，已累计时长保留，避免误点丢数据。
+    func toggleTaskDone(_ task: PlanTask) {
+        let timer = timer(for: task.id)
+        let elapsed = timer.elapsedMs(now: Date())
+        if timer.status == "done" {
+            writeTimer(id: task.id, status: "todo", elapsedMs: elapsed, lastStart: nil)
+        } else {
+            finishTask(task, status: "done", elapsedMs: elapsed)
         }
     }
 
@@ -544,7 +564,9 @@ final class LocalStore: ObservableObject {
             type: dict["类型"] as? String,
             plannedMinutes: Self.intValue(dict["预计分钟"]),
             floor: dict["保底"] as? String,
-            time: dict["时间"] as? String
+            time: dict["时间"] as? String,
+            reminderEnabled: Self.boolValue(dict["提醒"]) ?? true,
+            reminderTime: dict["提醒时间"] as? String
         )
     }
 
@@ -558,6 +580,20 @@ final class LocalStore: ObservableObject {
     private static func intValue(_ any: Any?) -> Int? {
         if let number = any as? NSNumber { return number.intValue }
         if let text = any as? String { return Int(text) }
+        return nil
+    }
+
+    /// 兼容 JSON 里的 bool / 0-1 数字 / "true" 字符串。
+    private static func boolValue(_ any: Any?) -> Bool? {
+        if let value = any as? Bool { return value }
+        if let number = any as? NSNumber { return number.boolValue }
+        if let text = any as? String {
+            switch text.lowercased() {
+            case "true", "1", "yes", "on": return true
+            case "false", "0", "no", "off": return false
+            default: return nil
+            }
+        }
         return nil
     }
 

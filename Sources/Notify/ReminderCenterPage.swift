@@ -37,16 +37,16 @@ struct ReminderCenterPage: View {
         }
         .task { await scheduler.refreshStatus() }
         .onChange(of: enabled) { _, _ in
-            Task { await scheduler.reschedule(tasks: store.allTasks()) }
+            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
         }
         .onChange(of: quietFrom) { _, _ in
-            Task { await scheduler.reschedule(tasks: store.allTasks()) }
+            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
         }
         .onChange(of: quietTo) { _, _ in
-            Task { await scheduler.reschedule(tasks: store.allTasks()) }
+            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
         }
         .onChange(of: extraTen) { _, _ in
-            Task { await scheduler.reschedule(tasks: store.allTasks()) }
+            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
         }
     }
 
@@ -101,7 +101,7 @@ struct ReminderCenterPage: View {
             VStack(alignment: .leading, spacing: 11) {
                 LSCardHeader(kicker: "RULES / 提醒规则")
 
-                Text("每个任务默认 4 个提醒点：提前 1 天 / 2 小时 / 10 分钟 / 到点。开启补提醒会再加一条 +10 分钟。")
+                Text("每个任务默认 4 个提醒点：提前 1 天 / 2 小时 / 10 分钟 / 到点。开启补提醒会再加一条 +10 分钟。加入任务时取消勾选「到点提醒」的任务不参与排程；填了「提醒时间」的按该时间算。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
                     .lineSpacing(3)
@@ -165,7 +165,7 @@ struct ReminderCenterPage: View {
                 if items.isEmpty {
                     EmptyStateView(icon: "bell.slash",
                                    title: "近期没有排程",
-                                   message: "给任务填上日期和时间（HH:mm），提醒会自动排进来。")
+                                   message: "给任务填上日期和提醒时间（HH:mm），提醒会自动排进来。")
                 } else {
                     VStack(spacing: 0) {
                         ForEach(items) { item in

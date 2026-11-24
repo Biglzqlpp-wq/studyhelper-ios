@@ -166,8 +166,16 @@ struct PlanPage: View {
         let timer = store.timer(for: task.id)
         DSCard(padding: 11) {
             HStack(alignment: .top, spacing: 9) {
-                LSTaskTick(state: state(of: status))
-                    .padding(.top, 2)
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) { store.toggleTaskDone(task) }
+                } label: {
+                    LSTaskTick(state: state(of: status))
+                        .frame(width: 32, height: 32, alignment: .topLeading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(status == "done" ? "取消完成 \(task.name)" : "标记完成 \(task.name)")
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text(task.name)
                         .font(DS.Typography.body)
@@ -178,6 +186,11 @@ struct PlanPage: View {
                         if let time = task.time, !time.isEmpty { Chip(text: time) }
                         if let minutes = task.plannedMinutes { Chip(text: "\(minutes)m") }
                         Chip(text: statusText(status), tint: statusColor(status))
+                        if !task.reminderEnabled {
+                            Chip(text: "不提醒", tint: DS.Palette.text5)
+                        } else if let remind = task.reminderTime, !remind.isEmpty {
+                            Chip(text: "提醒 \(remind)", tint: DS.Palette.brass)
+                        }
                     }
                 }
                 Spacer(minLength: 4)
@@ -191,6 +204,12 @@ struct PlanPage: View {
             }
         }
         .contextMenu {
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) { store.toggleTaskDone(task) }
+            } label: {
+                Label(status == "done" ? "恢复待办" : "标记完成",
+                      systemImage: status == "done" ? "arrow.uturn.backward" : "checkmark")
+            }
             Button(role: .destructive) {
                 pendingDelete = task
             } label: {
@@ -278,6 +297,8 @@ private struct AddTaskSheet: View {
     @State private var minutes: String = ""
     @State private var floor: String = ""
     @State private var time: String = ""
+    @State private var reminderEnabled = true
+    @State private var reminderTime = ""
 
     private let slots = ["上午", "下午", "晚上"]
 
@@ -346,6 +367,35 @@ private struct AddTaskSheet: View {
                     }
                     field("保底", text: $floor, placeholder: "至少完成前 5 题")
 
+                    VStack(alignment: .leading, spacing: 9) {
+                        Toggle(isOn: $reminderEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("到点提醒")
+                                    .font(DS.Typography.body)
+                                    .foregroundStyle(DS.Palette.text1)
+                                Text("按提醒时间排 4 条：提前 1 天 / 2 小时 / 10 分钟 / 到点")
+                                    .font(DS.Typography.label)
+                                    .foregroundStyle(DS.Palette.text5)
+                            }
+                        }
+                        .tint(DS.Palette.accent)
+
+                        if reminderEnabled {
+                            field("提醒时间（HH:mm）", text: $reminderTime, placeholder: Self.defaultReminderTime)
+                            Text("不填则按上面的「时间」；默认记住上次选的提醒时间。全局最多排 60 条，超出的按时间先后截断。")
+                                .font(DS.Typography.label)
+                                .foregroundStyle(DS.Palette.text5)
+                                .lineSpacing(2)
+                        } else {
+                            Text("已关闭：这个任务不会创建任何提醒。")
+                                .font(DS.Typography.label)
+                                .foregroundStyle(DS.Palette.text5)
+                        }
+                    }
+                    .padding(11)
+                    .background(DS.Palette.card)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+
                     HStack(spacing: 8) {
                         Button {
                             dismiss()
@@ -372,7 +422,24 @@ private struct AddTaskSheet: View {
         }
         .onAppear {
             if date.isEmpty { date = defaultDate }
+            if reminderTime.isEmpty {
+                reminderTime = Self.normalizedTime(ReminderSettingsKey.lastReminderTimeValue)
+                    ?? Self.defaultReminderTime
+            }
         }
+    }
+
+    /// 提醒时间兜底值，与提醒设置里的默认口径一致。
+    private static let defaultReminderTime = "20:30"
+
+    /// 把 "20:3" / "8:05" 之类收敛成 "HH:mm"；非法返回 nil。
+    private static func normalizedTime(_ raw: String) -> String? {
+        let parts = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2,
+              let hour = Int(parts[0]), let minute = Int(parts[1]),
+              (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        return String(format: "%02d:%02d", hour, minute)
     }
 
     private var isValid: Bool {
@@ -398,13 +465,19 @@ private struct AddTaskSheet: View {
     }
 
     private func save() {
+        let normalized = Self.normalizedTime(reminderTime)
+        if reminderEnabled, let normalized {
+            ReminderSettingsKey.defaults().set(normalized, forKey: ReminderSettingsKey.lastReminderTime)
+        }
         store.addTask(date: date.isEmpty ? defaultDate : date,
                       slot: slot,
                       name: name,
                       type: type,
                       minutes: Int(minutes),
                       floor: floor,
-                      time: time)
+                      time: time,
+                      reminderEnabled: reminderEnabled,
+                      reminderTime: normalized ?? "")
         dismiss()
     }
 }

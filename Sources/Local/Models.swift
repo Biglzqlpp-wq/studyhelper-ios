@@ -13,9 +13,20 @@ struct PlanTask: Identifiable, Hashable {
     let plannedMinutes: Int?  // 预计分钟
     let floor: String?        // 保底
     let time: String?         // 时间：HH:mm
+    /// 是否参与到点提醒。存档缺这个键时按旧行为视为开启。
+    var reminderEnabled: Bool = true
+    /// 单独的提醒时间（HH:mm）。留空时退回任务时间。
+    var reminderTime: String? = nil
 
     /// 与 Windows 端 taskId 一致：日期|时段|名称
     var id: String { "\(date)|\(slot)|\(name)" }
+
+    /// 提醒基准时间：优先用单独设置的提醒时间，其次任务时间。
+    var reminderBaseTime: String? {
+        if let text = reminderTime?.trimmingCharacters(in: .whitespaces), !text.isEmpty { return text }
+        if let text = time?.trimmingCharacters(in: .whitespaces), !text.isEmpty { return text }
+        return nil
+    }
 }
 
 struct TaskTimer: Equatable {
