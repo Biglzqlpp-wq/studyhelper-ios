@@ -326,7 +326,7 @@ struct RecitePanel: View {
                             }
                             Spacer(minLength: 0)
                             Button {
-                                SpeechPlayer.shared.speak(essay.text)
+                                SpeechPlayer.shared.speak(essay.text, style: .sentence)
                             } label: {
                                 Image(systemName: "speaker.wave.2")
                                     .font(.system(size: 13, weight: .medium))
@@ -369,7 +369,7 @@ private struct RecitePickerSheet: View {
     @Binding var selected: Set<String>
     @Environment(\.dismiss) private var dismiss
 
-    private let categories = ["文", "赋", "诗", "词"]
+    private let categories = ["文", "赋", "诗", "词", "曲"]
 
     var body: some View {
         LSPage(no: "20", en: "SELECT", title: "选择必备篇目",
@@ -466,7 +466,7 @@ private struct RecitePassageDetail: View {
                sideBottom: "\(passage.questions.count) 题") {
             HStack(spacing: 8) {
                 Button {
-                    SpeechPlayer.shared.speak(passage.text, language: "zh-CN")
+                    SpeechPlayer.shared.speak(passage.text, language: "zh-CN", style: .passage)
                 } label: {
                     Text("朗读全文").frame(maxWidth: .infinity)
                 }
@@ -691,7 +691,7 @@ private struct EssayDetailSheet: View {
                sideBottom: isDone ? "今日已完成" : "待背") {
             HStack(spacing: 8) {
                 Button {
-                    SpeechPlayer.shared.speak(essay.text)
+                    SpeechPlayer.shared.speak(essay.text, style: .sentence)
                 } label: {
                     Text("朗读范文").frame(maxWidth: .infinity)
                 }

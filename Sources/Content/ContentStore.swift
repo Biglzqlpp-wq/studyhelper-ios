@@ -75,7 +75,7 @@ final class ContentStore: ObservableObject {
             let manifest = try JSONDecoder().decode(ContentManifest.self, from: manifestFetch.data)
             for info in manifest.datasets {
                 guard !info.id.isEmpty, let kind = info.kind else { continue }
-                guard ["vocab", "kb", "exam", "quote"].contains(kind) else { continue }
+                guard ["vocab", "kb", "exam", "quote", "recite"].contains(kind) else { continue }
                 let schema = info.schemaVersion ?? 1
                 guard schema <= 1 else { continue }
 
@@ -89,6 +89,7 @@ final class ContentStore: ObservableObject {
                     if store(fetch.data, info: info, kind: kind, schema: schema) {
                         updated += 1
                         if kind == "vocab" { VocabLibrary.invalidateContentCache() }
+                        if kind == "recite" { ReciteLibrary.invalidateContentCache() }
                     } else {
                         failed += 1
                     }

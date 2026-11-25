@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import UIKit
+import CryptoKit
 
 /// 每日学习：英语单词（高考篇目 + 短期词表）与语文篇目背诵合并在同一页。
 ///
@@ -9,6 +10,7 @@ import UIKit
 /// 所有进度写进 `ios.vocab` / `ios.vocabShort` / `ios.recite`，不改动原有词库格式。
 struct VocabPage: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
     @Environment(\.openURL) private var openURL
     @StateObject private var coach = PronunciationCoach()
 
@@ -73,6 +75,14 @@ struct VocabPage: View {
             }
             if !sessionStarted { buildSession() }
             if let word = current { coach.prepare(for: word.word) }
+            // 云端 TTS：拿当前可用通道配置朗读；失败时 SpeechPlayer 自动退回系统语音。
+            Task {
+                if let endpoint = await sync.examEndpoint() {
+                    SpeechPlayer.shared.configure(baseURL: endpoint.baseURL,
+                                                  user: endpoint.user,
+                                                  token: endpoint.token)
+                }
+            }
         }
         .onChange(of: cursor) { _, _ in
             if let word = current { coach.prepare(for: word.word) }
@@ -318,7 +328,7 @@ struct VocabPage: View {
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     Button {
-                        SpeechPlayer.shared.speak(word.word)
+                        SpeechPlayer.shared.speak(word.word, style: .word)
                     } label: {
                         Image(systemName: "speaker.wave.2")
                             .font(.system(size: 13, weight: .medium))
@@ -364,7 +374,7 @@ struct VocabPage: View {
                             Spacer(minLength: 0)
 
                             Button {
-                                SpeechPlayer.shared.speak(word.examples[index])
+                                SpeechPlayer.shared.speak(word.examples[index], style: .sentence)
                             } label: {
                                 Image(systemName: "play.circle")
                                     .font(.system(size: 15, weight: .regular))
@@ -464,7 +474,7 @@ struct VocabPage: View {
 
                 HStack(spacing: 8) {
                     actionButton("听标准音", icon: "speaker.wave.2", tint: DS.Palette.text3) {
-                        SpeechPlayer.shared.speak(word.word)
+                        SpeechPlayer.shared.speak(word.word, style: .word)
                     }
                     if coach.recordingURL != nil {
                         actionButton("听我的", icon: "waveform", tint: DS.Palette.text3) {
@@ -751,12 +761,53 @@ struct VocabPage: View {
 
 /// 系统 TTS 朗读。前台可用；静音拨片打开时靠 `.playback` 分类照常出声。
 /// 不做后台续播（未声明 audio 后台模式），退到后台会被系统暂停。
+///
+/// 拟人化处理：
+/// - 优先挑设备上质量最高的语音（premium → enhanced → 默认），并按常用自然人声排序；
+/// - 单词、例句、整篇用不同语速，整篇按句切分并留出自然停顿；
+/// - 轻微抬高音高、加入极短的句前/句后间隔，避免逐字念稿的机械感。
 final class SpeechPlayer {
+    enum Style {
+        case word
+        case sentence
+        case passage
+    }
+
     static let shared = SpeechPlayer()
     private let synth = AVSpeechSynthesizer()
     private var sessionReady = false
+    private var voiceCache: [String: AVSpeechSynthesisVoice] = [:]
 
-    func speak(_ text: String, language: String = "en-US") {
+    // 云端 TTS：服务端合成 → 本地缓存 → 失败退回系统语音。
+    private struct VoiceSpec {
+        let voice: String
+        let rate: String
+        let pitch: String
+    }
+
+    private var endpoint: (base: URL, user: String, token: String)?
+    private var player: AVAudioPlayer?
+    private var downloadTask: URLSessionDataTask?
+    private var requestID = UUID()
+
+    private lazy var session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 25
+        return URLSession(configuration: config)
+    }()
+
+    private init() {
+        pruneCacheIfNeeded()
+    }
+
+    /// 进入每日学习页时调用；没有可用通道时保持 nil，朗读自动走系统语音。
+    func configure(baseURL: URL, user: String, token: String) {
+        endpoint = (baseURL, user, token)
+    }
+
+    /// 优先播服务端神经语音：本地有缓存直接播；没缓存就下载；下载/合成失败退回系统语音。
+    func speak(_ text: String, language: String = "en-US", style: Style = .sentence) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         configureSessionIfNeeded()
@@ -764,25 +815,172 @@ final class SpeechPlayer {
         // 否则跟读一次之后标准音就哑了。
         try? AVAudioSession.sharedInstance().setActive(true, options: [])
 
-        let utterance = AVSpeechUtterance(string: trimmed)
-        // 英语默认 en-US，缺英文语音包时退回 en-GB；中文朗读传入 zh-CN。
-        if language.hasPrefix("zh") {
-            utterance.voice = AVSpeechSynthesisVoice(language: "zh-CN")
-                ?? AVSpeechSynthesisVoice(language: "zh-Hans")
-        } else {
-            utterance.voice = AVSpeechSynthesisVoice(language: language)
-                ?? AVSpeechSynthesisVoice(language: "en-GB")
-        }
-        utterance.rate = language.hasPrefix("zh") ? 0.42 : 0.45
-        utterance.volume = 1.0
+        stopPlayback()
+        let id = UUID()
+        requestID = id
 
-        synth.stopSpeaking(at: .immediate)
-        synth.speak(utterance)
+        let spec = Self.voiceSpec(language: language, style: style)
+        let key = Self.cacheKey(text: trimmed, language: language, spec: spec)
+        let file = cacheFile(key)
+
+        if FileManager.default.fileExists(atPath: file.path) {
+            if play(file: file) { return }
+        }
+        guard let endpoint else {
+            speakWithSystemVoice(trimmed, language: language, style: style)
+            return
+        }
+        download(trimmed, language: language, style: style, spec: spec, key: key, file: file, id: id, endpoint: endpoint)
     }
 
     /// 跟读录音前把标准音停掉，避免两路声音叠在一起。
     func stop() {
+        requestID = UUID()
+        stopPlayback()
+    }
+
+    // MARK: - 云端音频
+
+    private func download(_ text: String, language: String, style: Style, spec: VoiceSpec,
+                          key: String, file: URL, id: UUID,
+                          endpoint: (base: URL, user: String, token: String)) {
+        let request = makeRequest(text: text, language: language, spec: spec, key: key, endpoint: endpoint)
+        let task = session.dataTask(with: request) { [weak self] data, response, _ in
+            guard let self else { return }
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            DispatchQueue.main.async {
+                guard self.requestID == id else { return }
+                self.downloadTask = nil
+                if code == 200, let data, !data.isEmpty {
+                    try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                            withIntermediateDirectories: true)
+                    try? data.write(to: file, options: .atomic)
+                    if self.play(file: file) { return }
+                }
+                self.speakWithSystemVoice(text, language: language, style: style)
+            }
+        }
+        downloadTask = task
+        task.resume()
+    }
+
+    private func makeRequest(text: String, language: String, spec: VoiceSpec,
+                             key: String, endpoint: (base: URL, user: String, token: String)) -> URLRequest {
+        let url = endpoint.base.appendingPathComponent("api/tts")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(endpoint.user, forHTTPHeaderField: "X-Study-User")
+        request.setValue(endpoint.token, forHTTPHeaderField: "X-Fxly-Token")
+        let payload: [String: String] = [
+            "text": text,
+            "lang": language,
+            "voice": spec.voice,
+            "rate": spec.rate,
+            "pitch": spec.pitch,
+            "key": key
+        ]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        return request
+    }
+
+    @discardableResult
+    private func play(file: URL) -> Bool {
         synth.stopSpeaking(at: .immediate)
+        do {
+            let audio = try AVAudioPlayer(contentsOf: file)
+            audio.prepareToPlay()
+            player = audio
+            return audio.play()
+        } catch {
+            // 缓存文件损坏：删掉，下次重新下载。
+            try? FileManager.default.removeItem(at: file)
+            return false
+        }
+    }
+
+    private func stopPlayback() {
+        downloadTask?.cancel()
+        downloadTask = nil
+        player?.stop()
+        player = nil
+        synth.stopSpeaking(at: .immediate)
+    }
+
+    // MARK: - 语音参数
+
+    private static func voiceSpec(language: String, style: Style) -> VoiceSpec {
+        if language.hasPrefix("zh") {
+            switch style {
+            case .passage:
+                return VoiceSpec(voice: "zh-CN-YunyangNeural", rate: "-4%", pitch: "+0Hz")
+            case .word:
+                return VoiceSpec(voice: "zh-CN-XiaoxiaoNeural", rate: "-8%", pitch: "+0Hz")
+            case .sentence:
+                return VoiceSpec(voice: "zh-CN-XiaoxiaoNeural", rate: "-3%", pitch: "+0Hz")
+            }
+        }
+        switch style {
+        case .word:
+            return VoiceSpec(voice: "en-US-EmmaMultilingualNeural", rate: "-8%", pitch: "+2Hz")
+        default:
+            return VoiceSpec(voice: "en-US-EmmaMultilingualNeural", rate: "-4%", pitch: "+1Hz")
+        }
+    }
+
+    /// 与服务端 tts-service.py 保持同一套 key 规则：tts.v1|lang|voice|rate|pitch|text。
+    private static func cacheKey(text: String, language: String, spec: VoiceSpec) -> String {
+        let raw = "tts.v1|\(language)|\(spec.voice)|\(spec.rate)|\(spec.pitch)|\(text)"
+        return SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func cacheFile(_ key: String) -> URL {
+        let root = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return root.appendingPathComponent("tts", isDirectory: true)
+            .appendingPathComponent(key + ".mp3")
+    }
+
+    /// 缓存上限 80MB，超了按最旧删到 60MB，避免长期使用无限膨胀。
+    private func pruneCacheIfNeeded() {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("tts", isDirectory: true)
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey]
+        ) else { return }
+
+        var total = 0
+        var rows: [(URL, Date, Int)] = []
+        for file in files {
+            let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+            let size = values?.fileSize ?? 0
+            total += size
+            rows.append((file, values?.contentModificationDate ?? .distantPast, size))
+        }
+        guard total > 80 * 1024 * 1024 else { return }
+        for row in rows.sorted(by: { $0.1 < $1.1 }) {
+            try? FileManager.default.removeItem(at: row.0)
+            total -= row.2
+            if total <= 60 * 1024 * 1024 { break }
+        }
+    }
+
+    /// 断网、服务端不可用或参数不被接受时的兜底：仍用系统语音，行为与改造前一致。
+    private func speakWithSystemVoice(_ text: String, language: String, style: Style) {
+        let isChinese = language.hasPrefix("zh")
+        let voice = bestVoice(for: language)
+        let parts = style == .passage ? passageSegments(text) : [text]
+
+        synth.stopSpeaking(at: .immediate)
+        for (index, part) in parts.enumerated() {
+            let utterance = AVSpeechUtterance(string: part)
+            utterance.voice = voice
+            utterance.rate = rate(for: style, isChinese: isChinese)
+            utterance.pitchMultiplier = pitch(for: style, isChinese: isChinese)
+            utterance.volume = 1.0
+            utterance.preUtteranceDelay = index == 0 ? 0.04 : 0.14
+            utterance.postUtteranceDelay = 0.05
+            synth.speak(utterance)
+        }
     }
 
     private func configureSessionIfNeeded() {
@@ -793,6 +991,89 @@ final class SpeechPlayer {
         try? session.setActive(true, options: [])
         synth.usesApplicationAudioSession = true
         sessionReady = true
+    }
+
+    // MARK: - 语音与语速
+
+    private func bestVoice(for language: String) -> AVSpeechSynthesisVoice? {
+        let key = language.hasPrefix("zh") ? "zh-CN" : language
+        if let cached = voiceCache[key] { return cached }
+
+        let candidates = AVSpeechSynthesisVoice.speechVoices().filter { voice in
+            if language.hasPrefix("zh") { return voice.language.hasPrefix("zh") }
+            return voice.language == key
+        }
+        let selected = candidates.max { score($0, key: key) < score($1, key: key) }
+            ?? AVSpeechSynthesisVoice(language: key)
+        if let selected { voiceCache[key] = selected }
+        return selected
+    }
+
+    private func score(_ voice: AVSpeechSynthesisVoice, key: String) -> Int {
+        var value = 0
+        switch voice.quality {
+        case .premium: value += 40
+        case .enhanced: value += 25
+        default: value += 5
+        }
+        if voice.language == key { value += 6 }
+        if preferredNames(for: key).contains(voice.name) { value += 10 }
+        if noveltyNames.contains(voice.name.lowercased()) { value -= 100 }
+        return value
+    }
+
+    private func preferredNames(for key: String) -> Set<String> {
+        if key.hasPrefix("zh") {
+            // 中文里 Tingting 最接近日常朗读；其余作为设备差异时的备选。
+            return ["Tingting", "Ting-Ting", "Li-mu", "Yu-shu", "Mei-jia", "Sin-ji", "Tingting (Enhanced)"]
+        }
+        if key == "en-GB" {
+            return ["Serena", "Daniel", "Kate", "Oliver", "Martha", "Arthur", "Stephanie"]
+        }
+        return ["Ava", "Samantha", "Zoe", "Evan", "Nathan", "Allison", "Susan", "Tom", "Nicky"]
+    }
+
+    private var noveltyNames: Set<String> {
+        ["albert", "bad news", "bahh", "bells", "boing", "bubbles", "cellos",
+         "good news", "jester", "organ", "superstar", "trinoids", "whisper", "wobble", "zarvox"]
+    }
+
+    private func rate(for style: Style, isChinese: Bool) -> Float {
+        switch style {
+        case .word: return isChinese ? 0.42 : 0.43
+        case .sentence: return isChinese ? 0.46 : 0.48
+        case .passage: return isChinese ? 0.44 : 0.47
+        }
+    }
+
+    private func pitch(for style: Style, isChinese: Bool) -> Float {
+        if isChinese { return 1.0 }
+        return style == .word ? 1.03 : 1.01
+    }
+
+    /// 整篇按句切开，保留句末标点；每句之间留一点呼吸，长文不会一气念完。
+    private func passageSegments(_ text: String) -> [String] {
+        var result: [String] = []
+        var buffer = ""
+
+        func flush() {
+            let piece = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !piece.isEmpty { result.append(piece) }
+            buffer = ""
+        }
+
+        for character in text {
+            if character == "\n" {
+                flush()
+                continue
+            }
+            buffer.append(character)
+            if "。！？!?".contains(character) {
+                flush()
+            }
+        }
+        flush()
+        return result.isEmpty ? [text] : result
     }
 }
 

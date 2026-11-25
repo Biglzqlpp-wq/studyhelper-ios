@@ -1,15 +1,11 @@
 import Foundation
 
-/// 高中必备古诗文：篇目可选，每题都是高考情景默写口径。
-///
-/// 只放可离线使用的内置内容，不联网抓取；新增篇目时补一条 `RecitePassage` 即可，
-/// 选择状态、每日轮换与默写记录都在 `ReciteStore` 里，不依赖这里的顺序。
-struct RecitePassage: Identifiable, Equatable {
+struct RecitePassage: Identifiable, Equatable, Decodable {
     let id: String
     let title: String
     let author: String
     let dynasty: String
-    /// 文 / 诗 / 词 / 赋
+    /// 文 / 赋 / 诗 / 词 / 曲
     let category: String
     let paragraphs: [String]
     let guide: ReciteGuide
@@ -19,7 +15,7 @@ struct RecitePassage: Identifiable, Equatable {
     var subtitle: String { "\(dynasty) · \(author)" }
 }
 
-struct ReciteGuide: Equatable {
+struct ReciteGuide: Equatable, Decodable {
     /// 结构线索：先记骨架，再填句子。
     let structure: String
     /// 具体怎么背。
@@ -28,7 +24,7 @@ struct ReciteGuide: Equatable {
     let errors: [String]
 }
 
-struct ReciteQuestion: Identifiable, Equatable {
+struct ReciteQuestion: Identifiable, Equatable, Decodable {
     let id: String
     /// 高考式情景描述，空格用“___”占位。
     let prompt: String
@@ -38,10 +34,31 @@ struct ReciteQuestion: Identifiable, Equatable {
     var hint: String = ""
 }
 
+extension ReciteQuestion {
+    private enum CodingKeys: String, CodingKey {
+        case id, prompt, answer, hint
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        prompt = try c.decode(String.self, forKey: .prompt)
+        answer = try c.decode(String.self, forKey: .answer)
+        hint = try c.decodeIfPresent(String.self, forKey: .hint) ?? ""
+    }
+}
+
+/// 高中必备古诗文：篇目可选，每题都是高考情景默写口径。
+///
+/// 内容分三层：
+/// - `builtins`：随安装包编译进来的 12 篇保底内容；
+/// - `Resources/Recite/passages.json`：随包分发的完整篇库（离线种子）；
+/// - 服务端 `recite.passages` 数据集：走内容热更新，按 id 覆盖前两层。
+/// 任意一层缺失都只退回上一层，不会白屏。
 enum ReciteLibrary {
     static let defaultSelection = ["quanxue", "chibifu", "niannujiao"]
 
-    static let passages: [RecitePassage] = [
+    private static let builtins: [RecitePassage] = [
         RecitePassage(
             id: "quanxue",
             title: "劝学",
@@ -495,9 +512,70 @@ enum ReciteLibrary {
         )
     ]
 
+    private static var cachedPassages: [RecitePassage]?
+    private static var cachedByID: [String: RecitePassage]?
+
+    /// 三层合并后的篇库：内置 12 篇 → 安装包 JSON → 服务端热更新。
+    static var passages: [RecitePassage] {
+        if let cachedPassages { return cachedPassages }
+        let merged = mergePassages()
+        cachedPassages = merged
+        return merged
+    }
+
     static var byID: [String: RecitePassage] {
-        Dictionary(passages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if let cachedByID { return cachedByID }
+        let map = Dictionary(passages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        cachedByID = map
+        return map
     }
 
     static func passage(_ id: String) -> RecitePassage? { byID[id] }
+
+    /// 内容热更新落盘后调用，下次读取时重新合并。
+    static func invalidateContentCache() {
+        cachedPassages = nil
+        cachedByID = nil
+    }
+
+    // MARK: - 数据加载
+
+    private struct Dataset: Decodable {
+        let items: [RecitePassage]
+    }
+
+    private static func mergePassages() -> [RecitePassage] {
+        let remote = decode(ContentCache.shared.data(for: "recite.passages"))
+        let bundled = decode(bundleData())
+        let overlay = remote.isEmpty ? bundled : remote
+        guard !overlay.isEmpty else { return builtins }
+
+        var pending: [String: RecitePassage] = [:]
+        for passage in overlay { pending[passage.id] = passage }
+
+        var result = builtins
+        for index in result.indices {
+            if let replacement = pending.removeValue(forKey: result[index].id) {
+                result[index] = replacement
+            }
+        }
+        // 新增篇目按 JSON 里的顺序追加，保证每日轮换稳定。
+        for passage in overlay where pending[passage.id] != nil {
+            result.append(passage)
+        }
+        return result
+    }
+
+    private static func bundleData() -> Data? {
+        let url = Bundle.main.url(forResource: "passages", withExtension: "json", subdirectory: "Recite")
+            ?? Bundle.main.url(forResource: "passages", withExtension: "json")
+        guard let url else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    private static func decode(_ data: Data?) -> [RecitePassage] {
+        guard let data,
+              let payload = try? JSONDecoder().decode(Dataset.self, from: data) else { return [] }
+        return payload.items
+    }
 }
