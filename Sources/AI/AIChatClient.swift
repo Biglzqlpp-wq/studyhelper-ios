@@ -47,11 +47,32 @@ struct AIChatUsage: Equatable {
     var total: Int?
 }
 
-/// SSE 事件：正文增量 / 思考心跳 / 收尾（带 finish 与 usage）。
+/// SSE 事件：通道信息 / 正文增量 / 思考心跳 / 收尾（带 finish 与 usage）。
 enum AIChatEvent {
+    case meta(AIChatMeta)
     case delta(String)
     case thinking
     case done(finish: String?, usage: AIChatUsage?)
+}
+
+/// 服务端 SSE 首条 meta：这次实际走的链路、是否自动回落。
+struct AIChatMeta: Equatable {
+    var backend: String
+    var requested: String
+    var fallback: Bool
+    var fallbackReason: String
+    var harnessBuild: String
+}
+
+/// GET /api/ai/channel 的当前状态：本地 harness 是否可用、默认会走哪条。
+struct AIChannelState: Equatable {
+    var harnessReady: Bool
+    var harnessBuild: String
+    var harnessError: String
+    var backend: String
+    var requested: String
+    var fallback: Bool
+    var fallbackReason: String
 }
 
 /// 与 Windows 主站 `POST /api/ai/deepseek/chat` 的流式客户端。
@@ -65,6 +86,8 @@ struct AIChatClient {
     let token: String?
     var model: String = "deepseek-flash"
     var effort: String = "low"
+    /// auto（本地优先、不可用回落云端并明示）/ harness（不可用直接报错、不回落）/ cloud。
+    var channel: String = "auto"
 
     func stream(messages: [AIChatMessage]) -> AsyncThrowingStream<AIChatEvent, Error> {
         AsyncThrowingStream { continuation in
@@ -93,7 +116,9 @@ struct AIChatClient {
                         // 鉴权通过但上游失败时，服务端用 200 + JSON 说明原因。
                         var body = ""
                         for try await line in bytes.lines { body += line }
-                        throw AIChatError.server(Self.errorMessage(from: body))
+                        let message = Self.errorMessage(from: body)
+                        // 明确选了 harness 就不能让人误以为悄悄走了云端。
+                        throw AIChatError.server(channel == "harness" ? "Harness 通道请求失败，没有回落云端：" + message : message)
                     }
 
                     for try await line in bytes.lines {
@@ -106,8 +131,20 @@ struct AIChatClient {
                             continue
                         }
                         if (object["ok"] as? Bool) == false {
-                            let message = object["error"] as? String ?? "服务端返回失败"
+                            let code = object["code"] as? String ?? ""
+                            var message = object["error"] as? String ?? "服务端返回失败"
+                            if channel == "harness", code.hasPrefix("HARNESS_") {
+                                message = "Harness 通道请求失败，没有回落云端：" + message
+                            }
                             throw AIChatError.server(message)
+                        }
+                        if (object["meta"] as? Bool) == true {
+                            continuation.yield(.meta(AIChatMeta(backend: object["backend"] as? String ?? "",
+                                                                 requested: object["requested"] as? String ?? "",
+                                                                 fallback: (object["fallback"] as? Bool) == true,
+                                                                 fallbackReason: object["fallbackReason"] as? String ?? "",
+                                                                 harnessBuild: object["harnessBuild"] as? String ?? "")))
+                            continue
                         }
                         if (object["thinking"] as? Bool) == true {
                             continuation.yield(.thinking)
@@ -133,6 +170,37 @@ struct AIChatClient {
         }
     }
 
+    /// 读取服务端当前通道状态（含 harness 探活结果）。失败返回 nil，不打扰用户。
+    func loadChannelState() async -> AIChannelState? {
+        let base = baseURL.absoluteString.hasSuffix("/")
+            ? String(baseURL.absoluteString.dropLast())
+            : baseURL.absoluteString
+        guard var components = URLComponents(string: base + "/api/ai/channel") else { return nil }
+        var items = [URLQueryItem(name: "user", value: user)]
+        if let token, !token.isEmpty {
+            items.append(URLQueryItem(name: "token", value: token))
+        }
+        components.queryItems = items
+        guard let url = components.url else { return nil }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        if let token, !token.isEmpty {
+            request.setValue(token, forHTTPHeaderField: "X-Fxly-Token")
+        }
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (object["ok"] as? Bool) == true else { return nil }
+        let harness = object["harness"] as? [String: Any] ?? [:]
+        let effective = object["effective"] as? [String: Any] ?? [:]
+        return AIChannelState(harnessReady: (harness["ok"] as? Bool) == true,
+                              harnessBuild: harness["build"] as? String ?? "",
+                              harnessError: harness["error"] as? String ?? "",
+                              backend: effective["backend"] as? String ?? "",
+                              requested: effective["requested"] as? String ?? "",
+                              fallback: (effective["fallback"] as? Bool) == true,
+                              fallbackReason: effective["fallbackReason"] as? String ?? "")
+    }
+
     private func makeRequest(messages: [AIChatMessage]) throws -> URLRequest {
         let base = baseURL.absoluteString.hasSuffix("/")
             ? String(baseURL.absoluteString.dropLast())
@@ -145,6 +213,7 @@ struct AIChatClient {
             "token": token ?? "",
             "model": model,
             "effort": effort,
+            "channel": channel,
             "stream": true,
             "messages": messages.map { ["role": $0.role.rawValue, "content": $0.text] }
         ]

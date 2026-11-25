@@ -1059,6 +1059,12 @@ struct AskAIPage: View {
     @State private var conversationID: String?
     @State private var showHistory = false
 
+    // 模型通道：auto（本地优先、回落云端并明示）/ harness（不可用直接报错）/ cloud
+    @AppStorage("ios.ai.chat.channel") private var channel = "auto"
+    @State private var channelProbe: AIChannelState?
+    @State private var channelActual: String?
+    @State private var channelActualWarn = false
+
     // 提示配置档（只改 system 提示词）
     @State private var promptCfg: AIPromptConfig?
     @State private var promptEff: AIPromptEffective?
@@ -1112,6 +1118,23 @@ struct AskAIPage: View {
                                    currentID: conversationID,
                                    onPick: { loadConversation($0) },
                                    onNew: { reset() })
+            }
+
+            HStack(spacing: 6) {
+                Text("通道")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+                channelChip("auto", label: "自动")
+                channelChip("harness", label: "Harness")
+                channelChip("cloud", label: "云端")
+                Spacer(minLength: 0)
+            }
+
+            if let hint = channelHint {
+                Text(hint.text)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(hint.warn ? DS.Palette.warning : DS.Palette.text4)
+                    .lineLimit(3)
             }
 
             promptCard
@@ -1202,6 +1225,7 @@ struct AskAIPage: View {
         .task {
             await loadPromptConfig()
             await restoreLastConversation()
+            await refreshChannelState()
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
@@ -1656,6 +1680,78 @@ struct AskAIPage: View {
         .buttonStyle(.plain)
     }
 
+    private func channelChip(_ id: String, label: String) -> some View {
+        let active = channel == id
+        return Button {
+            channel = id
+            channelActual = nil
+            channelActualWarn = false
+        } label: {
+            Text(label)
+                .font(DS.Typography.label)
+                .foregroundStyle(active ? Color.white : DS.Palette.text3)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(active ? DS.Palette.accent : DS.Palette.card)
+                .overlay(Rectangle().stroke(active ? Color.clear : DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 优先显示本次实际链路；还没问过时显示按当前选择将要走的链路。
+    private var channelHint: (text: String, warn: Bool)? {
+        if let actual = channelActual { return (actual, channelActualWarn) }
+        guard let probe = channelProbe else { return nil }
+        let build = probe.harnessBuild.isEmpty ? "" : "（" + probe.harnessBuild + "）"
+        if probe.harnessReady {
+            switch channel {
+            case "cloud": return ("本次将走：云端（直连）", false)
+            case "harness": return ("本次将走：本地 Harness" + build, false)
+            default: return ("本次将走：本地 Harness" + build + "（自动优先）", false)
+            }
+        }
+        let reason = probe.harnessError.isEmpty ? Self.channelReason(probe.fallbackReason) : probe.harnessError
+        switch channel {
+        case "harness":
+            return ("Harness 不可用：" + reason + " · 提问会直接报错，不会回落云端", true)
+        case "cloud":
+            return ("本次将走：云端（Harness 当前不可用：" + reason + "）", false)
+        default:
+            return ("Harness 不可用，自动将回落云端：" + reason, true)
+        }
+    }
+
+    @MainActor
+    private func refreshChannelState() async {
+        guard let endpoint = await sync.chatEndpoint() else { return }
+        let client = AIChatClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+        if let state = await client.loadChannelState() {
+            channelProbe = state
+        }
+    }
+
+    private static func metaText(_ meta: AIChatMeta) -> (text: String, warn: Bool) {
+        if meta.backend == "harness" {
+            var text = "本次实际：本地 Harness"
+            if !meta.harnessBuild.isEmpty { text += "（" + meta.harnessBuild + "）" }
+            return (text, false)
+        }
+        if meta.fallback {
+            return ("本次实际：云端 · 自动回落（" + channelReason(meta.fallbackReason) + "）", true)
+        }
+        return ("本次实际：云端", false)
+    }
+
+    private static func channelReason(_ raw: String) -> String {
+        let key = raw.uppercased()
+        if key.contains("HARNESS_NO_KEY") { return "harness 没读到 DeepSeek key" }
+        if key.contains("HARNESS_DOWN") { return "本地 harness 没启动或端口不通" }
+        if key.contains("HARNESS") { return raw }
+        if raw.isEmpty { return "未知原因" }
+        return raw
+    }
+
+
     private func bubble(_ message: AIChatMessage) -> some View {
         let mine = message.role == .user
         return HStack {
@@ -1784,6 +1880,7 @@ struct AskAIPage: View {
         persistConversation()
         let history = messages.dropLast().map { $0 }
         let chosenModel = model
+        let chosenChannel = channel
         streaming = true
         thinking = true
         runID += 1
@@ -1795,9 +1892,14 @@ struct AskAIPage: View {
                 }
                 var client = AIChatClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
                 client.model = chosenModel
+                client.channel = chosenChannel
                 var finishReason: String?
                 for try await event in client.stream(messages: history) {
                     switch event {
+                    case .meta(let meta):
+                        let described = Self.metaText(meta)
+                        channelActual = described.text
+                        channelActualWarn = described.warn
                     case .delta(let delta):
                         thinking = false
                         if let index = messages.firstIndex(where: { $0.id == reply.id }) {
@@ -1825,6 +1927,11 @@ struct AskAIPage: View {
                     if messages[index].text.isEmpty { messages.remove(at: index) }
                 }
                 errorText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                // 明确选 harness 时失败就是把原因摆出来，不能让用户以为走了云端。
+                if chosenChannel == "harness" {
+                    channelActual = "Harness 请求失败，未回落云端"
+                    channelActualWarn = true
+                }
             }
             persistConversation()
             if runID == myRun {
