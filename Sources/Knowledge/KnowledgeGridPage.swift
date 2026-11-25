@@ -27,7 +27,7 @@ struct KnowledgeGridPage: View {
 
             searchCard
 
-            if knowledge.totalPoints == 0 && knowledge.refreshing {
+            if knowledge.totalPoints == 0 && (knowledge.refreshing || !knowledge.started) {
                 loadingCard
             } else if knowledge.totalPoints == 0 {
                 EmptyStateView(icon: "point.3.connected.trianglepath.dotted",

@@ -22,7 +22,8 @@ struct ExamWorkshopPage: View {
                 noticeBanner(notice)
             }
 
-            if store.loadState == .loading {
+            // .idle 是首帧（.task 还没开始跑）：同样按加载中处理，避免先闪一下「题库还是空的」。
+            if store.loadState == .loading || store.loadState == .idle {
                 loadingCard
             } else {
                 subjectSection

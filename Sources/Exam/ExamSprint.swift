@@ -341,6 +341,7 @@ private extension ExamSprintOverview {
 
 // MARK: - 状态管理
 
+@MainActor
 final class SprintStore: ObservableObject {
     @Published private(set) var subjects: [ExamState.Subject] = []
     @Published var selectedSubject = ""

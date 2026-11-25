@@ -437,6 +437,8 @@ final class UnitReviewStore: ObservableObject {
     @Published private(set) var detail: ExamUnitReview?
     @Published private(set) var loadingUnits = false
     @Published private(set) var loadingDetail = false
+    /// 首次取数是否已经开始：首帧 .task 还没跑，用这个区分「还没取」和「取完是空」。
+    @Published private(set) var started = false
     @Published private(set) var refreshing = false
     @Published private(set) var composing = false
     @Published private(set) var errorText: String?
@@ -464,6 +466,8 @@ final class UnitReviewStore: ObservableObject {
     }
 
     func reload(client: APIClient?) async {
+        // 先置位再判空：没有可用连接时也要把首帧的「加载中」收掉，改为显示空态 + 错误提示。
+        started = true
         guard let client else {
             errorText = "还没有连接上学习助手服务，先确认手机和电脑在同一个网络。"
             return
@@ -609,7 +613,7 @@ struct UnitReviewPage: View {
 
             subjectSection
 
-            if store.loadingUnits && store.units.isEmpty {
+            if store.units.isEmpty && (store.loadingUnits || !store.started) {
                 loadingCard("正在读取单元…")
             } else if store.units.isEmpty {
                 EmptyStateView(icon: "text.book.closed",

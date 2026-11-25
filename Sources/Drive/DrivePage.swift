@@ -710,7 +710,8 @@ struct DrivePage: View {
                   title: store.filter == .all && store.searchText.isEmpty ? "全部文件" : "筛选结果",
                   trailing: "\(store.visibleFiles.count)")
 
-        if store.state == .loading, store.files.isEmpty {
+        // .idle 是首帧（.task 还没开始跑）：按加载中处理，避免先闪「云盘还是空的」。
+        if store.state == .loading || store.state == .idle, store.files.isEmpty {
             DSCard {
                 HStack(spacing: 10) {
                     ProgressView().tint(DS.Palette.accent)

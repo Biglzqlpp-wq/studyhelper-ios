@@ -33,6 +33,8 @@ final class KnowledgeStore: ObservableObject {
     @Published private(set) var cachedAt: String?
     @Published private(set) var masteryAt: String?
     @Published private(set) var refreshing = false
+    /// 首次取数是否已经开始：首帧 .task 还没跑，用这个区分「还没取」和「取完是空」。
+    @Published private(set) var started = false
     @Published private(set) var lastError: String?
     @Published private(set) var lastReturnNote: String?
     @Published private(set) var dataVersion = 0
@@ -62,6 +64,7 @@ final class KnowledgeStore: ObservableObject {
 
     func prepare(store: LocalStore, sync: SyncEngine) async {
         localStore = store
+        started = true
         if !prepared {
             prepared = true
             loadCaches(store: store)
