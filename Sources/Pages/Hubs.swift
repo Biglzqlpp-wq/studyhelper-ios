@@ -53,6 +53,9 @@ struct LearningHub: View {
                         LSNavRow(icon: "externaldrive.connected.to.line.below", title: "云盘", subtitle: "上传资料，在线阅读与链接分享", trailing: "CLOUD") {
                             DrivePage()
                         }
+                        LSNavRow(icon: "doc.richtext", title: "学习文档", subtitle: "AI 讲义 · PDF / Word 预览", trailing: "DOCS") {
+                            DocsPage()
+                        }
 
                         LSCardGroupLabel(text: "记录与提醒")
                         LSNavRow(icon: "lock.shield", title: "专注锁", subtitle: "专注计时 + 灵动岛倒计时", trailing: "FOCUS") {
@@ -78,7 +81,7 @@ struct LearningHub: View {
                     }
 
                     LSExpandRow(title: "全部工具",
-                                count: showAllTools ? nil : 10,
+                                count: showAllTools ? nil : 11,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
