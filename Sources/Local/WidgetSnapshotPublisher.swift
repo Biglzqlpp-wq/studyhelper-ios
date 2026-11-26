@@ -11,7 +11,7 @@ enum WidgetSnapshotPublisher {
     static func registerBackgroundTask() {
         guard !didRegister else { return }
         didRegister = true
-        BGTaskScheduler.shared.register(forTaskWithName: refreshTaskID) { task in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshTaskID, using: nil) { task in
             Task { @MainActor in
                 handleBackgroundRefresh(task)
             }

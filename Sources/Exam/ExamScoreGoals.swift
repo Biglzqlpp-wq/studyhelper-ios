@@ -1,6 +1,7 @@
 import Foundation
 
 /// 成绩趋势页使用的各科目标分，随主存档同步。
+@MainActor
 enum ExamScoreGoals {
     static let key = "ios.exam.goals"
     static let subjectOrder = ["语文", "数学", "英语", "物理", "化学", "生物", "地理", "政治", "历史"]
