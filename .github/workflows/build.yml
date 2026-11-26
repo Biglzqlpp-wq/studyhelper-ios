@@ -121,10 +121,18 @@ jobs:
           # 先签内嵌的 Widget 扩展，再签主 App；否则部分签名工具会把扩展判为无效。
           for APPEX in AdhocPayload/StudyHelper.app/PlugIns/*.appex; do
             [ -e "$APPEX" ] || continue
-            /usr/bin/codesign --force --sign - --timestamp=none "$APPEX"
+            if [ "$(basename "$APPEX")" = "StudyHelperWidget.appex" ]; then
+              /usr/bin/codesign --force --sign - --timestamp=none \
+                --entitlements StudyHelperWidget.entitlements "$APPEX"
+            else
+              /usr/bin/codesign --force --sign - --timestamp=none "$APPEX"
+            fi
           done
           /usr/bin/codesign --force --sign - --timestamp=none \
             --entitlements StudyHelper.entitlements AdhocPayload/StudyHelper.app
+          # 主 App 与 Widget 必须共享同一个 App Group，否则小组件永远读不到摘要。
+          /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app | grep -q "group.asia.fxerly.studyhelper"
+          /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app/PlugIns/StudyHelperWidget.appex | grep -q "group.asia.fxerly.studyhelper"
           echo "--- ad-hoc entitlements ---"
           /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app || true
           mv AdhocPayload Payload

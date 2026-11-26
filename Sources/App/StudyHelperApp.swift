@@ -28,6 +28,7 @@ struct StudyHelperApp: App {
         _review = StateObject(wrappedValue: ReviewStore())
         _placement = StateObject(wrappedValue: PlacementStore())
         NotificationRouter.shared.configure(store: store)
+        WidgetSnapshotPublisher.registerBackgroundTask()
     }
 
     var body: some Scene {
@@ -42,6 +43,9 @@ struct StudyHelperApp: App {
                     .environmentObject(content)
                     .environmentObject(review)
                     .environmentObject(placement)
+                    .onChange(of: store.dataVersion) { _, _ in
+                        WidgetSnapshotPublisher.publish(store: store)
+                    }
                     .task {
                         store.bootstrap()
                         await sync.bootstrap()
@@ -62,6 +66,8 @@ struct StudyHelperApp: App {
                         FocusSessionEngine.shared.reconcile(store: store)
                         await ReminderScheduler.shared.reschedule(store: store)
                         ScheduledTaskActivity.shared.reschedule(store: store)
+                        WidgetSnapshotPublisher.publish(store: store)
+                        WidgetSnapshotPublisher.scheduleBackgroundRefresh()
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
@@ -79,13 +85,21 @@ struct StudyHelperApp: App {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
-            FocusSessionEngine.shared.reconcile(store: store)
-            Task {
-                await ReminderScheduler.shared.reschedule(store: store)
-                ScheduledTaskActivity.shared.reschedule(store: store)
-                await placement.syncNow()
+            switch phase {
+            case .active:
+                // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
+                FocusSessionEngine.shared.reconcile(store: store)
+                WidgetSnapshotPublisher.publish(store: store)
+                Task {
+                    await ReminderScheduler.shared.reschedule(store: store)
+                    ScheduledTaskActivity.shared.reschedule(store: store)
+                    await placement.syncNow()
+                }
+            case .background:
+                WidgetSnapshotPublisher.publish(store: store)
+                WidgetSnapshotPublisher.scheduleBackgroundRefresh()
+            default:
+                break
             }
         }
     }

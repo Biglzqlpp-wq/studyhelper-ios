@@ -42,6 +42,11 @@ struct ExamMistakeRecord: Codable, Identifiable {
     var repeatCount: Int
     var mastered: Bool
     var masteredAt: String
+    /// 间隔复习调度。老数据缺字段时按“首次错题次日再见”兼容。
+    var nextReview: String
+    var reviewCount: Int
+    var reviewStage: Int
+    var lastReviewResult: String
 
     init(id: String = "m-" + UUID().uuidString,
          subject: String = "未分类",
@@ -61,7 +66,11 @@ struct ExamMistakeRecord: Codable, Identifiable {
          lastWrongAt: String = "",
          repeatCount: Int = 1,
          mastered: Bool = false,
-         masteredAt: String = "") {
+         masteredAt: String = "",
+         nextReview: String = "",
+         reviewCount: Int = 0,
+         reviewStage: Int = 0,
+         lastReviewResult: String = "") {
         self.id = id
         self.subject = subject
         self.point = point
@@ -81,12 +90,47 @@ struct ExamMistakeRecord: Codable, Identifiable {
         self.repeatCount = repeatCount
         self.mastered = mastered
         self.masteredAt = masteredAt
+        self.nextReview = nextReview
+        self.reviewCount = reviewCount
+        self.reviewStage = reviewStage
+        self.lastReviewResult = lastReviewResult
+        self.nextReview = nextReview.isEmpty
+            ? Self.defaultNextReview(from: lastWrongAt.isEmpty ? firstWrongAt : lastWrongAt)
+            : nextReview
     }
 
     enum CodingKeys: String, CodingKey {
         case id, subject, point, type, source, reason, stem, given, answer, analysis
         case options, questionId, paperId, paperTitle
         case firstWrongAt, lastWrongAt, repeatCount, mastered, masteredAt
+        case nextReview, reviewCount, reviewStage, lastReviewResult
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(subject, forKey: .subject)
+        try c.encode(point, forKey: .point)
+        try c.encode(type, forKey: .type)
+        try c.encode(source, forKey: .source)
+        try c.encode(reason, forKey: .reason)
+        try c.encode(stem, forKey: .stem)
+        try c.encode(given, forKey: .given)
+        try c.encode(answer, forKey: .answer)
+        try c.encode(analysis, forKey: .analysis)
+        try c.encode(options, forKey: .options)
+        try c.encode(questionId, forKey: .questionId)
+        try c.encode(paperId, forKey: .paperId)
+        try c.encode(paperTitle, forKey: .paperTitle)
+        try c.encode(firstWrongAt, forKey: .firstWrongAt)
+        try c.encode(lastWrongAt, forKey: .lastWrongAt)
+        try c.encode(repeatCount, forKey: .repeatCount)
+        try c.encode(mastered, forKey: .mastered)
+        try c.encode(masteredAt, forKey: .masteredAt)
+        try c.encode(nextReview, forKey: .nextReview)
+        try c.encode(reviewCount, forKey: .reviewCount)
+        try c.encode(reviewStage, forKey: .reviewStage)
+        try c.encode(lastReviewResult, forKey: .lastReviewResult)
     }
 
     /// 容错解码：早期版本只存了 id / stem / answer 等少数字段，缺字段一律补默认值。
@@ -114,6 +158,13 @@ struct ExamMistakeRecord: Codable, Identifiable {
         repeatCount = max(1, (try? c.decodeIfPresent(Int.self, forKey: .repeatCount)) ?? 1)
         mastered = (try? c.decodeIfPresent(Bool.self, forKey: .mastered)) ?? false
         masteredAt = text(.masteredAt)
+        nextReview = text(.nextReview)
+        reviewCount = max(0, (try? c.decodeIfPresent(Int.self, forKey: .reviewCount)) ?? 0)
+        reviewStage = max(0, (try? c.decodeIfPresent(Int.self, forKey: .reviewStage)) ?? 0)
+        lastReviewResult = text(.lastReviewResult)
+        if nextReview.isEmpty, !mastered {
+            nextReview = Self.defaultNextReview(from: firstWrongAt)
+        }
     }
 
     var subjectText: String { subject.isEmpty ? "未分类" : subject }
@@ -130,6 +181,16 @@ struct ExamMistakeRecord: Codable, Identifiable {
         case "solve", "solution": return "解答"
         default: return type.isEmpty ? "试题" : type
         }
+    }
+
+    func isDue(today: String = TaskDate.dayKey(for: Date())) -> Bool {
+        !mastered && !nextReview.isEmpty && nextReview <= today
+    }
+
+    static func defaultNextReview(from stamp: String) -> String {
+        let base = MistakeDate.parse(stamp) ?? Date()
+        let next = Calendar.current.date(byAdding: .day, value: 1, to: base) ?? base
+        return TaskDate.dayFormatter.string(from: next)
     }
 }
 
@@ -152,6 +213,41 @@ enum ExamMistakeStore {
             return []
         }
         return rows
+    }
+
+    static func dueRecords(from store: LocalStore, today: String = TaskDate.dayKey(for: Date())) -> [ExamMistakeRecord] {
+        records(from: store).filter { $0.isDue(today: today) }
+    }
+
+    /// 记录一次间隔复习。答对拉长间隔，答错退回次日。
+    @discardableResult
+    static func recordReview(id: String, correct: Bool, in store: LocalStore) -> ExamMistakeRecord? {
+        var rows = records(from: store)
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return nil }
+        rows[index].reviewCount += 1
+        rows[index].lastReviewResult = correct ? "correct" : "wrong"
+        rows[index].mastered = false
+        rows[index].masteredAt = ""
+        if correct {
+            rows[index].reviewStage += 1
+            let intervals = [1, 3, 7, 14, 30]
+            let stage = min(max(rows[index].reviewStage - 1, 0), intervals.count - 1)
+            rows[index].nextReview = VocabDate.days(intervals[stage], from: TaskDate.dayKey(for: Date()))
+        } else {
+            rows[index].reviewStage = 0
+            rows[index].nextReview = VocabDate.days(1, from: TaskDate.dayKey(for: Date()))
+        }
+        write(rows, to: store)
+        return rows[index]
+    }
+
+    static func setMastered(_ mastered: Bool, id: String, in store: LocalStore) {
+        var rows = records(from: store)
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        rows[index].mastered = mastered
+        rows[index].masteredAt = mastered ? now() : ""
+        rows[index].nextReview = mastered ? "" : TaskDate.dayKey(for: Date())
+        write(rows, to: store)
     }
 
     private static func write(_ rows: [ExamMistakeRecord], to store: LocalStore) {
@@ -200,6 +296,9 @@ enum ExamMistakeStore {
                 rows[index].lastWrongAt = stamp
                 rows[index].mastered = false
                 rows[index].masteredAt = ""
+                rows[index].reviewStage = 0
+                rows[index].lastReviewResult = "wrong"
+                rows[index].nextReview = VocabDate.days(1, from: TaskDate.dayKey(for: Date()))
                 rows[index].given = item.given
                 rows[index].answer = item.correct
                 rows[index].analysis = item.analysis
@@ -303,12 +402,13 @@ struct MistakeBookPage: View {
     @State private var showImport = false
 
     private enum StatusFilter: String, CaseIterable {
-        case all, open, mastered, repeated
+        case all, open, due, mastered, repeated
 
         var title: String {
             switch self {
             case .all: return "全部"
             case .open: return "未掌握"
+            case .due: return "今日到期"
             case .mastered: return "已掌握"
             case .repeated: return "重错多次"
             }
@@ -318,6 +418,7 @@ struct MistakeBookPage: View {
             switch self {
             case .all: return true
             case .open: return !row.mastered
+            case .due: return row.isDue()
             case .mastered: return row.mastered
             case .repeated: return row.repeatCount >= 2
             }
@@ -401,6 +502,7 @@ struct MistakeBookPage: View {
                 LSCardHeader(kicker: "MISTAKE MAP / 错题分布", tag: "\(rows.count)")
                 LSStatStrip(items: [
                     .init(value: "\(rows.count)", label: "错题总数", hot: true),
+                    .init(value: "\(rows.filter { $0.isDue() }.count)", label: "今日到期", hot: true),
                     .init(value: "\(rows.filter { !$0.mastered }.count)", label: "未掌握"),
                     .init(value: "\(rows.filter { $0.repeatCount >= 2 }.count)", label: "重错多次")
                 ])
@@ -708,6 +810,11 @@ struct MistakeDetailSheet: View {
                 Text("首次错 \(MistakeDate.short(record.firstWrongAt)) · 最近 \(MistakeDate.short(record.lastWrongAt)) · 重错 \(record.repeatCount) 次")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
+                Text(record.mastered
+                     ? "已掌握，不再计入到期复习"
+                     : "下次复习 \(record.nextReview.isEmpty ? "待安排" : record.nextReview) · 已复习 \(record.reviewCount) 次")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(record.isDue() ? DS.Palette.warning : DS.Palette.text5)
                 if !record.paperTitle.isEmpty {
                     Text("来源：\(record.paperTitle)")
                         .font(DS.Typography.label)
@@ -817,10 +924,29 @@ struct MistakeDetailSheet: View {
             }
             .buttonStyle(LSButtonStyle())
 
+            if !record.mastered {
+                HStack(spacing: 8) {
+                    Button {
+                        applyReview(correct: true)
+                    } label: {
+                        Text("复习做对了").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .dark))
+
+                    Button {
+                        applyReview(correct: false)
+                    } label: {
+                        Text("又做错了").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+            }
+
             Button {
-                record.mastered.toggle()
-                record.masteredAt = record.mastered ? TaskDate.stampFormatter.string(from: Date()) : ""
-                ExamMistakeStore.update(record, in: store)
+                ExamMistakeStore.setMastered(!record.mastered, id: record.id, in: store)
+                if let latest = ExamMistakeStore.records(from: store).first(where: { $0.id == record.id }) {
+                    record = latest
+                }
             } label: {
                 Text(record.mastered ? "取消已掌握" : "标记为已掌握")
                     .frame(maxWidth: .infinity)
@@ -835,6 +961,11 @@ struct MistakeDetailSheet: View {
             }
             .buttonStyle(LSButtonStyle(kind: .danger))
         }
+    }
+
+    private func applyReview(correct: Bool) {
+        guard let latest = ExamMistakeStore.recordReview(id: record.id, correct: correct, in: store) else { return }
+        record = latest
     }
 }
 
@@ -949,22 +1080,20 @@ struct MistakeRedoSheet: View {
                                     .foregroundStyle(DS.Palette.text5)
                                 HStack(spacing: 8) {
                                     Button {
-                                        record.mastered = true
-                                        record.masteredAt = TaskDate.stampFormatter.string(from: Date())
-                                        ExamMistakeStore.update(record, in: store)
+                                        _ = ExamMistakeStore.recordReview(id: record.id, correct: true, in: store)
                                         dismiss()
                                     } label: {
-                                        Text("答对了，标记掌握")
+                                        Text("答对了，安排下次复习")
                                             .frame(maxWidth: .infinity)
                                     }
                                     .buttonStyle(LSButtonStyle())
                                     Button {
-                                        record.repeatCount += 1
-                                        record.lastWrongAt = TaskDate.stampFormatter.string(from: Date())
-                                        record.mastered = false
-                                        record.masteredAt = ""
-                                        ExamMistakeStore.update(record, in: store)
-                                        hint = "已记为第 \(record.repeatCount) 次错误，继续保持未掌握。"
+                                        guard var latest = ExamMistakeStore.recordReview(id: record.id, correct: false, in: store) else { return }
+                                        latest.repeatCount += 1
+                                        latest.lastWrongAt = TaskDate.stampFormatter.string(from: Date())
+                                        ExamMistakeStore.update(latest, in: store)
+                                        record = latest
+                                        hint = "已记为第 \(latest.repeatCount) 次错误，明天再见。"
                                     } label: {
                                         Text("还是错了")
                                             .frame(maxWidth: .infinity)

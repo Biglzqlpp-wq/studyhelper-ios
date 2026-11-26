@@ -25,6 +25,7 @@ targets:
         PRODUCT_NAME: StudyHelperWidget
         MARKETING_VERSION: "0.4.8"
         CURRENT_PROJECT_VERSION: "45"
+        CODE_SIGN_ENTITLEMENTS: StudyHelperWidget.entitlements
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
@@ -99,6 +100,10 @@ targets:
         NSLocalNetworkUsageDescription: 连接家里电脑上的学习助手服务，同步学习数据。
         # B 线：计时灵动岛（Live Activity）与识图导入所需声明。
         NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - group.asia.fxerly.studyhelper.widget-refresh
+        UIBackgroundModes:
+          - fetch
         NSCameraUsageDescription: 用于拍下纸质单词表、作业与试卷并做本机文字识别。
         NSPhotoLibraryUsageDescription: 用于从相册选择图片做本机文字识别；不会上传图片。
         NSMicrophoneUsageDescription: 用于录下你的英文跟读，在本机判断读音是否准确；录音只保存在本机。

@@ -6,6 +6,249 @@ import WidgetKit
 struct StudyHelperWidgetBundle: WidgetBundle {
     var body: some Widget {
         FocusLiveActivityWidget()
+        StudySummaryWidget()
+    }
+}
+
+/// 主屏 / 锁屏学习摘要：任务、词汇、错题、高考倒计时。
+struct StudySummaryWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "StudyHelperStudySummary", provider: StudySummaryProvider()) { entry in
+            StudySummaryView(snapshot: entry.snapshot)
+        }
+        .configurationDisplayName("学习摘要")
+        .description("查看今日任务、待复习词、到期错题和高考倒计时。")
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .accessoryCircular,
+            .accessoryRectangular,
+            .accessoryInline
+        ])
+        .contentMarginsDisabled()
+    }
+}
+
+private struct StudySummaryEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot
+}
+
+private struct StudySummaryProvider: TimelineProvider {
+    func placeholder(in context: Context) -> StudySummaryEntry {
+        StudySummaryEntry(date: Date(), snapshot: .empty)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (StudySummaryEntry) -> Void) {
+        completion(StudySummaryEntry(date: Date(), snapshot: WidgetSnapshotStore.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<StudySummaryEntry>) -> Void) {
+        let snapshot = WidgetSnapshotStore.load()
+        let now = Date()
+        let dates = [now, now.addingTimeInterval(900), now.addingTimeInterval(1800), now.addingTimeInterval(2700)]
+        let entries = dates.map { StudySummaryEntry(date: $0, snapshot: snapshot) }
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(900))))
+    }
+}
+
+private struct StudySummaryView: View {
+    @Environment(\.widgetFamily) private var family
+    let snapshot: WidgetSnapshot
+
+    private let background = Color(red: 0.035, green: 0.045, blue: 0.06)
+    private let card = Color(red: 0.075, green: 0.09, blue: 0.12)
+    private let accent = Color(red: 0.96, green: 0.58, blue: 0.25)
+    private let mint = Color(red: 0.36, green: 0.84, blue: 0.67)
+
+    var body: some View {
+        Group {
+            switch family {
+            case .systemSmall:
+                smallView
+            case .accessoryCircular:
+                circularView
+            case .accessoryRectangular:
+                rectangularView
+            case .accessoryInline:
+                Text(inlineText)
+            default:
+                mediumView
+            }
+        }
+        .foregroundStyle(.white)
+        .containerBackground(background, for: .widget)
+    }
+
+    private var smallView: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Image(systemName: "checklist")
+                    .font(.system(size: 10, weight: .bold))
+                Text("今日任务")
+                    .font(.system(size: 10, weight: .semibold))
+                Spacer(minLength: 0)
+                Text("\(snapshot.todayDone)/\(snapshot.todayTotal)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(accent)
+            }
+            ProgressView(value: snapshot.taskProgress)
+                .tint(accent)
+
+            HStack(spacing: 8) {
+                compactMetric(value: "\(snapshot.dueVocabCount)", label: "待复习词", color: mint)
+                compactMetric(value: "\(snapshot.dueMistakeCount)", label: "错题到期", color: accent)
+            }
+
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                Image(systemName: "flag.checkered")
+                    .font(.system(size: 9))
+                Text("高考还有 \(snapshot.gaokaoDays) 天")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+        }
+        .padding(4)
+    }
+
+    private var mediumView: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("学习摘要")
+                        .font(.system(size: 13, weight: .bold))
+                    Text(snapshot.hasData ? dateLabel : "打开 App 同步一次数据")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                Spacer(minLength: 0)
+                Text("\(snapshot.gaokaoDays) 天")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(accent)
+            }
+
+            HStack(spacing: 8) {
+                metricCard(title: "今日任务",
+                           value: "\(snapshot.todayDone)/\(snapshot.todayTotal)",
+                           subtitle: taskSubtitle,
+                           progress: snapshot.taskProgress,
+                           color: accent)
+                metricCard(title: "待复习词",
+                           value: "\(snapshot.dueVocabCount)",
+                           subtitle: snapshot.dueVocabCount > 0 ? "今天清掉" : "已经清空",
+                           color: mint)
+                metricCard(title: "错题到期",
+                           value: "\(snapshot.dueMistakeCount)",
+                           subtitle: snapshot.dueMistakeCount > 0 ? "按考点复习" : "今天没有",
+                           color: Color(red: 0.98, green: 0.42, blue: 0.48))
+            }
+
+            HStack(spacing: 6) {
+                Image(systemName: "flag.checkered")
+                    .font(.system(size: 9))
+                    .foregroundStyle(accent)
+                Text("高考还有 \(snapshot.gaokaoDays) 天")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+                Spacer(minLength: 0)
+                Text(snapshot.nextTaskName.isEmpty ? "今天任务已清" : "下一项：\(snapshot.nextTaskName)")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+            }
+        }
+        .padding(4)
+    }
+
+    private var circularView: some View {
+        ZStack {
+            Circle()
+                .stroke(.white.opacity(0.18), lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: snapshot.taskProgress)
+                .stroke(accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 1) {
+                Text("\(snapshot.todayDone)")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                Text("/\(snapshot.todayTotal)")
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+    }
+
+    private var rectangularView: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                Image(systemName: "checklist").font(.system(size: 10))
+                Text("任务 \(snapshot.todayDone)/\(snapshot.todayTotal)")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                Text("高考 \(snapshot.gaokaoDays) 天")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(accent)
+            }
+            HStack(spacing: 10) {
+                Text("词 \(snapshot.dueVocabCount)")
+                Text("错题 \(snapshot.dueMistakeCount)")
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(.white.opacity(0.7))
+        }
+    }
+
+    private func compactMetric(value: String, label: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(color)
+            Text(label)
+                .font(.system(size: 8, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func metricCard(title: String, value: String, subtitle: String,
+                            progress: Double? = nil, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white.opacity(0.5))
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundStyle(color)
+            Text(subtitle)
+                .font(.system(size: 8))
+                .foregroundStyle(.white.opacity(0.45))
+                .lineLimit(1)
+            if let progress {
+                ProgressView(value: progress).tint(color)
+            }
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(card.opacity(0.85))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private var taskSubtitle: String {
+        if snapshot.todayTotal == 0 { return "今天还没排" }
+        return snapshot.todayDone == snapshot.todayTotal ? "全部完成" : "还剩 \(snapshot.todayTotal - snapshot.todayDone) 项"
+    }
+
+    private var dateLabel: String {
+        guard snapshot.dateKey.count >= 10 else { return "学习摘要" }
+        return String(snapshot.dateKey.suffix(5)).replacingOccurrences(of: "-", with: " / ")
+    }
+
+    private var inlineText: String {
+        "任务 \(snapshot.todayDone)/\(snapshot.todayTotal) · 词 \(snapshot.dueVocabCount) · 错题 \(snapshot.dueMistakeCount) · 高考 \(snapshot.gaokaoDays) 天"
     }
 }
 

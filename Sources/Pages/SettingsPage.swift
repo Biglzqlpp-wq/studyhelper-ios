@@ -394,7 +394,17 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "09", title: "更新日志", trailing: "CHANGELOG")
+            LSSection(index: "09", title: "成绩", trailing: "TARGETS")
+
+            DSCard(padding: 12) {
+                LSRouteRow(title: "成绩目标",
+                           subtitle: "设置各科目标线，例如英语 135",
+                           value: "设置", icon: "target") {
+                    ExamScoreGoalsPage()
+                }
+            }
+
+            LSSection(index: "10", title: "更新日志", trailing: "CHANGELOG")
 
             DSCard(padding: 12) {
                 LSRouteRow(title: "更新日志",
@@ -406,7 +416,7 @@ struct SettingsPage: View {
 
             // 管理员入口：只在服务端确认身份后显示；非管理员即使进来，接口也会逐项拒绝。
             if auth.isAdmin {
-                LSSection(index: "10", title: "管理员", trailing: "ADMIN")
+                LSSection(index: "11", title: "管理员", trailing: "ADMIN")
 
                 DSCard(padding: 12) {
                     LSRouteRow(title: "管理员控制台",
