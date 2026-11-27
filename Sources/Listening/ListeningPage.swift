@@ -56,7 +56,8 @@ private struct ListeningPageContent: View {
             }
             .onChange(of: listening.materials.map(\.id)) { _, ids in
                 let visible = ids.firstIndex(of: visibleMaterialID)
-                let saved = listening.state.lastMaterialID.flatMap { id in ids.firstIndex(of: id) }
+                let savedID = listening.state.lastMaterialID
+                let saved = savedID.isEmpty ? nil : ids.firstIndex(of: savedID)
                 materialIndex = visible ?? saved ?? 0
             }
     }
@@ -106,8 +107,9 @@ private struct ListeningPageContent: View {
             .onAppear {
                 listening.prepare(store: local, sync: sync)
                 bookID = listening.state.selectedBook
-                if let saved = listening.state.lastMaterialID,
-                   let index = listening.materials.firstIndex(where: { $0.id == saved }) {
+                let savedID = listening.state.lastMaterialID
+                if !savedID.isEmpty,
+                   let index = listening.materials.firstIndex(where: { $0.id == savedID }) {
                     materialIndex = index
                 } else if let first = listening.materials.first {
                     materialIndex = 0
@@ -117,8 +119,8 @@ private struct ListeningPageContent: View {
                 }
                 coach.prepare(for: currentSentence?.text ?? "")
                 player.onPassageFinished = { wholePassage in
-                    guard wholePassage, let id = listening.state.lastMaterialID else { return }
-                    listening.markHeard(id)
+                    guard wholePassage, !listening.state.lastMaterialID.isEmpty else { return }
+                    listening.markHeard(listening.state.lastMaterialID)
                     showTranslation = true
                 }
                 Task {
