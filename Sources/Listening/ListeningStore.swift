@@ -182,7 +182,7 @@ final class ListeningStore: ObservableObject {
                     return result
                 }
             } catch {
-                errorText = "这次按随包答案判定，联网后会自动补报。"
+                errorText = "作答已保存在本机，联网后会自动补报判定。"
             }
         }
         return fallback

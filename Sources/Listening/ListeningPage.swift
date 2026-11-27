@@ -39,80 +39,109 @@ private struct ListeningPageContent: View {
     }
 
     var body: some View {
+        interactionPage
+    }
+
+    private var timedPage: some View {
+        selectionPage
+            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+                Task { @MainActor in
+                    guard scenePhase == .active else { return }
+                    if player.playing {
+                        listening.activeSecond()
+                    } else if case .recording = coach.status {
+                        listening.activeSecond()
+                    }
+                }
+            }
+            .onChange(of: listening.materials.map(\.id)) { _, ids in
+                let visible = ids.firstIndex(of: visibleMaterialID)
+                let saved = listening.state.lastMaterialID.flatMap { id in ids.firstIndex(of: id) }
+                materialIndex = visible ?? saved ?? 0
+            }
+    }
+
+    private var selectionPage: some View {
+        trackedPage
+            .onChange(of: player.currentIndex) { _, index in
+                if sentences.indices.contains(index) { selectedSentence = index }
+            }
+            .onChange(of: material?.id) { _, id in
+                guard let id else { return }
+                visibleMaterialID = id
+                listening.selectMaterial(id)
+                resetForMaterial()
+            }
+    }
+
+    private var interactionPage: some View {
+        timedPage
+            .onChange(of: selectedSentence) { _, _ in
+                coach.prepare(for: currentSentence?.text ?? "")
+            }
+            .sheet(item: $wordSelection) { selection in
+                ListeningWordSheet(selection: selection,
+                                   onAdd: { listening.addWord(selection.token, sentence: selection.sentence) },
+                                   onSpeak: {
+                                       coach.cancel()
+                                       player.stop()
+                                       SpeechPlayer.shared.speak(selection.token.word, style: .word)
+                                   })
+            }
+    }
+
+    private var trackedPage: some View {
+        lifecyclePage
+            .onChange(of: scenePhase) { _, phase in
+                guard phase != .active else { return }
+                player.stop()
+                // 首次麦克风/语音识别授权会短暂进入 inactive，不能把权限请求当成离页取消。
+                if phase == .background || coach.status != .preparing { coach.cancel() }
+                listening.flushActivity()
+            }
+    }
+
+    private var lifecyclePage: some View {
+        basePage
+            .onAppear {
+                listening.prepare(store: local, sync: sync)
+                bookID = listening.state.selectedBook
+                if let saved = listening.state.lastMaterialID,
+                   let index = listening.materials.firstIndex(where: { $0.id == saved }) {
+                    materialIndex = index
+                } else if let first = listening.materials.first {
+                    materialIndex = 0
+                    visibleMaterialID = first.id
+                    listening.selectMaterial(first.id)
+                    quizChoice = listening.state.answers[first.id]
+                }
+                coach.prepare(for: currentSentence?.text ?? "")
+                player.onPassageFinished = { wholePassage in
+                    guard wholePassage, let id = listening.state.lastMaterialID else { return }
+                    listening.markHeard(id)
+                    showTranslation = true
+                }
+                Task {
+                    if let endpoint = await sync.examEndpoint() {
+                        SpeechPlayer.shared.configure(baseURL: endpoint.baseURL,
+                                                       user: endpoint.user, token: endpoint.token)
+                    }
+                    await listening.load(book: bookID)
+                }
+            }
+            .onDisappear {
+                player.stop()
+                coach.cancel()
+                listening.flushActivity()
+                Task { await listening.syncPending() }
+            }
+    }
+
+    private var basePage: some View {
         LSPage(no: "21", en: "LISTENING", title: "英语精听",
                subtitle: "逐句听、点词查义，再跟读一遍。",
                sideTop: "10 MIN", sideBottom: "EN-US") {
             pageContent
-        }
-        .onAppear {
-            listening.prepare(store: local, sync: sync)
-            bookID = listening.state.selectedBook
-            if let saved = listening.state.lastMaterialID,
-               let index = listening.materials.firstIndex(where: { $0.id == saved }) {
-                materialIndex = index
-            }
-            coach.prepare(for: currentSentence?.text ?? "")
-            player.onPassageFinished = { wholePassage in
-                guard wholePassage, let id = listening.state.lastMaterialID else { return }
-                listening.markHeard(id)
-                showTranslation = true
-            }
-            Task {
-                if let endpoint = await sync.examEndpoint() {
-                    SpeechPlayer.shared.configure(baseURL: endpoint.baseURL,
-                                                   user: endpoint.user, token: endpoint.token)
-                }
-                await listening.load(book: bookID)
-            }
-        }
-        .onDisappear {
-            player.stop()
-            coach.cancel()
-            listening.flushActivity()
-            Task { await listening.syncPending() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                player.stop()
-                coach.cancel()
-                listening.flushActivity()
-            }
-        }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-            Task { @MainActor in
-                guard scenePhase == .active else { return }
-                if player.playing {
-                    listening.activeSecond()
-                } else if case .recording = coach.status {
-                    listening.activeSecond()
-                }
-            }
-        }
-        .onChange(of: listening.materials.map(\.id)) { _, ids in
-            let visible = ids.firstIndex(of: visibleMaterialID)
-            let saved = listening.state.lastMaterialID.flatMap { id in ids.firstIndex(of: id) }
-            materialIndex = visible ?? saved ?? 0
-        }
-        .onChange(of: material?.id) { _, id in
-            guard let id else { return }
-            visibleMaterialID = id
-            listening.selectMaterial(id)
-            resetForMaterial()
-        }
-        .onChange(of: player.currentIndex) { _, index in
-            if sentences.indices.contains(index) { selectedSentence = index }
-        }
-        .onChange(of: selectedSentence) { _, _ in
-            coach.prepare(for: currentSentence?.text ?? "")
-        }
-        .sheet(item: $wordSelection) { selection in
-            ListeningWordSheet(selection: selection,
-                               onAdd: { listening.addWord(selection.token, sentence: selection.sentence) },
-                               onSpeak: {
-                                   coach.cancel()
-                                   player.stop()
-                                   SpeechPlayer.shared.speak(selection.token.word, style: .word)
-                               })
         }
     }
 
