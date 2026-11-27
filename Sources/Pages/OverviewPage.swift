@@ -255,6 +255,7 @@ private enum QuickEntry: String, CaseIterable, Identifiable {
     case timer
     case calendar
     case exam
+    case listening
     case mistake
     case plan
 
@@ -266,6 +267,7 @@ private enum QuickEntry: String, CaseIterable, Identifiable {
         case .timer: return "计时器"
         case .calendar: return "日历"
         case .exam: return "试卷工坊"
+        case .listening: return "英语精听"
         case .mistake: return "错题本"
         case .plan: return "计划"
         }
@@ -277,6 +279,7 @@ private enum QuickEntry: String, CaseIterable, Identifiable {
         case .timer: return "TIMER"
         case .calendar: return "CALENDAR"
         case .exam: return "EXAM"
+        case .listening: return "LISTEN"
         case .mistake: return "MISTAKE"
         case .plan: return "PLAN"
         }
@@ -288,6 +291,7 @@ private enum QuickEntry: String, CaseIterable, Identifiable {
         case .timer: return "timer"
         case .calendar: return "calendar"
         case .exam: return "doc.text.magnifyingglass"
+        case .listening: return "headphones"
         case .mistake: return "exclamationmark.bubble"
         case .plan: return "list.bullet.clipboard"
         }
@@ -300,6 +304,7 @@ private enum QuickEntry: String, CaseIterable, Identifiable {
         case .timer: TimerPage()
         case .calendar: CalendarPage()
         case .exam: ExamWorkshopPage()
+        case .listening: ListeningPage()
         case .mistake: MistakeBookPage()
         case .plan: PlanPage()
         }

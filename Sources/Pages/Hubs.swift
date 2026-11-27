@@ -133,6 +133,10 @@ struct PracticeHub: View {
                                  subtitle: "词表、听写与统计", trailing: "U5") {
                             DictationPage()
                         }
+                        LSNavRow(icon: "headphones", title: "英语精听",
+                                 subtitle: "逐句播放 · 点词入库 · 跟读", trailing: "10 MIN") {
+                            ListeningPage()
+                        }
                         LSNavRow(icon: "text.book.closed", title: "单元讲评",
                                  subtitle: "单元选择与讲评标记", trailing: "9.2") {
                             UnitReviewPage()
@@ -144,7 +148,7 @@ struct PracticeHub: View {
                     }
 
                     LSExpandRow(title: "更多练习",
-                                count: showAllTools ? nil : 3,
+                                count: showAllTools ? nil : 4,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }

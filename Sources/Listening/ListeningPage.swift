@@ -1,0 +1,785 @@
+import SwiftUI
+import Combine
+
+@MainActor
+struct ListeningPage: View {
+    @EnvironmentObject private var local: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var listening = ListeningStore.shared
+    @StateObject private var player = ListeningPlayer()
+    @StateObject private var coach = PronunciationCoach()
+
+    @State private var bookID = "rjb1"
+    @State private var materialIndex = 0
+    @State private var visibleMaterialID = ""
+    @State private var selectedSentence = 0
+    @State private var slow = false
+    @State private var showTranslation = false
+    @State private var quizChoice: Int?
+    @State private var quizResult: ListeningAnswerResult?
+    @State private var wordSelection: ListeningWordSelection?
+
+    private let english = DS.Palette.subject("英语")
+
+    private var material: ListeningMaterial? {
+        listening.materials.indices.contains(materialIndex) ? listening.materials[materialIndex] : nil
+    }
+
+    private var sentences: [ListeningSentence] { material?.sentences ?? [] }
+    private var currentSentence: ListeningSentence? {
+        sentences.indices.contains(selectedSentence) ? sentences[selectedSentence] : sentences.first
+    }
+
+    var body: some View {
+        LSPage(no: "21", en: "LISTENING", title: "英语精听",
+               subtitle: "逐句听、点词查义，再跟读一遍。",
+               sideTop: "10 MIN", sideBottom: "EN-US") {
+            bookPicker
+            dailyCard
+
+            if let material {
+                materialCard(material)
+                playbackCard(material)
+                transcriptCard(material)
+                translationCard(material)
+                followCard(material)
+                quizCard(material)
+                nextButton(material)
+            } else {
+                emptyCard
+            }
+
+            if let error = listening.errorText {
+                Text(error)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onAppear {
+            listening.prepare(store: local, sync: sync)
+            bookID = listening.state.selectedBook
+            if let saved = listening.state.lastMaterialID,
+               let index = listening.materials.firstIndex(where: { $0.id == saved }) {
+                materialIndex = index
+            }
+            coach.prepare(for: currentSentence?.text ?? "")
+            player.onPassageFinished = { wholePassage in
+                guard wholePassage, let id = listening.state.lastMaterialID else { return }
+                listening.markHeard(id)
+                showTranslation = true
+            }
+            Task {
+                if let endpoint = await sync.examEndpoint() {
+                    SpeechPlayer.shared.configure(baseURL: endpoint.baseURL,
+                                                   user: endpoint.user, token: endpoint.token)
+                }
+                await listening.load(book: bookID)
+            }
+        }
+        .onDisappear {
+            player.stop()
+            coach.cancel()
+            listening.flushActivity()
+            Task { await listening.syncPending() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active {
+                player.stop()
+                coach.cancel()
+                listening.flushActivity()
+            }
+        }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            Task { @MainActor in
+                guard scenePhase == .active else { return }
+                switch coach.status {
+                case .recording, .recognizing: listening.activeSecond()
+                default: break
+                }
+                if player.playing { listening.activeSecond() }
+            }
+        }
+        .onChange(of: listening.materials.map(\.id)) { _, ids in
+            let visible = ids.firstIndex(of: visibleMaterialID)
+            let saved = listening.state.lastMaterialID.flatMap { id in ids.firstIndex(of: id) }
+            materialIndex = visible ?? saved ?? 0
+        }
+        .onChange(of: material?.id) { _, id in
+            guard let id else { return }
+            visibleMaterialID = id
+            listening.selectMaterial(id)
+            resetForMaterial()
+        }
+        .onChange(of: player.currentIndex) { _, index in
+            if sentences.indices.contains(index) { selectedSentence = index }
+        }
+        .onChange(of: selectedSentence) { _, _ in
+            coach.prepare(for: currentSentence?.text ?? "")
+        }
+        .sheet(item: $wordSelection) { selection in
+            ListeningWordSheet(selection: selection,
+                               onAdd: { listening.addWord(selection.token, sentence: selection.sentence) },
+                               onSpeak: {
+                                   player.stop()
+                                   SpeechPlayer.shared.speak(selection.token.word, style: .word)
+                               })
+        }
+    }
+
+    private var bookPicker: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("教材")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text4)
+                Spacer()
+                if listening.loading {
+                    ProgressView().scaleEffect(0.65).tint(DS.Palette.text3)
+                }
+                Text(listening.sourceLabel)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+            }
+            Picker("教材", selection: $bookID) {
+                ForEach(listening.books) { book in
+                    let count = listening.materialsCount(for: book.id)
+                    Text("\(book.name) · \(count) 条").tag(book.id)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(DS.Palette.text1)
+            .padding(.horizontal, 11)
+            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+            .background(DS.Palette.card)
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .onChange(of: bookID) { _, book in
+                materialIndex = 0
+                Task { await listening.load(book: book) }
+            }
+        }
+    }
+
+    private var dailyCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("今日精听")
+                            .font(DS.Typography.cardTitle)
+                            .foregroundStyle(DS.Palette.text1)
+                        Text("只统计播放与跟读时间")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text4)
+                    }
+                    Spacer()
+                    Text(timeText(listening.todaySeconds))
+                        .font(DS.Typography.numericSmall)
+                        .foregroundStyle(english)
+                    Text("/ 10:00")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                LSProgressBar(value: listening.todayProgress)
+                HStack {
+                    Text(listening.todaySeconds >= listening.targetSeconds ? "今天的目标已完成" : "还差 \(timeText(max(0, listening.targetSeconds - listening.todaySeconds)))")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                    Spacer()
+                    Text("连续 \(listening.streakDays) 天")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+            }
+        }
+    }
+
+    private func materialCard(_ item: ListeningMaterial) -> some View {
+        DSCard {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(item.unit.uppercased())
+                        .font(DS.Typography.label)
+                        .tracking(1.1)
+                        .foregroundStyle(english)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(materialIndex + 1) / \(listening.materials.count)")
+                        .font(DS.Typography.numericSmall)
+                        .foregroundStyle(DS.Palette.text2)
+                    Text("本册听过 \(listening.heardInBook) 条 · 累计 \(timeText(listening.totalSeconds))")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Spacer()
+                if item.heard {
+                    Chip(text: "已听", tint: english)
+                } else {
+                    Chip(text: "未听", tint: DS.Palette.text3)
+                }
+            }
+        }
+    }
+
+    private func playbackCard(_ item: ListeningMaterial) -> some View {
+        DSCard(padding: 16) {
+            VStack(spacing: 13) {
+                HStack {
+                    Text(player.paused ? "已暂停" : (player.playing ? "正在播放" : "整段连播"))
+                        .font(DS.Typography.label)
+                        .foregroundStyle(player.playing ? english : DS.Palette.text4)
+                    Spacer()
+                    Text("\(min(player.currentIndex, sentences.count) + 1) / \(sentences.count) 句")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                LSProgressBar(value: player.progress)
+                HStack(spacing: 22) {
+                    controlButton(title: "上一句", icon: "backward.end") { moveSentence(-1) }
+                    Button {
+                        player.toggle(sentences: sentences.map(\.text),
+                                      index: selectedSentence, continuous: true, slow: slow)
+                    } label: {
+                        Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(DS.Palette.canvas)
+                            .frame(width: 66, height: 66)
+                            .background(Circle().fill(english))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(sentences.isEmpty)
+                    controlButton(title: "下一句", icon: "forward.end") { moveSentence(1) }
+                }
+                HStack(spacing: 8) {
+                    Button {
+                        slow.toggle()
+                        if player.playing || player.paused {
+                            player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
+                                         continuous: true, slow: slow)
+                        }
+                    } label: {
+                        Label(slow ? "慢速 0.62×" : "常速 0.86×", systemImage: "tortoise")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(slow ? english : DS.Palette.text3)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .overlay(Rectangle().stroke(slow ? english.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                    Button {
+                        player.stop()
+                        player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
+                                     continuous: false, slow: slow)
+                    } label: {
+                        Label("重听本句", systemImage: "speaker.wave.2")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(currentSentence == nil)
+                }
+                if let failure = player.failure {
+                    Text(failure)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.warning)
+                }
+            }
+        }
+    }
+
+    private func transcriptCard(_ item: ListeningMaterial) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("句子轨道")
+                    .font(DS.Typography.sectionTitle)
+                    .foregroundStyle(DS.Palette.text2)
+                Spacer()
+                Text("点句子播放 · 点单词查义")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+            }
+            ForEach(Array(sentences.enumerated()), id: \.offset) { index, sentence in
+                ListeningSentenceRow(sentence: sentence,
+                                     index: index,
+                                     active: index == selectedSentence,
+                                     accent: english) { wordIndex in
+                    guard sentence.tokens.indices.contains(wordIndex) else { return }
+                    wordSelection = ListeningWordSelection(token: sentence.tokens[wordIndex], sentence: sentence.text)
+                } onPlay: {
+                    player.stop()
+                    selectedSentence = index
+                    player.speak(sentences: sentences.map(\.text), startingAt: index,
+                                 continuous: false, slow: slow)
+                }
+                .animation(.easeInOut(duration: 0.18), value: selectedSentence)
+            }
+        }
+    }
+
+    private func translationCard(_ item: ListeningMaterial) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("中文释义")
+                        .font(DS.Typography.sectionTitle)
+                        .foregroundStyle(DS.Palette.text2)
+                    Spacer()
+                    Button {
+                        showTranslation.toggle()
+                    } label: {
+                        Text(showTranslation ? "收起" : "听完再展开")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(english)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if showTranslation {
+                    Text(item.zh)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Palette.text3)
+                        .lineSpacing(5)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
+                } else {
+                    Text("先凭听力理解，读完一遍再对照中文。")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+            }
+        }
+    }
+
+    private func followCard(_ item: ListeningMaterial) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("跟读当前句")
+                        .font(DS.Typography.sectionTitle)
+                        .foregroundStyle(DS.Palette.text2)
+                    Spacer()
+                    Text("第 \(min(selectedSentence + 1, sentences.count)) 句")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Text(currentSentence?.text ?? "")
+                    .font(.system(size: 13, design: .serif))
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                followStatus
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var followStatus: some View {
+        switch coach.status {
+        case .idle:
+            Text("读完点停止；识别优先在这台设备上完成，录音不会上传。")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text4)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button {
+                    player.stop()
+                    coach.start()
+                } label: {
+                    Label("开始跟读", systemImage: "mic.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .primary))
+                .disabled(currentSentence == nil)
+                if coach.recordingURL != nil {
+                    Button { coach.playMine() } label: {
+                        Image(systemName: "waveform")
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+            }
+        case .recording:
+            HStack(spacing: 8) {
+                Circle().fill(DS.Palette.danger).frame(width: 8, height: 8)
+                Text("正在录音，读完后停止")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+            }
+            Button { coach.stop() } label: {
+                Label("停止并判定", systemImage: "stop.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .danger))
+        case .recognizing:
+            HStack(spacing: 8) {
+                ProgressView().scaleEffect(0.7).tint(english)
+                Text("正在识别你读的句子…")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+            }
+        case .done(let verdict, let spoken):
+            HStack(spacing: 8) {
+                Chip(text: verdict.rawValue, tint: verdictColor(verdict))
+                Text(spoken)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineLimit(3)
+            }
+            Text(coach.usedOnDevice ? "本次使用设备端识别" : "本次使用联网识别")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text4)
+            HStack(spacing: 8) {
+                Button {
+                    player.stop()
+                    player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
+                                 continuous: false, slow: true)
+                } label: {
+                    Label("听标准音", systemImage: "speaker.wave.2")
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+                Button { coach.retry() } label: {
+                    Label("再读一次", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+                if coach.recordingURL != nil {
+                    Button { coach.playMine() } label: {
+                        Label("听我的", systemImage: "waveform")
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+            }
+        case .failed(let message):
+            Text(message)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.warning)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button { coach.retry() } label: {
+                    Label("再试一次", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: {
+                    Label("去设置", systemImage: "gear")
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+            }
+        }
+    }
+
+    private func quizCard(_ item: ListeningMaterial) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    Text("听后检测")
+                        .font(DS.Typography.sectionTitle)
+                        .foregroundStyle(DS.Palette.text2)
+                    Spacer()
+                    if item.answered { Chip(text: "已作答", tint: DS.Palette.text3) }
+                }
+                if !item.q.isEmpty {
+                    Text(item.q)
+                        .font(DS.Typography.body)
+                        .foregroundStyle(DS.Palette.text2)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(Array(item.opts.enumerated()), id: \.offset) { index, option in
+                    Button {
+                        guard quizChoice == nil, !listening.answering else { return }
+                        quizChoice = index
+                        Task {
+                            quizResult = await listening.answer(item, choice: index)
+                            if quizResult?.correct == true { showTranslation = true }
+                        }
+                    } label: {
+                        HStack(alignment: .top, spacing: 9) {
+                            Text(String(UnicodeScalar(65 + index)!))
+                                .font(DS.Typography.label)
+                                .foregroundStyle(optionColor(index, item))
+                                .frame(width: 17)
+                            Text(option)
+                                .font(DS.Typography.body)
+                                .foregroundStyle(DS.Palette.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(optionBackground(index, item))
+                        .overlay(Rectangle().stroke(optionBorder(index, item), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(quizChoice != nil || listening.answering)
+                }
+                if quizChoice != nil {
+                    let correct = quizResult?.correct ?? item.lastCorrect ?? (item.ans.map { quizChoice == $0 } ?? false)
+                    HStack(spacing: 8) {
+                        Image(systemName: correct ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(correct ? DS.Palette.success : DS.Palette.danger)
+                        Text(correct ? "理解正确" : "再听一遍：正确答案是 \(letter(item.ans ?? quizResult?.ans ?? 0))")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(correct ? DS.Palette.success : DS.Palette.warning)
+                    }
+                }
+            }
+        }
+    }
+
+    private func nextButton(_ item: ListeningMaterial) -> some View {
+        Button {
+            advance()
+        } label: {
+            HStack {
+                Text(materialIndex + 1 >= listening.materials.count ? "回到第一条" : "下一条")
+                Spacer()
+                Image(systemName: "arrow.right")
+            }
+            .font(DS.Typography.bodyStrong)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(LSButtonStyle(kind: .ghost))
+    }
+
+    private var emptyCard: some View {
+        DSCard {
+            EmptyStateView(icon: "headphones",
+                           title: "这套教材还没有素材",
+                           message: "目前随包提供人教版 7 册、每册 10 条。切换教材即可开始。")
+        }
+    }
+
+    private func controlButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 16, weight: .medium))
+                Text(title).font(DS.Typography.small)
+            }
+            .foregroundStyle(DS.Palette.text3)
+            .frame(width: 62, height: 48)
+        }
+        .buttonStyle(.plain)
+        .disabled(sentences.isEmpty)
+    }
+
+    private func moveSentence(_ delta: Int) {
+        guard !sentences.isEmpty else { return }
+        player.stop()
+        selectedSentence = max(0, min(sentences.count - 1, selectedSentence + delta))
+    }
+
+    private func advance() {
+        guard !listening.materials.isEmpty else { return }
+        player.stop()
+        materialIndex = (materialIndex + 1) % listening.materials.count
+    }
+
+    private func resetForMaterial() {
+        player.stop()
+        selectedSentence = 0
+        showTranslation = false
+        quizResult = nil
+        if let id = material?.id { quizChoice = listening.state.answers[id] }
+        else { quizChoice = nil }
+        coach.prepare(for: currentSentence?.text ?? "")
+    }
+
+    private func optionBackground(_ index: Int, _ item: ListeningMaterial) -> Color {
+        guard let choice = quizChoice, item.answered else { return DS.Palette.card3 }
+        let answer = item.ans ?? quizResult?.ans
+        if answer == index { return DS.Palette.success.opacity(0.12) }
+        if choice == index { return DS.Palette.danger.opacity(0.12) }
+        return DS.Palette.card3.opacity(0.55)
+    }
+
+    private func optionBorder(_ index: Int, _ item: ListeningMaterial) -> Color {
+        guard let choice = quizChoice, item.answered else { return DS.Palette.separator }
+        let answer = item.ans ?? quizResult?.ans
+        if answer == index { return DS.Palette.success.opacity(0.55) }
+        if choice == index { return DS.Palette.danger.opacity(0.55) }
+        return DS.Palette.separator
+    }
+
+    private func optionColor(_ index: Int, _ item: ListeningMaterial) -> Color {
+        guard let choice = quizChoice, item.answered else { return DS.Palette.text4 }
+        let answer = item.ans ?? quizResult?.ans
+        if answer == index { return DS.Palette.success }
+        if choice == index { return DS.Palette.danger }
+        return DS.Palette.text4
+    }
+
+    private func verdictColor(_ verdict: PronunciationCoach.Verdict) -> Color {
+        switch verdict {
+        case .correct: return DS.Palette.success
+        case .close: return DS.Palette.warning
+        case .retry: return DS.Palette.danger
+        }
+    }
+
+    private func letter(_ index: Int) -> String {
+        index >= 0 && index < 26 ? String(UnicodeScalar(65 + index)!) : String(index + 1)
+    }
+
+    private func timeText(_ seconds: Int) -> String {
+        String(format: "%d:%02d", max(0, seconds) / 60, max(0, seconds) % 60)
+    }
+}
+
+// MARK: - 句子轨道
+
+private struct ListeningSentenceRow: View {
+    let sentence: ListeningSentence
+    let index: Int
+    let active: Bool
+    let accent: Color
+    let onWord: (Int) -> Void
+    let onPlay: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button(action: onPlay) {
+                Text(String(format: "%02d", index + 1))
+                    .font(DS.Typography.label)
+                    .foregroundStyle(active ? accent : DS.Palette.text4)
+                    .frame(width: 25, height: 25)
+                    .overlay(Rectangle().stroke(active ? accent.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Text(attributedText)
+                .font(.system(size: active ? 21 : 14.5,
+                              weight: active ? .medium : .regular,
+                              design: active ? .serif : nil))
+                .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text3)
+                .lineSpacing(active ? 7 : 4)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.openURL, OpenURLAction { url in
+                    if let index = wordIndex(from: url) { onWord(index) }
+                    return .handled
+                })
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, active ? 12 : 7)
+        .padding(.vertical, active ? 15 : 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                CutCornerShape(cut: DS.Radius.cutSmall).fill(active ? DS.Palette.card3 : Color.clear)
+                Rectangle()
+                    .fill(accent)
+                    .frame(width: active ? 3 : 0)
+                    .opacity(active ? 1 : 0)
+            }
+        }
+        .overlay {
+            CutCornerShape(cut: DS.Radius.cutSmall)
+                .stroke(active ? accent.opacity(0.25) : DS.Palette.separator, lineWidth: 1)
+        }
+        .clipShape(CutCornerShape(cut: DS.Radius.cutSmall))
+    }
+
+    private var attributedText: AttributedString {
+        var result = AttributedString()
+        for (index, token) in sentence.tokens.enumerated() {
+            result.append(AttributedString(token.prefix))
+            var word = AttributedString(token.word)
+            word.link = URL(string: "studyhelper://word/\(index)")
+            result.append(word)
+            result.append(AttributedString(token.suffix))
+        }
+        return result
+    }
+
+    private func wordIndex(from url: URL) -> Int? {
+        guard url.scheme == "studyhelper", url.host == "word" else { return nil }
+        return Int(url.lastPathComponent)
+    }
+}
+
+// MARK: - 点词详情
+
+private struct ListeningWordSelection: Identifiable {
+    let id = UUID()
+    let token: ListeningWordToken
+    let sentence: String
+}
+
+private struct ListeningWordSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var message = ""
+    let selection: ListeningWordSelection
+    let onAdd: () -> Bool
+    let onSpeak: () -> Void
+
+    private var known: VocabWord? {
+        VocabLibrary.group(VocabLibrary.groupKey(for: selection.token.key))
+            .first { $0.id.lowercased() == selection.token.key || $0.word.lowercased() == selection.token.key }
+    }
+
+    var body: some View {
+        LSPage(no: "W", en: "WORD", title: selection.token.word,
+               subtitle: "来自当前精听句子", sideTop: "EN", sideBottom: "SHORT LIST") {
+            DSCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let known {
+                        if !known.phonetic.isEmpty {
+                            Text(known.phonetic)
+                                .font(.system(size: 17, design: .serif))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                        HStack(spacing: 8) {
+                            if !known.pos.isEmpty { Chip(text: known.pos, tint: DS.Palette.cold) }
+                            Text(known.cn)
+                                .font(DS.Typography.body)
+                                .foregroundStyle(DS.Palette.text2)
+                        }
+                        ForEach(known.examples, id: \.self) { example in
+                            Text(example)
+                                .font(.system(size: 13, design: .serif))
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineSpacing(4)
+                        }
+                    } else {
+                        Text("内置词库暂无这个词的完整释义。仍可加入短期词表，之后再补充中文与音标。")
+                            .font(DS.Typography.body)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(4)
+                    }
+                    Rectangle().fill(DS.Palette.separator).frame(height: 1)
+                    Text("原句")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text4)
+                    Text(selection.sentence)
+                        .font(.system(size: 15, design: .serif))
+                        .foregroundStyle(DS.Palette.text2)
+                        .lineSpacing(5)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 8) {
+                Button(action: onSpeak) {
+                    Label("听发音", systemImage: "speaker.wave.2")
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+                Button {
+                    message = onAdd() ? "已加入短期词表" : "这个词已经在短期词表里"
+                } label: {
+                    Label("加入短期词表", systemImage: "text.badge.plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .primary))
+            }
+            if !message.isEmpty {
+                Text(message)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.success)
+            }
+            Text("短期词表随主存档同步，不会改动完整高考词库。")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text4)
+            Button { dismiss() } label: {
+                Text("继续精听").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+        }
+    }
+}

@@ -1,0 +1,1090 @@
+{
+    "ver":  2,
+    "note":  "听力素材库 v2：每条带 1 道理解选择题（3 选 1）。text 加长到 2-4 句，TTS 约 20-30 秒。素材按教材单元主题原创，非教材原文。",
+    "books":  [
+                  {
+                      "id":  "rjb1",
+                      "name":  "人教版 · 必修第一册",
+                      "publisher":  "人教版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "rjb2",
+                      "name":  "人教版 · 必修第二册",
+                      "publisher":  "人教版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "rjb3",
+                      "name":  "人教版 · 必修第三册",
+                      "publisher":  "人教版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "rjx1",
+                      "name":  "人教版 · 选择性必修第一册",
+                      "publisher":  "人教版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "rjx2",
+                      "name":  "人教版 · 选择性必修第二册",
+                      "publisher":  "人教版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "rjx3",
+                      "name":  "人教版 · 选择性必修第三册",
+                      "publisher":  "人教版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "rjx4",
+                      "name":  "人教版 · 选择性必修第四册",
+                      "publisher":  "人教版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "wyb1",
+                      "name":  "外研版 · 必修第一册",
+                      "publisher":  "外研版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "wyb2",
+                      "name":  "外研版 · 必修第二册",
+                      "publisher":  "外研版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "wyb3",
+                      "name":  "外研版 · 必修第三册",
+                      "publisher":  "外研版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "wyx1",
+                      "name":  "外研版 · 选择性必修第一册",
+                      "publisher":  "外研版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "wyx2",
+                      "name":  "外研版 · 选择性必修第二册",
+                      "publisher":  "外研版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "ylb1",
+                      "name":  "译林版 · 必修第一册",
+                      "publisher":  "译林版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "ylb2",
+                      "name":  "译林版 · 必修第二册",
+                      "publisher":  "译林版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "ylx1",
+                      "name":  "译林版 · 选择性必修第一册",
+                      "publisher":  "译林版",
+                      "stage":  "选必"
+                  },
+                  {
+                      "id":  "bsb1",
+                      "name":  "北师大版 · 必修第一册",
+                      "publisher":  "北师大版",
+                      "stage":  "必修"
+                  },
+                  {
+                      "id":  "bsx1",
+                      "name":  "北师大版 · 选择性必修第一册",
+                      "publisher":  "北师大版",
+                      "stage":  "选必"
+                  }
+              ],
+    "items":  [
+                  {
+                      "id":  "b1u1a",
+                      "book":  "rjb1",
+                      "unit":  "Unit 1 Teenage Life",
+                      "text":  "My first week at senior high was harder than I expected. There were so many new subjects and so many new faces, and I kept forgetting which classroom to go to. But by Friday I had made two good friends and started to feel at home.",
+                      "zh":  "高一第一周比我预想的难。新科目、新面孔太多，我老是记错教室。但到周五我已经交了两个好朋友，开始有归属感。",
+                      "q":  "How did the speaker feel by the end of the week?",
+                      "opts":  [
+                                   "More comfortable than at the start",
+                                   "Still very unhappy",
+                                   "Ready to change schools"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b1u1b",
+                      "book":  "rjb1",
+                      "unit":  "Unit 1 Teenage Life",
+                      "text":  "Our school started a reading club this term. We meet every Wednesday afternoon for forty minutes, and anyone can join. Last week one member shared a science fiction novel, and now half the group wants to read it.",
+                      "zh":  "我们学校这学期开了读书社，每周三下午活动四十分钟，谁都能参加。上周有人分享了本科幻小说，现在一半成员都想读。",
+                      "q":  "What happened after one member shared a novel?",
+                      "opts":  [
+                                   "The club was cancelled",
+                                   "Many members became interested in it",
+                                   "The teacher chose a different book"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b1u2a",
+                      "book":  "rjb1",
+                      "unit":  "Unit 2 Travelling Around",
+                      "text":  "We spent three days in the old town. Every morning we walked along the river before the shops opened, and in the afternoon we climbed to the top of the hill to watch the sunset. The trip was short, but I would happily go again.",
+                      "zh":  "我们在古镇待了三天。每天早上店铺没开时沿河散步，下午爬到山顶看日落。旅行虽短，但我很愿意再去一次。",
+                      "q":  "What did they do in the afternoon?",
+                      "opts":  [
+                                   "Walked along the river",
+                                   "Went shopping",
+                                   "Climbed a hill to watch the sunset"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b1u2b",
+                      "book":  "rjb1",
+                      "unit":  "Unit 2 Travelling Around",
+                      "text":  "Before you travel, check the weather and book your train tickets early. Take a small bag instead of a big suitcase, because you will move around a lot. And always keep a copy of your passport in your phone.",
+                      "zh":  "出行前查天气、早点订火车票。带小包而不是大箱子，因为你会一直走动。护照拍照存手机里。",
+                      "q":  "Why does the speaker suggest a small bag?",
+                      "opts":  [
+                                   "Because you move around a lot",
+                                   "Because it is cheaper",
+                                   "Because the train has no space"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b1u3a",
+                      "book":  "rjb1",
+                      "unit":  "Unit 3 Sports and Fitness",
+                      "text":  "I used to hate running, but last month I started jogging for twenty minutes three times a week. At first I could hardly finish, and now I can talk while running. The biggest change is not my body but my mood.",
+                      "zh":  "我以前讨厌跑步，上个月开始每周三次慢跑二十分钟。起初几乎跑不完，现在能边跑边说话。最大的变化不是身材，而是心情。",
+                      "q":  "What does the speaker think is the biggest change?",
+                      "opts":  [
+                                   "His body shape",
+                                   "His mood",
+                                   "His running speed"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b1u3b",
+                      "book":  "rjb1",
+                      "unit":  "Unit 3 Sports and Fitness",
+                      "text":  "Our basketball team lost the final by two points. Nobody spoke on the bus home. The next morning the coach sent a message: we meet at six, same court, and we practise free throws until we get twenty in a row.",
+                      "zh":  "我们篮球队决赛输了两分。回家路上没人说话。第二天早上教练发消息：六点老地方，罚球连中二十个为止。",
+                      "q":  "What did the coach ask the team to do?",
+                      "opts":  [
+                                   "Take a rest for a week",
+                                   "Find a new coach",
+                                   "Practise free throws"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b1u4a",
+                      "book":  "rjb1",
+                      "unit":  "Unit 4 Natural Disasters",
+                      "text":  "When the earthquake hit, the students were in class. Their teacher told them to hide under the desks first and then leave the building in order. Nobody ran, and nobody was hurt.",
+                      "zh":  "地震时学生们正在上课。老师先让他们躲到课桌下，再有秩序地撤离。没人乱跑，也没人受伤。",
+                      "q":  "What did the teacher do first?",
+                      "opts":  [
+                                   "Told students to hide under desks",
+                                   "Ran out of the building",
+                                   "Called the students\u0027 parents"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b1u4b",
+                      "book":  "rjb1",
+                      "unit":  "Unit 4 Natural Disasters",
+                      "text":  "After the flood, volunteers came from nearby towns with food, water and blankets. They worked for two days without much sleep. One volunteer said she did not feel tired until she finally sat down.",
+                      "zh":  "洪水过后，附近城镇的志愿者带着食物、水和毛毯赶来。他们连续工作两天几乎没睡。一位志愿者说直到坐下才觉得累。",
+                      "q":  "When did one volunteer finally feel tired?",
+                      "opts":  [
+                                   "On the way there",
+                                   "After two days\u0027 work when she sat down",
+                                   "Before she started"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b1u5a",
+                      "book":  "rjb1",
+                      "unit":  "Unit 5 Languages Around the World",
+                      "text":  "Learning a language is not only about words. When I studied in England, I learned that saying nothing can sometimes be polite, and that the way people say sorry is different from my own culture.",
+                      "zh":  "学语言不只是背单词。我在英国学习时发现，有时不说话反而是礼貌，人们道歉的方式也和我们文化不同。",
+                      "q":  "What did the speaker learn in England?",
+                      "opts":  [
+                                   "Only new words",
+                                   "That English is easy",
+                                   "How culture changes the way people speak"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b1u5b",
+                      "book":  "rjb1",
+                      "unit":  "Unit 5 Languages Around the World",
+                      "text":  "Chinese characters have changed a lot over thousands of years, but the basic idea is the same: each character carries meaning. That is why a person who learns two thousand characters can read a newspaper.",
+                      "zh":  "汉字几千年变化很大，但基本思路没变：每个字都承载意义。所以学会两千个字就能读报。",
+                      "q":  "Why can someone read a newspaper after learning two thousand characters?",
+                      "opts":  [
+                                   "Because each character carries meaning",
+                                   "Because newspapers are short",
+                                   "Because the grammar is simple"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b2u1a",
+                      "book":  "rjb2",
+                      "unit":  "Unit 1 Cultural Heritage",
+                      "text":  "The old bridge was built four hundred years ago and has survived floods and wars. Last year engineers repaired it, but they used the same kind of stone as the original builders.",
+                      "zh":  "这座古桥建于四百年前，经历过洪水和战争。去年工程师修缮它，但用的是和当初一样种类的石头。",
+                      "q":  "What did the engineers use to repair the bridge?",
+                      "opts":  [
+                                   "Modern steel",
+                                   "The same kind of stone",
+                                   "Wood from nearby trees"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b2u1b",
+                      "book":  "rjb2",
+                      "unit":  "Unit 1 Cultural Heritage",
+                      "text":  "Some people think old buildings are just in the way of new roads. But when a city keeps its old streets, visitors come, and the money they spend helps local families stay.",
+                      "zh":  "有人觉得老建筑只是挡了新路。但城市保留老街时，游客会来，他们花的钱能让本地家庭留下来。",
+                      "q":  "What benefit does the speaker mention?",
+                      "opts":  [
+                                   "Cheaper housing",
+                                   "Faster traffic",
+                                   "Visitors bring money to local families"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b2u2a",
+                      "book":  "rjb2",
+                      "unit":  "Unit 2 Wildlife Protection",
+                      "text":  "The number of elephants in this area fell for many years, but a new rule has helped. Now farmers are paid when elephants damage their crops, so they no longer hurt the animals.",
+                      "zh":  "这个地区的大象数量下降多年，但一项新规定起了作用。现在大象毁坏庄稼时农民能得到补偿，于是不再伤害它们。",
+                      "q":  "Why do farmers no longer hurt the elephants?",
+                      "opts":  [
+                                   "Because they are paid for crop damage",
+                                   "Because the elephants left",
+                                   "Because it is now illegal to farm"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b2u2b",
+                      "book":  "rjb2",
+                      "unit":  "Unit 2 Wildlife Protection",
+                      "text":  "Many birds fly thousands of kilometres every year. To help them, some cities turn off bright lights on tall buildings at night during the migration season, because the lights confuse the birds.",
+                      "zh":  "很多鸟每年飞行数千公里。为帮助它们，一些城市在迁徙季夜间关闭高楼强光，因为灯光会让鸟迷路。",
+                      "q":  "Why do some cities turn off lights at night?",
+                      "opts":  [
+                                   "To save electricity",
+                                   "Because the lights confuse migrating birds",
+                                   "Because people complained"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b2u3a",
+                      "book":  "rjb2",
+                      "unit":  "Unit 3 The Internet",
+                      "text":  "When I need to learn something new, I usually watch a short video first and then read a page of text. Videos help me see the idea, and reading helps me remember the details.",
+                      "zh":  "我要学新东西时，通常先看短视频，再读一页文字。视频帮我理解概念，阅读帮我记住细节。",
+                      "q":  "Why does the speaker read text after watching a video?",
+                      "opts":  [
+                                   "To pass the time",
+                                   "Because videos are wrong",
+                                   "To remember the details"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b2u3b",
+                      "book":  "rjb2",
+                      "unit":  "Unit 3 The Internet",
+                      "text":  "My grandmother is seventy-six and has just learned to use a smartphone. She now sends voice messages to the whole family every morning, and she says it is the best part of her day.",
+                      "zh":  "我奶奶七十六岁，刚学会用智能手机。她现在每天早上给全家发语音消息，说这是一天中最开心的时刻。",
+                      "q":  "What does the grandmother do every morning?",
+                      "opts":  [
+                                   "Sends voice messages to the family",
+                                   "Reads the news",
+                                   "Cooks for the family"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b2u4a",
+                      "book":  "rjb2",
+                      "unit":  "Unit 4 History and Traditions",
+                      "text":  "The town has a festival every spring. People wear old clothes, carry lanterns and walk through the streets singing songs that their grandparents also sang.",
+                      "zh":  "这个镇每年春天有节日。人们穿旧式衣服、提灯笼、在街上走，唱着祖辈也唱过的歌。",
+                      "q":  "What do people do at the spring festival?",
+                      "opts":  [
+                                   "Watch a football match",
+                                   "Walk through the streets singing old songs",
+                                   "Stay at home"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b2u4b",
+                      "book":  "rjb2",
+                      "unit":  "Unit 4 History and Traditions",
+                      "text":  "My grandfather kept a diary during the war. He wrote about food, weather and the names of his friends. Reading it now, I understand what ordinary people felt at that time.",
+                      "zh":  "我祖父在战争期间写日记，记的是食物、天气和朋友的名字。现在读它，我能理解当时普通人的感受。",
+                      "q":  "What did the diary mainly record?",
+                      "opts":  [
+                                   "Famous battles",
+                                   "Political decisions",
+                                   "Everyday life of ordinary people"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b2u5a",
+                      "book":  "rjb2",
+                      "unit":  "Unit 5 Music",
+                      "text":  "I started learning the piano when I was six, and I hated practising. But last year I played in a small concert, and when the audience clapped, I suddenly understood why my mother made me practise every day.",
+                      "zh":  "我六岁学钢琴，讨厌练琴。但去年我在小型音乐会上演奏，观众鼓掌时我突然明白妈妈为什么每天让我练。",
+                      "q":  "When did the speaker understand his mother\u0027s decision?",
+                      "opts":  [
+                                   "When the audience clapped",
+                                   "At the age of six",
+                                   "After the piano broke"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b2u5b",
+                      "book":  "rjb2",
+                      "unit":  "Unit 5 Music",
+                      "text":  "Our band practises in a small room behind the school canteen. We have only two guitars and one old drum, but we meet twice a week and play for an hour, and nobody misses it.",
+                      "zh":  "我们乐队在学校食堂后面的小房间练习。只有两把吉他和一面旧鼓，但每周两次、每次一小时，没人缺席。",
+                      "q":  "How often does the band practise?",
+                      "opts":  [
+                                   "Every day",
+                                   "Twice a week",
+                                   "Once a month"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b3u1a",
+                      "book":  "rjb3",
+                      "unit":  "Unit 1 Festivals and Celebrations",
+                      "text":  "During the Spring Festival, my family always makes dumplings together on the evening before. My mother rolls the dough, my father makes the filling, and I am responsible for the shape, which is usually the worst.",
+                      "zh":  "春节除夕我们全家一起包饺子。妈妈擀皮、爸爸调馅，我负责包形状，通常最难看的那个就是我的。",
+                      "q":  "What is the speaker responsible for?",
+                      "opts":  [
+                                   "Rolling the dough",
+                                   "Making the filling",
+                                   "The shape of the dumplings"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b3u1b",
+                      "book":  "rjb3",
+                      "unit":  "Unit 1 Festivals and Celebrations",
+                      "text":  "Not every festival is old. Our town started a music festival ten years ago, and now thousands of visitors come each summer. Local restaurants say they earn half their yearly income in that week.",
+                      "zh":  "不是所有节日都很古老。我们镇十年前开始办音乐节，现在每年夏天有数千游客。本地餐馆说他们一半的年收入来自那一周。",
+                      "q":  "How much of their yearly income do restaurants earn in that week?",
+                      "opts":  [
+                                   "Half",
+                                   "A quarter",
+                                   "All of it"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b3u2a",
+                      "book":  "rjb3",
+                      "unit":  "Unit 2 Morals and Virtues",
+                      "text":  "A nurse at the hospital noticed that an old man came every day to sit by his wife\u0027s bed. He could not speak much, but he held her hand for hours. The staff started leaving a chair for him.",
+                      "zh":  "医院一位护士发现，一位老人每天来坐在妻子床边。他说不了什么话，但会握着她的手好几个小时。医护人员开始给他留一把椅子。",
+                      "q":  "What did the hospital staff do for the old man?",
+                      "opts":  [
+                                   "Asked him to leave",
+                                   "Started leaving a chair for him",
+                                   "Gave him free medicine"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b3u2b",
+                      "book":  "rjb3",
+                      "unit":  "Unit 2 Morals and Virtues",
+                      "text":  "When the student found a wallet on the bus, she gave it to the driver at the next stop. The owner later wrote a letter to the school, and the whole class heard about it in assembly.",
+                      "zh":  "那名学生在公交车上捡到钱包，在下一站交给了司机。失主后来给学校写了感谢信，全校集会上都知道了。",
+                      "q":  "What did the student do with the wallet?",
+                      "opts":  [
+                                   "Kept it",
+                                   "Posted it online",
+                                   "Gave it to the bus driver"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b3u3a",
+                      "book":  "rjb3",
+                      "unit":  "Unit 3 Diverse Cultures",
+                      "text":  "In this neighbourhood you can hear five languages on one street. The bakery sells bread from Italy, the shop next door sells noodles from Vietnam, and on Sundays there is a small market with food from everywhere.",
+                      "zh":  "在这个街区一条街上能听到五种语言。面包店卖意大利面包，隔壁卖越南米粉，周日还有来自各地食物的小集市。",
+                      "q":  "What happens on Sundays?",
+                      "opts":  [
+                                   "There is a small food market",
+                                   "All the shops close",
+                                   "People speak only one language"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b3u3b",
+                      "book":  "rjb3",
+                      "unit":  "Unit 3 Diverse Cultures",
+                      "text":  "When I moved to a new city, the food was the hardest part. Everything tasted different. But after three months I found a small restaurant that cooked almost exactly like my mother, and I went there every week.",
+                      "zh":  "我刚搬到新城市时，最难适应的是食物，什么都味道不同。但三个月后我找到一家小馆子，做得几乎和妈妈一样，我每周都去。",
+                      "q":  "What helped the speaker feel better?",
+                      "opts":  [
+                                   "Learning to cook",
+                                   "Finding a restaurant that tasted like home",
+                                   "Moving back home"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b3u4a",
+                      "book":  "rjb3",
+                      "unit":  "Unit 4 Space Exploration",
+                      "text":  "The first time humans saw a photo of Earth from space, many people said it changed how they thought about our planet. From that distance, borders disappear and the air looks very thin.",
+                      "zh":  "人类第一次看到从太空拍的地球照片时，很多人说这改变了他们对地球的看法。在那个距离上，国界消失了，大气看起来很薄。",
+                      "q":  "What did the photo of Earth change?",
+                      "opts":  [
+                                   "The weather on Earth",
+                                   "The speed of rockets",
+                                   "How people thought about the planet"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "b3u4b",
+                      "book":  "rjb3",
+                      "unit":  "Unit 4 Space Exploration",
+                      "text":  "Astronauts on the space station exercise for about two hours every day. Without gravity, their muscles and bones get weaker quickly, so exercise is not a choice but a necessity.",
+                      "zh":  "空间站上的宇航员每天锻炼约两小时。没有重力，肌肉和骨骼会很快变弱，所以锻炼不是选择而是必需。",
+                      "q":  "Why do astronauts exercise every day?",
+                      "opts":  [
+                                   "Because without gravity their muscles weaken",
+                                   "To pass the time",
+                                   "To lose weight"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "b3u5a",
+                      "book":  "rjb3",
+                      "unit":  "Unit 5 The Value of Money",
+                      "text":  "My first part-time job paid very little, but it taught me something. After standing for eight hours, I understood why my parents were often too tired to talk at dinner.",
+                      "zh":  "我第一次兼职挣得很少，但教会了我一些东西。站了八个小时后，我明白父母为什么常常累得晚饭时不想说话。",
+                      "q":  "What did the speaker understand after the job?",
+                      "opts":  [
+                                   "That money is easy to earn",
+                                   "Why his parents were often too tired",
+                                   "That part-time jobs are useless"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "b3u5b",
+                      "book":  "rjb3",
+                      "unit":  "Unit 5 The Value of Money",
+                      "text":  "The shop sells two kinds of the same shirt. One costs three times more because of the label. If you turn both inside out, you cannot tell which is which.",
+                      "zh":  "店里同款衬衫有两种，一种因为牌子贵三倍。把两件都翻过来，你就分不出哪件是哪件。",
+                      "q":  "What point is the speaker making?",
+                      "opts":  [
+                                   "Expensive clothes are always better",
+                                   "Shirts are hard to make",
+                                   "A label can make the same thing cost much more"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x1u1a",
+                      "book":  "rjx1",
+                      "unit":  "Unit 1 People of Achievement",
+                      "text":  "She devoted her whole life to medical research, and her achievement has saved millions of people around the world. What impressed her students most was not her talent but her patience with failure.",
+                      "zh":  "她把一生奉献给医学研究，成就拯救了全世界数百万人。让她的学生印象最深的不是天赋，而是她对失败的耐心。",
+                      "q":  "What impressed her students most?",
+                      "opts":  [
+                                   "Her patience with failure",
+                                   "Her talent",
+                                   "Her money"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x1u1b",
+                      "book":  "rjx1",
+                      "unit":  "Unit 1 People of Achievement",
+                      "text":  "The young inventor failed more than fifty times before his device finally worked. He later said that each failure had told him one thing he should not do again.",
+                      "zh":  "这位年轻发明家失败了五十多次，装置才终于成功。他后来说，每次失败都告诉他一件不该再做的事。",
+                      "q":  "How did he see his failures?",
+                      "opts":  [
+                                   "As a waste of time",
+                                   "As information about what not to do",
+                                   "As proof he should stop"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x1u2a",
+                      "book":  "rjx1",
+                      "unit":  "Unit 2 Looking into the Future",
+                      "text":  "In the near future, most household appliances will be connected to the internet and controlled by voice. Some engineers believe that in twenty years a house will know your habits better than you do.",
+                      "zh":  "不久的将来，大多数家电都会联网并通过语音控制。一些工程师相信，二十年后房子会比你自己更了解你的习惯。",
+                      "q":  "What do some engineers believe about houses in twenty years?",
+                      "opts":  [
+                                   "They will be smaller",
+                                   "They will be made of wood",
+                                   "They will know your habits better than you do"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x1u2b",
+                      "book":  "rjx1",
+                      "unit":  "Unit 2 Looking into the Future",
+                      "text":  "Some people worry that artificial intelligence will replace human workers, while others believe it will create new jobs. History suggests that both things usually happen at the same time.",
+                      "zh":  "有人担心人工智能会取代人类工人，也有人相信它会创造新工作。历史表明这两件事通常同时发生。",
+                      "q":  "What does the speaker say history suggests?",
+                      "opts":  [
+                                   "Both losing and creating jobs happen together",
+                                   "Only jobs are lost",
+                                   "Nothing ever changes"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x1u3a",
+                      "book":  "rjx1",
+                      "unit":  "Unit 3 Fascinating Parks",
+                      "text":  "The national park attracts thousands of visitors every year because of its dramatic scenery and rare wildlife. In summer the paths are crowded, so the park now limits the number of cars that can enter each day.",
+                      "zh":  "国家公园因壮丽景色和珍稀野生动物，每年吸引数千游客。夏天步道很挤，所以公园现在限制每天进园车辆数。",
+                      "q":  "What does the park do in summer?",
+                      "opts":  [
+                                   "Closes completely",
+                                   "Limits the number of cars",
+                                   "Raises the ticket price only"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x1u3b",
+                      "book":  "rjx1",
+                      "unit":  "Unit 3 Fascinating Parks",
+                      "text":  "Visitors are asked to stay on the paths so that the plants and animals are not disturbed. Rangers say the biggest problem is not litter but people walking into protected areas to take photos.",
+                      "zh":  "游客被要求走在步道上，以免打扰动植物。巡护员说最大的问题不是垃圾，而是人们走进保护区拍照。",
+                      "q":  "What is the biggest problem according to rangers?",
+                      "opts":  [
+                                   "Litter",
+                                   "Too many plants",
+                                   "People entering protected areas to take photos"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x1u4a",
+                      "book":  "rjx1",
+                      "unit":  "Unit 4 Body Language",
+                      "text":  "Body language varies from culture to culture, so the same gesture may mean very different things. A gesture that is friendly in one country can be rude in another, which is why travellers often get into trouble.",
+                      "zh":  "身体语言因文化而异，同一手势可能含义完全不同。在一个国家友好的手势在另一个国家可能很失礼，所以旅行者常惹麻烦。",
+                      "q":  "Why do travellers often get into trouble?",
+                      "opts":  [
+                                   "Gestures mean different things in different cultures",
+                                   "They speak too fast",
+                                   "They forget their luggage"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x1u4b",
+                      "book":  "rjx1",
+                      "unit":  "Unit 4 Body Language",
+                      "text":  "Nodding your head shows agreement in many countries, but in some places it can mean the opposite. In parts of Bulgaria, for example, a nod can mean no while a shake of the head can mean yes.",
+                      "zh":  "很多国家点头表示同意，但在有些地方意思相反。比如保加利亚部分地区，点头可能表示不，摇头可能表示是。",
+                      "q":  "In parts of Bulgaria, what can a shake of the head mean?",
+                      "opts":  [
+                                   "No",
+                                   "Yes",
+                                   "Anger"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x1u5a",
+                      "book":  "rjx1",
+                      "unit":  "Unit 5 Working the Land",
+                      "text":  "The scientist spent decades developing a new kind of rice that could feed more people with less land. He worked in the fields himself, because he believed a lab alone could not solve a farmer\u0027s problem.",
+                      "zh":  "这位科学家花了几十年培育新品种水稻，用更少的土地养活更多人。他亲自下田，因为他相信只靠实验室解决不了农民的问题。",
+                      "q":  "Why did he work in the fields himself?",
+                      "opts":  [
+                                   "He liked the sunshine",
+                                   "He had no laboratory",
+                                   "He believed labs alone could not solve farmers\u0027 problems"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x1u5b",
+                      "book":  "rjx1",
+                      "unit":  "Unit 5 Working the Land",
+                      "text":  "Farmers in the village now use drones to check the crops, which saves both time and water. One farmer said he can see which part of his field needs water without walking through it.",
+                      "zh":  "村里农民现在用无人机检查作物，省时又省水。一位农民说他不用走遍田就能看出哪块地缺水。",
+                      "q":  "What does the drone help the farmer see?",
+                      "opts":  [
+                                   "Which part of the field needs water",
+                                   "The price of rice",
+                                   "The weather tomorrow"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x2u1a",
+                      "book":  "rjx2",
+                      "unit":  "Unit 1 Science and Scientists",
+                      "text":  "When the experiment gave an unexpected result, the team did not hide it. They repeated the test four times and published everything, including the parts that did not fit their theory.",
+                      "zh":  "实验出现意外结果时，团队没有隐瞒。他们重复了四次，并公开了全部内容，包括不符合理论的部分。",
+                      "q":  "What did the team do with the unexpected result?",
+                      "opts":  [
+                                   "Hid it",
+                                   "Repeated the test and published everything",
+                                   "Changed the theory quietly"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x2u1b",
+                      "book":  "rjx2",
+                      "unit":  "Unit 1 Science and Scientists",
+                      "text":  "Science moves slowly because every claim has to be checked by other people. A result that cannot be repeated is not yet knowledge, it is only a story.",
+                      "zh":  "科学进展缓慢，因为每个结论都要被别人验证。无法重复的结果还不算知识，只是一个故事。",
+                      "q":  "What is a result that cannot be repeated?",
+                      "opts":  [
+                                   "A proven fact",
+                                   "A better theory",
+                                   "Only a story, not knowledge"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x2u2a",
+                      "book":  "rjx2",
+                      "unit":  "Unit 2 Bridging Cultures",
+                      "text":  "When I first arrived, I thought silence in a conversation meant disagreement. Later I learned that in that culture silence often means the person is thinking carefully about what you said.",
+                      "zh":  "我刚到时以为对话里的沉默代表不同意。后来才知道在那个文化里，沉默常常表示对方在认真思考你说的话。",
+                      "q":  "What does silence often mean in that culture?",
+                      "opts":  [
+                                   "Careful thinking",
+                                   "Disagreement",
+                                   "Boredom"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x2u2b",
+                      "book":  "rjx2",
+                      "unit":  "Unit 2 Bridging Cultures",
+                      "text":  "Living abroad taught me to explain things I had never had to explain at home. You only really understand your own culture when you have to describe it to someone who has never seen it.",
+                      "zh":  "在国外生活让我学会解释那些在家从不需要解释的事。只有向从未见过的人描述时，你才真正理解自己的文化。",
+                      "q":  "When do you really understand your own culture?",
+                      "opts":  [
+                                   "When you stay at home",
+                                   "When you have to describe it to an outsider",
+                                   "When you read about it"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x2u3a",
+                      "book":  "rjx2",
+                      "unit":  "Unit 3 Food and Culture",
+                      "text":  "The dish looks simple, but the soup takes six hours. My grandmother says the secret is not the ingredients but the patience, and she never hurries it, even when guests are waiting.",
+                      "zh":  "这道菜看起来简单，但汤要炖六小时。奶奶说秘诀不在食材而在耐心，即使客人在等，她也从不赶。",
+                      "q":  "What does the grandmother say is the secret?",
+                      "opts":  [
+                                   "The ingredients",
+                                   "The size of the pot",
+                                   "The patience"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x2u3b",
+                      "book":  "rjx2",
+                      "unit":  "Unit 3 Food and Culture",
+                      "text":  "Every region has a food that visitors find strange and locals find normal. That difference is not about taste; it is about memory, and memory is hard to argue with.",
+                      "zh":  "每个地区都有让外地人觉得奇怪、本地人觉得正常的食物。这种差异不只是口味，更是记忆，而记忆很难争辩。",
+                      "q":  "What does the speaker say the difference is really about?",
+                      "opts":  [
+                                   "Memory",
+                                   "Price",
+                                   "Cooking skill"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x2u4a",
+                      "book":  "rjx2",
+                      "unit":  "Unit 4 Journey Across a Vast Land",
+                      "text":  "We crossed the country by train, and the view changed slowly. First there were mountains, then endless fields, and finally a coast so wide that the sea and the sky looked like the same colour.",
+                      "zh":  "我们坐火车穿越全国，风景慢慢变化。先是群山，然后是无边田野，最后是宽阔的海岸，海和天像同一种颜色。",
+                      "q":  "How did they travel across the country?",
+                      "opts":  [
+                                   "By plane",
+                                   "By train",
+                                   "By bus"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x2u4b",
+                      "book":  "rjx2",
+                      "unit":  "Unit 4 Journey Across a Vast Land",
+                      "text":  "Travelling a long distance teaches you how big a country is. You can read the number of kilometres a hundred times, but you only feel it when you sit on a train for three days.",
+                      "zh":  "长途旅行让你体会国家有多大。公里数你可以读一百遍，但只有坐三天火车才真正感受到。",
+                      "q":  "How do you really feel how big a country is?",
+                      "opts":  [
+                                   "By reading numbers",
+                                   "By looking at a map",
+                                   "By spending days on a train"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x2u5a",
+                      "book":  "rjx2",
+                      "unit":  "Unit 5 First Aid",
+                      "text":  "If someone is choking, do not give them water. Ask them to cough first, and if they cannot, call for help immediately and begin the standard procedure you were taught.",
+                      "zh":  "如果有人噎住，不要给他水。先让他咳，如果咳不出来立刻呼救，并开始你学过的标准急救流程。",
+                      "q":  "What should you do first if someone is choking?",
+                      "opts":  [
+                                   "Ask them to cough",
+                                   "Give them water",
+                                   "Make them lie down"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x2u5b",
+                      "book":  "rjx2",
+                      "unit":  "Unit 5 First Aid",
+                      "text":  "For a small burn, cool the area under running water for at least ten minutes. Do not put ice on it, and do not break any blisters, because that can cause infection.",
+                      "zh":  "轻度烫伤要用流动水冲至少十分钟。不要放冰，不要挑破水泡，否则可能感染。",
+                      "q":  "What should you NOT do for a small burn?",
+                      "opts":  [
+                                   "Cool it with running water",
+                                   "Put ice on it",
+                                   "Cover it"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x3u1a",
+                      "book":  "rjx3",
+                      "unit":  "Unit 1 Art",
+                      "text":  "A painting does not have to be beautiful to be important. Some of the most famous works in the world were disliked when they were first shown, because they asked people to see in a new way.",
+                      "zh":  "一幅画不一定要美才重要。世界上最著名的一些作品首次展出时并不受欢迎，因为它们要求人们用新方式去看。",
+                      "q":  "Why were some famous works disliked at first?",
+                      "opts":  [
+                                   "They were too expensive",
+                                   "They were too small",
+                                   "They asked people to see in a new way"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x3u1b",
+                      "book":  "rjx3",
+                      "unit":  "Unit 1 Art",
+                      "text":  "Our art teacher told us to draw the same chair three times: once quickly, once with our eyes closed for ten seconds, and once without lifting the pencil. The third one was the most interesting.",
+                      "zh":  "美术老师让我们画同一把椅子三次：一次快画，一次闭眼十秒后画，一次笔不离纸。第三次最有意思。",
+                      "q":  "Which drawing was the most interesting?",
+                      "opts":  [
+                                   "The one without lifting the pencil",
+                                   "The quick one",
+                                   "The one with eyes closed"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x3u2a",
+                      "book":  "rjx3",
+                      "unit":  "Unit 2 Healthy Lifestyle",
+                      "text":  "I tried to change everything at once: sleep, food, exercise. After two weeks I gave up. This time I am changing one habit a month, and it is working much better.",
+                      "zh":  "我曾想一次改变所有事：睡眠、饮食、运动。两周后就放弃了。这次我一个月改一个习惯，效果好得多。",
+                      "q":  "What is the speaker doing differently now?",
+                      "opts":  [
+                                   "Changing everything at once",
+                                   "Changing one habit a month",
+                                   "Not changing anything"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x3u2b",
+                      "book":  "rjx3",
+                      "unit":  "Unit 2 Healthy Lifestyle",
+                      "text":  "Going to bed at the same time matters more than most people think. Your body does not care whether you sleep eight hours starting at ten or at two; it cares that the time stays the same.",
+                      "zh":  "固定时间上床比多数人想的更重要。身体不在乎你是十点还是两点开始睡八小时，它在乎的是时间固定。",
+                      "q":  "What does the body care about most?",
+                      "opts":  [
+                                   "The total hours only",
+                                   "The temperature of the room",
+                                   "That the bedtime stays the same"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x3u3a",
+                      "book":  "rjx3",
+                      "unit":  "Unit 3 Environmental Protection",
+                      "text":  "The river in our town was dirty for thirty years. After the factories moved away, volunteers cleaned it every month, and last summer children were swimming in it again.",
+                      "zh":  "我们镇的河脏了三十年。工厂搬走后，志愿者每月清理，去年夏天孩子们又能在河里游泳了。",
+                      "q":  "What happened after the factories moved away?",
+                      "opts":  [
+                                   "Volunteers cleaned it and children swim again",
+                                   "The river was filled in",
+                                   "Nothing changed"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x3u3b",
+                      "book":  "rjx3",
+                      "unit":  "Unit 3 Environmental Protection",
+                      "text":  "Recycling is useful, but buying less is better. The most effective thing an ordinary person can do is simply to keep using what they already own for longer.",
+                      "zh":  "回收有用，但少买更好。普通人能做的最有效的事，就是把已有的东西用得更久。",
+                      "q":  "According to the speaker, what is the most effective action?",
+                      "opts":  [
+                                   "Recycling more",
+                                   "Using what you own for longer",
+                                   "Buying new eco products"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x3u4a",
+                      "book":  "rjx3",
+                      "unit":  "Unit 4 Adversity and Courage",
+                      "text":  "After the failure, he did not pretend nothing had happened. He told the team exactly what went wrong, apologised for his part, and then asked what they should do next.",
+                      "zh":  "失败后他没有假装什么都没发生。他向团队说明哪里出错，为自己的部分道歉，然后问下一步该怎么做。",
+                      "q":  "What did he do after the failure?",
+                      "opts":  [
+                                   "Blamed others",
+                                   "Left the team",
+                                   "Explained what went wrong and asked what to do next"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x3u4b",
+                      "book":  "rjx3",
+                      "unit":  "Unit 4 Adversity and Courage",
+                      "text":  "The sailors spent months on the ice with very little food. What kept them alive was not strength but routine: they cooked, told stories and kept watch at the same hours every day.",
+                      "zh":  "水手们在冰上待了数月，食物极少。让他们活下来的不是体力而是规律：每天同一时间做饭、讲故事、守夜。",
+                      "q":  "What kept the sailors alive?",
+                      "opts":  [
+                                   "Their daily routine",
+                                   "Their strength",
+                                   "A rescue ship"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x3u5a",
+                      "book":  "rjx3",
+                      "unit":  "Unit 5 Poems",
+                      "text":  "A good poem says less than it means. You read ten words and think about them for ten minutes, and each time you return, the poem seems to have changed.",
+                      "zh":  "好诗说的比它表达的要少。你读十个词，想十分钟，每次回来，诗好像都变了。",
+                      "q":  "What does the speaker say about a good poem?",
+                      "opts":  [
+                                   "It is easy to forget",
+                                   "It says less than it means",
+                                   "It must be long"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x3u5b",
+                      "book":  "rjx3",
+                      "unit":  "Unit 5 Poems",
+                      "text":  "My teacher asked us to write a poem about our street. I thought there was nothing to say, but when I started listing the shops, the sounds and the old man who feeds the cats, I filled a whole page.",
+                      "zh":  "老师让我们写一首关于自己街道的诗。我觉得没什么可写，但当我开始列店铺、声音和喂猫的老人时，写满了一整页。",
+                      "q":  "What happened when the speaker started listing details?",
+                      "opts":  [
+                                   "He wrote nothing",
+                                   "He copied a famous poem",
+                                   "He filled a whole page"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x4u1a",
+                      "book":  "rjx4",
+                      "unit":  "Unit 1 Science Fiction",
+                      "text":  "In the story, robots do all the work and people have nothing to do. At first it sounds like a dream, but by the end the characters are not sure they are still needed.",
+                      "zh":  "故事里机器人做所有工作，人无事可做。起初听起来像美梦，但到最后角色们不确定自己是否还被需要。",
+                      "q":  "How do the characters feel by the end?",
+                      "opts":  [
+                                   "Unsure whether they are still needed",
+                                   "Completely happy",
+                                   "Angry at the robots"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x4u1b",
+                      "book":  "rjx4",
+                      "unit":  "Unit 1 Science Fiction",
+                      "text":  "The film shows a future city full of tall buildings and bright signs. But the streets at ground level are dark, which tells you more about that world than any speech in the film.",
+                      "zh":  "电影里的未来城市高楼林立、灯火通明。但地面街道是暗的，这比片中任何台词都更能说明那个世界。",
+                      "q":  "What tells you most about that world?",
+                      "opts":  [
+                                   "The speeches",
+                                   "The dark streets",
+                                   "The tall buildings"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x4u2a",
+                      "book":  "rjx4",
+                      "unit":  "Unit 2 Iconic Attractions",
+                      "text":  "The tower is famous, but the view from it is not the reason to go. Half the pleasure is standing in line with people from everywhere, guessing which language you will hear next.",
+                      "zh":  "这座塔很有名，但去的理由不是风景。一半的乐趣是在队伍里听各地的人说话，猜下一句是哪种语言。",
+                      "q":  "What is half the pleasure of visiting?",
+                      "opts":  [
+                                   "The view",
+                                   "The food",
+                                   "Standing in line and hearing many languages"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x4u2b",
+                      "book":  "rjx4",
+                      "unit":  "Unit 2 Iconic Attractions",
+                      "text":  "Some places are famous because of a photograph. When you arrive, you take the same picture, and then you look up and realise the building is much smaller than the photo suggested.",
+                      "zh":  "有些地方的出名是因为一张照片。你到了拍下同样的照片，然后抬头发现楼比照片上小得多。",
+                      "q":  "What does the speaker notice after taking the photo?",
+                      "opts":  [
+                                   "The building is smaller than expected",
+                                   "The place is bigger",
+                                   "The photo is missing"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x4u3a",
+                      "book":  "rjx4",
+                      "unit":  "Unit 3 Sea Exploration",
+                      "text":  "We know more about the surface of the moon than about the deepest parts of our own ocean. Every dive down finds animals that no one has seen or named before.",
+                      "zh":  "我们对月球表面的了解比自己海洋最深处还多。每次下潜都会发现没人见过、也没被命名的动物。",
+                      "q":  "What happens on every deep dive?",
+                      "opts":  [
+                                   "Nothing new is found",
+                                   "New animals are found",
+                                   "The water gets warmer"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x4u3b",
+                      "book":  "rjx4",
+                      "unit":  "Unit 3 Sea Exploration",
+                      "text":  "Plastic in the ocean breaks into smaller and smaller pieces, but it never disappears. The fish eat it, and in the end the same material comes back to us on a plate.",
+                      "zh":  "海洋里的塑料碎成越来越小的颗粒，但不会消失。鱼吃了它，最后同样的东西又回到我们盘子里。",
+                      "q":  "What point is the speaker making?",
+                      "opts":  [
+                                   "Plastic disappears quickly",
+                                   "Fish do not eat plastic",
+                                   "Plastic returns to us through fish"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x4u4a",
+                      "book":  "rjx4",
+                      "unit":  "Unit 4 Sharing",
+                      "text":  "I spent a summer teaching in a small village. I thought I was going there to give something, but the families fed me every day and taught me how to live with very little.",
+                      "zh":  "我花了一个夏天在小村庄教书。我以为自己去给予什么，但那些家庭每天供我吃饭，教会我怎样用很少的东西生活。",
+                      "q":  "What surprised the speaker about the summer?",
+                      "opts":  [
+                                   "He received a lot from the villagers",
+                                   "He gave more than he received",
+                                   "The village was very rich"
+                               ],
+                      "ans":  0
+                  },
+                  {
+                      "id":  "x4u4b",
+                      "book":  "rjx4",
+                      "unit":  "Unit 4 Sharing",
+                      "text":  "Sharing is not only giving money. Sometimes it is giving time, which is harder, because nobody can give it back to you later.",
+                      "zh":  "分享不只是给钱。有时是给时间，这更难，因为没人以后能还给你。",
+                      "q":  "Why is giving time harder than giving money?",
+                      "opts":  [
+                                   "It costs less",
+                                   "Nobody can give it back later",
+                                   "People do not need it"
+                               ],
+                      "ans":  1
+                  },
+                  {
+                      "id":  "x4u5a",
+                      "book":  "rjx4",
+                      "unit":  "Unit 5 Launching Your Career",
+                      "text":  "When I chose my major, I asked which job pays best. Nobody told me to ask a better question: which problem do you want to spend ten years of your life on?",
+                      "zh":  "我选专业时问的是哪个工作收入最高。没人告诉我去问一个更好的问题：你想花十年时间解决哪个问题？",
+                      "q":  "What better question does the speaker suggest?",
+                      "opts":  [
+                                   "Which job pays best",
+                                   "Which city is cheapest",
+                                   "Which problem you want to spend years on"
+                               ],
+                      "ans":  2
+                  },
+                  {
+                      "id":  "x4u5b",
+                      "book":  "rjx4",
+                      "unit":  "Unit 5 Launching Your Career",
+                      "text":  "My first job was not what I studied for, and it did not matter. The skill I actually used every day was writing clearly, which I had learned in a completely different class.",
+                      "zh":  "我的第一份工作和专业不对口，但没关系。我每天真正用到的技能是清楚写作，那是我在另一门课上学的。",
+                      "q":  "Which skill did the speaker actually use every day?",
+                      "opts":  [
+                                   "Writing clearly",
+                                   "The one from his major",
+                                   "Driving"
+                               ],
+                      "ans":  0
+                  }
+              ]
+}

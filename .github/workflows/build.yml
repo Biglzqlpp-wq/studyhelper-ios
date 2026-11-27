@@ -2,7 +2,7 @@
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/widget-review-goals]
     paths-ignore:
       - 'capability-probe/**'
       - '.github/workflows/capability-probe.yml'
@@ -60,7 +60,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=0.4.10 \
+            MARKETING_VERSION=0.4.11 \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build
 
@@ -73,6 +73,8 @@ jobs:
           test -f "$APP/Vocab/words_a.json"
           test -f "$APP/Vocab/words_z.json"
           test -f "$APP/Vocab/words_other.json"
+          test -f "$APP/Listening/listening-bank.json"
+          echo "听力素材：$(python3 -c 'import json; print(len(json.load(open(\"$APP/Listening/listening-bank.json\"))[\"items\"]))') 条"
           echo "词表分组数：$(ls "$APP/Vocab"/words_*.json | wc -l)"
           # 地理地图：资源目录必须整包进 Bundle，否则 App 内打开是空白地球。
           test -f "$APP/Geo/manifest.json"
@@ -88,7 +90,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :NSSpeechRecognitionUsageDescription" "$APP/Info.plist"
           # 系统日历权限文案必须进包，否则运行时直接崩。
           /usr/libexec/PlistBuddy -c "Print :NSCalendarsFullAccessUsageDescription" "$APP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -q "0.4.10"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -q "0.4.11"
           # 局域网 HTTP 必须放开 ATS，否则运行时一直接离线（-1022）。
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP/Info.plist" | grep -qi true

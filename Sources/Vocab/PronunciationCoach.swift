@@ -58,11 +58,10 @@ final class PronunciationCoach: ObservableObject {
 
     /// 切到某个词：重置状态，并找回这个词上次的录音。
     func prepare(for newWord: String) {
-        guard newWord != word else { return }
         stopEverything()
         word = newWord
         status = .idle
-        recordingURL = existingRecording(for: newWord)
+        recordingURL = newWord.isEmpty ? nil : existingRecording(for: newWord)
     }
 
     /// 当前词上次的判定结果（本机留存）。
@@ -134,6 +133,7 @@ final class PronunciationCoach: ObservableObject {
     /// 离开页面时收尾。
     func cancel() {
         stopEverything()
+        status = .idle
     }
 
     // MARK: - 录音
@@ -152,8 +152,10 @@ final class PronunciationCoach: ObservableObject {
         try? FileManager.default.createDirectory(at: recordingsDir, withIntermediateDirectories: true)
 
         let stamp = Int(Date().timeIntervalSince1970)
-        let safe = word.lowercased().replacingOccurrences(of: " ", with: "_")
-        let url = recordingsDir.appendingPathComponent("\(safe)-\(stamp).m4a")
+        let rawSafe = word.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == " " || $0 == "'" }
+        let safe = String(rawSafe.prefix(48)).replacingOccurrences(of: " ", with: "_")
+        let digest = word.utf8.reduce(UInt64(1469598103934665603)) { ($0 ^ UInt64($1)) &* 1099511628211 }
+        let url = recordingsDir.appendingPathComponent("\(safe)-\(digest)-\(stamp).m4a")
         let settings: [String: Any] = [
             AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
             AVSampleRateKey: 44_100,
