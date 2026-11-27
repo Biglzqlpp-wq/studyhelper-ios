@@ -48,12 +48,19 @@ struct DailyThreeQuestion: Codable, Equatable, Identifiable {
                   subject: question.subject ?? "",
                   type: question.type ?? "single",
                   stem: question.stem,
-                  options: question.options.map { DailyThreeOption(k: $0.k, v: $0.v) },
+                  options: question.options.enumerated().map { index, option in
+                      DailyThreeOption(k: option.k.isEmpty ? Self.optionKey(index) : option.k,
+                                       v: option.v)
+                  },
                   answer: question.answer ?? "",
                   analysis: question.analysis ?? "",
                   difficulty: question.difficulty,
                   knowledge: question.knowledge,
                   node: node)
+    }
+
+    private static func optionKey(_ index: Int) -> String {
+        index < 26 ? String(UnicodeScalar(65 + index)!) : String(index + 1)
     }
 
     enum CodingKeys: String, CodingKey {
@@ -67,6 +74,9 @@ struct DailyThreeQuestion: Codable, Equatable, Identifiable {
         type = (try? c.decodeIfPresent(String.self, forKey: .type)) ?? "single"
         stem = (try? c.decodeIfPresent(String.self, forKey: .stem)) ?? ""
         options = (try? c.decodeIfPresent([DailyThreeOption].self, forKey: .options)) ?? []
+        for index in options.indices where options[index].k.isEmpty {
+            options[index].k = Self.optionKey(index)
+        }
         answer = (try? c.decodeIfPresent(String.self, forKey: .answer)) ?? ""
         analysis = (try? c.decodeIfPresent(String.self, forKey: .analysis)) ?? ""
         difficulty = try? c.decodeIfPresent(Int.self, forKey: .difficulty)

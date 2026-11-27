@@ -43,6 +43,8 @@ final class DailyThreeStore: ObservableObject {
         guard !loading else { return }
         guard let store, let sync else { return }
         let today = DailyThreeSupport.todayKey()
+        // 用户手动选科时只练该科；自动推荐才按薄弱度回退其他科目。
+        let candidates = subject.map { [$0] } ?? DailyThreeSupport.candidates(store: store)
 
         if !force, let saved = DailyThreePersistence.load(store: store), saved.dateKey == today {
             state = saved
@@ -73,7 +75,7 @@ final class DailyThreeStore: ObservableObject {
 
         if let onlineClient {
             await retryPendingEvents(client: onlineClient)
-            for candidate in DailyThreeSupport.candidates(store: store).prefix(3) {
+            for candidate in candidates.prefix(3) {
                 do {
                     let picks = try await onlineClient.modelPick(subject: candidate, count: 3)
                     guard !picks.isEmpty else { continue }
@@ -81,8 +83,6 @@ final class DailyThreeStore: ObservableObject {
                     let recommended = await hydrate(picks: picks, pool: pool,
                                                     client: onlineClient, store: store)
                         .filter { $0.canJudge && !$0.id.isEmpty }
-                    guard !recommended.isEmpty else { continue }
-
                     let local = DailyThreeSupport.selectLocal(
                         pool,
                         subject: candidate,
@@ -114,7 +114,9 @@ final class DailyThreeStore: ObservableObject {
                         if normalized.subject.isEmpty { normalized.subject = candidate }
                         return normalized
                     }
-                    draft.source = recommended.count >= 3 ? "服务端自适应" : "自适应 + 薄弱补足"
+                    draft.source = recommended.isEmpty
+                        ? "在线题库 · 薄弱补足"
+                        : (recommended.count >= 3 ? "服务端自适应" : "自适应 + 薄弱补足")
                     draft.generatedAt = Self.stamp()
                     DailyThreePersistence.cache(selected + pool, subject: candidate, space: store.spaceID)
                     finish(draft, store: store)
@@ -128,7 +130,7 @@ final class DailyThreeStore: ObservableObject {
         }
 
         // 离线：先找已同步的完整科目题库，再找每日三题专用 20 题缓存。
-        for candidate in DailyThreeSupport.candidates(store: store) {
+        for candidate in candidates {
             let pool = offlinePool(subject: candidate, store: store)
             let selected = DailyThreeSupport.selectLocal(
                 pool,
