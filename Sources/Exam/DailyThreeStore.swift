@@ -84,7 +84,7 @@ final class DailyThreeStore: ObservableObject {
                     guard !recommended.isEmpty else { continue }
 
                     let local = DailyThreeSupport.selectLocal(
-                        pool: pool,
+                        pool,
                         subject: candidate,
                         weakNames: DailyThreeSupport.weakKnowledgeNames(store: store, subject: candidate),
                         recentIDs: draft.recentIDs,
@@ -131,7 +131,7 @@ final class DailyThreeStore: ObservableObject {
         for candidate in DailyThreeSupport.candidates(store: store) {
             let pool = offlinePool(subject: candidate, store: store)
             let selected = DailyThreeSupport.selectLocal(
-                pool: pool,
+                pool,
                 subject: candidate,
                 weakNames: DailyThreeSupport.weakKnowledgeNames(store: store, subject: candidate),
                 recentIDs: draft.recentIDs,
@@ -359,9 +359,7 @@ final class DailyThreeStore: ObservableObject {
         guard !raw.isEmpty else { return "" }
         if raw.contains(":") { return raw }
 
-        let code = KnowledgeSubject(rawValue: question.subject)?.serverCode
-            ?? KnowledgeSubject.allCases.first { $0.rawValue == question.subject }?.serverCode
-            ?? ""
+        let code = KnowledgeSubject(rawValue: question.subject)?.serverCode ?? ""
         guard !code.isEmpty else { return "" }
         if let point = DailyThreeSupport.cachedPoints(store: store, subject: question.subject)
             .first(where: { $0.id == raw || $0.name == raw }) {
