@@ -27,7 +27,7 @@ struct ExamMistakeRecord: Codable, Identifiable {
     var subject: String
     var point: String
     var type: String
-    var source: String          // exam / photo
+    var source: String          // exam / photo / daily
     var reason: String
     var stem: String
     var given: String
@@ -169,7 +169,13 @@ struct ExamMistakeRecord: Codable, Identifiable {
 
     var subjectText: String { subject.isEmpty ? "未分类" : subject }
     var pointText: String { point.isEmpty ? "未归类" : point }
-    var sourceText: String { source == "exam" ? "试卷" : "拍照" }
+    var sourceText: String {
+        switch source {
+        case "exam": return "试卷"
+        case "daily": return "每日三题"
+        default: return "拍照"
+        }
+    }
     var typeText: String { ExamMistakeRecord.typeLabel(type) }
 
     static func typeLabel(_ type: String) -> String {
@@ -332,6 +338,69 @@ enum ExamMistakeStore {
         rows.sort { $0.lastWrongAt > $1.lastWrongAt }
         write(rows, to: store)
         return wrong.count
+    }
+
+    /// 每日三题判错：同题复用已有错题记录，重错时重置间隔复习，不重复建条。
+    @discardableResult
+    static func recordDaily(_ question: DailyThreeQuestion,
+                            given: String,
+                            in store: LocalStore) -> ExamMistakeRecord {
+        var rows = records(from: store)
+        let stamp = now()
+        let options = question.options.map { MistakeOption(k: $0.k, v: $0.v) }
+        let subject = question.subject.isEmpty ? "未分类" : question.subject
+        let point = question.pointLabel
+        let reason: String
+        if given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            reason = "未作答"
+        } else {
+            switch question.type {
+            case "multiple": reason = "多选组合错误"
+            case "fill": reason = "填空答案不一致"
+            case "judge": reason = "判断错误"
+            default: reason = "选项判断错误"
+            }
+        }
+
+        if let index = rows.firstIndex(where: { $0.questionId == question.id && !question.id.isEmpty }) {
+            rows[index].repeatCount += 1
+            rows[index].lastWrongAt = stamp
+            rows[index].mastered = false
+            rows[index].masteredAt = ""
+            rows[index].reviewStage = 0
+            rows[index].lastReviewResult = "wrong"
+            rows[index].nextReview = VocabDate.days(1, from: TaskDate.dayKey(for: Date()))
+            rows[index].given = given
+            rows[index].answer = question.answer
+            rows[index].analysis = question.analysis
+            rows[index].stem = question.stem
+            rows[index].subject = subject
+            rows[index].point = point
+            rows[index].paperTitle = "每日三题"
+            rows[index].source = "daily"
+            rows[index].reason = reason
+            if rows[index].options.isEmpty { rows[index].options = options }
+            write(rows, to: store)
+            return rows[index]
+        }
+
+        let row = ExamMistakeRecord(subject: subject,
+                                    point: point,
+                                    type: question.type,
+                                    source: "daily",
+                                    reason: reason,
+                                    stem: question.stem,
+                                    given: given,
+                                    answer: question.answer,
+                                    analysis: question.analysis,
+                                    options: options,
+                                    questionId: question.id,
+                                    paperTitle: "每日三题",
+                                    firstWrongAt: stamp,
+                                    lastWrongAt: stamp)
+        rows.insert(row, at: 0)
+        write(rows, to: store)
+        return row
     }
 
     static func addPhoto(subject: String,

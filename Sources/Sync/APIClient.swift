@@ -234,6 +234,44 @@ struct APIClient {
         return try JSONDecoder().decode(ExamBankResponse.self, from: try examPayload(data))
     }
 
+    /// 按考点取完整题目；与 /bank 不同，这个接口保留解析，供每日三题即时讲评使用。
+    func examByKnowledge(point: String, limit: Int = 200) async throws -> ExamKnowledgeResponse {
+        let data = try await getData(path: "api/exam/by-knowledge",
+                                    query: [URLQueryItem(name: "point", value: point),
+                                            URLQueryItem(name: "limit", value: String(limit))])
+        let response = try JSONDecoder().decode(ExamKnowledgeResponse.self, from: try examPayload(data))
+        guard response.ok else {
+            throw APIError.server(response.error ?? "考点题目加载失败")
+        }
+        return response
+    }
+
+    /// BKT + Elo 自适应推荐，只返回摘要；完整题目由调用方按 id 补齐。
+    func modelPick(subject: String, count: Int = 3) async throws -> [DailyModelPick] {
+        let data = try await getData(path: "api/model/pick",
+                                    query: [URLQueryItem(name: "subject", value: subject),
+                                            URLQueryItem(name: "n", value: String(count))])
+        let response = try JSONDecoder().decode(DailyModelPickResponse.self, from: try examPayload(data))
+        guard response.ok else {
+            throw APIError.server(response.error ?? "自适应选题失败")
+        }
+        return response.picks
+    }
+
+    /// 上报一次作答；失败由 DailyThreeStore 留在本机队列，后续联网重试。
+    func modelEvent(_ event: DailyThreeModelEvent) async throws {
+        let body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "event": event.dictionary
+        ]
+        let data = try await postData(path: "api/model/event", body: body, timeout: 20)
+        let response = try JSONDecoder().decode(DailyModelEventResponse.self, from: try examPayload(data))
+        guard response.ok else {
+            throw APIError.server(response.error ?? "学习事件上报失败")
+        }
+    }
+
     /// 选题组卷。服务端只按 `spec.onlyIds` 从题库取题，组好的卷会落盘。
     /// POST 鉴权读的是请求体里的 `u` / `token`，所以这里显式带上。
     func examGenerate(subject: String,

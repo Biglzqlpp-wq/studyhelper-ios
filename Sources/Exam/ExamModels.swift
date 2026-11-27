@@ -70,11 +70,12 @@ struct ExamQuestion: Decodable, Identifiable {
     let stem: String
     let options: [ExamOption]
     let answer: String?
+    let analysis: String?
     let difficulty: Int?
     let knowledge: [String]
 
     enum CodingKeys: String, CodingKey {
-        case id, subject, type, stem, options, answer, difficulty, knowledge
+        case id, subject, type, stem, options, answer, analysis, difficulty, knowledge
     }
 
     init(from decoder: Decoder) throws {
@@ -85,6 +86,7 @@ struct ExamQuestion: Decodable, Identifiable {
         stem = (try? c.decodeIfPresent(String.self, forKey: .stem)) ?? ""
         options = (try? c.decodeIfPresent([ExamOption].self, forKey: .options)) ?? []
         answer = try? c.decodeIfPresent(String.self, forKey: .answer)
+        analysis = try? c.decodeIfPresent(String.self, forKey: .analysis)
         difficulty = try? c.decodeIfPresent(Int.self, forKey: .difficulty)
         knowledge = ExamQuestion.decodeStringList(c, forKey: .knowledge)
     }
@@ -130,6 +132,25 @@ struct ExamBankResponse: Decodable {
         ok = (try? c.decodeIfPresent(Bool.self, forKey: .ok)) ?? true
         total = (try? c.decodeIfPresent(Int.self, forKey: .total)) ?? 0
         rows = (try? c.decodeIfPresent([ExamQuestion].self, forKey: .rows)) ?? []
+        error = try? c.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
+struct ExamKnowledgeResponse: Decodable {
+    let ok: Bool
+    let point: String?
+    let count: Int?
+    let questions: [ExamQuestion]
+    let error: String?
+
+    enum CodingKeys: String, CodingKey { case ok, point, count, questions, error }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ok = (try? c.decodeIfPresent(Bool.self, forKey: .ok)) ?? false
+        point = try? c.decodeIfPresent(String.self, forKey: .point)
+        count = try? c.decodeIfPresent(Int.self, forKey: .count)
+        questions = (try? c.decodeIfPresent([ExamQuestion].self, forKey: .questions)) ?? []
         error = try? c.decodeIfPresent(String.self, forKey: .error)
     }
 }

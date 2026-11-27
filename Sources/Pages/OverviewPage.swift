@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 主页：第一屏给一个明确动作，往下才是数据与入口。
 ///
-/// 主按钮优先级（PRD FR-01）：进行中的计时 → 今日待完成任务 → 今日词汇。
+/// 主按钮优先级：进行中的计时 → 今日待完成任务 → 每日三题 → 今日词汇。
 struct OverviewPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -30,9 +30,19 @@ struct OverviewPage: View {
     private var vocab: VocabState { VocabState(raw: store.rawValue(forKey: "ios.vocab")) }
     private var dueCount: Int { vocab.dueWords().count }
 
+    private var dailyState: DailyThreeState? {
+        let state = DailyThreePersistence.load(store: store)
+        return state?.dateKey == DailyThreeSupport.todayKey() ? state : nil
+    }
+
+    private var dailySubject: String {
+        dailyState?.subject ?? DailyThreeSupport.preferredSubject(store: store)
+    }
+
     private var actionKind: TodayActionCard.Action {
         if runningTask != nil { return .timer }
-        return pendingTasks.isEmpty ? .vocab : .overdue
+        if !pendingTasks.isEmpty { return .overdue }
+        return .daily3
     }
 
     private var actionTitle: String {
@@ -43,6 +53,10 @@ struct OverviewPage: View {
             return pendingTasks.first?.name ?? "完成最近的任务"
         case .vocab:
             return "从今天的 \(dailyNew) 个词开始"
+        case .daily3:
+            return dailyState?.completed == true
+                ? "今日三题已完成 · \(dailyState?.correctCount ?? 0)/3"
+                : "\(dailySubject) 3 题 · 6 分钟"
         }
     }
 
@@ -57,6 +71,10 @@ struct OverviewPage: View {
             return dueCount > 0
                 ? "有 \(dueCount) 个词到期，先复习再学新的。"
                 : "今天没有任务，背词就是最小的一步。"
+        case .daily3:
+            return dailyState?.completed == true
+                ? "三题已收工。错题会按间隔复习再次出现，今天先到这里。"
+                : "今天没有任务，用三道薄弱题保持手感；离线也能用本地缓存。"
         }
     }
 
@@ -65,6 +83,7 @@ struct OverviewPage: View {
         case .timer: return "继续计时"
         case .overdue: return "开始专注"
         case .vocab: return "开始今日词汇"
+        case .daily3: return dailyState?.completed == true ? "查看今日总结" : "开始每日三题"
         }
     }
 

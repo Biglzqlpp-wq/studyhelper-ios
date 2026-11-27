@@ -55,6 +55,7 @@ struct TodayActionCard: View {
         case timer
         case overdue
         case vocab
+        case daily3
     }
 
     let action: Action
@@ -119,6 +120,8 @@ struct TodayActionCard: View {
         switch action {
         case .vocab:
             VocabPage()
+        case .daily3:
+            DailyThreePage()
         case .timer, .overdue:
             TimerPage()
         }
