@@ -26,7 +26,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
 
     var progress: Double {
         guard !sentences.isEmpty else { return 0 }
-        return min(1, Double(currentIndex + (playing ? 0.5 : 0)) / Double(sentences.count))
+        return min(1, (Double(currentIndex) + (playing ? 0.5 : 0)) / Double(sentences.count))
     }
 
     func speak(sentences: [String], startingAt index: Int = 0, continuous: Bool, slow: Bool) {
@@ -85,7 +85,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
         let utterance = AVSpeechUtterance(string: sentences[currentIndex])
         utterance.voice = voice()
         utterance.rate = rate
-        utterance.pitch = 1.0
+        utterance.pitchMultiplier = 1.0
         utterance.volume = 1.0
         activeUtterance = utterance
         playing = true
@@ -112,6 +112,12 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         Task { @MainActor in
             guard utterance === self.activeUtterance, self.playing || self.paused else { return }
+            if self.paused {
+                self.playing = false
+                self.paused = false
+                self.onPassageFinished?(false)
+                return
+            }
             guard self.continuous, self.currentIndex + 1 < self.sentences.count else {
                 self.playing = false
                 self.paused = false
@@ -123,19 +129,9 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
             self.currentIndex += 1
             let nextToken = self.generation
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                guard nextToken == self.generation else { return }
+                guard nextToken == self.generation, !self.paused else { return }
                 self.speakCurrent()
             }
-        }
-    }
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
-                                       didFail utterance: AVSpeechUtterance) {
-        Task { @MainActor in
-            guard utterance === self.activeUtterance else { return }
-            self.playing = false
-            self.paused = false
-            self.failure = "这句没有播放成功，可以点重听。"
         }
     }
 }

@@ -432,6 +432,16 @@ struct VocabPage: View {
                     }
                 }
 
+            case .preparing:
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .scaleEffect(0.7)
+                        .tint(DS.Palette.text3)
+                    Text("正在准备麦克风与语音识别…")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                }
+
             case .recording:
                 HStack(spacing: 7) {
                     Circle()

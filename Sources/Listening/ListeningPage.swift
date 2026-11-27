@@ -1,11 +1,18 @@
 import SwiftUI
 import Combine
 
-@MainActor
 struct ListeningPage: View {
+    var body: some View {
+        ListeningPageContent()
+    }
+}
+
+@MainActor
+private struct ListeningPageContent: View {
     @EnvironmentObject private var local: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @StateObject private var listening = ListeningStore.shared
     @StateObject private var player = ListeningPlayer()
     @StateObject private var coach = PronunciationCoach()
@@ -35,27 +42,7 @@ struct ListeningPage: View {
         LSPage(no: "21", en: "LISTENING", title: "英语精听",
                subtitle: "逐句听、点词查义，再跟读一遍。",
                sideTop: "10 MIN", sideBottom: "EN-US") {
-            bookPicker
-            dailyCard
-
-            if let material {
-                materialCard(material)
-                playbackCard(material)
-                transcriptCard(material)
-                translationCard(material)
-                followCard(material)
-                quizCard(material)
-                nextButton(material)
-            } else {
-                emptyCard
-            }
-
-            if let error = listening.errorText {
-                Text(error)
-                    .font(DS.Typography.small)
-                    .foregroundStyle(DS.Palette.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            pageContent
         }
         .onAppear {
             listening.prepare(store: local, sync: sync)
@@ -94,11 +81,11 @@ struct ListeningPage: View {
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
             Task { @MainActor in
                 guard scenePhase == .active else { return }
-                switch coach.status {
-                case .recording, .recognizing: listening.activeSecond()
-                default: break
+                if player.playing {
+                    listening.activeSecond()
+                } else if case .recording = coach.status {
+                    listening.activeSecond()
                 }
-                if player.playing { listening.activeSecond() }
             }
         }
         .onChange(of: listening.materials.map(\.id)) { _, ids in
@@ -122,10 +109,41 @@ struct ListeningPage: View {
             ListeningWordSheet(selection: selection,
                                onAdd: { listening.addWord(selection.token, sentence: selection.sentence) },
                                onSpeak: {
+                                   coach.cancel()
                                    player.stop()
                                    SpeechPlayer.shared.speak(selection.token.word, style: .word)
                                })
         }
+    }
+
+    @ViewBuilder
+    private var pageContent: some View {
+        bookPicker
+        dailyCard
+
+        if let material {
+            materialSections(material)
+        } else {
+            emptyCard
+        }
+
+        if let error = listening.errorText {
+            Text(error)
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.warning)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func materialSections(_ item: ListeningMaterial) -> some View {
+        materialCard(item)
+        playbackCard(item)
+        transcriptCard(item)
+        translationCard(item)
+        followCard(item)
+        quizCard(item)
+        nextButton(item)
     }
 
     private var bookPicker: some View {
@@ -145,7 +163,7 @@ struct ListeningPage: View {
             Picker("教材", selection: $bookID) {
                 ForEach(listening.books) { book in
                     let count = listening.materialsCount(for: book.id)
-                    Text("\(book.name) · \(count) 条").tag(book.id)
+                    Text("\(book.name) · \(count > 0 ? "\(count) 条" : "暂无素材")").tag(book.id)
                 }
             }
             .pickerStyle(.menu)
@@ -237,6 +255,7 @@ struct ListeningPage: View {
                 HStack(spacing: 22) {
                     controlButton(title: "上一句", icon: "backward.end") { moveSentence(-1) }
                     Button {
+                        coach.cancel()
                         player.toggle(sentences: sentences.map(\.text),
                                       index: selectedSentence, continuous: true, slow: slow)
                     } label: {
@@ -254,6 +273,7 @@ struct ListeningPage: View {
                     Button {
                         slow.toggle()
                         if player.playing || player.paused {
+                            coach.cancel()
                             player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
                                          continuous: true, slow: slow)
                         }
@@ -268,6 +288,7 @@ struct ListeningPage: View {
                     .buttonStyle(.plain)
                     Spacer()
                     Button {
+                        coach.cancel()
                         player.stop()
                         player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
                                      continuous: false, slow: slow)
@@ -307,6 +328,7 @@ struct ListeningPage: View {
                     guard sentence.tokens.indices.contains(wordIndex) else { return }
                     wordSelection = ListeningWordSelection(token: sentence.tokens[wordIndex], sentence: sentence.text)
                 } onPlay: {
+                    coach.cancel()
                     player.stop()
                     selectedSentence = index
                     player.speak(sentences: sentences.map(\.text), startingAt: index,
@@ -396,6 +418,13 @@ struct ListeningPage: View {
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
+            }
+        case .preparing:
+            HStack(spacing: 8) {
+                ProgressView().scaleEffect(0.7).tint(english)
+                Text("正在准备麦克风与语音识别…")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
             }
         case .recording:
             HStack(spacing: 8) {
@@ -512,13 +541,30 @@ struct ListeningPage: View {
                     .disabled(quizChoice != nil || listening.answering)
                 }
                 if quizChoice != nil {
-                    let correct = quizResult?.correct ?? item.lastCorrect ?? (item.ans.map { quizChoice == $0 } ?? false)
-                    HStack(spacing: 8) {
-                        Image(systemName: correct ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(correct ? DS.Palette.success : DS.Palette.danger)
-                        Text(correct ? "理解正确" : "再听一遍：正确答案是 \(letter(item.ans ?? quizResult?.ans ?? 0))")
+                    let correctness = quizResult?.correct ?? item.lastCorrect
+                    let answer = item.ans ?? quizResult?.ans
+                    if let correctness {
+                        HStack(spacing: 8) {
+                            Image(systemName: correctness ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .foregroundStyle(correctness ? DS.Palette.success : DS.Palette.danger)
+                            if correctness {
+                                Text("理解正确")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.success)
+                            } else if let answer {
+                                Text("再听一遍：正确答案是 \(letter(answer))")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.warning)
+                            } else {
+                                Text("这道题还没同步到答案，联网后会补上判定。")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.warning)
+                            }
+                        }
+                    } else {
+                        Text("作答已保存在本机，联网补报后显示判定。")
                             .font(DS.Typography.small)
-                            .foregroundStyle(correct ? DS.Palette.success : DS.Palette.warning)
+                            .foregroundStyle(DS.Palette.text4)
                     }
                 }
             }
@@ -563,12 +609,14 @@ struct ListeningPage: View {
 
     private func moveSentence(_ delta: Int) {
         guard !sentences.isEmpty else { return }
+        coach.cancel()
         player.stop()
         selectedSentence = max(0, min(sentences.count - 1, selectedSentence + delta))
     }
 
     private func advance() {
         guard !listening.materials.isEmpty else { return }
+        coach.cancel()
         player.stop()
         materialIndex = (materialIndex + 1) % listening.materials.count
     }
@@ -586,6 +634,7 @@ struct ListeningPage: View {
     private func optionBackground(_ index: Int, _ item: ListeningMaterial) -> Color {
         guard let choice = quizChoice, item.answered else { return DS.Palette.card3 }
         let answer = item.ans ?? quizResult?.ans
+        guard let answer else { return choice == index ? DS.Palette.warning.opacity(0.08) : DS.Palette.card3 }
         if answer == index { return DS.Palette.success.opacity(0.12) }
         if choice == index { return DS.Palette.danger.opacity(0.12) }
         return DS.Palette.card3.opacity(0.55)
@@ -594,6 +643,7 @@ struct ListeningPage: View {
     private func optionBorder(_ index: Int, _ item: ListeningMaterial) -> Color {
         guard let choice = quizChoice, item.answered else { return DS.Palette.separator }
         let answer = item.ans ?? quizResult?.ans
+        guard let answer else { return choice == index ? DS.Palette.warning.opacity(0.4) : DS.Palette.separator }
         if answer == index { return DS.Palette.success.opacity(0.55) }
         if choice == index { return DS.Palette.danger.opacity(0.55) }
         return DS.Palette.separator
@@ -602,6 +652,7 @@ struct ListeningPage: View {
     private func optionColor(_ index: Int, _ item: ListeningMaterial) -> Color {
         guard let choice = quizChoice, item.answered else { return DS.Palette.text4 }
         let answer = item.ans ?? quizResult?.ans
+        guard let answer else { return choice == index ? DS.Palette.warning : DS.Palette.text4 }
         if answer == index { return DS.Palette.success }
         if choice == index { return DS.Palette.danger }
         return DS.Palette.text4

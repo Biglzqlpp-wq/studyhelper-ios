@@ -182,6 +182,7 @@ struct ListeningProgress: Codable, Equatable {
     var lastMaterialID: String = ""
     var heard: [String: String] = [:]
     var answers: [String: Int] = [:]
+    var answerResults: [String: ListeningAnswerResult] = [:]
     var secondsByDay: [String: Int] = [:]
     var pendingHeard: [String] = []
     var pendingAnswers: [String: Int] = [:]
@@ -208,6 +209,10 @@ struct ListeningProgress: Codable, Equatable {
             "lastMaterialID": lastMaterialID,
             "heard": heard,
             "answers": answers,
+            "answerResults": answerResults.mapValues { result -> [String: Any] in
+                ["id": result.id, "correct": result.correct, "ans": result.ans,
+                 "choice": result.choice, "zh": result.zh, "text": result.text]
+            },
             "secondsByDay": days,
             "pendingHeard": pendingHeard,
             "pendingAnswers": pendingAnswers,

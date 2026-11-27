@@ -21,6 +21,7 @@ final class ListeningStore: ObservableObject {
     private let bank = ListeningBank.bundled ?? ListeningBank()
     private var endpoint: ListeningAPI.Endpoint?
     private var flushing = false
+    private var loadGeneration = 0
     private var unsavedSeconds = 0
     private var dayKey = VocabDate.key()
 
@@ -69,26 +70,33 @@ final class ListeningStore: ObservableObject {
 
     /// 进入页面或切换教材时调用。先显示随包内容，网络结果到了再合并。
     func load(book: String? = nil, forceOnline: Bool = true) async {
-        guard !loading else { return }
         guard let sync else { return }
+        loadGeneration += 1
+        let generation = loadGeneration
         let requested = book ?? state.selectedBook
         state.selectedBook = requested
         state.touch()
         saveState()
         loadOffline(book: requested)
+        loading = false
         sourceLabel = "随包素材"
         errorText = nil
 
-        guard forceOnline, let endpoint = await sync.examEndpoint() else { return }
+        guard forceOnline, let remote = await sync.examEndpoint() else { return }
+        guard generation == loadGeneration else { return }
+        let endpoint = ListeningAPI.Endpoint(baseURL: remote.baseURL, user: remote.user, token: remote.token)
         self.endpoint = endpoint
         loading = true
-        defer { loading = false }
+        defer { if generation == loadGeneration { loading = false } }
         do {
             let response = try await ListeningAPI.load(endpoint, book: requested)
+            guard generation == loadGeneration else { return }
             await flushPending(endpoint: endpoint)
+            guard generation == loadGeneration else { return }
             apply(response)
             sourceLabel = "服务端已同步"
         } catch {
+            guard generation == loadGeneration else { return }
             sourceLabel = "随包素材 · 离线可用"
             if case APIError.unauthorized = error {
                 errorText = "登录凭据已失效，当前离线使用随包素材。"
@@ -100,7 +108,9 @@ final class ListeningStore: ObservableObject {
 
     func syncPending() async {
         var active = endpoint
-        if active == nil { active = await sync?.examEndpoint() }
+        if active == nil, let remote = await sync?.examEndpoint() {
+            active = ListeningAPI.Endpoint(baseURL: remote.baseURL, user: remote.user, token: remote.token)
+        }
         if let active {
             endpoint = active
             await flushPending(endpoint: active)
@@ -153,11 +163,17 @@ final class ListeningStore: ObservableObject {
         rebuildMaterials()
 
         let fallback = localAnswer(material, choice: choice)
+        if let fallback {
+            state.answerResults[material.id] = fallback
+            saveState()
+            rebuildMaterials()
+        }
         if let endpoint {
             do {
                 let response = try await ListeningAPI.action(endpoint, action: "answer",
                                                              id: material.id, choice: choice)
                 if let result = response.lastAnswer {
+                    state.answerResults[material.id] = result
                     state.pendingAnswers.removeValue(forKey: material.id)
                     state.pendingHeard.removeAll { $0 == material.id }
                     state.touch()
@@ -214,9 +230,10 @@ final class ListeningStore: ObservableObject {
 
     private func rebuildMaterials() {
         let order = materials.map(\.id)
-        let byID = Dictionary(uniqueKeysWithValues: bank.items.map { ($0.id, $0) })
+        let current = Dictionary(uniqueKeysWithValues: materials.map { ($0.id, $0) })
+        let bundled = Dictionary(uniqueKeysWithValues: bank.items.map { ($0.id, $0) })
         var rebuilt = order.compactMap { id -> ListeningMaterial? in
-            guard let seed = byID[id] else { return nil }
+            guard let seed = current[id] ?? bundled[id] else { return nil }
             return localize(seed)
         }
         if rebuilt.isEmpty {
@@ -231,13 +248,18 @@ final class ListeningStore: ObservableObject {
         item.heardAt = state.heard[item.id] ?? seed.heardAt
         if let choice = state.answers[item.id], item.opts.indices.contains(choice) {
             item.answered = true
-            if let answer = item.ans { item.lastCorrect = choice == answer }
+            if let result = state.answerResults[item.id] {
+                item.lastCorrect = result.correct
+                item.ans = result.ans
+            } else if let answer = item.ans {
+                item.lastCorrect = choice == answer
+            }
         }
         return item
     }
 
     private func apply(_ response: ListeningAPIResponse) {
-        var progress = ListeningProgress(raw: store?.rawValue(forKey: "ios.listening"))
+        let progress = ListeningProgress(raw: store?.rawValue(forKey: "ios.listening"))
         if !progress.updatedAt.isEmpty, progress.updatedAt > state.updatedAt { state = progress }
         if let book = response.book, !book.isEmpty { state.selectedBook = book }
 
@@ -261,6 +283,11 @@ final class ListeningStore: ObservableObject {
                 if remote.ans == nil { remote.ans = seed.ans }
             }
             if remote.heard { state.heard[remote.id] = remote.heardAt ?? ListeningProgress.stamp() }
+            if let result = state.answerResults[remote.id] {
+                remote.answered = true
+                remote.lastCorrect = result.correct
+                remote.ans = result.ans
+            }
             if let choice = state.answers[remote.id], remote.opts.indices.contains(choice) {
                 remote.answered = true
                 remote.lastCorrect = remote.ans.map { choice == $0 }
@@ -290,13 +317,18 @@ final class ListeningStore: ObservableObject {
             if (try? await ListeningAPI.action(endpoint, action: "heard", id: id)) != nil { heardOK.insert(id) }
         }
         for (id, choice) in state.pendingAnswers {
-            if (try? await ListeningAPI.action(endpoint, action: "answer", id: id, choice: choice)) != nil { answersOK.insert(id) }
+            if let response = try? await ListeningAPI.action(endpoint, action: "answer", id: id, choice: choice),
+               let result = response.lastAnswer {
+                state.answerResults[id] = result
+                answersOK.insert(id)
+            }
         }
         state.pendingHeard.removeAll { heardOK.contains($0) || answersOK.contains($0) }
         for id in answersOK { state.pendingAnswers.removeValue(forKey: id) }
         state.prunePending()
         state.touch()
         saveState()
+        rebuildMaterials()
     }
 
     private func localAnswer(_ material: ListeningMaterial, choice: Int) -> ListeningAnswerResult? {

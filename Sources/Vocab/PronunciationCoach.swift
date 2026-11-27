@@ -20,6 +20,7 @@ final class PronunciationCoach: ObservableObject {
 
     enum Status: Equatable {
         case idle
+        case preparing
         case recording
         case recognizing
         case done(Verdict, String)
@@ -34,6 +35,7 @@ final class PronunciationCoach: ObservableObject {
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
     private var recognitionTask: SFSpeechRecognitionTask?
+    private var operation = 0
     private var word: String = ""
 
     private let recordsURL = PronunciationCoach.supportDirectory
@@ -58,6 +60,7 @@ final class PronunciationCoach: ObservableObject {
 
     /// 切到某个词：重置状态，并找回这个词上次的录音。
     func prepare(for newWord: String) {
+        operation += 1
         stopEverything()
         word = newWord
         status = .idle
@@ -74,23 +77,29 @@ final class PronunciationCoach: ObservableObject {
     func start() {
         guard !word.isEmpty else { return }
         switch status {
-        case .recording, .recognizing: return
+        case .preparing, .recording, .recognizing: return
         default: break
         }
-        status = .idle
+        status = .preparing
+        let token = operation
         SpeechPlayer.shared.stop()
         player?.stop()
         player = nil
 
         Task { @MainActor in
+            guard token == operation else { return }
             guard await requestMicrophone() else {
+                guard token == operation else { return }
                 status = .failed("麦克风权限没开：跟读要录音。请到「设置 → 学习助手 → 麦克风」打开。")
                 return
             }
+            guard token == operation else { return }
             guard await requestSpeechRecognition() else {
+                guard token == operation else { return }
                 status = .failed("语音识别权限没开：要把你读的内容转成文字才能判断。请到「设置 → 学习助手 → 语音识别」打开。")
                 return
             }
+            guard token == operation else { return }
             guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else {
                 status = .failed("这台设备的系统里没有英语语音识别器。")
                 return
@@ -112,10 +121,12 @@ final class PronunciationCoach: ObservableObject {
         self.recorder = nil
 
         let url = recorder.url
+        let target = word
+        let token = operation
         recordingURL = url
         deactivateSession()
         status = .recognizing
-        recognize(url: url, target: word)
+        recognize(url: url, target: target, operation: token)
     }
 
     /// 回放自己的录音。
@@ -126,12 +137,14 @@ final class PronunciationCoach: ObservableObject {
 
     /// 重新读一次：清掉当前结果。
     func retry() {
+        operation += 1
         stopEverything()
         status = .idle
     }
 
     /// 离开页面时收尾。
     func cancel() {
+        operation += 1
         stopEverything()
         status = .idle
     }
@@ -179,7 +192,7 @@ final class PronunciationCoach: ObservableObject {
 
     // MARK: - 识别
 
-    private func recognize(url: URL, target: String) {
+    private func recognize(url: URL, target: String, operation token: Int) {
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else {
             status = .failed("这台设备的系统里没有英语语音识别器。")
             return
@@ -199,7 +212,7 @@ final class PronunciationCoach: ObservableObject {
 
         recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, token == self.operation, case .recognizing = self.status else { return }
                 if let result, result.isFinal {
                     self.finish(result.bestTranscription.formattedString, target: target)
                 } else if let error {
@@ -211,7 +224,7 @@ final class PronunciationCoach: ObservableObject {
         // 识别迟迟不回调时给个明确结论，避免一直卡在「正在识别」。
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 12_000_000_000)
-            guard let self, case .recognizing = self.status else { return }
+            guard let self, token == self.operation, case .recognizing = self.status else { return }
             self.status = .failed("识别超时：可能是没有网络，或麦克风没收到声音。可以再试一次。")
         }
     }

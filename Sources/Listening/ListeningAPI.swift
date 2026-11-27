@@ -11,7 +11,7 @@ enum ListeningAPI {
     static func load(_ endpoint: Endpoint, book: String? = nil) async throws -> ListeningAPIResponse {
         var body: [String: Any] = [:]
         if let book, !book.isEmpty { body["action"] = "select"; body["book"] = book }
-        return try request(endpoint, method: body.isEmpty ? "GET" : "POST", body: body)
+        return try await request(endpoint, method: body.isEmpty ? "GET" : "POST", body: body)
     }
 
     static func action(_ endpoint: Endpoint, action: String, id: String? = nil,
@@ -19,7 +19,7 @@ enum ListeningAPI {
         var body: [String: Any] = ["action": action]
         if let id { body["id"] = id }
         if let choice { body["choice"] = choice }
-        return try request(endpoint, method: "POST", body: body)
+        return try await request(endpoint, method: "POST", body: body)
     }
 
     private static func request(_ endpoint: Endpoint, method: String,
