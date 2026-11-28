@@ -30,6 +30,12 @@ enum WidgetSnapshotPublisher {
             return left < right
         }.first
 
+        let focus = FocusSessionEngine.shared.snapshot
+        let card = DailyCardBuilder.today(store: store)
+        let quiz = DailyThreePersistence.load(store: store)
+        let quizToday = quiz?.dateKey == DailyThreeSupport.todayKey() ? quiz : nil
+        let inbox = (store.rawValue(forKey: "ios.inbox") as? [[String: Any]])?.count ?? 0
+
         let snapshot = WidgetSnapshot(
             generatedAt: Date(),
             dateKey: TaskDate.dayKey(for: Date()),
@@ -40,7 +46,24 @@ enum WidgetSnapshotPublisher {
             dueMistakeCount: ExamMistakeStore.dueRecords(from: store).count,
             gaokaoDays: WidgetSnapshot.daysUntilGaokao(),
             nextTaskName: next?.name ?? "",
-            nextTaskTime: next?.time ?? ""
+            nextTaskTime: next?.time ?? "",
+            nextTaskID: next?.id ?? "",
+            dueReviewCount: ReviewWidgetReader.dueCount(store: store),
+            quizSubject: quizToday?.subject ?? DailyThreeSupport.preferredSubject(store: store),
+            quizDone: quizToday?.completed == true ? 3 : (quizToday?.results.count ?? 0),
+            quizTotal: 3,
+            inboxCount: inbox,
+            focusTitle: focus?.title ?? "",
+            focusSubject: focus?.subject ?? "",
+            focusEndAt: focus?.endAt,
+            focusPaused: focus?.isPaused ?? false,
+            focusPausedRemaining: focus?.pausedRemaining,
+            focusTotalMinutes: focus?.totalMinutes ?? 0,
+            dailyCardKind: card.kind.rawValue,
+            dailyCardTitle: card.title,
+            dailyCardBody: card.body,
+            dailyCardDetail: card.detail,
+            dailyCardSource: card.source
         )
         WidgetSnapshotStore.save(snapshot)
     }
@@ -64,6 +87,7 @@ enum WidgetSnapshotPublisher {
         }
         store.bootstrap()
         publish(store: store)
+        Task { await StudyBriefScheduler.shared.schedule(store: store, review: nil) }
         task.setTaskCompleted(success: true)
     }
 }

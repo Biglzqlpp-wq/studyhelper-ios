@@ -9,6 +9,14 @@ struct StudyHelperWidgetBundle: WidgetBundle {
         ExamLiveActivityWidget()
         PlanScheduleLiveActivityWidget()
         StudySummaryWidget()
+        StudyDeskWidget()
+        DailyCardWidget()
+        QuickLaunchWidget()
+        StudyFocusControl()
+        StudyCompleteTaskControl()
+        StudyDailyThreeControl()
+        StudyReviewControl()
+        StudyQuickNoteControl()
     }
 }
 
@@ -260,29 +268,34 @@ struct FocusLiveActivityWidget: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusActivityAttributes.self) { context in
-            HStack(alignment: .center, spacing: 12) {
-                Rectangle()
-                    .fill(accent)
-                    .frame(width: 3, height: 34)
+            VStack(spacing: 8) {
+                HStack(alignment: .center, spacing: 12) {
+                    Rectangle()
+                        .fill(accent)
+                        .frame(width: 3, height: 34)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(context.attributes.title)
-                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text("\(context.attributes.subject) · \(context.attributes.totalMinutes) 分钟")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(context.attributes.title)
+                            .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text("\(context.attributes.subject) · \(context.attributes.totalMinutes) 分钟")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.55))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    CountdownLabel(endAt: context.state.endAt,
+                                   paused: context.state.paused,
+                                   pausedRemaining: context.state.pausedRemaining,
+                                   size: 22)
                 }
 
-                Spacer(minLength: 4)
-
-                CountdownLabel(endAt: context.state.endAt,
-                               paused: context.state.paused,
-                               pausedRemaining: context.state.pausedRemaining,
-                               size: 22)
+                // 锁屏直接暂停 / 继续 / 结束并结算。
+                FocusLiveActivityButtons(paused: context.state.paused)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -317,11 +330,14 @@ struct FocusLiveActivityWidget: Widget {
                         .minimumScaleFactor(0.75)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(context.state.paused ? "已暂停 · 回到 App 继续" : "专注进行中，切后台不会中断")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    VStack(spacing: 6) {
+                        Text(context.state.paused ? "已暂停 · 点继续恢复计时" : "专注进行中，切后台不会中断")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.5))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        FocusLiveActivityButtons(paused: context.state.paused)
+                    }
                 }
             } compactLeading: {
                 Rectangle()

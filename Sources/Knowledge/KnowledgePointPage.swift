@@ -379,7 +379,7 @@ struct KnowledgePointPage: View {
 
                 LSNavRow(icon: "note.text", title: "笔记",
                          subtitle: "记下这个考点的要点与易错", trailing: "LOCAL") {
-                    NotesPage()
+                    PrivacyGate { NotesPage() }
                 }
                 LSNavRow(icon: "doc.text.viewfinder", title: "拍照补题",
                          subtitle: point.isPendingQuestions ? "该考点暂无题目，拍一张补进题库" : "拍下题目，进待核队列",

@@ -26,6 +26,7 @@ targets:
         MARKETING_VERSION: "0.4.12"
         CURRENT_PROJECT_VERSION: "69"
         CODE_SIGN_ENTITLEMENTS: StudyHelperWidget.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "WIDGET_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
@@ -80,6 +81,7 @@ targets:
         MARKETING_VERSION: "0.4.12"
         CURRENT_PROJECT_VERSION: "69"
         CODE_SIGN_ENTITLEMENTS: StudyHelper.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "APP_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
@@ -109,11 +111,18 @@ targets:
         UIBackgroundModes:
           - fetch
           # 英语精听后台上报与锁屏媒体控制；朗读仍是本机语音合成。
+          # 专注白噪音在本机合成，锁屏后继续播放。
           - audio
         NSCameraUsageDescription: 用于拍下纸质作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
         NSPhotoLibraryUsageDescription: 用于从相册选择作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
-        NSMicrophoneUsageDescription: 用于录下你的英文跟读，在本机判断读音是否准确；录音只保存在本机。
-        NSSpeechRecognitionUsageDescription: 用于把你读的英文转成文字，和单词比对给出跟读结果；优先在本机识别。
+        NSMicrophoneUsageDescription: 用于录下你的英文跟读与语音速记，在本机转成文字；录音不落盘。
+        NSSpeechRecognitionUsageDescription: 用于把跟读和语音速记转成文字；优先在本机识别。
+        NSFaceIDUsageDescription: 用于保护成绩、问卷与私人笔记；验证只在本机完成。
+        # 固定流程深链：二维码、Widget、控制中心与 Siri 共用 studyhelper://。
+        CFBundleURLTypes:
+          - CFBundleURLName: asia.fxerly.studyhelper
+            CFBundleURLSchemes:
+              - studyhelper
         # 系统日历：只读写 App 自建的「学习助手」日历，不读取其它私人日程。
         NSCalendarsFullAccessUsageDescription: 用于把学习计划写入系统日历，并读回你在系统日历里对这些计划的修改；只访问学习助手自建的日历，不读取其它私人日程。
         NSCalendarsUsageDescription: 用于把学习计划写入系统日历并读回修改；只访问学习助手自建的日历，不读取其它私人日程。

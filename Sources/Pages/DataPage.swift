@@ -141,10 +141,12 @@ struct DataPage: View {
                         .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
 
                         NavigationLink {
-                            ExamScorePage()
-                                .environmentObject(store)
-                                .environmentObject(sync)
-                                .environmentObject(placement)
+                            PrivacyGate {
+                                ExamScorePage()
+                                    .environmentObject(store)
+                                    .environmentObject(sync)
+                                    .environmentObject(placement)
+                            }
                         } label: {
                             Text("成绩趋势")
                                 .frame(maxWidth: .infinity)

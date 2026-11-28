@@ -8,7 +8,7 @@ struct LearningHub: View {
     var body: some View {
         LSPage(no: "02", en: "STUDY", title: "学习",
                subtitle: "任务、计时、计划与每日回顾。",
-               sideTop: "4 + 10", sideBottom: "LOCAL", back: false) {
+               sideTop: "4 + 14", sideBottom: "LOCAL", back: false) {
 
             LSSection(index: "01", title: "常用", trailing: "04")
 
@@ -59,7 +59,13 @@ struct LearningHub: View {
                             ScanPage()
                         }
                         LSNavRow(icon: "note.text", title: "笔记", subtitle: "原件与识别文本分开存，可补 OCR", trailing: "LOCAL") {
-                            NotesPage()
+                            PrivacyGate { NotesPage() }
+                        }
+                        LSNavRow(icon: "mic", title: "语音速记", subtitle: "说一句转文字，进收集箱再分类", trailing: "VOICE") {
+                            VoiceNotePage()
+                        }
+                        LSNavRow(icon: "tray", title: "收集箱", subtitle: "速记 → 笔记 / 错题 / 计划", trailing: "INBOX") {
+                            InboxPage()
                         }
                         LSNavRow(icon: "externaldrive.connected.to.line.below", title: "云盘", subtitle: "上传资料，在线阅读与链接分享", trailing: "CLOUD") {
                             DrivePage()
@@ -79,7 +85,7 @@ struct LearningHub: View {
                             PlanPage()
                         }
                         LSNavRow(icon: "list.bullet.clipboard", title: "每日问卷", subtitle: "每天一分钟回顾", trailing: "1 MIN") {
-                            SurveyPage()
+                            PrivacyGate { SurveyPage() }
                         }
 
                         LSCardGroupLabel(text: "拓展")
@@ -89,10 +95,13 @@ struct LearningHub: View {
                         LSNavRow(icon: "globe.asia.australia", title: "地理地图", subtitle: "3D 地球 · 六图层 · 区域详情", trailing: "3D") {
                             GeoMapPage()
                         }
+                        LSNavRow(icon: "switch.2", title: "系统集成", subtitle: "StandBy · 锁屏卡 · 控制中心 · Siri", trailing: "SYS") {
+                            SystemIntegrationPage()
+                        }
                     }
 
                     LSExpandRow(title: "全部工具",
-                                count: showAllTools ? nil : 13,
+                                count: showAllTools ? nil : 16,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
@@ -184,7 +193,7 @@ struct PracticeHub: View {
                     }
 
                     LSExpandRow(title: "更多练习",
-                                count: showAllTools ? nil : 7,
+                                count: showAllTools ? nil : 9,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
@@ -316,6 +325,10 @@ struct MePage: View {
                     LSRouteRow(title: "设置", subtitle: "服务端地址与同步策略",
                                value: "v\(appVersion)", icon: "gearshape") {
                         SettingsPage()
+                    }
+                    LSRouteRow(title: "系统集成", subtitle: "StandBy、锁屏卡、控制中心、Siri 与隐私锁",
+                               value: "SYS", icon: "switch.2") {
+                        SystemIntegrationPage()
                     }
                 }
             }

@@ -9,7 +9,7 @@ struct FocusView: View {
     @ObservedObject private var engine = FocusSessionEngine.shared
 
     @State private var runningID: String?
-    @State private var durationMinutes = 25
+    @State private var durationMinutes = SystemIntegrationSettings.initialFocusMinutes
     @State private var now = Date()
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -25,6 +25,8 @@ struct FocusView: View {
             durationSelector
 
             FocusSessionCard()
+
+            FocusAmbienceCard()
 
             if let task = runningTask {
                 countdownCard(task)
@@ -65,6 +67,9 @@ struct FocusView: View {
         .onAppear {
             restoreRunning()
             engine.reconcile(store: store)
+        }
+        .onDisappear {
+            FocusAmbiencePlayer.shared.stop()
         }
         .onReceive(ticker) { value in
             now = value

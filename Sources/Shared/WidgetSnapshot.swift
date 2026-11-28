@@ -18,6 +18,45 @@ struct WidgetSnapshot: Codable, Equatable {
     var nextTaskName: String
     var nextTaskTime: String
 
+    // MARK: - 系统集成扩展（新增字段都有默认值；旧快照解码失败时退回 empty）
+
+    /// 下一项待办的任务 ID，供「完成今日任务」按钮精确结算。
+    var nextTaskID: String = ""
+    /// 到期考点复习数量。
+    var dueReviewCount: Int = 0
+    /// 今日三题进度。
+    var quizSubject: String = ""
+    var quizDone: Int = 0
+    var quizTotal: Int = 0
+    /// 收集箱里还没分类的速记数量。
+    var inboxCount: Int = 0
+
+    /// 正在进行 / 暂停的专注会话。
+    var focusTitle: String = ""
+    var focusSubject: String = ""
+    var focusEndAt: Date?
+    var focusPaused: Bool = false
+    var focusPausedRemaining: Int?
+    var focusTotalMinutes: Int = 0
+
+    /// 锁屏每日一卡。
+    var dailyCardKind: String = ""
+    var dailyCardTitle: String = ""
+    var dailyCardBody: String = ""
+    var dailyCardDetail: String = ""
+    var dailyCardSource: String = ""
+
+    var hasFocus: Bool {
+        focusEndAt != nil || focusPaused
+    }
+
+    /// 运行中返回剩余秒数；暂停时返回暂停剩余。
+    func focusRemaining(at now: Date = Date()) -> Int {
+        if focusPaused { return max(0, focusPausedRemaining ?? 0) }
+        guard let focusEndAt else { return 0 }
+        return max(0, Int(focusEndAt.timeIntervalSince(now)))
+    }
+
     static let empty = WidgetSnapshot(
         generatedAt: .distantPast,
         dateKey: "",
@@ -72,5 +111,13 @@ enum WidgetSnapshotStore {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: WidgetSnapshot.snapshotKey)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// 小组件点按钮时先本地乐观更新，回到 App 后再按真实存档结算。
+    static func mutate(_ body: (inout WidgetSnapshot) -> Void) {
+        var snapshot = load()
+        body(&snapshot)
+        snapshot.generatedAt = Date()
+        save(snapshot)
     }
 }
