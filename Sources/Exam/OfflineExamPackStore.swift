@@ -240,10 +240,10 @@ final class OfflineExamPackStore: ObservableObject {
     // MARK: - 补报
 
     func syncPending(store: LocalStore) async {
-        guard let client else {
+        if client == nil {
             client = await sync?.activeClient()
-            guard let client else { return }
         }
+        guard let client else { return }
         var remaining = OfflineSubmissionStore.load(spaceID: spaceID)
         for row in remaining {
             do {
