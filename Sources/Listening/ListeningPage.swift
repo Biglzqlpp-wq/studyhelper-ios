@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UIKit
 
 struct ListeningPage: View {
     var body: some View {
@@ -16,6 +17,7 @@ private struct ListeningPageContent: View {
     @StateObject private var listening = ListeningStore.shared
     @StateObject private var player = ListeningPlayer()
     @StateObject private var coach = PronunciationCoach()
+    @StateObject private var offline = ListeningOfflineStore.shared
 
     @State private var bookID = "rjb1"
     @State private var materialIndex = 0
@@ -26,6 +28,7 @@ private struct ListeningPageContent: View {
     @State private var quizChoice: Int?
     @State private var quizResult: ListeningAnswerResult?
     @State private var wordSelection: ListeningWordSelection?
+    @State private var repeatAnchor: Int?
 
     private let english = DS.Palette.subject("英语")
 
@@ -94,9 +97,8 @@ private struct ListeningPageContent: View {
     private var trackedPage: some View {
         lifecyclePage
             .onChange(of: scenePhase) { _, phase in
+                // 后台继续播放（已开启 UIBackgroundModes audio）；只有彻底离开页面才停。
                 guard phase != .active else { return }
-                player.stop()
-                // 首次麦克风/语音识别授权会短暂进入 inactive，不能把权限请求当成离页取消。
                 if phase == .background || coach.status != .preparing { coach.cancel() }
                 listening.flushActivity()
             }
@@ -151,6 +153,7 @@ private struct ListeningPageContent: View {
     private var pageContent: some View {
         bookPicker
         dailyCard
+        offlineCard
 
         if let material {
             materialSections(material)
@@ -270,6 +273,43 @@ private struct ListeningPageContent: View {
         }
     }
 
+    private var offlineCard: some View {
+        let packed = offline.isPacked(bookID)
+        let total = ByteCountFormatter.string(fromByteCount: Int64(offline.totalBytes()), countStyle: .file)
+        return DSCard {
+            VStack(alignment: .leading, spacing: 8) {
+                LSCardHeader(kicker: "OFFLINE / 离线精听", tag: packed ? offline.sizeText(bookID) : "未下载")
+                Text("把当前教材的句子、释义、题目与答案存到本机；朗读由系统英语语音本机合成，飞行模式也能逐句播放。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineSpacing(2)
+                HStack(spacing: 8) {
+                    Button(packed ? "更新离线包" : "下载当前教材") {
+                        offline.download(book: bookID, materials: listening.materials)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                    .disabled(listening.materials.isEmpty)
+
+                    if packed {
+                        Button("删除离线包", role: .destructive) {
+                            offline.delete(bookID)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                    }
+                    Spacer(minLength: 0)
+                    Text("\(offline.sizes.count) 个包 · \(total)")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                }
+                if let error = offline.errorText {
+                    Text(error)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.warning)
+                }
+            }
+        }
+    }
+
     private func playbackCard(_ item: ListeningMaterial) -> some View {
         DSCard(padding: 16) {
             VStack(spacing: 13) {
@@ -300,24 +340,77 @@ private struct ListeningPageContent: View {
                     .disabled(sentences.isEmpty)
                     controlButton(title: "下一句", icon: "forward.end") { moveSentence(1) }
                 }
-                HStack(spacing: 8) {
-                    Button {
-                        slow.toggle()
-                        if player.playing || player.paused {
-                            coach.cancel()
-                            player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
-                                         continuous: true, slow: slow)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                    Menu {
+                        ForEach([0.75, 1.0, 1.25, 1.5], id: \.self) { value in
+                            Button(String(format: "%.2g×", value)) {
+                                player.setSpeed(value)
+                            }
                         }
                     } label: {
-                        Label(slow ? "慢速 0.62×" : "常速 0.86×", systemImage: "tortoise")
+                        Label("倍速 \(player.speedText)", systemImage: "gauge.with.dots.needle.50percent")
                             .font(DS.Typography.small)
-                            .foregroundStyle(slow ? english : DS.Palette.text3)
-                            .padding(.horizontal, 10)
+                            .foregroundStyle(DS.Palette.text3)
+                            .padding(.horizontal, 9)
                             .padding(.vertical, 7)
-                            .overlay(Rectangle().stroke(slow ? english.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
-                    Spacer()
+
+                    Button {
+                        if let anchor = repeatAnchor {
+                            player.setRepeat(start: anchor, end: selectedSentence)
+                            repeatAnchor = nil
+                        } else {
+                            repeatAnchor = selectedSentence
+                            player.clearRepeat()
+                        }
+                    } label: {
+                        Label(repeatAnchor == nil
+                              ? (player.repeatRangeText ?? "A-B 复听")
+                              : "A = \(repeatAnchor! + 1)，选 B",
+                              systemImage: "repeat")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(repeatAnchor != nil ? english : DS.Palette.text3)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 7)
+                            .overlay(Rectangle().stroke(repeatAnchor != nil ? english.opacity(0.45) : DS.Palette.separator,
+                                                       lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    if player.repeatRangeText != nil {
+                        Button {
+                            player.clearRepeat()
+                            repeatAnchor = nil
+                        } label: {
+                            Text("清除")
+                                .font(DS.Typography.label)
+                                .foregroundStyle(DS.Palette.text4)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Menu {
+                        Button("5 分钟") { player.startSleepTimer(minutes: 5) }
+                        Button("10 分钟") { player.startSleepTimer(minutes: 10) }
+                        Button("15 分钟") { player.startSleepTimer(minutes: 15) }
+                        Button("30 分钟") { player.startSleepTimer(minutes: 30) }
+                        Button("关闭定时") { player.cancelSleepTimer() }
+                    } label: {
+                        Label(player.sleepText ?? "睡眠", systemImage: "moon.zzz")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(player.sleepText == nil ? DS.Palette.text3 : english)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 7)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    AirPlayRouteButton(tint: UIColor(DS.Palette.text3))
+                        .frame(width: 30, height: 30)
+
                     Button {
                         coach.cancel()
                         player.stop()
@@ -331,6 +424,10 @@ private struct ListeningPageContent: View {
                     .buttonStyle(.plain)
                     .disabled(currentSentence == nil)
                 }
+                }
+                Text("锁屏和控制中心可暂停 / 上一句 / 下一句；后台播放已开启。")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
                 if let failure = player.failure {
                     Text(failure)
                         .font(DS.Typography.small)
@@ -657,6 +754,12 @@ private struct ListeningPageContent: View {
         selectedSentence = 0
         showTranslation = false
         quizResult = nil
+        repeatAnchor = nil
+        player.clearRepeat()
+        if let item = material {
+            player.updateNowPlaying(title: item.title.isEmpty ? "英语精听" : item.title,
+                                   artist: "\(bookID.uppercased()) · 学习助手")
+        }
         if let id = material?.id { quizChoice = listening.state.answers[id] }
         else { quizChoice = nil }
         coach.prepare(for: currentSentence?.text ?? "")

@@ -49,6 +49,9 @@ struct StudyHelperApp: App {
                     .task {
                         store.bootstrap()
                         await sync.bootstrap()
+                        // 本机版本快照：每天第一次启动留一份，误删 / 考前可回退。
+                        LocalBackupManager.shared.prepare(spaceID: store.spaceID)
+                        LocalBackupManager.shared.autoCaptureIfNeeded(store: store)
                         // 冷启动校验登录态；只有服务端明确 401 才清，断网时保留。
                         await auth.restoreAndVerify()
                         // 管理员身份也由服务端判定；失败按非管理员处理，只影响入口显隐。
@@ -72,6 +75,7 @@ struct StudyHelperApp: App {
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
+                        LocalBackupManager.shared.prepare(spaceID: store.spaceID)
                         PlanScheduleActivity.shared.restore(store: store)
                         review.prepare(store: store)
                         review.materialize()
@@ -91,12 +95,17 @@ struct StudyHelperApp: App {
             case .active:
                 // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
                 FocusSessionEngine.shared.reconcile(store: store)
+                LocalBackupManager.shared.prepare(spaceID: store.spaceID)
+                LocalBackupManager.shared.autoCaptureIfNeeded(store: store)
                 WidgetSnapshotPublisher.publish(store: store)
                 Task {
                     await ReminderScheduler.shared.reschedule(store: store)
                     ScheduledTaskActivity.shared.reschedule(store: store)
                     PlanScheduleActivity.shared.restore(store: store)
                     await placement.syncNow()
+                    // 离线交卷的补报：联网后自动把作答重新提交给服务端判分。
+                    await OfflineExamPackStore.shared.prepare(store: store, sync: sync)
+                    await OfflineExamPackStore.shared.syncPending(store: store)
                 }
             case .background:
                 WidgetSnapshotPublisher.publish(store: store)

@@ -42,12 +42,17 @@ struct ExamState: Decodable {
     }
 }
 
-struct ExamOption: Decodable, Identifiable {
+struct ExamOption: Codable, Identifiable {
     let k: String
     let v: String
     var id: String { k + v }
 
     enum CodingKeys: String, CodingKey { case k, v }
+
+    init(k: String, v: String) {
+        self.k = k
+        self.v = v
+    }
 
     init(from decoder: Decoder) throws {
         // 少数历史题目的 options 是纯字符串，没有 k/v。
@@ -155,7 +160,7 @@ struct ExamKnowledgeResponse: Decodable {
     }
 }
 
-struct ExamPaper: Decodable, Identifiable {
+struct ExamPaper: Codable, Identifiable {
     let id: String
     let title: String
     let subject: String
@@ -167,6 +172,19 @@ struct ExamPaper: Decodable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, subject, created, minutes, totalScore, sections, note
+    }
+
+    init(id: String, title: String, subject: String, created: String? = nil,
+         minutes: Int? = nil, totalScore: Int? = nil, sections: [ExamSection],
+         note: String? = nil) {
+        self.id = id
+        self.title = title
+        self.subject = subject
+        self.created = created
+        self.minutes = minutes
+        self.totalScore = totalScore
+        self.sections = sections
+        self.note = note
     }
 
     init(from decoder: Decoder) throws {
@@ -188,13 +206,18 @@ struct ExamPaper: Decodable, Identifiable {
     var questionCount: Int { allQuestions.count }
 }
 
-struct ExamSection: Decodable, Identifiable {
+struct ExamSection: Codable, Identifiable {
     let title: String
     let questions: [ExamPaperQuestion]
 
     var id: String { title + "#\(questions.count)" }
 
     enum CodingKeys: String, CodingKey { case title, questions }
+
+    init(title: String, questions: [ExamPaperQuestion]) {
+        self.title = title
+        self.questions = questions
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -203,7 +226,7 @@ struct ExamSection: Decodable, Identifiable {
     }
 }
 
-struct ExamPaperQuestion: Decodable, Identifiable {
+struct ExamPaperQuestion: Codable, Identifiable {
     let no: Int
     let id: String
     let type: String
@@ -212,6 +235,15 @@ struct ExamPaperQuestion: Decodable, Identifiable {
     let score: Int
 
     enum CodingKeys: String, CodingKey { case no, id, type, stem, options, score }
+
+    init(no: Int, id: String, type: String, stem: String, options: [ExamOption], score: Int) {
+        self.no = no
+        self.id = id
+        self.type = type
+        self.stem = stem
+        self.options = options
+        self.score = score
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

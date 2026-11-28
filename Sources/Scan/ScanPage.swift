@@ -19,6 +19,7 @@ struct ScanPage: View {
     @State private var errorText: String?
     @State private var message: String?
     @State private var alertTitle = "扫描"
+    @State private var inkDocument: InkDocumentMeta?
 
     private enum ScanCover: Identifiable {
         case camera
@@ -60,6 +61,11 @@ struct ScanPage: View {
         }
         .fullScreenCover(item: $cover) { item in
             coverContent(item)
+        }
+        .fullScreenCover(item: $inkDocument) { meta in
+            NavigationStack {
+                InkEditorPage(documentID: meta.id)
+            }
         }
         .sheet(item: $previewPage) { page in
             previewSheet(page)
@@ -311,6 +317,14 @@ struct ScanPage: View {
                 }
 
                 Button {
+                    openInkAnnotation()
+                } label: {
+                    Label("继续手写批注（Apple Pencil）", systemImage: "pencil.tip.crop.circle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                Button {
                     Task { await saveToNotes() }
                 } label: {
                     Label("存进笔记（原件附件）", systemImage: "note.text")
@@ -471,6 +485,23 @@ struct ScanPage: View {
             guard let current = pages.firstIndex(where: { $0.id == id }) else { return }
             pages[current].applyPrepared(image)
         }
+    }
+
+    private func openInkAnnotation() {
+        guard !pages.isEmpty else {
+            alertTitle = "手写批注"
+            errorText = "先扫描至少一页，再进入批注。"
+            return
+        }
+        let images = pages.map { $0.rendered() }
+        guard let doc = InkDocumentStore.shared.create(title: "扫描批注", images: images) else {
+            alertTitle = "手写批注"
+            errorText = InkDocumentStore.shared.errorText ?? "批注稿创建失败。"
+            return
+        }
+        inkDocument = InkDocumentMeta(id: doc.id, title: doc.title, createdAt: doc.createdAt,
+                                      updatedAt: doc.updatedAt, pageCount: doc.pages.count,
+                                      strokeCount: doc.strokeCount)
     }
 
     private func exportPDF() {

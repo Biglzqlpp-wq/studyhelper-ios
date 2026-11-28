@@ -108,6 +108,8 @@ targets:
           - group.asia.fxerly.studyhelper.widget-refresh
         UIBackgroundModes:
           - fetch
+          # 英语精听后台上报与锁屏媒体控制；朗读仍是本机语音合成。
+          - audio
         NSCameraUsageDescription: 用于拍下纸质作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
         NSPhotoLibraryUsageDescription: 用于从相册选择作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
         NSMicrophoneUsageDescription: 用于录下你的英文跟读，在本机判断读音是否准确；录音只保存在本机。
