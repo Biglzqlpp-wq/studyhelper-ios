@@ -112,14 +112,22 @@ enum ExamDraftStore {
         var startedAt: Date? = nil
         var endAt: Date? = nil
         var pausedRemaining: Int? = nil
+        /// 策略诊断：逐题用时、改答案次数与跳过题。
+        var questionSeconds: [String: Double] = [:]
+        var editCounts: [String: Int] = [:]
+        var skipped: [String] = []
 
         enum CodingKeys: String, CodingKey {
             case answers, index, updatedAt, marked, startedAt, endAt, pausedRemaining
+            case questionSeconds, editCounts, skipped
         }
 
         init(answers: [String: String], index: Int, updatedAt: Date,
              marked: [String] = [], startedAt: Date? = nil,
-             endAt: Date? = nil, pausedRemaining: Int? = nil) {
+             endAt: Date? = nil, pausedRemaining: Int? = nil,
+             questionSeconds: [String: Double] = [:],
+             editCounts: [String: Int] = [:],
+             skipped: [String] = []) {
             self.answers = answers
             self.index = index
             self.updatedAt = updatedAt
@@ -127,6 +135,9 @@ enum ExamDraftStore {
             self.startedAt = startedAt
             self.endAt = endAt
             self.pausedRemaining = pausedRemaining
+            self.questionSeconds = questionSeconds
+            self.editCounts = editCounts
+            self.skipped = skipped
         }
 
         init(from decoder: Decoder) throws {
@@ -138,6 +149,9 @@ enum ExamDraftStore {
             startedAt = try? c.decodeIfPresent(Date.self, forKey: .startedAt)
             endAt = try? c.decodeIfPresent(Date.self, forKey: .endAt)
             pausedRemaining = try? c.decodeIfPresent(Int.self, forKey: .pausedRemaining)
+            questionSeconds = (try? c.decodeIfPresent([String: Double].self, forKey: .questionSeconds)) ?? [:]
+            editCounts = (try? c.decodeIfPresent([String: Int].self, forKey: .editCounts)) ?? [:]
+            skipped = (try? c.decodeIfPresent([String].self, forKey: .skipped)) ?? []
         }
     }
 
@@ -206,8 +220,16 @@ final class ExamPracticeStore: ObservableObject {
     @Published private(set) var remainingSeconds: Int
     @Published private(set) var deadlineExpired = false
     @Published private(set) var activityMessage: String?
+    // 策略诊断：逐题用时、改答案次数、跳过题与交卷后的诊断结果。
+    @Published private(set) var questionSeconds: [String: Double] = [:]
+    @Published private(set) var editCounts: [String: Int] = [:]
+    @Published private(set) var skipped: Set<String> = []
+    @Published private(set) var diagnosis: ExamStrategyDiagnosis?
 
     private var client: APIClient?
+    private var questionEnteredAt: Date?
+    private var timingQuestionID: String?
+    private var visitStartAnswers: [String: String] = [:]
     private var loadedOnce = false
     private var ticker: Timer?
     private var activity: Activity<ExamActivityAttributes>?
@@ -288,6 +310,9 @@ final class ExamPracticeStore: ObservableObject {
             answers = draft.answers
             index = min(max(0, draft.index), max(0, questions.count - 1))
             marked = Set(draft.marked)
+            questionSeconds = draft.questionSeconds
+            editCounts = draft.editCounts
+            skipped = Set(draft.skipped)
             resumed = !draft.answers.isEmpty
             if isMock, let startedAt = draft.startedAt {
                 started = true
@@ -304,6 +329,9 @@ final class ExamPracticeStore: ObservableObject {
                 resumeTicker()
                 startExamActivity()
             }
+        }
+        if result == nil && (mode == .practice || started) {
+            beginQuestionTiming()
         }
     }
 
@@ -329,7 +357,7 @@ final class ExamPracticeStore: ObservableObject {
     }
 
     func toggleMarked(_ questionID: String) {
-        guard isMock, result == nil else { return }
+        guard result == nil else { return }
         if marked.contains(questionID) { marked.remove(questionID) } else { marked.insert(questionID) }
         saveDraft()
     }
@@ -343,12 +371,57 @@ final class ExamPracticeStore: ObservableObject {
 
     func go(to newIndex: Int) {
         guard !questions.isEmpty else { return }
+        flushQuestionTiming()
         index = min(max(0, newIndex), questions.count - 1)
         saveDraft()
+        beginQuestionTiming()
     }
 
     func next() { go(to: index + 1) }
     func previous() { go(to: index - 1) }
+
+    /// 跳过当前题并记一次跳过，用于策略诊断。
+    func skipCurrent() {
+        guard let current, result == nil else { return }
+        skipped.insert(current.id)
+        flushQuestionTiming()
+        if !isLast {
+            index = min(questions.count - 1, index + 1)
+        }
+        saveDraft()
+        beginQuestionTiming()
+    }
+
+    // MARK: - 逐题计时
+
+    /// 开始给当前题计时；切题前会先结算上一题。
+    func beginQuestionTiming() {
+        guard result == nil, let current else { return }
+        if timingQuestionID == current.id, questionEnteredAt != nil { return }
+        flushQuestionTiming()
+        timingQuestionID = current.id
+        visitStartAnswers[current.id] = answers[current.id] ?? ""
+        questionEnteredAt = Date()
+    }
+
+    /// 结算当前题已停留的时间；离开一题时若答案变了，记一次「改答案」。
+    func flushQuestionTiming() {
+        guard let id = timingQuestionID, let start = questionEnteredAt else { return }
+        let delta = Date().timeIntervalSince(start)
+        if delta > 0.5 {
+            questionSeconds[id, default: 0] += delta
+        }
+        if let visitStart = visitStartAnswers[id],
+           (answers[id] ?? "") != visitStart {
+            editCounts[id, default: 0] += 1
+        }
+        visitStartAnswers.removeValue(forKey: id)
+        questionEnteredAt = nil
+        timingQuestionID = nil
+    }
+
+    func pauseQuestionTiming() { flushQuestionTiming() }
+    func resumeQuestionTiming() { beginQuestionTiming() }
 
     func saveDraft() {
         guard result == nil else { return }
@@ -359,7 +432,10 @@ final class ExamPracticeStore: ObservableObject {
             marked: marked.sorted(),
             startedAt: isMock ? mockStartedAt : nil,
             endAt: isMock ? mockEndAt : nil,
-            pausedRemaining: isMock ? pausedRemainingSeconds : nil
+            pausedRemaining: isMock ? pausedRemainingSeconds : nil,
+            questionSeconds: questionSeconds,
+            editCounts: editCounts,
+            skipped: skipped.sorted()
         ), spaceID: spaceID, paperID: paper.id, mode: mode)
     }
 
@@ -381,6 +457,7 @@ final class ExamPracticeStore: ObservableObject {
         remainingSeconds = Self.mockDuration(paper) * 60
         errorText = nil
         saveDraft()
+        beginQuestionTiming()
         startExamActivity()
         resumeTicker()
     }
@@ -392,6 +469,7 @@ final class ExamPracticeStore: ObservableObject {
         mockEndAt = nil
         paused = true
         stopTicker()
+        pauseQuestionTiming()
         saveDraft()
         updateExamActivity()
     }
@@ -405,6 +483,7 @@ final class ExamPracticeStore: ObservableObject {
         remainingSeconds = max(1, remaining)
         saveDraft()
         updateExamActivity()
+        beginQuestionTiming()
         resumeTicker()
     }
 
@@ -495,11 +574,15 @@ final class ExamPracticeStore: ObservableObject {
 
         do {
             let res = try await client.examSubmit(paperID: paper.id, answers: answers)
+            flushQuestionTiming()
             result = res
             stopTicker()
             endExamActivity()
             ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id, mode: mode)
             saveMistakes(from: res, to: localStore)
+            let diagnosis = buildDiagnosis(result: res)
+            self.diagnosis = diagnosis
+            ExamStrategyArchive.save(diagnosis, store: localStore)
             if isMock {
                 await archiveResult(res, client: client, store: localStore)
             }
@@ -524,6 +607,7 @@ final class ExamPracticeStore: ObservableObject {
     func restart() {
         stopTicker()
         endExamActivity()
+        flushQuestionTiming()
         result = nil
         answers = [:]
         index = 0
@@ -540,11 +624,94 @@ final class ExamPracticeStore: ObservableObject {
         mockStartedAt = nil
         mockEndAt = nil
         pausedRemainingSeconds = nil
+        questionSeconds = [:]
+        editCounts = [:]
+        skipped = []
+        diagnosis = nil
+        questionEnteredAt = nil
+        timingQuestionID = nil
+        visitStartAnswers = [:]
         ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id, mode: mode)
     }
 
     private func saveMistakes(from result: ExamSubmitResult, to store: LocalStore) {
         savedWrongCount = ExamMistakeStore.recordExam(result, paper: paper, in: store)
+    }
+
+    /// 把逐题用时、改答案、跳过与正确率按题型汇总，生成可执行的考试建议。
+    private func buildDiagnosis(result: ExamSubmitResult) -> ExamStrategyDiagnosis {
+        let itemByID = Dictionary(result.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let grouped = Dictionary(grouping: questions, by: { Self.typeLabel($0.type) })
+        var stats: [ExamTypeStat] = []
+
+        for (type, rows) in grouped {
+            let total = rows.reduce(0.0) { $0 + (questionSeconds[$1.id] ?? 0) }
+            let skipCount = rows.filter { skipped.contains($0.id) }.count
+            let editTotal = rows.reduce(0) { $0 + (editCounts[$1.id] ?? 0) }
+            let graded = rows.compactMap { itemByID[$0.id] }.filter { $0.ok != nil }
+            let correct = graded.filter { $0.ok == true }.count
+            stats.append(ExamTypeStat(type: type,
+                                      count: rows.count,
+                                      totalSeconds: total,
+                                      skipped: skipCount,
+                                      edits: editTotal,
+                                      correct: correct,
+                                      graded: graded.count))
+        }
+        stats.sort { $0.averageSeconds > $1.averageSeconds }
+
+        let totalSeconds = questionSeconds.values.reduce(0, +)
+        let answeredCount = questions.filter {
+            !(answers[$0.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count
+        let editTotal = editCounts.values.reduce(0, +)
+        let checkedCorrect = questions.filter { question in
+            guard marked.contains(question.id),
+                  let item = itemByID[question.id],
+                  let ok = item.ok else { return false }
+            return ok
+        }.count
+
+        var advice: [String] = []
+        if let slow = stats.first, slow.averageSeconds > 0, totalSeconds > 0 {
+            let share = Int((slow.totalSeconds / totalSeconds * 100).rounded())
+            let target = max(20, Int((slow.averageSeconds * 0.7).rounded()))
+            advice.append("最耗时的是「\(slow.type)」：平均 \(Int(slow.averageSeconds.rounded())) 秒/题，占全卷用时 \(share)%。下次给这类题设 \(target) 秒上限，超过就先标记跳过。")
+        }
+        if !skipped.isEmpty {
+            let slow = stats.first.map { Int($0.averageSeconds.rounded()) } ?? 60
+            advice.append("本次跳过 \(skipped.count) 题。先通读全卷，把预计超过 \(max(30, slow)) 秒的题先标记；做完一轮再回头，避免卡在一道题上。")
+        }
+        if editTotal > 0 {
+            let perQuestion = Double(editTotal) / Double(max(1, answeredCount))
+            advice.append("改答案 \(editTotal) 次（已答题平均每题 \(String(format: "%.1f", perQuestion)) 次）。首遍读题把条件、问法和单位圈出来，再落笔，能减少来回改。")
+        }
+        if !marked.isEmpty {
+            advice.append("检查标记 \(marked.count) 道，其中 \(checkedCorrect) 道最终正确。检查时间优先留给计算题与主观题，纯记忆型选择题只在有明确把握时改。")
+        }
+        if result.wrongCount > 0, let weakest = stats.filter({ $0.graded > 0 }).min(by: { ($0.accuracy ?? 1) < ($1.accuracy ?? 1) }),
+           let accuracy = weakest.accuracy, accuracy < 0.7 {
+            advice.append("正确率最低的是「\(weakest.type)」（\(Int(accuracy * 100))%）。这轮先用 10 分钟回看错题，把错因归到概念 / 计算 / 审题三类里。")
+        }
+        if advice.isEmpty {
+            advice.append("本次节奏平稳：没有跳过、改答案也很少。保持这个顺序，下一次把检查时间固定留出最后 10%。")
+        }
+
+        return ExamStrategyDiagnosis(
+            id: "\(paper.id)-\(Int(Date().timeIntervalSince1970))",
+            paperID: paper.id,
+            title: paper.title,
+            subject: paper.subject,
+            at: TaskDate.stampFormatter.string(from: Date()),
+            totalSeconds: totalSeconds,
+            questionCount: questions.count,
+            answeredCount: answeredCount,
+            skippedCount: skipped.count,
+            checkedCount: marked.count,
+            editCount: editTotal,
+            stats: stats,
+            advice: advice
+        )
     }
 
     func questionNumber(_ question: ExamPaperQuestion) -> Int {
@@ -605,9 +772,20 @@ struct ExamPracticeSheet: View {
             await session.load(client: client, localStore: localStore)
         }
         .onAppear { session.resumeTicker() }
-        .onDisappear { session.stopTicker() }
+        .onDisappear {
+            session.stopTicker()
+            session.pauseQuestionTiming()
+        }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { session.resumeTicker() }
+            switch phase {
+            case .active:
+                session.resumeTicker()
+                session.resumeQuestionTiming()
+            case .background:
+                session.pauseQuestionTiming()
+            default:
+                break
+            }
         }
         .onChange(of: session.deadlineExpired) { _, expired in
             guard expired, !session.isSubmitted, !session.submitting else { return }
@@ -841,17 +1019,15 @@ struct ExamPracticeSheet: View {
                     Chip(text: ExamPracticeStore.typeLabel(question.type))
                     Chip(text: "\(question.score) 分")
                     Spacer(minLength: 0)
-                    if mode == .mock {
-                        Button {
-                            session.toggleMarked(question.id)
-                        } label: {
-                            Image(systemName: session.isMarked(question.id) ? "flag.fill" : "flag")
-                                .font(.system(size: 11))
-                                .foregroundStyle(session.isMarked(question.id) ? DS.Palette.brass : DS.Palette.text5)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(session.isMarked(question.id) ? "取消标记此题" : "标记此题")
+                    Button {
+                        session.toggleMarked(question.id)
+                    } label: {
+                        Image(systemName: session.isMarked(question.id) ? "flag.fill" : "flag")
+                            .font(.system(size: 11))
+                            .foregroundStyle(session.isMarked(question.id) ? DS.Palette.brass : DS.Palette.text5)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(session.isMarked(question.id) ? "取消标记此题" : "标记此题")
                     Button {
                         confirmRestart = true
                     } label: {
@@ -1003,12 +1179,17 @@ struct ExamPracticeSheet: View {
                           note: "第 \(session.index + 1) / \(session.questions.count) 题",
                           hot: session.answeredCount > 0)
         } actions: {
-            if mode == .mock, let question = session.current {
+            if let question = session.current {
                 LSToolbarIconButton(icon: session.isMarked(question.id) ? "flag.fill" : "flag",
                                     title: "标记",
                                     active: session.isMarked(question.id),
                                     disabled: session.paused) {
                     session.toggleMarked(question.id)
+                }
+                LSToolbarIconButton(icon: "arrow.uturn.forward",
+                                    title: "跳过",
+                                    disabled: session.paused) {
+                    session.skipCurrent()
                 }
             }
             Button("上一题") { session.previous() }
@@ -1037,6 +1218,10 @@ struct ExamPracticeSheet: View {
     private func resultContent(_ result: ExamSubmitResult) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             scoreCard(result)
+
+            if let diagnosis = session.diagnosis {
+                strategyCard(diagnosis)
+            }
 
             ForEach(result.items) { item in
                 reviewCard(item)
@@ -1094,6 +1279,43 @@ struct ExamPracticeSheet: View {
                         .foregroundStyle(DS.Palette.text5)
                 }
                 Text("主观题不自动给分，只展示参考答案与解析；题库缺答案的题不参与计分。")
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text5)
+            }
+        }
+    }
+
+    /// 交卷后的策略诊断：逐题用时、跳过、改答案与检查标记。
+    private func strategyCard(_ diagnosis: ExamStrategyDiagnosis) -> some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                LSCardHeader(kicker: "STRATEGY / 策略诊断",
+                             tag: ExamPracticeStore.clockText(Int(diagnosis.totalSeconds.rounded())))
+                LSStatStrip(items: [
+                    .init(value: "\(Int(diagnosis.averageSeconds.rounded()))s", label: "平均每题", hot: true),
+                    .init(value: "\(diagnosis.skippedCount)", label: "跳过"),
+                    .init(value: "\(diagnosis.editCount)", label: "改答案")
+                ])
+                if let slowest = diagnosis.slowestType {
+                    Text("最耗时题型：\(slowest.type) · 平均 \(Int(slowest.averageSeconds.rounded())) 秒/题")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.warning)
+                }
+                ForEach(Array(diagnosis.advice.prefix(3).indices), id: \.self) { index in
+                    let line = diagnosis.advice[index]
+                    HStack(alignment: .top, spacing: 7) {
+                        Text("\(index + 1)")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(DS.Palette.accent)
+                            .frame(width: 12)
+                        Text(line)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text2)
+                            .lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Text("完整历史在「学习流程 → 考试策略诊断」。检查标记 \(diagnosis.checkedCount) 道。")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
             }

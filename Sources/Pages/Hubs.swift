@@ -33,6 +33,11 @@ struct LearningHub: View {
                         CalendarPage()
                     }
                 }
+                LSEntryTile(icon: "arrow.triangle.branch", title: "学习流程",
+                            subtitle: "空档 · 书包 · 碎片 · 口语 · 观察 · 讲解 · 诊断 · 公式 · 古诗 · 覆盖",
+                            trailing: "10") {
+                    LearningFlowHub()
+                }
             }
 
             LSSection(index: "02", title: "全部工具", trailing: "MORE")
@@ -124,6 +129,19 @@ struct PracticeHub: View {
                 }
             }
 
+            DSCard(padding: 12) {
+                VStack(spacing: 0) {
+                    LSNavRow(icon: "person.wave.2", title: "三分钟小老师",
+                             subtitle: "随机抽考点，录音讲解并三项自评", trailing: "TEACH") {
+                        MiniTeacherPage()
+                    }
+                    LSNavRow(icon: "chart.xyaxis.line", title: "考试策略诊断",
+                             subtitle: "逐题用时 · 跳过 · 改答案 · 考后建议", trailing: "POST") {
+                        ExamStrategyPage()
+                    }
+                }
+            }
+
             LSSection(index: "02", title: "更多练习", trailing: "MORE")
 
             DSCard(padding: 12) {
@@ -204,6 +222,19 @@ struct BoostHub: View {
                     LSEntryTile(icon: "wand.and.stars", title: "对接 AI",
                                 subtitle: "配置与任务结果", trailing: "QUEUE") {
                         BriefAIPage()
+                    }
+                }
+            }
+
+            DSCard(padding: 12) {
+                VStack(spacing: 0) {
+                    LSNavRow(icon: "square.grid.3x3", title: "知识覆盖率热力图",
+                             subtitle: "学过 / 练过 / 掌握，突出未覆盖章节", trailing: "GRID") {
+                        CoverageHeatmapPage()
+                    }
+                    LSNavRow(icon: "function", title: "公式卡与单位校验",
+                             subtitle: "物理化学公式，本地数值计算", trailing: "SI") {
+                        FormulaCardPage()
                     }
                 }
             }
