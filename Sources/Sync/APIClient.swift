@@ -375,6 +375,46 @@ struct APIClient {
                                timeout: 20)
     }
 
+    // MARK: - 作文批改
+
+    /// 文本在本机 OCR 后提交；接口不接收图片，也不把作文内容送进扫描链路。
+    func gradeEssay(kind: String, prompt: String, text: String, clientID: String) async throws -> EssayEnvelope {
+        let data = try await postData(path: "api/essay/grade", body: [
+            "u": user,
+            "token": token ?? "",
+            "kind": kind,
+            "prompt": prompt,
+            "text": text,
+            "clientId": clientID
+        ], timeout: 140)
+        let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
+        try ensureEssayOK(result)
+        return result
+    }
+
+    func essayHistory(limit: Int = 30) async throws -> [EssayHistorySummary] {
+        let data = try await getData(path: "api/essay/history", query: [
+            URLQueryItem(name: "limit", value: String(limit))
+        ])
+        let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
+        try ensureEssayOK(result)
+        return result.entries ?? []
+    }
+
+    func essayDetail(id: String) async throws -> EssayEntry {
+        let data = try await getData(path: "api/essay/detail", query: [
+            URLQueryItem(name: "id", value: id)
+        ])
+        let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
+        try ensureEssayOK(result)
+        guard let entry = result.entry else { throw APIError.badPayload }
+        return entry
+    }
+
+    private func ensureEssayOK(_ result: EssayEnvelope) throws {
+        if !result.ok { throw APIError.server(result.error ?? "作文批改失败，请稍后重试") }
+    }
+
     // MARK: - 更新日志
 
     /// 只读更新日志。服务端返回 `{ok,count,entries}`；业务失败仍走 HTTP 200 + `{ok:false}`。

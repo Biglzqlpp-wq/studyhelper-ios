@@ -108,8 +108,8 @@ struct PracticeHub: View {
 
     var body: some View {
         LSPage(no: "03", en: "PRACTICE", title: "练习",
-               subtitle: "组卷、错题、默写、讲评与冲刺。",
-               sideTop: "5 MODULES", sideBottom: "DRILL", back: false) {
+               subtitle: "组卷、错题、作文、精听、讲评与冲刺。",
+               sideTop: "6 MODULES", sideBottom: "DRILL", back: false) {
 
             LSSection(index: "01", title: "常用", trailing: "02")
 
@@ -137,6 +137,10 @@ struct PracticeHub: View {
                                  subtitle: "逐句播放 · 点词入库 · 跟读", trailing: "10 MIN") {
                             ListeningPage()
                         }
+                        LSNavRow(icon: "pencil.and.outline", title: "作文批改",
+                                 subtitle: "语文 / 英语 · 逐句问题 · 升格示例", trailing: "CN EN") {
+                            EssayPage()
+                        }
                         LSNavRow(icon: "text.book.closed", title: "单元讲评",
                                  subtitle: "单元选择与讲评标记", trailing: "9.2") {
                             UnitReviewPage()
@@ -148,7 +152,7 @@ struct PracticeHub: View {
                     }
 
                     LSExpandRow(title: "更多练习",
-                                count: showAllTools ? nil : 4,
+                                count: showAllTools ? nil : 5,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }

@@ -3,7 +3,10 @@ import UIKit
 
 struct PlanPage: View {
     @EnvironmentObject private var store: LocalStore
+    @StateObject private var scheduleActivity = PlanScheduleActivity.shared
+    @State private var selectedTaskID: String?
     @State private var showAddSheet = false
+    @State private var showAutoPlanSheet = false
     @State private var selectedDate: String = TaskDate.taskKey(for: Date())
     @State private var hideDone = false
     @State private var pendingDelete: PlanTask?
@@ -18,7 +21,8 @@ struct PlanPage: View {
                 out.append(TaskDate.taskKey(for: day))
             }
         }
-        return out
+        let planned = Set(store.planDates())
+        return (out + planned).sorted()
     }
 
     private var items: [PlanTask] {
@@ -38,6 +42,11 @@ struct PlanPage: View {
         selectedDate == TaskDate.taskKey(for: Date())
     }
 
+    private var selectedTask: PlanTask? {
+        guard let selectedTaskID else { return nil }
+        return items.first { $0.id == selectedTaskID }
+    }
+
     private var dateLabel: String {
         isToday ? "今天" : selectedDate.replacingOccurrences(of: ".", with: " / ")
     }
@@ -52,12 +61,20 @@ struct PlanPage: View {
 
             dateStrip
 
+            if let selectedTask {
+                PlanScheduleCountdownCard(task: selectedTask, manager: scheduleActivity) {
+                    scheduleActivity.clear(store: store)
+                    selectedTaskID = nil
+                }
+                .padding(.bottom, 4)
+            }
+
             if visibleItems.isEmpty {
                 EmptyStateView(icon: hideDone ? "line.3.horizontal.decrease" : "calendar",
                                title: hideDone ? "没有未完成的任务" : "这一天还没有任务",
                                message: hideDone
                                    ? "关掉底部「筛选」，可以看到已完成的。"
-                                   : "点下面的「添加任务」，或在电脑端排好后同步。")
+                                   : "点下面的「添加任务」，或用「智能排」根据本机待办生成时间块。")
             } else {
                 ForEach(slotOrder, id: \.self) { slot in
                     let slotItems = visibleItems.filter { $0.slot == slot }
@@ -91,6 +108,10 @@ struct PlanPage: View {
                                     active: hideDone) {
                     withAnimation(.easeOut(duration: 0.18)) { hideDone.toggle() }
                 }
+                LSToolbarIconButton(icon: "sparkles",
+                                    title: "智能排") {
+                    showAutoPlanSheet = true
+                }
                 Button {
                     showAddSheet = true
                 } label: {
@@ -106,6 +127,10 @@ struct PlanPage: View {
             Button("删除任务", role: .destructive) {
                 if let task = pendingDelete {
                     store.removeTask(id: task.id)
+                    if selectedTaskID == task.id {
+                        selectedTaskID = nil
+                        scheduleActivity.clear(store: store)
+                    }
                 }
                 pendingDelete = nil
             }
@@ -117,6 +142,18 @@ struct PlanPage: View {
             AddTaskSheet(defaultDate: selectedDate)
                 .environmentObject(store)
                 .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $showAutoPlanSheet) {
+            AutoPlanSheet(onSaved: { date in selectedDate = date })
+                .environmentObject(store)
+                .preferredColorScheme(.dark)
+        }
+        .onAppear {
+            scheduleActivity.restore(store: store)
+            selectedTaskID = scheduleActivity.selectedID
+        }
+        .onChange(of: scheduleActivity.selectedID) { _, value in
+            selectedTaskID = value
         }
     }
 
@@ -167,7 +204,7 @@ struct PlanPage: View {
         DSCard(padding: 11) {
             HStack(alignment: .top, spacing: 9) {
                 Button {
-                    withAnimation(.easeOut(duration: 0.18)) { store.toggleTaskDone(task) }
+                    toggleDone(task)
                 } label: {
                     LSTaskTick(state: state(of: status))
                         .frame(width: 32, height: 32, alignment: .topLeading)
@@ -200,12 +237,30 @@ struct PlanPage: View {
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.brass)
                     }
+                    Button {
+                        selectedTaskID = task.id
+                        scheduleActivity.select(task, store: store)
+                    } label: {
+                        Label(selectedTaskID == task.id ? "已选定" : "日程倒计时",
+                              systemImage: selectedTaskID == task.id ? "timer.fill" : "timer")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(selectedTaskID == task.id ? DS.Palette.brass : DS.Palette.text4)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 6)
+                            .background(selectedTaskID == task.id ? DS.Palette.accentSoft : Color.white.opacity(0.02))
+                            .overlay(Rectangle().stroke(selectedTaskID == task.id ? DS.Palette.brass : DS.Palette.separator,
+                                                         lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(selectedTaskID == task.id ? "已选定 \(task.name) 的日程倒计时" : "选定 \(task.name) 的日程倒计时")
                 }
             }
         }
+        .overlay(Rectangle().stroke(selectedTaskID == task.id ? DS.Palette.brass : Color.clear,
+                                    lineWidth: 1))
         .contextMenu {
             Button {
-                withAnimation(.easeOut(duration: 0.18)) { store.toggleTaskDone(task) }
+                toggleDone(task)
             } label: {
                 Label(status == "done" ? "恢复待办" : "标记完成",
                       systemImage: status == "done" ? "arrow.uturn.backward" : "checkmark")
@@ -216,6 +271,12 @@ struct PlanPage: View {
                 Label("删除任务", systemImage: "trash")
             }
         }
+    }
+
+    private func toggleDone(_ task: PlanTask) {
+        let wasDone = store.status(for: task.id) == "done"
+        withAnimation(.easeOut(duration: 0.18)) { store.toggleTaskDone(task) }
+        if !wasDone { scheduleActivity.reconcile(store: store) }
     }
 
     // MARK: - 工具

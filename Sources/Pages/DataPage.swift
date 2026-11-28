@@ -131,14 +131,26 @@ struct DataPage: View {
                         ReviewSparkline(values: review.aggregateRetention(days: 14), height: 44)
                     }
 
-                    // 两个次级入口并排，避免纵向堆叠成两排满宽按钮。
+                    // 三个次级入口保持单行；趋势页合并模拟卷与已有成绩档案。
                     HStack(spacing: 8) {
                         NavigationLink {
                             ReviewDataPage()
                         } label: {
                             Text("复习数据").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+
+                        NavigationLink {
+                            ExamScorePage()
+                                .environmentObject(store)
+                                .environmentObject(sync)
+                                .environmentObject(placement)
+                        } label: {
+                            Text("成绩趋势")
+                                .frame(maxWidth: .infinity)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
 
                         NavigationLink {
                             StudyAdvicePage()
@@ -150,7 +162,7 @@ struct DataPage: View {
                                 .frame(maxWidth: .infinity)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                     }
                 }
             }

@@ -1,4 +1,5 @@
 import SwiftUI
+import ActivityKit
 
 // MARK: - 交卷结果模型
 // 对应 POST /api/exam/submit 与 GET /api/exam/result。
@@ -101,42 +102,93 @@ struct ExamSubmitResult: Decodable {
 
 // MARK: - 本地草稿
 
-/// 中途退出后的续做草稿：按「账号空间 + 试卷」分开存在 UserDefaults。
+/// 中途退出后的续做草稿：按「账号空间 + 试卷 + 模式」分开存在 UserDefaults。
 enum ExamDraftStore {
     struct Draft: Codable {
         var answers: [String: String]
         var index: Int
         var updatedAt: Date
+        var marked: [String] = []
+        var startedAt: Date? = nil
+        var endAt: Date? = nil
+        var pausedRemaining: Int? = nil
+
+        enum CodingKeys: String, CodingKey {
+            case answers, index, updatedAt, marked, startedAt, endAt, pausedRemaining
+        }
+
+        init(answers: [String: String], index: Int, updatedAt: Date,
+             marked: [String] = [], startedAt: Date? = nil,
+             endAt: Date? = nil, pausedRemaining: Int? = nil) {
+            self.answers = answers
+            self.index = index
+            self.updatedAt = updatedAt
+            self.marked = marked
+            self.startedAt = startedAt
+            self.endAt = endAt
+            self.pausedRemaining = pausedRemaining
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            answers = (try? c.decodeIfPresent([String: String].self, forKey: .answers)) ?? [:]
+            index = (try? c.decodeIfPresent(Int.self, forKey: .index)) ?? 0
+            updatedAt = (try? c.decodeIfPresent(Date.self, forKey: .updatedAt)) ?? .distantPast
+            marked = (try? c.decodeIfPresent([String].self, forKey: .marked)) ?? []
+            startedAt = try? c.decodeIfPresent(Date.self, forKey: .startedAt)
+            endAt = try? c.decodeIfPresent(Date.self, forKey: .endAt)
+            pausedRemaining = try? c.decodeIfPresent(Int.self, forKey: .pausedRemaining)
+        }
     }
 
-    private static func key(spaceID: String, paperID: String) -> String {
+    private static func key(spaceID: String, paperID: String, mode: ExamRunMode) -> String {
+        "fx.exam.draft.\(spaceID).\(paperID).\(mode.rawValue)"
+    }
+
+    private static func legacyKey(spaceID: String, paperID: String) -> String {
         "fx.exam.draft.\(spaceID).\(paperID)"
     }
 
-    static func read(spaceID: String, paperID: String) -> Draft? {
-        guard let data = UserDefaults.standard.data(forKey: key(spaceID: spaceID, paperID: paperID)) else {
-            return nil
+    static func read(spaceID: String, paperID: String, mode: ExamRunMode) -> Draft? {
+        let storageKey = key(spaceID: spaceID, paperID: paperID, mode: mode)
+        var data = UserDefaults.standard.data(forKey: storageKey)
+        // 旧版练习草稿没有模式后缀；首次读取时原地迁移，不丢已有答案。
+        if data == nil, mode == .practice,
+           let legacy = UserDefaults.standard.data(forKey: legacyKey(spaceID: spaceID, paperID: paperID)) {
+            data = legacy
+            UserDefaults.standard.set(legacy, forKey: storageKey)
+            UserDefaults.standard.removeObject(forKey: legacyKey(spaceID: spaceID, paperID: paperID))
         }
+        guard let data else { return nil }
         return try? JSONDecoder().decode(Draft.self, from: data)
     }
 
-    static func write(_ draft: Draft, spaceID: String, paperID: String) {
+    static func write(_ draft: Draft, spaceID: String, paperID: String, mode: ExamRunMode) {
         guard let data = try? JSONEncoder().encode(draft) else { return }
-        UserDefaults.standard.set(data, forKey: key(spaceID: spaceID, paperID: paperID))
+        UserDefaults.standard.set(data, forKey: key(spaceID: spaceID, paperID: paperID, mode: mode))
     }
 
-    static func clear(spaceID: String, paperID: String) {
-        UserDefaults.standard.removeObject(forKey: key(spaceID: spaceID, paperID: paperID))
+    static func clear(spaceID: String, paperID: String, mode: ExamRunMode) {
+        UserDefaults.standard.removeObject(forKey: key(spaceID: spaceID, paperID: paperID, mode: mode))
+        if mode == .practice {
+            UserDefaults.standard.removeObject(forKey: legacyKey(spaceID: spaceID, paperID: paperID))
+        }
     }
 }
 
 // MARK: - 作答状态
+
+enum ExamRunMode: String {
+    case practice
+    case mock
+}
 
 @MainActor
 final class ExamPracticeStore: ObservableObject {
     let paper: ExamPaper
     let questions: [ExamPaperQuestion]
     let spaceID: String
+    let mode: ExamRunMode
 
     @Published private(set) var result: ExamSubmitResult?
     @Published private(set) var answers: [String: String] = [:]
@@ -145,15 +197,30 @@ final class ExamPracticeStore: ObservableObject {
     @Published private(set) var loadingResult = false
     @Published private(set) var resumed = false
     @Published private(set) var savedWrongCount = 0
+    @Published private(set) var savedScoreID: String?
+    @Published private(set) var scoreArchiveMessage: String?
     @Published private(set) var errorText: String?
+    @Published private(set) var marked: Set<String> = []
+    @Published private(set) var started = false
+    @Published private(set) var paused = false
+    @Published private(set) var remainingSeconds: Int
+    @Published private(set) var deadlineExpired = false
+    @Published private(set) var activityMessage: String?
 
     private var client: APIClient?
     private var loadedOnce = false
+    private var ticker: Timer?
+    private var activity: Activity<ExamActivityAttributes>?
+    private var mockStartedAt: Date?
+    private var mockEndAt: Date?
+    private var pausedRemainingSeconds: Int?
 
-    init(paper: ExamPaper, spaceID: String) {
+    init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice) {
         self.paper = paper
         self.questions = paper.allQuestions
         self.spaceID = spaceID
+        self.mode = mode
+        remainingSeconds = Self.mockDuration(paper)
     }
 
     static func typeLabel(_ type: String) -> String {
@@ -181,9 +248,27 @@ final class ExamPracticeStore: ObservableObject {
     var progressText: String { "已答 \(answeredCount)/\(questions.count)" }
 
     var isLast: Bool { index >= questions.count - 1 }
+    var isMock: Bool { mode == .mock }
+    var canPause: Bool { isMock && started && !paused && result == nil && !submitting }
+    var canResume: Bool { isMock && started && paused && result == nil && !submitting }
+
+    var countdownText: String { Self.clockText(remainingSeconds) }
+
+    private static func mockDuration(_ paper: ExamPaper) -> Int {
+        max(1, min(480, paper.minutes ?? 60))
+    }
+
+    static func clockText(_ seconds: Int) -> String {
+        let value = max(0, seconds)
+        let h = value / 3600
+        let m = (value % 3600) / 60
+        let s = value % 60
+        if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
+        return String(format: "%02d:%02d", m, s)
+    }
 
     /// 先读已交卷结果；没有结果再恢复本地草稿。
-    func load(client: APIClient?, force: Bool = false) async {
+    func load(client: APIClient?, localStore: LocalStore, force: Bool = false) async {
         guard force || !loadedOnce else { return }
         loadedOnce = true
         self.client = client
@@ -193,13 +278,32 @@ final class ExamPracticeStore: ObservableObject {
             defer { loadingResult = false }
             if let stored = try? await client.examResult(paperID: paper.id) {
                 result = stored
+                if isMock {
+                    await archiveResult(stored, client: client, store: localStore)
+                }
                 return
             }
         }
-        if let draft = ExamDraftStore.read(spaceID: spaceID, paperID: paper.id) {
+        if let draft = ExamDraftStore.read(spaceID: spaceID, paperID: paper.id, mode: mode) {
             answers = draft.answers
             index = min(max(0, draft.index), max(0, questions.count - 1))
+            marked = Set(draft.marked)
             resumed = !draft.answers.isEmpty
+            if isMock, let startedAt = draft.startedAt {
+                started = true
+                mockStartedAt = startedAt
+                mockEndAt = draft.endAt
+                pausedRemainingSeconds = draft.pausedRemaining
+                paused = draft.pausedRemaining != nil
+                if let endAt = draft.endAt, !paused {
+                    remainingSeconds = max(0, Int(ceil(endAt.timeIntervalSinceNow)))
+                    deadlineExpired = remainingSeconds == 0
+                } else {
+                    remainingSeconds = max(0, draft.pausedRemaining ?? Self.mockDuration(paper) * 60)
+                }
+                resumeTicker()
+                startExamActivity()
+            }
         }
     }
 
@@ -224,6 +328,14 @@ final class ExamPracticeStore: ObservableObject {
         }
     }
 
+    func toggleMarked(_ questionID: String) {
+        guard isMock, result == nil else { return }
+        if marked.contains(questionID) { marked.remove(questionID) } else { marked.insert(questionID) }
+        saveDraft()
+    }
+
+    func isMarked(_ questionID: String) -> Bool { marked.contains(questionID) }
+
     func isOptionSelected(_ option: String, for question: ExamPaperQuestion) -> Bool {
         guard let key = option.uppercased().first else { return false }
         return (answers[question.id] ?? "").uppercased().contains(key)
@@ -240,14 +352,138 @@ final class ExamPracticeStore: ObservableObject {
 
     func saveDraft() {
         guard result == nil else { return }
-        ExamDraftStore.write(ExamDraftStore.Draft(answers: answers,
-                                                   index: index,
-                                                   updatedAt: Date()),
-                             spaceID: spaceID,
-                             paperID: paper.id)
+        ExamDraftStore.write(ExamDraftStore.Draft(
+            answers: answers,
+            index: index,
+            updatedAt: Date(),
+            marked: marked.sorted(),
+            startedAt: isMock ? mockStartedAt : nil,
+            endAt: isMock ? mockEndAt : nil,
+            pausedRemaining: isMock ? pausedRemainingSeconds : nil
+        ), spaceID: spaceID, paperID: paper.id, mode: mode)
     }
 
-    func submit(localStore: LocalStore) async {
+    // MARK: - 模拟考计时
+
+    func beginMock() {
+        guard isMock, !started, result == nil else { return }
+        guard client != nil else {
+            errorText = "开始考试前需要连接服务端，确保到点后能够交卷。"
+            return
+        }
+        let now = Date()
+        started = true
+        paused = false
+        deadlineExpired = false
+        mockStartedAt = now
+        mockEndAt = now.addingTimeInterval(TimeInterval(Self.mockDuration(paper) * 60))
+        pausedRemainingSeconds = nil
+        remainingSeconds = Self.mockDuration(paper) * 60
+        errorText = nil
+        saveDraft()
+        startExamActivity()
+        resumeTicker()
+    }
+
+    func pauseMock() {
+        guard canPause, let endAt = mockEndAt else { return }
+        pausedRemainingSeconds = max(0, Int(ceil(endAt.timeIntervalSinceNow)))
+        remainingSeconds = pausedRemainingSeconds ?? 0
+        mockEndAt = nil
+        paused = true
+        stopTicker()
+        saveDraft()
+        updateExamActivity()
+    }
+
+    func resumeMock() {
+        guard canResume, let remaining = pausedRemainingSeconds else { return }
+        mockEndAt = Date().addingTimeInterval(TimeInterval(max(1, remaining)))
+        pausedRemainingSeconds = nil
+        paused = false
+        deadlineExpired = false
+        remainingSeconds = max(1, remaining)
+        saveDraft()
+        updateExamActivity()
+        resumeTicker()
+    }
+
+    func resumeTicker() {
+        guard isMock, started, !paused, result == nil else { return }
+        stopTicker()
+        tick()
+        guard !deadlineExpired else { return }
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+    }
+
+    func stopTicker() {
+        ticker?.invalidate()
+        ticker = nil
+    }
+
+    private func tick() {
+        guard isMock, started, !paused, result == nil, !deadlineExpired else { return }
+        guard let endAt = mockEndAt else { return }
+        remainingSeconds = max(0, Int(ceil(endAt.timeIntervalSinceNow)))
+        if remainingSeconds == 0 {
+            deadlineExpired = true
+            stopTicker()
+            updateExamActivity()
+        }
+    }
+
+    private func startExamActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            activityMessage = "系统未允许实时活动，已使用应用内倒计时。"
+            return
+        }
+        for stale in Activity<ExamActivityAttributes>.activities where stale.activityState == .active {
+            Task { await stale.end(nil, dismissalPolicy: .immediate) }
+        }
+        let attributes = ExamActivityAttributes(title: paper.title,
+                                               subject: paper.subject,
+                                               totalMinutes: Self.mockDuration(paper))
+        do {
+            activity = try Activity.request(attributes: attributes,
+                                            content: ActivityContent(state: examActivityState(),
+                                                                     staleDate: mockEndAt),
+                                            pushType: nil)
+            activityMessage = nil
+        } catch {
+            activityMessage = "灵动岛启动失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func updateExamActivity() {
+        guard let activity else { return }
+        let content = ActivityContent(state: examActivityState(), staleDate: mockEndAt)
+        Task { await activity.update(content) }
+    }
+
+    private func endExamActivity() {
+        guard let activity else { return }
+        self.activity = nil
+        Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    private func examActivityState() -> ExamActivityAttributes.ContentState {
+        let note: String
+        if deadlineExpired {
+            note = "已到点，等待交卷"
+        } else if paused {
+            note = "已暂停，回到 App 继续"
+        } else {
+            note = "切后台倒计时继续，到点后回 App 交卷"
+        }
+        return ExamActivityAttributes.ContentState(endAt: mockEndAt,
+                                                   paused: paused,
+                                                   pausedRemaining: pausedRemainingSeconds,
+                                                   note: note)
+    }
+
+    func submit(localStore: LocalStore, automatic: Bool = false) async {
         guard let client else {
             errorText = "还没有连接服务端，无法交卷。请回到「我的 → 同步设置」确认地址后再试。"
             return
@@ -260,21 +496,51 @@ final class ExamPracticeStore: ObservableObject {
         do {
             let res = try await client.examSubmit(paperID: paper.id, answers: answers)
             result = res
-            ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id)
+            stopTicker()
+            endExamActivity()
+            ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id, mode: mode)
             saveMistakes(from: res, to: localStore)
+            if isMock {
+                await archiveResult(res, client: client, store: localStore)
+            }
         } catch {
-            errorText = "交卷失败：\(ExamWorkshopStore.describe(error))"
+            errorText = (automatic ? "到点自动交卷失败：" : "交卷失败：") + ExamWorkshopStore.describe(error)
+        }
+    }
+
+    private func archiveResult(_ result: ExamSubmitResult, client: APIClient,
+                               store: LocalStore) async {
+        if let entry = await ExamScoreArchive.record(result: result, paper: paper,
+                                                    client: client, store: store) {
+            savedScoreID = entry.id
+            scoreArchiveMessage = entry.syncState == "synced"
+                ? "成绩已写入 scores.json，并加入成绩趋势。"
+                : "成绩已保存在本机，联网后会补传到 scores.json。"
+        } else {
+            scoreArchiveMessage = "本次含主观题或题库缺答案，未把不完整分数写入成绩趋势。"
         }
     }
 
     func restart() {
+        stopTicker()
+        endExamActivity()
         result = nil
         answers = [:]
         index = 0
         resumed = false
         savedWrongCount = 0
+        savedScoreID = nil
+        scoreArchiveMessage = nil
         errorText = nil
-        ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id)
+        marked = []
+        started = false
+        paused = false
+        deadlineExpired = false
+        remainingSeconds = Self.mockDuration(paper) * 60
+        mockStartedAt = nil
+        mockEndAt = nil
+        pausedRemainingSeconds = nil
+        ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id, mode: mode)
     }
 
     private func saveMistakes(from result: ExamSubmitResult, to store: LocalStore) {
@@ -291,24 +557,27 @@ final class ExamPracticeStore: ObservableObject {
 struct ExamPracticeSheet: View {
     let paper: ExamPaper
     let spaceID: String
+    let mode: ExamRunMode
 
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var localStore: LocalStore
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var session: ExamPracticeStore
     @State private var confirmSubmit = false
     @State private var confirmRestart = false
 
-    init(paper: ExamPaper, spaceID: String) {
+    init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice) {
         self.paper = paper
         self.spaceID = spaceID
-        _session = StateObject(wrappedValue: ExamPracticeStore(paper: paper, spaceID: spaceID))
+        self.mode = mode
+        _session = StateObject(wrappedValue: ExamPracticeStore(paper: paper, spaceID: spaceID, mode: mode))
     }
 
     var body: some View {
-        LSPage(no: "EXAM", en: "PRACTICE",
-               title: session.isSubmitted ? "结果 · \(paper.title)" : "作答 · \(paper.title)",
+        LSPage(no: "EXAM", en: mode == .mock ? "MOCK EXAM" : "PRACTICE",
+               title: session.isSubmitted ? "结果 · \(paper.title)" : (mode == .mock ? "模考 · \(paper.title)" : "作答 · \(paper.title)"),
                subtitle: metaLine,
-               sideTop: session.isSubmitted ? "已交卷" : session.progressText,
+               sideTop: session.isSubmitted ? "已交卷" : (mode == .mock && session.started ? session.countdownText : session.progressText),
                sideBottom: session.isSubmitted ? scoreSideText : "\(paper.totalScore ?? 0) 分") {
 
             if session.loadingResult {
@@ -325,16 +594,29 @@ struct ExamPracticeSheet: View {
             } else if session.questions.isEmpty {
                 EmptyStateView(icon: "tray", title: "这份卷没有题目",
                                message: "回到试卷详情检查一下试卷内容。")
+            } else if mode == .mock && !session.started {
+                mockBriefing
             } else {
                 answeringContent
             }
         }
         .task {
             let client = await sync.activeClient()
-            await session.load(client: client)
+            await session.load(client: client, localStore: localStore)
         }
+        .onAppear { session.resumeTicker() }
+        .onDisappear { session.stopTicker() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { session.resumeTicker() }
+        }
+        .onChange(of: session.deadlineExpired) { _, expired in
+            guard expired, !session.isSubmitted, !session.submitting else { return }
+            Task { await session.submit(localStore: localStore, automatic: true) }
+        }
+        .interactiveDismissDisabled(mode == .mock && session.started && !session.isSubmitted)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !session.isSubmitted && !session.loadingResult && !session.questions.isEmpty {
+            if !session.isSubmitted && !session.loadingResult && !session.questions.isEmpty
+                && !(mode == .mock && !session.started) {
                 answerToolbar
             }
         }
@@ -351,6 +633,47 @@ struct ExamPracticeSheet: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("当前作答和已交卷结果会被新一次作答覆盖。")
+        }
+    }
+
+    private var mockBriefing: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            DSCard {
+                VStack(alignment: .leading, spacing: 10) {
+                    LSCardHeader(kicker: "BRIEFING / 考试说明", tag: "\(paper.minutes ?? 60) 分钟")
+                    Text("开始后进入考试模式")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(DS.Palette.text1)
+                    Text("答案自动保存在本机；切后台或锁屏后，灵动岛与锁屏倒计时继续。到点后回到 App 会自动交卷。")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                        .lineSpacing(3)
+                    LSStatStrip(items: [
+                        .init(value: "\(paper.questionCount)", label: "题目", hot: true),
+                        .init(value: "\(paper.totalScore ?? 0)", label: "全卷满分"),
+                        .init(value: "\(paper.allQuestions.filter { $0.type == "solve" || $0.type == "solution" }.count)", label: "主观题")
+                    ])
+                    Text("客观题统一判分；主观题只展示参考答案与解析，不自动给分。含未判分题目的成绩不会写入趋势。")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.text5)
+                        .lineSpacing(2)
+                }
+            }
+            if let error = session.errorText {
+                ErrorBanner(message: error, onRetry: {})
+            }
+            if let message = session.activityMessage {
+                Text(message)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.warning)
+            }
+            Button {
+                session.beginMock()
+            } label: {
+                Text("开始考试并启动灵动岛")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle())
         }
     }
 
@@ -380,14 +703,68 @@ struct ExamPracticeSheet: View {
     private var answeringContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let error = session.errorText {
-                ErrorBanner(message: error, onRetry: { Task { await reload() } })
+                ErrorBanner(message: error, onRetry: {
+                    Task {
+                        if session.deadlineExpired {
+                            await session.submit(localStore: localStore, automatic: true)
+                        } else {
+                            await reload()
+                        }
+                    }
+                })
             }
             if session.resumed {
                 resumeBanner
             }
+            if mode == .mock && session.started {
+                countdownCard
+            }
             progressCard
             if let question = session.current {
                 questionCard(question)
+            }
+        }
+    }
+
+    private var countdownCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                LSCardHeader(kicker: "COUNTDOWN / 考试倒计时",
+                             tag: session.paused ? "已暂停" : (session.deadlineExpired ? "已到点" : "进行中"))
+                HStack(alignment: .firstTextBaseline) {
+                    Text(session.countdownText)
+                        .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(session.deadlineExpired ? DS.Palette.danger : DS.Palette.brass)
+                    Spacer()
+                    if !session.deadlineExpired {
+                        Button {
+                            confirmSubmit = true
+                        } label: {
+                            Text("提前交卷")
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                        .disabled(session.submitting)
+                    }
+                    if session.canPause || session.canResume {
+                        Button {
+                            if session.paused { session.resumeMock() } else { session.pauseMock() }
+                        } label: {
+                            Label(session.paused ? "继续" : "暂停", systemImage: session.paused ? "play.fill" : "pause.fill")
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                    }
+                }
+                ProgressView(value: min(1, Double(session.remainingSeconds) / Double(max(1, (paper.minutes ?? 60) * 60))))
+                    .tint(session.deadlineExpired ? DS.Palette.danger : DS.Palette.brass)
+                Text(session.deadlineExpired
+                     ? "考试时间已到，正在尝试自动交卷；失败后可点错误提示重试。"
+                     : (session.paused ? "已暂停，答案暂时锁定；点「继续」恢复计时与作答。" : "锁屏与灵动岛按截止时间显示；暂停后计时停止。"))
+                    .font(DS.Typography.label)
+                    .foregroundStyle(DS.Palette.text4)
+                if let message = session.activityMessage {
+                    Text(message).font(DS.Typography.label).foregroundStyle(DS.Palette.warning)
+                }
             }
         }
     }
@@ -432,16 +809,25 @@ struct ExamPracticeSheet: View {
         return Button {
             session.go(to: offset)
         } label: {
-            Text("\(offset + 1)")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(current ? .white : (answered ? DS.Palette.accent : DS.Palette.text4))
-                .frame(maxWidth: .infinity, minHeight: 26)
-                .background(current ? DS.Palette.accent : (answered ? DS.Palette.accentSoft : .clear))
-                .overlay {
-                    Rectangle().stroke(current ? DS.Palette.accent : DS.Palette.hairline, lineWidth: 1)
+            ZStack(alignment: .topTrailing) {
+                Text("\(offset + 1)")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(current ? .white : (answered ? DS.Palette.accent : DS.Palette.text4))
+                    .frame(maxWidth: .infinity, minHeight: 26)
+                    .background(current ? DS.Palette.accent : (answered ? DS.Palette.accentSoft : .clear))
+                    .overlay {
+                        Rectangle().stroke(current ? DS.Palette.accent : DS.Palette.hairline, lineWidth: 1)
+                    }
+                if session.isMarked(question.id) {
+                    Image(systemName: "flag.fill")
+                        .font(.system(size: 6))
+                        .foregroundStyle(DS.Palette.brass)
+                        .padding(2)
                 }
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("第 \(offset + 1) 题\(answered ? "，已作答" : "，未作答")\(session.isMarked(question.id) ? "，已标记" : "")")
     }
 
     private func questionCard(_ question: ExamPaperQuestion) -> some View {
@@ -455,6 +841,17 @@ struct ExamPracticeSheet: View {
                     Chip(text: ExamPracticeStore.typeLabel(question.type))
                     Chip(text: "\(question.score) 分")
                     Spacer(minLength: 0)
+                    if mode == .mock {
+                        Button {
+                            session.toggleMarked(question.id)
+                        } label: {
+                            Image(systemName: session.isMarked(question.id) ? "flag.fill" : "flag")
+                                .font(.system(size: 11))
+                                .foregroundStyle(session.isMarked(question.id) ? DS.Palette.brass : DS.Palette.text5)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(session.isMarked(question.id) ? "取消标记此题" : "标记此题")
+                    }
                     Button {
                         confirmRestart = true
                     } label: {
@@ -473,6 +870,7 @@ struct ExamPracticeSheet: View {
                     .textSelection(.enabled)
 
                 answerEditor(question)
+                    .disabled(session.paused)
             }
         }
     }
@@ -605,6 +1003,14 @@ struct ExamPracticeSheet: View {
                           note: "第 \(session.index + 1) / \(session.questions.count) 题",
                           hot: session.answeredCount > 0)
         } actions: {
+            if mode == .mock, let question = session.current {
+                LSToolbarIconButton(icon: session.isMarked(question.id) ? "flag.fill" : "flag",
+                                    title: "标记",
+                                    active: session.isMarked(question.id),
+                                    disabled: session.paused) {
+                    session.toggleMarked(question.id)
+                }
+            }
             Button("上一题") { session.previous() }
                 .disabled(session.index == 0)
             if session.isLast {
@@ -675,6 +1081,17 @@ struct ExamPracticeSheet: View {
                     Text("客观题全部答对，没有新增错题。")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.success)
+                }
+                if let archiveMessage = session.scoreArchiveMessage {
+                    Text(archiveMessage)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(session.savedScoreID == nil ? DS.Palette.warning : DS.Palette.success)
+                        .lineSpacing(2)
+                }
+                if let scoreID = session.savedScoreID {
+                    Text("成绩档案编号：\(scoreID)")
+                        .font(DS.Typography.tag)
+                        .foregroundStyle(DS.Palette.text5)
                 }
                 Text("主观题不自动给分，只展示参考答案与解析；题库缺答案的题不参与计分。")
                     .font(DS.Typography.label)
@@ -762,6 +1179,6 @@ struct ExamPracticeSheet: View {
 
     private func reload() async {
         let client = await sync.activeClient()
-        await session.load(client: client, force: true)
+        await session.load(client: client, localStore: localStore, force: true)
     }
 }

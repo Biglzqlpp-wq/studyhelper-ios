@@ -299,6 +299,41 @@ final class LocalStore: ObservableObject {
         }
     }
 
+    /// 批量新增任务：整批只走一次 `mutate`，保持计划里的未知字段不变。
+    /// ID 仍为「日期|时段|名称」；已有任务和本批重复项都不会再次插入。
+    /// - Returns: 实际新增的任务数（不含被去重跳过的任务）。
+    @discardableResult
+    func addTasks(_ tasks: [PlanTask]) -> Int {
+        let drafts = tasks.compactMap { task -> [String: Any]? in
+            let name = task.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            var item: [String: Any] = [
+                "日期": task.date, "时段": task.slot, "名称": name,
+                "类型": task.type ?? "作业", "保底": task.floor ?? "",
+                "时间": task.time ?? "", "提醒": task.reminderEnabled
+            ]
+            if let minutes = task.plannedMinutes { item["预计分钟"] = minutes }
+            let reminder = task.reminderTime?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if task.reminderEnabled, !reminder.isEmpty { item["提醒时间"] = reminder }
+            return item
+        }
+        guard !drafts.isEmpty else { return 0 }
+
+        var inserted = 0
+        mutate { root in
+            var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
+            var existing = plan["任务"] as? [[String: Any]] ?? []
+            var ids = Set(existing.map(Self.taskID))
+            for draft in drafts where ids.insert(Self.taskID(draft)).inserted {
+                existing.append(draft)
+                inserted += 1
+            }
+            plan["任务"] = existing
+            root["计划"] = plan
+        }
+        return inserted
+    }
+
     /// 勾选/取消勾选完成。
     /// 勾上走 `finishTask`：结算当前这段并补一条完成记录（与计时页「完成」一致）；
     /// 取消只把状态退回待办，已累计时长保留，避免误点丢数据。

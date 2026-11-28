@@ -59,6 +59,61 @@ extension APIClient {
         return result
     }
 
+    /// 成绩档案：GET 直接返回原始 JSON 数组，没有 ok / rows 包装。
+    func examScores() async throws -> [ExamScoreEntry] {
+        let data = try await examGet(path: "api/exam/scores", query: [])
+        return try JSONDecoder().decode([ExamScoreEntry].self, from: data)
+    }
+
+    /// 新增成绩。clientId 供新服务端幂等；旧服务端会忽略它并返回完整 rows。
+    func examScoreAdd(name: String, subject: String, score: Double, full: Double,
+                      date: String, clientID: String?) async throws -> [ExamScoreEntry] {
+        var body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "action": "add",
+            "name": name,
+            "subject": subject,
+            "score": score,
+            "full": full,
+            "date": date
+        ]
+        if let clientID { body["clientId"] = clientID }
+        let data = try await examPost(path: "api/exam/scores", body: body, timeout: 30)
+        let response = try JSONDecoder().decode(ExamScoreRowsResponse.self, from: data)
+        guard response.ok else {
+            throw APIError.server(response.error ?? "成绩上传失败")
+        }
+        return response.rows
+    }
+
+    private struct ExamScoreRowsResponse: Decodable {
+        let ok: Bool
+        let rows: [ExamScoreEntry]
+        let error: String?
+    }
+
+    /// 为整卷模拟考复制一份独立试卷；答案仍留在服务端，题面不会提前下发答案。
+    func examMockStart(sourcePaperID: String) async throws -> ExamPaper {
+        let body: [String: Any] = [
+            "u": user,
+            "token": token ?? "",
+            "id": sourcePaperID
+        ]
+        let data = try await examPost(path: "api/exam/mock/start", body: body, timeout: 45)
+        let response = try JSONDecoder().decode(ExamMockStartResponse.self, from: data)
+        guard response.ok, let paper = response.paper else {
+            throw APIError.server(response.error ?? "模拟考开局失败")
+        }
+        return paper
+    }
+
+    private struct ExamMockStartResponse: Decodable {
+        let ok: Bool
+        let paper: ExamPaper?
+        let error: String?
+    }
+
     /// 读取已交卷的结果；没交过会抛出服务端提示，调用方自行吞掉。
     func examResult(paperID: String) async throws -> ExamSubmitResult {
         let data = try await examGet(path: "api/exam/result",

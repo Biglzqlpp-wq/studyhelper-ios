@@ -45,6 +45,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         Task {
             await ReminderScheduler.shared.reschedule(store: store)
             ScheduledTaskActivity.shared.reschedule(store: store)
+            PlanScheduleActivity.shared.reconcile(store: store)
         }
     }
 

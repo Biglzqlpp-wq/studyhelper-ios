@@ -66,11 +66,13 @@ struct StudyHelperApp: App {
                         FocusSessionEngine.shared.reconcile(store: store)
                         await ReminderScheduler.shared.reschedule(store: store)
                         ScheduledTaskActivity.shared.reschedule(store: store)
+                        PlanScheduleActivity.shared.restore(store: store)
                         WidgetSnapshotPublisher.publish(store: store)
                         WidgetSnapshotPublisher.scheduleBackgroundRefresh()
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
+                        PlanScheduleActivity.shared.restore(store: store)
                         review.prepare(store: store)
                         review.materialize()
                         placement.prepare(store: store, sync: sync, auth: auth)
@@ -93,6 +95,7 @@ struct StudyHelperApp: App {
                 Task {
                     await ReminderScheduler.shared.reschedule(store: store)
                     ScheduledTaskActivity.shared.reschedule(store: store)
+                    PlanScheduleActivity.shared.restore(store: store)
                     await placement.syncNow()
                 }
             case .background:

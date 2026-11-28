@@ -6,6 +6,8 @@ import WidgetKit
 struct StudyHelperWidgetBundle: WidgetBundle {
     var body: some Widget {
         FocusLiveActivityWidget()
+        ExamLiveActivityWidget()
+        PlanScheduleLiveActivityWidget()
         StudySummaryWidget()
     }
 }
@@ -346,6 +348,179 @@ struct FocusLiveActivityWidget: Widget {
     }
 }
 
+/// 整卷模拟考实时活动：锁屏与灵动岛显示同一截止时间。
+struct ExamLiveActivityWidget: Widget {
+    private let accent = Color(red: 0.96, green: 0.58, blue: 0.25)
+
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: ExamActivityAttributes.self) { context in
+            HStack(alignment: .center, spacing: 12) {
+                Rectangle()
+                    .fill(accent)
+                    .frame(width: 3, height: 34)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("模拟考")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                    Text(context.attributes.title)
+                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text("\(context.attributes.subject) · \(context.attributes.totalMinutes) 分钟")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 4)
+                CountdownLabel(endAt: context.state.endAt,
+                               paused: context.state.paused,
+                               pausedRemaining: context.state.pausedRemaining,
+                               size: 22)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .activityBackgroundTint(Color(red: 0.045, green: 0.05, blue: 0.06))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(spacing: 6) {
+                        Rectangle().fill(accent).frame(width: 2, height: 14)
+                        Text(context.attributes.subject)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    CountdownLabel(endAt: context.state.endAt,
+                                   paused: context.state.paused,
+                                   pausedRemaining: context.state.pausedRemaining,
+                                   size: 16,
+                                   maxWidth: 96)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text("模拟考")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text(context.state.paused ? "已暂停 · 回到 App 继续" : "切后台倒计时继续 · 到点后回 App 自动交卷")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            } compactLeading: {
+                Rectangle().fill(accent).frame(width: 3, height: 12)
+            } compactTrailing: {
+                CountdownLabel(endAt: context.state.endAt,
+                               paused: context.state.paused,
+                               pausedRemaining: context.state.pausedRemaining,
+                               size: 11,
+                               maxWidth: 50,
+                               compactStyle: true)
+            } minimal: {
+                Image(systemName: "pencil.and.scribble")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .frame(width: 22, height: 22)
+            }
+            .keylineTint(accent)
+        }
+    }
+}
+
+/// 用户选定的计划日程：锁屏与灵动岛显示距离固定开始时间的剩余量。
+struct PlanScheduleLiveActivityWidget: Widget {
+    private let accent = Color(red: 0.72, green: 0.78, blue: 0.84)
+
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: PlanScheduleActivityAttributes.self) { context in
+            HStack(alignment: .center, spacing: 12) {
+                Rectangle().fill(accent).frame(width: 3, height: 34)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("日程倒计时")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                    Text(context.attributes.title)
+                        .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text("\(context.attributes.subject) · \(context.attributes.totalMinutes) 分钟")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 4)
+                CountdownLabel(endAt: context.attributes.startAt,
+                               paused: false,
+                               pausedRemaining: nil,
+                               size: 21,
+                               endedText: "已开始")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .activityBackgroundTint(Color(red: 0.045, green: 0.05, blue: 0.06))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(spacing: 6) {
+                        Rectangle().fill(accent).frame(width: 2, height: 14)
+                        Text(context.attributes.subject)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    CountdownLabel(endAt: context.attributes.startAt,
+                                   paused: false,
+                                   pausedRemaining: nil,
+                                   size: 16,
+                                   maxWidth: 96,
+                                   endedText: "开始")
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(context.attributes.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("到点后由提醒与专注活动接管")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            } compactLeading: {
+                Rectangle().fill(accent).frame(width: 3, height: 12)
+            } compactTrailing: {
+                CountdownLabel(endAt: context.attributes.startAt,
+                               paused: false,
+                               pausedRemaining: nil,
+                               size: 11,
+                               maxWidth: 50,
+                               compactStyle: true,
+                               endedText: "开始")
+            } minimal: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .frame(width: 22, height: 22)
+            }
+            .keylineTint(accent)
+        }
+    }
+}
+
 /// 倒计时文本：运行中交给系统自更新，暂停时显示静态剩余时间。
 /// - maxWidth: 显式宽度上限，防止长文本被容器挤压后溢出岛形 / 卡片。
 /// - compactStyle: 紧凑态专用，圆体 + 更低的缩放下限，优先保证不截断。
@@ -356,6 +531,7 @@ private struct CountdownLabel: View {
     let size: CGFloat
     var maxWidth: CGFloat? = nil
     var compactStyle: Bool = false
+    var endedText: String? = nil
 
     var body: some View {
         Group {
@@ -363,8 +539,12 @@ private struct CountdownLabel: View {
                 Text(text(pausedRemaining))
             } else if let endAt {
                 let now = Date()
-                let upper = endAt > now ? endAt : now
-                Text(timerInterval: now...upper, countsDown: true)
+                if endAt <= now, let endedText {
+                    Text(endedText)
+                } else {
+                    let upper = endAt > now ? endAt : now
+                    Text(timerInterval: now...upper, countsDown: true)
+                }
             } else {
                 Text("—")
             }

@@ -11,6 +11,11 @@ struct ExamPaperSheet: View {
     @State private var exportURL: URL?
     @State private var exportFailed = false
     @State private var showPractice = false
+    @State private var showMock = false
+    @State private var mockPaper: ExamPaper?
+    @State private var mockResumeID: String?
+    @State private var mockStarting = false
+    @State private var mockError: String?
     @State private var draft: ExamDraftStore.Draft?
     @State private var submittedScore: Double?
 
@@ -21,6 +26,7 @@ struct ExamPaperSheet: View {
                sideBottom: "\(paper.totalScore ?? 0) 分") {
 
             practiceCard
+            mockCard
             exportCard
 
             ForEach(paper.sections) { section in
@@ -39,19 +45,29 @@ struct ExamPaperSheet: View {
             if exportURL == nil { generatePDF() }
             await loadSubmitted()
         }
-        .onAppear(perform: refreshDraft)
+        .onAppear {
+            refreshDraft()
+            refreshMockState()
+        }
         .onChange(of: showPractice) { _, showing in
             guard !showing else { return }
             refreshDraft()
             Task { await loadSubmitted() }
         }
+        .onChange(of: showMock) { _, showing in
+            guard !showing else { return }
+            refreshMockState()
+        }
         .sheet(isPresented: $showPractice) {
             ExamPracticeSheet(paper: paper, spaceID: localStore.spaceID)
+        }
+        .sheet(item: $mockPaper) { attempt in
+            ExamPracticeSheet(paper: attempt, spaceID: localStore.spaceID, mode: .mock)
         }
     }
 
     private func refreshDraft() {
-        draft = ExamDraftStore.read(spaceID: localStore.spaceID, paperID: paper.id)
+        draft = ExamDraftStore.read(spaceID: localStore.spaceID, paperID: paper.id, mode: .practice)
     }
 
     private func loadSubmitted() async {
@@ -99,6 +115,70 @@ struct ExamPaperSheet: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle())
+            }
+        }
+    }
+
+    private func refreshMockState() {
+        mockResumeID = UserDefaults.standard.string(forKey: mockResumeKey())
+    }
+
+    private func mockResumeKey() -> String {
+        "fx.exam.mock.\(localStore.spaceID).\(paper.id)"
+    }
+
+    private func beginMock() async {
+        guard !mockStarting else { return }
+        guard let client = await sync.activeClient() else {
+            mockError = "尚未连接到服务端，无法创建模拟考。请检查同步设置后重试。"
+            return
+        }
+        mockStarting = true
+        mockError = nil
+        defer { mockStarting = false }
+        do {
+            let attempt: ExamPaper
+            if let resumeID = mockResumeID {
+                attempt = try await client.examPaper(id: resumeID)
+            } else {
+                attempt = try await client.examMockStart(sourcePaperID: paper.id)
+                UserDefaults.standard.set(attempt.id, forKey: mockResumeKey())
+                mockResumeID = attempt.id
+            }
+            mockPaper = attempt
+        } catch {
+            if mockResumeID != nil {
+                UserDefaults.standard.removeObject(forKey: mockResumeKey())
+                mockResumeID = nil
+            }
+            mockError = "模拟考开局失败：\(ExamWorkshopStore.describe(error))"
+        }
+    }
+
+    private var mockCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                LSCardHeader(kicker: "MOCK EXAM / 整卷模拟考",
+                             tag: mockResumeID == nil ? "独立试卷" : "可续考")
+                Text("复制成独立试卷，不与练习结果互相覆盖。计时、答题卡、标记、暂停与灵动岛倒计时会在考试中启用。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineSpacing(3)
+                if let mockError {
+                    ErrorBanner(message: mockError, onRetry: { Task { await beginMock() } })
+                }
+                Button {
+                    Task { await beginMock() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if mockStarting { ProgressView().tint(.white) }
+                        Text(mockStarting ? "正在准备试卷…" : (mockResumeID == nil ? "开始整卷模拟考" : "继续 / 查看模拟考"))
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle())
+                .disabled(mockStarting)
             }
         }
     }

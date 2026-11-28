@@ -23,8 +23,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper.widget
         PRODUCT_NAME: StudyHelperWidget
-        MARKETING_VERSION: "0.4.11"
-        CURRENT_PROJECT_VERSION: "48"
+        MARKETING_VERSION: "0.4.12"
+        CURRENT_PROJECT_VERSION: "68"
         CODE_SIGN_ENTITLEMENTS: StudyHelperWidget.entitlements
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
@@ -77,8 +77,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper
         PRODUCT_NAME: StudyHelper
-        MARKETING_VERSION: "0.4.11"
-        CURRENT_PROJECT_VERSION: "48"
+        MARKETING_VERSION: "0.4.12"
+        CURRENT_PROJECT_VERSION: "68"
         CODE_SIGN_ENTITLEMENTS: StudyHelper.entitlements
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
