@@ -26,7 +26,7 @@ enum ExamScoreArchive {
                 byID[entry.id] = entry
             }
         }
-        return byID.values.sorted(by: chronological(<))
+        return byID.values.sorted(by: chronological)
     }
 
     static func visibleEntries(store: LocalStore) -> [ExamScoreEntry] {
@@ -251,7 +251,7 @@ enum ExamScoreArchive {
                 merged.append(entry)
             }
         }
-        return deduplicated(merged).sorted(by: chronological(<))
+        return deduplicated(merged).sorted(by: chronological)
     }
 
     private static func deduplicated(_ entries: [ExamScoreEntry]) -> [ExamScoreEntry] {

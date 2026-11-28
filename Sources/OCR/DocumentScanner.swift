@@ -6,7 +6,7 @@ import VisionKit
 /// 系统文档扫描：自动找纸张边缘、透视矫正、支持多页。
 /// 每页导出 PNG 数据作为无损原件；后续增强只作用于内存副本。
 struct DocumentScanner: UIViewControllerRepresentable {
-    static var isAvailable: Bool { VNDocumentCameraViewController.isAvailable }
+    static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
     var onPages: ([UIImage]) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +31,7 @@ struct DocumentScanner: UIViewControllerRepresentable {
         func documentCameraViewController(_ controller: VNDocumentCameraViewController,
                                           didFinishWith scan: VNDocumentCameraScan) {
             var pages: [UIImage] = []
-            for index in 0..<scan.numberOfPages {
+            for index in 0..<scan.pageCount {
                 pages.append(scan.imageOfPage(at: index))
             }
             parent.onPages(pages)

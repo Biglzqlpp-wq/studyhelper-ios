@@ -68,7 +68,7 @@ enum ScanEnhancer {
         }
         if !preserveContrast, let filter = CIFilter(name: "CIGammaAdjust") {
             filter.setValue(output, forKey: kCIInputImageKey)
-            filter.setValue(0.97, forKey: kCIInputPowerKey)
+            filter.setValue(0.97, forKey: "inputPower")
             output = filter.outputImage ?? output
         }
         if let filter = CIFilter(name: "CIUnsharpMask") {

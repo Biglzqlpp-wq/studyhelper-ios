@@ -160,10 +160,10 @@ struct ExamImportService {
         if !images.isEmpty {
             if rawImage {
                 body["rawImage"] = true
-                body["imagesBase64"] = images.map { "data:\(Self.mimeType(for: $0.data));base64," + $0.data.base64EncodedString() }
+                body["imagesBase64"] = images.map { "data:\(ExamUploadImage.mimeType(for: $0.data));base64," + $0.data.base64EncodedString() }
                 body["imageNames"] = images.map(\.name)
             } else if let first = images.first {
-                body["imageBase64"] = "data:\(Self.mimeType(for: first.data));base64," + first.data.base64EncodedString()
+                body["imageBase64"] = "data:\(ExamUploadImage.mimeType(for: first.data));base64," + first.data.base64EncodedString()
                 body["imageName"] = first.name
             }
         }

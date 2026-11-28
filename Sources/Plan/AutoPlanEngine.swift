@@ -154,9 +154,9 @@ enum AutoPlanEngine {
                                    candidateReasons: Array(candidates.prefix(8)),
                                    sourceCounts: sourceCounts,
                                    conflicts: [],
-                                   issues: available <= 0
+                                   issues: [available <= 0
                                        ? "这个开始时间已经过去，请选择更晚的时段或日期。"
-                                       : "从 \(timeText(start)) 起只剩 \(available) 分钟，放不下含休息的 \(request.totalMinutes) 分钟窗口。",
+                                       : "从 \(timeText(start)) 起只剩 \(available) 分钟，放不下含休息的 \(request.totalMinutes) 分钟窗口。"],
                                    warnings: [],
                                    windowStart: start,
                                    windowEnd: min(period.bounds.upperBound + 1, start + request.totalMinutes))
@@ -381,9 +381,9 @@ enum AutoPlanEngine {
     }
 
     private struct OccupiedInterval {
-        let start: Int
-        let end: Int
-        let names: [String]
+        var start: Int
+        var end: Int
+        var names: [String]
     }
 
     private static func occupiedIntervals(_ tasks: [PlanTask], on date: Date,
@@ -440,7 +440,7 @@ enum AutoPlanEngine {
         let id = "\(dateKey)|\(slot)|\(name)"
         usedIDs.insert(id)
         return AutoPlanBlock(id: id, name: name, type: type, slot: slot,
-                             start: start, end: end, isRest: isRest, reason: reason)
+                             startMinute: start, endMinute: end, isRest: isRest, reason: reason)
     }
 
     private static func parseTime(_ raw: String?) -> Int? {

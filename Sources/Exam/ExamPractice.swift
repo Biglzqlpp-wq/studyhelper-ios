@@ -513,7 +513,7 @@ final class ExamPracticeStore: ObservableObject {
         if let entry = await ExamScoreArchive.record(result: result, paper: paper,
                                                     client: client, store: store) {
             savedScoreID = entry.id
-            scoreArchiveMessage = entry.syncState == "synced"
+            scoreArchiveMessage = entry.syncState == .synced
                 ? "成绩已写入 scores.json，并加入成绩趋势。"
                 : "成绩已保存在本机，联网后会补传到 scores.json。"
         } else {
