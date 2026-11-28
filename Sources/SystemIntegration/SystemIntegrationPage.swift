@@ -21,6 +21,7 @@ struct SystemIntegrationPage: View {
 
     @State private var notificationStatus = "检查中"
     @State private var feedback: String?
+    @State private var manualDND = SystemDND.isManualActive
 
     private let minuteOptions = [15, 25, 30, 45, 60, 90]
     private let weekdays = [1, 2, 3, 4, 5, 6, 7]
@@ -102,6 +103,24 @@ struct SystemIntegrationPage: View {
                                     SystemIntegrationCoordinator.shared.activate(store: store, review: review)
                                 }
                             }
+                    }
+
+                    if !focusBridge.authorized {
+                        Toggle(isOn: $manualDND) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("手动免打扰（降级）")
+                                    .font(DS.Typography.body)
+                                    .foregroundStyle(DS.Palette.text2)
+                                Text("拿不到系统专注状态时用这个：开启后同样暂停任务提醒与简报，只保留计时结束提醒。")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text5)
+                                    .lineSpacing(2)
+                            }
+                        }
+                        .tint(DS.Palette.accent)
+                        .onChange(of: manualDND) { _, value in
+                            SystemIntegrationCoordinator.shared.setManualDND(value)
+                        }
                     }
 
                     if let error = focusBridge.lastError {

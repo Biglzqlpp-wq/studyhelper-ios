@@ -31,6 +31,13 @@ final class SystemIntegrationCoordinator: ObservableObject {
         StudyBriefScheduler.shared.reschedule(store: store, review: review)
     }
 
+    /// 手动免打扰：拿不到 focus-status entitlement 时的降级开关。
+    func setManualDND(_ enabled: Bool) {
+        SystemDND.setManual(enabled)
+        refreshNotificationPolicy()
+        WidgetSnapshotPublisher.publishIfPossible(store: store)
+    }
+
     /// 用户改了「专注时筛选通知」时立即重新应用，不必等下一次专注开关。
     func refreshNotificationPolicy() {
         guard let store else { return }

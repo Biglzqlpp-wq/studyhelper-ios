@@ -94,15 +94,30 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
 
 /// 系统专注模式联动时的免打扰标记。
 /// 写进标准 UserDefaults，通知代理与页面都能立即读到。
+/// 分两路：系统专注自动置位，以及拿不到 focus-status 时用户手动开启。
 enum SystemDND {
     static let key = "fx.focus.dnd.active"
+    static let manualKey = "fx.focus.dnd.manual"
 
-    static var isActive: Bool {
+    static var isSystemActive: Bool {
         UserDefaults.standard.bool(forKey: key)
+    }
+
+    static var isManualActive: Bool {
+        UserDefaults.standard.bool(forKey: manualKey)
+    }
+
+    /// 任意一路开启即视为免打扰。
+    static var isActive: Bool {
+        isSystemActive || isManualActive
     }
 
     static func setActive(_ value: Bool) {
         UserDefaults.standard.set(value, forKey: key)
+    }
+
+    static func setManual(_ value: Bool) {
+        UserDefaults.standard.set(value, forKey: manualKey)
     }
 }
 
