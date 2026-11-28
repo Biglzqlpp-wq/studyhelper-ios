@@ -108,8 +108,8 @@ targets:
           - group.asia.fxerly.studyhelper.widget-refresh
         UIBackgroundModes:
           - fetch
-        NSCameraUsageDescription: 用于拍下纸质单词表、作业与试卷并做本机文字识别。
-        NSPhotoLibraryUsageDescription: 用于从相册选择图片做本机文字识别；不会上传图片。
+        NSCameraUsageDescription: 用于拍下纸质作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
+        NSPhotoLibraryUsageDescription: 用于从相册选择作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
         NSMicrophoneUsageDescription: 用于录下你的英文跟读，在本机判断读音是否准确；录音只保存在本机。
         NSSpeechRecognitionUsageDescription: 用于把你读的英文转成文字，和单词比对给出跟读结果；优先在本机识别。
         # 系统日历：只读写 App 自建的「学习助手」日历，不读取其它私人日程。

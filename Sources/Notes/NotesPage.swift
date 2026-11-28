@@ -286,7 +286,7 @@ struct NotesPage: View {
                     root["ios.notes"] = list
                 }
             }
-            message = "已从原件补跑 OCR（\(merged.count) 字）。"
+            message = "已对照原图与增强副本补跑 OCR（\(merged.count) 字）。"
         } catch {
             errorText = "补 OCR 失败：\(error.localizedDescription)"
         }

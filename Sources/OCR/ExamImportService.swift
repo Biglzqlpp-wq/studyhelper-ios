@@ -32,6 +32,14 @@ struct ExamUploadImage {
         return ExamUploadImage(data: data, name: name)
     }
 
+    static func mimeType(for data: Data) -> String {
+        switch sniff(data) {
+        case "png": return "image/png"
+        case "webp": return "image/webp"
+        default: return "image/jpeg"
+        }
+    }
+
     static func sniff(_ data: Data) -> String? {
         let bytes = [UInt8](data.prefix(12))
         if bytes.count >= 3, bytes[0] == 0xFF, bytes[1] == 0xD8, bytes[2] == 0xFF {
@@ -152,10 +160,10 @@ struct ExamImportService {
         if !images.isEmpty {
             if rawImage {
                 body["rawImage"] = true
-                body["imagesBase64"] = images.map { "data:image/jpeg;base64," + $0.data.base64EncodedString() }
+                body["imagesBase64"] = images.map { "data:\(Self.mimeType(for: $0.data));base64," + $0.data.base64EncodedString() }
                 body["imageNames"] = images.map(\.name)
             } else if let first = images.first {
-                body["imageBase64"] = "data:image/jpeg;base64," + first.data.base64EncodedString()
+                body["imageBase64"] = "data:\(Self.mimeType(for: first.data));base64," + first.data.base64EncodedString()
                 body["imageName"] = first.name
             }
         }
@@ -321,21 +329,31 @@ struct ExamImportService {
         }
     }
 
-    /// OCR 模式附件：最长边 1600、JPEG 0.82，控制在上传限制内。
+    /// OCR 模式附件：保留细字所需分辨率，最高 JPEG 0.95；仅在超过服务端限制时降档。
     static func compressedJPEG(_ image: UIImage,
-                               maxSide: CGFloat = 1600,
-                               quality: CGFloat = 0.82) -> Data? {
-        let size = image.size
-        guard size.width > 0, size.height > 0 else { return nil }
-        let scale = min(1, maxSide / max(size.width, size.height))
-        let target = CGSize(width: (size.width * scale).rounded(),
-                            height: (size.height * scale).rounded())
+                               maxSide: CGFloat = 3000,
+                               quality: CGFloat = 0.95) -> Data? {
+        let pixelSize = image.cgImage.map { CGSize(width: $0.width, height: $0.height) } ?? image.size
+        guard pixelSize.width > 0, pixelSize.height > 0 else { return nil }
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
-        let renderer = UIGraphicsImageRenderer(size: target, format: format)
-        let resized = renderer.image { _ in
-            image.draw(in: CGRect(origin: .zero, size: target))
+
+        func render(_ side: CGFloat) -> UIImage {
+            let scale = min(1, side / max(pixelSize.width, pixelSize.height))
+            let target = CGSize(width: max(1, (pixelSize.width * scale).rounded()),
+                                height: max(1, (pixelSize.height * scale).rounded()))
+            return UIGraphicsImageRenderer(size: target, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: target))
+            }
         }
-        return resized.jpegData(compressionQuality: quality)
+
+        let maxBytes = 5 * 1024 * 1024
+        if let data = render(maxSide).jpegData(compressionQuality: quality), data.count <= maxBytes {
+            return data
+        }
+        if let data = render(maxSide).jpegData(compressionQuality: 0.90), data.count <= maxBytes {
+            return data
+        }
+        return render(2200).jpegData(compressionQuality: 0.90)
     }
 }

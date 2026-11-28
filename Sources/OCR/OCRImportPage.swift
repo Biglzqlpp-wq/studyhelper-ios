@@ -2,7 +2,6 @@ import PhotosUI
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
-import Vision
 
 /// 一张待导入的图片：同时保留可显示的 UIImage 与原始字节（原版上传用）。
 struct PickedImage: Identifiable {
@@ -10,10 +9,20 @@ struct PickedImage: Identifiable {
     let image: UIImage
     let data: Data?
     let name: String
+    /// VisionKit 文档扫描已经完成四角矫正，端上 OCR 不再重复透视裁剪。
+    let isDocumentScan: Bool
+
+    init(image: UIImage, data: Data?, name: String, isDocumentScan: Bool = false) {
+        self.image = image
+        self.data = data
+        self.name = name
+        self.isDocumentScan = isDocumentScan
+    }
 }
 
-/// 识图导入：相机/相册取图 → 原版留存或端上 OCR → 可编辑确认 → 选择去向保存。
-/// OCR 全部在本机完成；原版模式不抽文字、不改画质。
+/// 识图导入：相机/相册取图 → 原版留存或 OCR → 可编辑确认 → 选择去向保存。
+/// 本机增强走 Apple Vision；电脑清理只做几何 / 去色墨 / OCR，不调用视觉大模型。
+/// 原版模式不抽文字、不改画质。
 struct OCRImportPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -33,7 +42,26 @@ struct OCRImportPage: View {
             case .original:
                 return "保留原始图片，不识别文字、不压缩；可多张。笔记存原件，题库只交图片 + 考点。"
             case .ocr:
-                return "在本机识别成文字，可编辑后存笔记、任务、词汇或题库；原图不上传。"
+                return "识别成可编辑文字，保存到笔记、任务、词汇或题库；「电脑清理」只走几何矫正和经典去色墨，不调用视觉模型。"
+            }
+        }
+    }
+
+    enum RecognitionMode: String, CaseIterable, Identifiable {
+        case original, enhanced, cleaned
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .original: return "原图 OCR"
+            case .enhanced: return "本机增强"
+            case .cleaned: return "电脑清理"
+            }
+        }
+        var hint: String {
+            switch self {
+            case .original: return "直接识别原图，字迹最完整，但也会读到手写答案。"
+            case .enhanced: return "本机做透视矫正与保边增强，对比原图后保留更完整的结果；不删除黑笔手写。"
+            case .cleaned: return "连接电脑端做几何矫正、去彩色笔迹，可框选黑笔答案区；全程不调用视觉大模型。黑笔与印刷字重叠处无法真正还原。"
             }
         }
     }
@@ -61,10 +89,19 @@ struct OCRImportPage: View {
 
     @State private var picked: [PickedImage] = []
     @State private var importMode: ImportMode = .ocr
+    @State private var recognitionMode: RecognitionMode = .enhanced
+    @State private var removeColorInk = true
+    @State private var scanStage: String?
+    @State private var scanWarnings: [String] = []
+    @State private var scanResults: [UUID: RemoteScanResult] = [:]
+    @State private var eraseRectsByID: [UUID: [ScanEraseRect]] = [:]
+    @State private var keepScanOriginals = true
+    @State private var previewItem: PickedImage?
     @State private var text: String = ""
     @State private var destination: Destination = .note
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showCamera = false
+    @State private var showScanner = false
     @State private var busy = false
     @State private var message: String?
     @State private var alertTitle = "已保存"
@@ -93,9 +130,10 @@ struct OCRImportPage: View {
         LSPage(no: "03", en: "SCAN", title: "识图导入",
                subtitle: "纸上的字，拍一下就能改、能存。",
                sideTop: picked.isEmpty ? "NO IMAGE" : "\(picked.count) IMG",
-               sideBottom: importMode == .original ? "ORIGINAL" : "LOCAL OCR") {
+               sideBottom: importMode == .original ? "ORIGINAL" : (recognitionMode == .cleaned ? "SERVER CLEAN" : "LOCAL OCR")) {
 
             modeCard
+            if importMode == .ocr { recognitionCard }
             sourceCard
             if importMode == .ocr {
                 resultCard
@@ -126,6 +164,14 @@ struct OCRImportPage: View {
             .disabled(!canSave)
             .opacity(canSave ? 1 : 0.4)
         }
+        .sheet(isPresented: $showScanner) {
+            DocumentScanner { pages in
+                appendScannedPages(pages)
+                showScanner = false
+                if importMode == .ocr { Task { await runOCR() } }
+            }
+            .ignoresSafeArea()
+        }
         .sheet(isPresented: $showCamera) {
             CameraPicker { image in
                 appendCamera(image)
@@ -137,6 +183,27 @@ struct OCRImportPage: View {
         .onChange(of: pickerItems) { _, items in
             guard !items.isEmpty else { return }
             Task { await loadPickerItems(items) }
+        }
+        .fullScreenCover(item: $previewItem) { item in
+            ScanPreviewSheet(
+                item: item,
+                result: scanResults[item.id],
+                eraseRects: Binding(
+                    get: { eraseRectsByID[item.id] ?? [] },
+                    set: { rects in
+                        if rects.isEmpty {
+                            eraseRectsByID.removeValue(forKey: item.id)
+                        } else {
+                            eraseRectsByID[item.id] = Array(rects.prefix(16))
+                        }
+                    }
+                ),
+                allowsErase: recognitionMode == .cleaned,
+                busy: busy,
+                onRerun: {
+                    Task { await runOCR() }
+                }
+            )
         }
         .onChange(of: importMode) { _, mode in
             if mode == .original && (destination == .task || destination == .vocab) {
@@ -197,6 +264,54 @@ struct OCRImportPage: View {
         }
     }
 
+    // MARK: - 识别模式
+
+    private var recognitionCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 9) {
+                LSCardHeader(kicker: "OCR / 识别方式",
+                             tag: recognitionMode == .cleaned ? "SERVER / NO AI" : "ON DEVICE")
+                HStack(spacing: 5) {
+                    ForEach(RecognitionMode.allCases) { mode in
+                        Button {
+                            withAnimation(.easeOut(duration: 0.18)) { recognitionMode = mode }
+                            scanWarnings = []
+                        } label: {
+                            Text(mode.title)
+                                .font(DS.Typography.label)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .foregroundStyle(recognitionMode == mode ? .white : DS.Palette.text3)
+                                .background(recognitionMode == mode ? DS.Palette.accentSoft : Color.white.opacity(0.015))
+                                .overlay(Rectangle().stroke(recognitionMode == mode ? DS.Palette.accent : DS.Palette.separator,
+                                                            lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Text(recognitionMode.hint)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+                    .lineSpacing(3)
+
+                if recognitionMode == .cleaned {
+                    Toggle(isOn: $removeColorInk) {
+                        Text("去除独立红 / 蓝 / 绿笔迹（彩色印刷内容可能受影响）")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                    .tint(DS.Palette.accent)
+                    Text("黑笔只能先识别一次，再在「原件 / 矫正 / 清理 / 掩膜」预览里框选擦除；框内印刷字会一起丢失，被盖住的原文无法还原。")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.brass)
+                        .lineSpacing(3)
+                }
+            }
+        }
+    }
+
     // MARK: - 取图
 
     private var sourceCard: some View {
@@ -206,6 +321,15 @@ struct OCRImportPage: View {
                              tag: busy ? "WORKING" : (importMode == .original ? "ORIGINAL" : "LOCAL"))
 
                 HStack(spacing: 8) {
+                    Button {
+                        showScanner = true
+                    } label: {
+                        Label("扫描文档", systemImage: "doc.viewfinder")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+                    .disabled(!DocumentScanner.isAvailable)
+
                     Button {
                         showCamera = true
                     } label: {
@@ -231,14 +355,21 @@ struct OCRImportPage: View {
                         HStack(spacing: 6) {
                             ForEach(picked) { item in
                                 ZStack(alignment: .topTrailing) {
-                                    Image(uiImage: item.image)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 64, height: 64)
-                                        .clipped()
-                                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                    Button {
+                                        previewItem = item
+                                    } label: {
+                                        Image(uiImage: item.image)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 64, height: 64)
+                                            .clipped()
+                                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
                                     Button {
                                         picked.removeAll { $0.id == item.id }
+                                        scanResults.removeValue(forKey: item.id)
+                                        eraseRectsByID.removeValue(forKey: item.id)
                                     } label: {
                                         Image(systemName: "xmark")
                                             .font(.system(size: 7, weight: .bold))
@@ -251,9 +382,14 @@ struct OCRImportPage: View {
                             }
                         }
                     }
-                    Text("\(picked.count) 张 · \(pickedSizeText)\(importMode == .original ? "（原字节，不改画质）" : "")")
+                    Text("\(picked.count) 张 · \(pickedSizeText)（原件编码保留）")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
+                    if importMode == .ocr {
+                        Text("点缩略图可看原件 / 增强 / 矫正 / 清理 / 掩膜；清理图只用于识别，不覆盖原件。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
                 }
 
                 HStack(spacing: 8) {
@@ -261,7 +397,7 @@ struct OCRImportPage: View {
                         Button {
                             Task { await runOCR() }
                         } label: {
-                            Text(busy ? "识别中…" : "开始识别 OCR")
+                            Text(busy ? (scanStage.map(stageTitle) ?? "识别中…") : ocrButtonTitle)
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(LSButtonStyle())
@@ -273,6 +409,10 @@ struct OCRImportPage: View {
                         picked.removeAll()
                         text = ""
                         errorText = nil
+                        scanWarnings = []
+                        scanResults.removeAll()
+                        eraseRectsByID.removeAll()
+                        previewItem = nil
                     } label: {
                         Text("清空")
                             .frame(maxWidth: importMode == .original ? .infinity : nil)
@@ -282,8 +422,8 @@ struct OCRImportPage: View {
                 }
 
                 Text(importMode == .original
-                     ? "原版模式不抽文字：笔记存原件，题库只交图片与考点；可在「笔记」里对原件补 OCR。"
-                     : "识别在本机完成，图片不上传；结果必须由你确认后才会写入数据。")
+                     ? "文档扫描保存矫正后的高清 PNG；笔记存原件，题库只交图片与考点；可在「笔记」里对原件补 OCR。"
+                     : "「本机增强」不上传原图；「电脑清理」把图片交给已设置的电脑端做经典几何 / 去色墨处理，不调用视觉大模型。结果必须由你确认后才会写入数据。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
@@ -321,6 +461,48 @@ struct OCRImportPage: View {
                 }
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+
+                if !scanWarnings.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(scanWarnings, id: \.self) { warning in
+                            Text("· \(warning)")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                    }
+                }
+                if recognitionMode == .cleaned, let result = latestScanResult {
+                    HStack(spacing: 10) {
+                        if let recall = result.protectedTokenRecall {
+                            Text("印刷保护 \(percentText(recall))")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text4)
+                        }
+                        if let key = result.keyTokenRecall {
+                            Text("关键 \(percentText(key))")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text4)
+                        }
+                        Spacer()
+                        if let item = latestScanItem {
+                            Button("看识别图 / 框选") { previewItem = item }
+                                .font(DS.Typography.label)
+                                .buttonStyle(.plain)
+                                .foregroundStyle(DS.Palette.accentBright)
+                        }
+                    }
+                    if result.selectedPass == "original_fallback" {
+                        Text("清理图未通过印刷内容保护校验，文字已回退为原图 OCR。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.warning)
+                    }
+                }
+                Toggle(isOn: $keepScanOriginals) {
+                    Text("保存文字时同时保留扫描原件（本机）")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                }
+                .tint(DS.Palette.accent)
             }
         }
     }
@@ -735,9 +917,13 @@ struct OCRImportPage: View {
                 errorText = "原版上传至少要有一张可读的图片。"
                 return
             }
-        } else if attachImage, let first = picked.first,
-                  let jpeg = ExamImportService.compressedJPEG(first.image) {
-            uploads = [ExamUploadImage(data: jpeg, name: "ocr.jpg")]
+        } else if attachImage, let first = picked.first {
+            if let data = first.data, data.count <= 5 * 1024 * 1024,
+               ExamUploadImage.sniff(data) != nil {
+                uploads = [ExamUploadImage.original(data: data, name: first.name)]
+            } else if let jpeg = ExamImportService.compressedJPEG(first.image) {
+                uploads = [ExamUploadImage(data: jpeg, name: "ocr.jpg")]
+            }
         }
 
         submitting = true
@@ -781,9 +967,27 @@ struct OCRImportPage: View {
     }
 
     private func appendCamera(_ image: UIImage) {
-        let data = image.jpegData(compressionQuality: 0.9)
-        let name = "camera-\(Int(Date().timeIntervalSince1970)).jpg"
+        // 相机没有可导出的传感器原始文件；PNG 避免 JPEG 二次压缩损伤细字。
+        let data = image.pngData()
+        let name = "camera-\(Int(Date().timeIntervalSince1970)).png"
         picked.append(PickedImage(image: image, data: data, name: name))
+    }
+
+    private func appendScannedPages(_ pages: [UIImage]) {
+        let limit = importMode == .original ? 9 : 5
+        let room = limit - picked.count
+        guard room > 0 else {
+            errorText = "最多 \(limit) 张，先删掉一些再扫描。"
+            return
+        }
+        let stamp = Int(Date().timeIntervalSince1970)
+        for (index, image) in pages.prefix(room).enumerated() {
+            picked.append(PickedImage(image: image,
+                                      data: image.pngData(),
+                                      name: "scan-\(stamp)-\(index + 1).png",
+                                      isDocumentScan: true))
+        }
+        if pages.count > room { errorText = "已保留前 \(room) 页，超过数量的页未加入。" }
     }
 
     private func loadPickerItems(_ items: [PhotosPickerItem]) async {
@@ -812,21 +1016,115 @@ struct OCRImportPage: View {
         }
     }
 
+    private var latestScanResult: RemoteScanResult? {
+        for item in picked.reversed() {
+            if let result = scanResults[item.id] { return result }
+        }
+        return nil
+    }
+
+    private var latestScanItem: PickedImage? {
+        picked.reversed().first { scanResults[$0.id] != nil }
+    }
+
+    private func percentText(_ value: Double) -> String {
+        "\(Int((max(0, min(1, value)) * 100).rounded()))%"
+    }
+
+    private var ocrButtonTitle: String {
+        switch recognitionMode {
+        case .original: return "识别原图 OCR"
+        case .enhanced: return "透视矫正 + 本机增强"
+        case .cleaned: return "电脑清理并识别"
+        }
+    }
+
+    private func stageTitle(_ stage: String) -> String {
+        switch stage {
+        case "decode": return "读取原件…"
+        case "geometry": return "矫正纸张…"
+        case "enhance": return "增强 / 保守清理…"
+        case "ocr": return "识别文字…"
+        case "select": return "校验印刷内容…"
+        case "images": return "生成预览…"
+        default: return "识别中…"
+        }
+    }
+
+    @MainActor
     private func runOCR() async {
-        guard !picked.isEmpty else { return }
+        guard !picked.isEmpty, !busy else { return }
         busy = true
         errorText = nil
-        var lines: [String] = []
+        scanWarnings = []
+        scanStage = recognitionMode == .cleaned ? "decode" : "ocr"
+        defer {
+            busy = false
+            scanStage = nil
+        }
+        let mode = recognitionMode
         do {
-            for item in picked {
-                lines.append(contentsOf: try await OCRService.recognize(image: item.image))
+            var pages: [String] = []
+            var warnings: [String] = []
+
+            if mode == .cleaned {
+                guard let endpoint = await sync.examEndpoint() else { throw RemoteScanError.noConnection }
+                let service = RemoteScanService(baseURL: endpoint.baseURL,
+                                                user: endpoint.user,
+                                                token: endpoint.token)
+                for item in picked {
+                    let rects = eraseRectsByID[item.id] ?? []
+                    let result = try await service.recognize(image: item.image,
+                                                             originalData: item.data,
+                                                             cleanInk: true,
+                                                             removeColorInk: removeColorInk,
+                                                             eraseRects: rects) { stage in
+                        Task { @MainActor in scanStage = stage }
+                    }
+                    scanResults[item.id] = result
+                    let page = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !page.isEmpty { pages.append(page) }
+                    warnings.append(contentsOf: result.warnings)
+                }
+                warnings.append("本模式不调用视觉大模型；彩色笔迹按颜色保守去除，黑笔 / 重叠字迹需框选，被遮住的印刷字无法还原。")
+            } else {
+                for item in picked {
+                    var prepared = item.image
+                    if mode == .enhanced, !item.isDocumentScan {
+                        scanStage = "geometry"
+                        if let rectified = await DocumentGeometry.rectifiedImage(from: item.image) {
+                            prepared = rectified.image
+                            warnings.append("已按纸张边缘做透视矫正；如果页边被裁掉，请以原件为准。")
+                        }
+                    }
+                    scanStage = "ocr"
+                    let quality = await ScanEnhancer.assessSharpnessAsync(prepared)
+                    if let warning = quality.warning {
+                        warnings.append(warning)
+                    }
+                    let lines: [String]
+                    if mode == .original || quality.level == .blurred || quality.level == .empty {
+                        lines = try await OCRService.recognizeOriginal(image: prepared)
+                    } else {
+                        lines = try await OCRService.recognize(image: prepared, preserveContrast: true)
+                    }
+                    let page = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !page.isEmpty { pages.append(page) }
+                }
             }
-            let merged = lines
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-                .joined(separator: "\n")
+
+            var seen = Set<String>()
+            scanWarnings = warnings.filter { warning in
+                let value = warning.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !value.isEmpty, seen.insert(value).inserted else { return false }
+                return true
+            }
+
+            let merged = pages.joined(separator: "\n\n")
             if merged.isEmpty {
-                errorText = "没有识别到文字。图片可能太模糊或反光，重拍或手动输入都可以。"
+                errorText = mode == .cleaned
+                    ? "没有提取到可用文字。可换「本机增强」重试，或对照原图手动输入。"
+                    : "没有识别到文字。图片可能太模糊或反光，重拍或手动输入都可以。"
             } else {
                 text = merged
                 seedStem()
@@ -834,7 +1132,6 @@ struct OCRImportPage: View {
         } catch {
             errorText = "识别失败：\(error.localizedDescription)"
         }
-        busy = false
     }
 
     private func save() {
@@ -854,6 +1151,10 @@ struct OCRImportPage: View {
 
         switch destination {
         case .note:
+            if keepScanOriginals, !picked.isEmpty {
+                saveRecognizedNote(content)
+                return
+            }
             store.mutate { root in
                 var notes = root["ios.notes"] as? [[String: Any]] ?? []
                 notes.insert([
@@ -906,6 +1207,51 @@ struct OCRImportPage: View {
         Task { await ReminderScheduler.shared.reschedule(store: store) }
     }
 
+    /// OCR 笔记：文字与高清扫描原件同时留存，后续可重跑识别。
+    private func saveRecognizedNote(_ content: String) {
+        alertTitle = "已保存"
+        errorText = nil
+        let noteId = UUID().uuidString
+        var attachments: [[String: Any]] = []
+        var savedFiles: [String] = []
+        var totalBytes = 0
+        do {
+            for (index, item) in picked.enumerated() {
+                let data = item.data ?? item.image.pngData() ?? Data()
+                totalBytes += data.count
+                if totalBytes > NoteAttachmentStore.maxTotalBytes { throw NoteAttachmentError.totalTooLarge }
+                let meta = try NoteAttachmentStore.save(data: data,
+                                                        noteId: noteId,
+                                                        index: index,
+                                                        name: item.name,
+                                                        space: store.spaceFileToken)
+                attachments.append(meta)
+                if let file = meta["file"] as? String { savedFiles.append(file) }
+            }
+            store.mutate { root in
+                var notes = root["ios.notes"] as? [[String: Any]] ?? []
+                notes.insert([
+                    "id": noteId,
+                    "text": content,
+                    "source": "ocr",
+                    "mode": "mixed",
+                    "attachments": attachments,
+                    "at": TaskDate.stampFormatter.string(from: Date())
+                ], at: 0)
+                if notes.count > 300 { notes.removeLast(notes.count - 300) }
+                root["ios.notes"] = notes
+            }
+            message = "已保存笔记（\(content.count) 字）及 \(attachments.count) 张高清原件。"
+        } catch {
+            for file in savedFiles {
+                try? FileManager.default.removeItem(
+                    at: NoteAttachmentStore.url(for: file, space: store.spaceFileToken)
+                )
+            }
+            errorText = "笔记原件保存失败：\(error.localizedDescription)"
+        }
+    }
+
     /// 原版笔记：把原始字节写进本机 Documents，JSON 只存文件名与元信息。
     private func saveOriginalNote() {
         guard !picked.isEmpty else { return }
@@ -918,7 +1264,7 @@ struct OCRImportPage: View {
         var totalBytes = 0
         do {
             for (index, item) in picked.enumerated() {
-                let data = item.data ?? item.image.jpegData(compressionQuality: 0.9) ?? Data()
+                let data = item.data ?? item.image.pngData() ?? Data()
                 totalBytes += data.count
                 if totalBytes > NoteAttachmentStore.maxTotalBytes {
                     throw NoteAttachmentError.totalTooLarge
@@ -965,45 +1311,400 @@ struct OCRImportPage: View {
     }
 }
 
-// MARK: - Vision OCR
+// MARK: - 扫描预览 / 手写框选
 
-enum OCRServiceError: LocalizedError {
-    case invalidImage
+private extension ScanEraseRect {
+    var cgRect: CGRect {
+        CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(w), height: CGFloat(h))
+    }
+}
 
-    var errorDescription: String? {
+private enum ScanPreviewKind: String, CaseIterable, Identifiable {
+    case original, enhanced, rectified, cleaned, mask, eraseMask
+
+    var id: String { rawValue }
+
+    var title: String {
         switch self {
-        case .invalidImage: return "图片无法解析"
+        case .original: return "原件"
+        case .enhanced: return "增强"
+        case .rectified: return "矫正"
+        case .cleaned: return "清理"
+        case .mask: return "色墨掩膜"
+        case .eraseMask: return "框选掩膜"
+        }
+    }
+
+    var serverKey: String? {
+        switch self {
+        case .original, .enhanced: return nil
+        case .rectified: return "rectified"
+        case .cleaned: return "cleaned"
+        case .mask: return "mask"
+        case .eraseMask: return "eraseMask"
         }
     }
 }
 
-enum OCRService {
-    static func recognize(image: UIImage) async throws -> [String] {
-        guard let cgImage = image.cgImage else { throw OCRServiceError.invalidImage }
+private struct ScanPreviewSheet: View {
+    let item: PickedImage
+    let result: RemoteScanResult?
+    @Binding var eraseRects: [ScanEraseRect]
+    let allowsErase: Bool
+    let busy: Bool
+    let onRerun: () -> Void
 
-        return try await withCheckedThrowingContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                let lines = (request.results as? [VNRecognizedTextObservation])?
-                    .compactMap { $0.topCandidates(1).first?.string } ?? []
-                continuation.resume(returning: lines)
-            }
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            request.recognitionLanguages = ["zh-Hans", "en-US"]
+    @Environment(\.dismiss) private var dismiss
+    @State private var kind: ScanPreviewKind
+    @State private var displayImage: UIImage
+    @State private var enhancedImage: UIImage?
+    @State private var loading = false
+    @State private var loadError: String?
+    @State private var marking = false
 
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
-                    try handler.perform([request])
-                } catch {
-                    continuation.resume(throwing: error)
-                }
+    init(item: PickedImage,
+         result: RemoteScanResult?,
+         eraseRects: Binding<[ScanEraseRect]>,
+         allowsErase: Bool,
+         busy: Bool,
+         onRerun: @escaping () -> Void) {
+        self.item = item
+        self.result = result
+        self._eraseRects = eraseRects
+        self.allowsErase = allowsErase
+        self.busy = busy
+        self.onRerun = onRerun
+        let initial: ScanPreviewKind = result?.imageURL("cleaned") != nil ? .cleaned : .original
+        _kind = State(initialValue: initial)
+        _displayImage = State(initialValue: item.image)
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 0) {
+                topBar
+                kindBar
+                previewArea
+                if allowsErase { eraseBar }
             }
         }
+        .task(id: kind) { await load(kind) }
+        .onChange(of: marking) { _, on in
+            if on, result?.imageURL("rectified") != nil, kind != .rectified {
+                kind = .rectified
+            }
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("扫描预览")
+                    .font(DS.Typography.sectionTitle)
+                    .foregroundStyle(DS.Palette.text1)
+                Text(marking ? "框选模式 · 只框答案区" : "经典清理 · 不调用视觉大模型")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+            }
+            Spacer()
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(12)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+    }
+
+    private var availableKinds: [ScanPreviewKind] {
+        ScanPreviewKind.allCases.filter { candidate in
+            guard let key = candidate.serverKey else { return true }
+            return result?.imageURL(key) != nil
+        }
+    }
+
+    private var kindBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(availableKinds) { candidate in
+                    Button {
+                        kind = candidate
+                        if candidate != .rectified && candidate != .cleaned {
+                            marking = false
+                        }
+                    } label: {
+                        Text(candidate.title)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(kind == candidate ? .white : DS.Palette.text3)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(kind == candidate ? DS.Palette.accentSoft : Color.white.opacity(0.02))
+                            .overlay {
+                                Rectangle().stroke(kind == candidate ? DS.Palette.accent : DS.Palette.separator,
+                                                   lineWidth: 1)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
+                if allowsErase {
+                    Text("\(eraseRects.count) 框")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                        .padding(.horizontal, 4)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private var previewArea: some View {
+        ZStack {
+            if loading {
+                ProgressView()
+                    .tint(.white)
+            } else if let loadError {
+                VStack(spacing: 10) {
+                    Text(loadError)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.brass)
+                        .multilineTextAlignment(.center)
+                    Button("重试") {
+                        Task { await load(kind) }
+                    }
+                    .buttonStyle(LSButtonStyle(compact: true))
+                }
+                .padding(20)
+            } else {
+                EraseCanvas(image: displayImage,
+                            rects: $eraseRects,
+                            marking: marking && (kind == .rectified || kind == .cleaned),
+                            showRects: allowsErase && (kind == .rectified || kind == .cleaned))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var eraseBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if marking {
+                Text("在矫正图上拖出矩形。框内内容会被修复填充，被遮住的印刷字无法还原；只框答案，不要框题干。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.brass)
+                    .lineSpacing(2)
+            } else if result?.imageURL("rectified") == nil {
+                Text("先点「电脑清理并识别」生成矫正图，再回来框选黑笔答案区。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    if marking {
+                        marking = false
+                        return
+                    }
+                    guard result?.imageURL("rectified") != nil || result?.imageURL("cleaned") != nil else {
+                        loadError = "还没有矫正图，请先执行一次电脑清理。"
+                        return
+                    }
+                    if kind != .rectified && result?.imageURL("rectified") != nil {
+                        kind = .rectified
+                    }
+                    marking = true
+                } label: {
+                    Text(marking ? "完成框选" : "框选手写区")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: marking ? .ghost : .primary))
+                .disabled(busy)
+
+                if !eraseRects.isEmpty {
+                    Button("清空") {
+                        eraseRects = []
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+
+                Button {
+                    dismiss()
+                    onRerun()
+                } label: {
+                    Text(eraseRects.isEmpty ? "重新识别" : "用框重识别")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle())
+                .disabled(busy)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .background(Color.black.opacity(0.92))
+    }
+
+    @MainActor
+    private func load(_ target: ScanPreviewKind) async {
+        if target == .original {
+            displayImage = item.image
+            loadError = nil
+            loading = false
+            return
+        }
+        if target == .enhanced {
+            if let enhancedImage {
+                displayImage = enhancedImage
+                loadError = nil
+                loading = false
+                return
+            }
+            loading = true
+            loadError = nil
+            let enhanced = await ScanEnhancer.enhancedImageAsync(from: item.image)
+            guard !Task.isCancelled, kind == target else { return }
+            enhancedImage = enhanced
+            displayImage = enhanced ?? item.image
+            if enhanced == nil { loadError = "增强副本生成失败，可继续看原件。" }
+            loading = false
+            return
+        }
+
+        guard let key = target.serverKey, let url = result?.imageURL(key) else {
+            loadError = "还没有「\(target.title)」预览。"
+            loading = false
+            return
+        }
+        loading = true
+        loadError = nil
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw URLError(.badServerResponse)
+            }
+            guard let image = UIImage(data: data) else { throw URLError(.cannotDecodeContentData) }
+            guard !Task.isCancelled, kind == target else { return }
+            displayImage = image
+            loading = false
+        } catch {
+            guard !Task.isCancelled, kind == target else { return }
+            loadError = "预览图读取失败：\(error.localizedDescription)"
+            loading = false
+        }
+    }
+}
+
+/// 按图片实际显示区域做归一化框选，避免把黑边算进坐标。
+private struct EraseCanvas: View {
+    let image: UIImage
+    @Binding var rects: [ScanEraseRect]
+    let marking: Bool
+    let showRects: Bool
+
+    @State private var draft: CGRect?
+
+    var body: some View {
+        GeometryReader { geometry in
+            let frame = fittedRect(imageSize: image.size, in: geometry.size)
+            ZStack(alignment: .topLeading) {
+                Color.black
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                if showRects {
+                    ForEach(rects) { rect in
+                        box(rect.cgRect, in: frame, color: DS.Palette.brass, lineWidth: 2)
+                    }
+                    if let draft {
+                        box(draft, in: frame, color: .yellow, lineWidth: 2)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard marking,
+                              let start = normalizedPoint(value.startLocation, in: frame),
+                              let current = normalizedPoint(value.location, in: frame, clamped: true) else {
+                            return
+                        }
+                        draft = CGRect(x: min(start.x, current.x),
+                                       y: min(start.y, current.y),
+                                       width: abs(current.x - start.x),
+                                       height: abs(current.y - start.y))
+                    }
+                    .onEnded { _ in
+                        guard marking, let selection = draft else {
+                            draft = nil
+                            return
+                        }
+                        defer { draft = nil }
+                        guard selection.width > 0.008, selection.height > 0.008 else { return }
+                        var next = rects
+                        if next.count >= 16 { next.removeFirst() }
+                        next.append(ScanEraseRect(x: Double(selection.minX),
+                                                  y: Double(selection.minY),
+                                                  w: Double(selection.width),
+                                                  h: Double(selection.height)))
+                        rects = next
+                    }
+            )
+            .overlay(alignment: .topLeading) {
+                if marking {
+                    Text("拖动框住黑笔答案区")
+                        .font(DS.Typography.label)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Color.yellow)
+                        .padding(10)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onChange(of: marking) { _, on in
+                if !on { draft = nil }
+            }
+        }
+    }
+
+    private func fittedRect(imageSize: CGSize, in container: CGSize) -> CGRect {
+        guard imageSize.width > 0, imageSize.height > 0,
+              container.width > 0, container.height > 0 else { return .zero }
+        let scale = min(container.width / imageSize.width, container.height / imageSize.height)
+        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
+        return CGRect(x: (container.width - size.width) / 2,
+                      y: (container.height - size.height) / 2,
+                      width: size.width,
+                      height: size.height)
+    }
+
+    private func normalizedPoint(_ point: CGPoint,
+                                 in frame: CGRect,
+                                 clamped: Bool = false) -> CGPoint? {
+        guard frame.width > 0, frame.height > 0 else { return nil }
+        if !clamped, !frame.contains(point) { return nil }
+        let x = min(1, max(0, (point.x - frame.minX) / frame.width))
+        let y = min(1, max(0, (point.y - frame.minY) / frame.height))
+        return CGPoint(x: x, y: y)
+    }
+
+    private func box(_ rect: CGRect, in frame: CGRect, color: Color, lineWidth: CGFloat) -> some View {
+        Rectangle()
+            .stroke(color, lineWidth: lineWidth)
+            .frame(width: max(1, rect.width * frame.width),
+                   height: max(1, rect.height * frame.height))
+            .position(x: frame.minX + (rect.minX + rect.width / 2) * frame.width,
+                      y: frame.minY + (rect.minY + rect.height / 2) * frame.height)
+            .allowsHitTesting(false)
     }
 }
 
