@@ -757,7 +757,7 @@ private struct ListeningPageContent: View {
         repeatAnchor = nil
         player.clearRepeat()
         if let item = material {
-            player.updateNowPlaying(title: item.title.isEmpty ? "英语精听" : item.title,
+            player.updateNowPlaying(title: item.unit.isEmpty ? "英语精听" : item.unit,
                                    artist: "\(bookID.uppercased()) · 学习助手")
         }
         if let id = material?.id { quizChoice = listening.state.answers[id] }

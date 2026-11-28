@@ -80,7 +80,7 @@ final class SystemFocusBridge: ObservableObject {
             return
         }
         authorized = true
-        let focused = center.focusStatus.isFocused
+        let focused = center.focusStatus.isFocused ?? false
         isSystemFocused = focused
         statusText = focused ? "系统专注中" : "系统未在专注"
     }

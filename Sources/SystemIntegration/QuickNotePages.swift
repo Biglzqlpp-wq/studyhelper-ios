@@ -4,6 +4,7 @@ import SwiftUI
 
 // MARK: - 收集箱数据
 
+@MainActor
 enum InboxStore {
     static let key = "ios.inbox"
 

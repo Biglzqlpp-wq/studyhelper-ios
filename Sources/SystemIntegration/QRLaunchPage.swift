@@ -176,7 +176,7 @@ struct QRLaunchPage: View {
             message = "找不到可用的打印窗口。"
             return
         }
-        controller.present(from: root.view.bounds, in: root, animated: true)
+        controller.present(from: root.view.bounds, in: root.view, animated: true)
         message = "已打开系统打印面板；选 A4、100% 缩放即可。"
     }
 

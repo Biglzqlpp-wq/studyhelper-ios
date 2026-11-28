@@ -94,49 +94,49 @@ struct StudyHelperShortcuts: AppShortcutsProvider {
                         "让\(.applicationName)开始数学专注"
                     ],
                     shortTitle: "数学 25 分钟",
-                    systemImage: "function"),
+                    systemImageName: "function"),
         AppShortcut(intent: StartFocusAppIntent(),
                     phrases: [
                         "用\(.applicationName)开始专注",
                         "帮我用\(.applicationName)开一轮专注"
                     ],
                     shortTitle: "开始专注",
-                    systemImage: "timer"),
+                    systemImageName: "timer"),
         AppShortcut(intent: CompleteTodayTaskAppIntent(),
                     phrases: [
                         "用\(.applicationName)完成今天的任务",
                         "帮我把\(.applicationName)的下一项任务完成"
                     ],
                     shortTitle: "完成今日任务",
-                    systemImage: "checkmark.circle"),
+                    systemImageName: "checkmark.circle"),
         AppShortcut(intent: OpenDailyThreeAppIntent(),
                     phrases: [
                         "用\(.applicationName)打开每日三题",
                         "在\(.applicationName)里做每日三题"
                     ],
                     shortTitle: "每日三题",
-                    systemImage: "3.circle"),
+                    systemImageName: "3.circle"),
         AppShortcut(intent: OpenReviewAppIntent(),
                     phrases: [
                         "用\(.applicationName)复习到期考点",
                         "打开\(.applicationName)的到期复习"
                     ],
                     shortTitle: "到期复习",
-                    systemImage: "arrow.triangle.2.circlepath"),
+                    systemImageName: "arrow.triangle.2.circlepath"),
         AppShortcut(intent: OpenQuickNoteAppIntent(),
                     phrases: [
                         "用\(.applicationName)快速记一句",
                         "打开\(.applicationName)速记"
                     ],
                     shortTitle: "快速速记",
-                    systemImage: "mic"),
+                    systemImageName: "mic"),
         AppShortcut(intent: OpenDailyCardAppIntent(),
                     phrases: [
                         "看看\(.applicationName)今天的每日一卡",
                         "打开\(.applicationName)每日一卡"
                     ],
                     shortTitle: "每日一卡",
-                    systemImage: "rectangle.on.rectangle")
+                    systemImageName: "rectangle.on.rectangle")
         ]
     }
 }
