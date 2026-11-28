@@ -13,6 +13,9 @@ struct NotesPage: View {
     @State private var deleteTarget: NoteItem?
     @State private var errorText: String?
     @State private var message: String?
+    @State private var writingNote: NoteItem?
+    @State private var writingText = ""
+    @State private var writingOriginal = ""
 
     private struct NoteItem: Identifiable {
         let id: String
@@ -20,6 +23,8 @@ struct NotesPage: View {
         let mode: String
         let at: String
         let attachments: [NoteAttachmentFile]
+        let original: String
+        let isPrivate: Bool
 
         var badge: String {
             switch mode {
@@ -70,6 +75,16 @@ struct NotesPage: View {
                 previewSheet(image)
             }
         }
+        .sheet(isPresented: Binding(
+            get: { writingNote != nil },
+            set: { if !$0 { writingNote = nil } }
+        )) {
+            if let note = writingNote {
+                NoteWritingSheet(noteID: note.id,
+                                 initialText: writingText,
+                                 initialOriginal: writingOriginal)
+            }
+        }
         .confirmationDialog("删除这条笔记？原件也会一并删除。",
                             isPresented: Binding(
                                 get: { deleteTarget != nil },
@@ -106,6 +121,14 @@ struct NotesPage: View {
                         .padding(.vertical, 3)
                         .background(badgeColor(note.mode).opacity(0.12))
                         .overlay(Rectangle().stroke(badgeColor(note.mode).opacity(0.35), lineWidth: 1))
+                    if note.isPrivate {
+                        Text("私密")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(DS.Palette.brass)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 3)
+                            .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.4), lineWidth: 1))
+                    }
                     Spacer()
                     Text(note.at)
                         .font(DS.Typography.label)
@@ -162,6 +185,25 @@ struct NotesPage: View {
                         .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                         .disabled(busyId != nil)
                     }
+                    if !note.text.isEmpty {
+                        Button {
+                            writingText = note.text
+                            writingOriginal = note.original
+                            writingNote = note
+                        } label: {
+                            Text("写作工具")
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                    }
+                    Button {
+                        togglePrivate(note)
+                    } label: {
+                        Image(systemName: note.isPrivate ? "lock.fill" : "lock.open")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(note.isPrivate ? DS.Palette.brass : DS.Palette.text4)
+                            .padding(6)
+                    }
+                    .buttonStyle(.plain)
                     Spacer()
                     Button {
                         deleteTarget = note
@@ -251,13 +293,26 @@ struct NotesPage: View {
                                    text: text,
                                    mode: mode,
                                    at: dict["at"] as? String ?? "",
-                                   attachments: files))
+                                   attachments: files,
+                                   original: dict["original"] as? String ?? "",
+                                   isPrivate: (dict["private"] as? Bool) ?? false))
         }
         notes = parsed
         thumbs = cache
     }
 
     @MainActor
+    private func togglePrivate(_ note: NoteItem) {
+        store.mutate { root in
+            var rows = root["ios.notes"] as? [[String: Any]] ?? []
+            guard let index = rows.firstIndex(where: { ($0["id"] as? String) == note.id }) else { return }
+            rows[index]["private"] = !note.isPrivate
+            rows[index]["privateAt"] = note.isPrivate ? "" : TaskDate.stampFormatter.string(from: Date())
+            root["ios.notes"] = rows
+        }
+        reload()
+    }
+
     private func runOCR(_ note: NoteItem) async {
         guard busyId == nil else { return }
         busyId = note.id

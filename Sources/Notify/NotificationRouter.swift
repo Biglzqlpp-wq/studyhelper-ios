@@ -60,7 +60,13 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification) async
     -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        // 系统专注模式下只保留专注计时自己的提醒，其余学习提醒静默进列表。
+        if SystemDND.isActive,
+           SystemIntegrationSettings.filterNotifications,
+           notification.request.content.threadIdentifier != "focus" {
+            return [.list]
+        }
+        return [.banner, .list, .sound]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,

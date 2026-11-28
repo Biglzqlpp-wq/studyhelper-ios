@@ -400,7 +400,7 @@ struct SettingsPage: View {
                 LSRouteRow(title: "成绩目标",
                            subtitle: "设置各科目标线，例如英语 135",
                            value: "设置", icon: "target") {
-                    ExamScoreGoalsPage()
+                    PrivacyGate { ExamScoreGoalsPage() }
                 }
             }
 

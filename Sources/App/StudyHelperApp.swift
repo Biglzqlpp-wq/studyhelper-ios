@@ -10,6 +10,9 @@ struct StudyHelperApp: App {
     @StateObject private var content: ContentStore
     @StateObject private var review: ReviewStore
     @StateObject private var placement: PlacementStore
+    @StateObject private var router = AppRouter.shared
+    @StateObject private var privacy = PrivacyLockManager.shared
+    @StateObject private var breaks = BreakReminderCenter.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var launched = false
 
@@ -43,6 +46,23 @@ struct StudyHelperApp: App {
                     .environmentObject(content)
                     .environmentObject(review)
                     .environmentObject(placement)
+                    .environmentObject(router)
+                    .privacySensitive(privacy.enabled)
+                    .onOpenURL { url in
+                        router.handle(url)
+                    }
+                    .sheet(item: $router.route) { route in
+                        NavigationStack {
+                            SystemRouteHost(route: route)
+                        }
+                            .environmentObject(store)
+                            .environmentObject(sync)
+                            .environmentObject(auth)
+                            .environmentObject(review)
+                            .environmentObject(placement)
+                            .privacySensitive(privacy.enabled)
+                            .preferredColorScheme(.dark)
+                    }
                     .onChange(of: store.dataVersion) { _, _ in
                         WidgetSnapshotPublisher.publish(store: store)
                     }
@@ -69,6 +89,7 @@ struct StudyHelperApp: App {
                         PlanScheduleActivity.shared.restore(store: store)
                         WidgetSnapshotPublisher.publish(store: store)
                         WidgetSnapshotPublisher.scheduleBackgroundRefresh()
+                        SystemIntegrationCoordinator.shared.activate(store: store, review: review)
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
@@ -77,6 +98,7 @@ struct StudyHelperApp: App {
                         review.materialize()
                         placement.prepare(store: store, sync: sync, auth: auth)
                         Task { await placement.bootstrap() }
+                        SystemIntegrationCoordinator.shared.activate(store: store, review: review)
                     }
 
                 if !launched {
@@ -84,14 +106,27 @@ struct StudyHelperApp: App {
                         .ignoresSafeArea()
                         .zIndex(1)
                 }
+
+                if privacy.enabled && privacy.shieldVisible {
+                    PrivacyShieldView()
+                        .ignoresSafeArea()
+                        .zIndex(3)
+                }
+
+                if let info = breaks.pending {
+                    FocusBreakOverlay(info: info, onClose: { breaks.dismiss() })
+                        .zIndex(4)
+                }
             }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                privacy.appWillEnterForeground()
                 // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
                 FocusSessionEngine.shared.reconcile(store: store)
                 WidgetSnapshotPublisher.publish(store: store)
+                SystemIntegrationCoordinator.shared.activate(store: store, review: review)
                 Task {
                     await ReminderScheduler.shared.reschedule(store: store)
                     ScheduledTaskActivity.shared.reschedule(store: store)
@@ -99,6 +134,7 @@ struct StudyHelperApp: App {
                     await placement.syncNow()
                 }
             case .background:
+                privacy.appDidEnterBackground()
                 WidgetSnapshotPublisher.publish(store: store)
                 WidgetSnapshotPublisher.scheduleBackgroundRefresh()
             default:

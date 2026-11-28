@@ -3,6 +3,11 @@ import Foundation
 import UserNotifications
 import Combine
 
+extension Notification.Name {
+    /// 专注会话结束（完成或放弃）。userInfo 含 completed / minutes / subject。
+    static let focusSessionDidFinish = Notification.Name("studyhelper.focus.didFinish")
+}
+
 /// 一次专注倒计时的快照。持久化到 UserDefaults，冷启动/被杀后按时间戳恢复。
 struct FocusSessionSnapshot: Codable, Equatable {
     var id: String
@@ -154,10 +159,23 @@ final class FocusSessionEngine: ObservableObject {
                                  note: completed ? reason : (reason.isEmpty ? "提前结束" : reason))
         }
 
+        let finishedSubject = snap.subject
+        let finishedMinutes = minutes
         snapshot = nil
         save()
         endActivity()
         cancelEndNotifications()
+
+        // 每轮结束（含到点自动结算）都通知休息提示中心；提前放弃不算完成。
+        NotificationCenter.default.post(
+            name: .focusSessionDidFinish,
+            object: nil,
+            userInfo: [
+                "completed": completed,
+                "minutes": finishedMinutes,
+                "subject": finishedSubject
+            ]
+        )
     }
 
     /// 回到前台 / 冷启动时调用：按时间戳补齐，超过 8 小时或已到点则自动收尾。
