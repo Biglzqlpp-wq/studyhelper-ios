@@ -43,6 +43,24 @@ struct ExamSubmitResult: Decodable {
             answerMissing = (try? c.decodeIfPresent(Bool.self, forKey: .answerMissing)) ?? false
         }
 
+        init(no: Int, id: String, type: String, stem: String, point: String,
+             given: String, ok: Bool?, correct: String, score: Int, full: Int,
+             analysis: String, pending: Bool, answerMissing: Bool) {
+            self.no = no
+            self.id = id
+            self.type = type
+            self.stem = stem
+            self.point = point
+            self.given = given
+            self.ok = ok
+            self.correct = correct
+            self.score = score
+            self.full = full
+            self.analysis = analysis
+            self.pending = pending
+            self.answerMissing = answerMissing
+        }
+
         var typeLabel: String { ExamMistakeRecord.typeLabel(type) }
     }
 
@@ -83,6 +101,27 @@ struct ExamSubmitResult: Decodable {
         pendingCount = Int(Self.number(c, .pendingCount))
         items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
         error = try? c.decodeIfPresent(String.self, forKey: .error)
+    }
+
+    init(ok: Bool, paperId: String, title: String, subject: String,
+         submitted: String = TaskDate.stampFormatter.string(from: Date()),
+         score: Double, objectiveFull: Int, totalScore: Int, correct: Int,
+         objectiveCount: Int, answerMissingCount: Int, pendingCount: Int,
+         items: [Item], error: String? = nil) {
+        self.ok = ok
+        self.paperId = paperId
+        self.title = title
+        self.subject = subject
+        self.submitted = submitted
+        self.score = score
+        self.objectiveFull = objectiveFull
+        self.totalScore = totalScore
+        self.correct = correct
+        self.objectiveCount = objectiveCount
+        self.answerMissingCount = answerMissingCount
+        self.pendingCount = pendingCount
+        self.items = items
+        self.error = error
     }
 
     /// 服务端 `Measure-Object -Sum` 可能返回整数、浮点或 null，统一容错。
@@ -230,6 +269,10 @@ final class ExamPracticeStore: ObservableObject {
     private var questionEnteredAt: Date?
     private var timingQuestionID: String?
     private var visitStartAnswers: [String: String] = [:]
+    /// 离线包带来的本地答案副本；非空时即使没有网络也能判分。
+    private let offlineAnswers: [String: OfflineAnswerKey]?
+    private let offlinePackID: String
+    var isOfflineCapable: Bool { offlineAnswers != nil }
     private var loadedOnce = false
     private var ticker: Timer?
     private var activity: Activity<ExamActivityAttributes>?
@@ -237,11 +280,15 @@ final class ExamPracticeStore: ObservableObject {
     private var mockEndAt: Date?
     private var pausedRemainingSeconds: Int?
 
-    init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice) {
+    init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice,
+         offlineAnswers: [String: OfflineAnswerKey]? = nil,
+         offlinePackID: String = "") {
         self.paper = paper
         self.questions = paper.allQuestions
         self.spaceID = spaceID
         self.mode = mode
+        self.offlineAnswers = offlineAnswers
+        self.offlinePackID = offlinePackID
         remainingSeconds = Self.mockDuration(paper)
     }
 
@@ -295,7 +342,7 @@ final class ExamPracticeStore: ObservableObject {
         loadedOnce = true
         self.client = client
 
-        if let client {
+        if offlineAnswers == nil, let client {
             loadingResult = true
             defer { loadingResult = false }
             if let stored = try? await client.examResult(paperID: paper.id) {
@@ -441,11 +488,17 @@ final class ExamPracticeStore: ObservableObject {
 
     // MARK: - 模拟考计时
 
-    func beginMock() {
+    func beginMock(store: LocalStore? = nil) {
         guard isMock, !started, result == nil else { return }
-        guard client != nil else {
-            errorText = "开始考试前需要连接服务端，确保到点后能够交卷。"
+        guard client != nil || offlineAnswers != nil else {
+            errorText = "开始考试前需要连接服务端，或先从「考前离线包」下载这份试卷。"
             return
+        }
+        // 开考前留一份本地快照，误操作或设备异常后可以回到这次考试前。
+        if let store {
+            LocalBackupManager.shared.capture(store: store,
+                                              note: "考前快照 · \(paper.title)",
+                                              kind: .beforeExam)
         }
         let now = Date()
         started = true
@@ -563,32 +616,144 @@ final class ExamPracticeStore: ObservableObject {
     }
 
     func submit(localStore: LocalStore, automatic: Bool = false) async {
-        guard let client else {
+        guard !submitting else { return }
+        guard client != nil || offlineAnswers != nil else {
             errorText = "还没有连接服务端，无法交卷。请回到「我的 → 同步设置」确认地址后再试。"
             return
         }
-        guard !submitting else { return }
         submitting = true
         errorText = nil
         defer { submitting = false }
 
-        do {
-            let res = try await client.examSubmit(paperID: paper.id, answers: answers)
-            flushQuestionTiming()
-            result = res
-            stopTicker()
-            endExamActivity()
-            ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id, mode: mode)
-            saveMistakes(from: res, to: localStore)
-            let diagnosis = buildDiagnosis(result: res)
-            self.diagnosis = diagnosis
-            ExamStrategyArchive.save(diagnosis, store: localStore)
-            if isMock {
-                await archiveResult(res, client: client, store: localStore)
+        if let client {
+            do {
+                let res = try await client.examSubmit(paperID: paper.id, answers: answers)
+                finish(res, localStore: localStore, client: client)
+                return
+            } catch {
+                guard offlineAnswers != nil else {
+                    errorText = (automatic ? "到点自动交卷失败：" : "交卷失败：")
+                        + ExamWorkshopStore.describe(error)
+                    return
+                }
+                // 有离线答案时，网络失败退到本机判分，并把作答排进补报队列。
             }
-        } catch {
-            errorText = (automatic ? "到点自动交卷失败：" : "交卷失败：") + ExamWorkshopStore.describe(error)
         }
+
+        guard let local = gradeOffline() else {
+            errorText = "这份卷缺少本地答案，暂不能离线判分。请联网后重新交卷。"
+            return
+        }
+        finish(local, localStore: localStore, client: nil)
+        if paper.id.hasPrefix("unit-") == false {
+            OfflineSubmissionStore.enqueue(spaceID: spaceID,
+                                           paper: paper,
+                                           answers: answers,
+                                           packID: offlinePackID)
+            errorText = "已在本机判分；联网后会自动补报给服务端。"
+        } else {
+            errorText = "单元离线包已在本机判分；这类自组卷只保存在本机。"
+        }
+    }
+
+    private func finish(_ res: ExamSubmitResult, localStore: LocalStore, client: APIClient?) {
+        flushQuestionTiming()
+        result = res
+        stopTicker()
+        endExamActivity()
+        ExamDraftStore.clear(spaceID: spaceID, paperID: paper.id, mode: mode)
+        saveMistakes(from: res, to: localStore)
+        let diagnosis = buildDiagnosis(result: res)
+        self.diagnosis = diagnosis
+        ExamStrategyArchive.save(diagnosis, store: localStore)
+        if isMock, let client {
+            Task { await archiveResult(res, client: client, store: localStore) }
+        }
+    }
+
+    /// 规则判分：单选 / 多选 / 判断 / 填空按题库答案严格比对；解答题只展示参考答案。
+    private func gradeOffline() -> ExamSubmitResult? {
+        guard let offlineAnswers else { return nil }
+        let stamp = TaskDate.stampFormatter.string(from: Date())
+        var items: [ExamSubmitResult.Item] = []
+        var score = 0
+        var full = 0
+        var correctCount = 0
+        var objectiveCount = 0
+        var missingCount = 0
+        var pendingCount = 0
+
+        for question in questions {
+            let given = answers[question.id] ?? ""
+            let trimmed = given.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = offlineAnswers[question.id]
+            let isObjective = ["single", "multiple", "judge", "fill"].contains(question.type)
+            let answerText = key?.answer.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+            var ok: Bool?
+            var itemScore = 0
+            var answerMissing = false
+            var pending = false
+
+            if answerText.isEmpty {
+                answerMissing = true
+                missingCount += 1
+                if !trimmed.isEmpty { pending = true }
+            } else if isObjective {
+                ok = Self.normalized(trimmed, type: question.type)
+                    == Self.normalized(answerText, type: question.type)
+                itemScore = ok == true ? question.score : 0
+                objectiveCount += 1
+                full += question.score
+                if ok == true { correctCount += 1 }
+                score += itemScore
+            } else {
+                pending = true
+            }
+            if pending { pendingCount += 1 }
+
+            items.append(ExamSubmitResult.Item(no: question.no,
+                                               id: question.id,
+                                               type: question.type,
+                                               stem: question.stem,
+                                               point: key?.point ?? "",
+                                               given: given,
+                                               ok: ok,
+                                               correct: answerText,
+                                               score: itemScore,
+                                               full: question.score,
+                                               analysis: key?.analysis ?? "",
+                                               pending: pending,
+                                               answerMissing: answerMissing))
+        }
+
+        let total = paper.totalScore ?? questions.reduce(0) { $0 + $1.score }
+        return ExamSubmitResult(ok: true,
+                                paperId: paper.id,
+                                title: paper.title,
+                                subject: paper.subject,
+                                submitted: stamp,
+                                score: Double(score),
+                                objectiveFull: full,
+                                totalScore: total,
+                                correct: correctCount,
+                                objectiveCount: objectiveCount,
+                                answerMissingCount: missingCount,
+                                pendingCount: pendingCount,
+                                items: items)
+    }
+
+    private static func normalized(_ text: String, type: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if type == "multiple" || type == "single" || type == "judge" {
+            return trimmed.uppercased().filter { $0.isLetter }.sorted().map(String.init).joined()
+        }
+        return trimmed
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "　", with: "")
+            .replacingOccurrences(of: "，", with: ",")
+            .replacingOccurrences(of: "。", with: ".")
+            .lowercased()
     }
 
     private func archiveResult(_ result: ExamSubmitResult, client: APIClient,
@@ -725,6 +890,8 @@ struct ExamPracticeSheet: View {
     let paper: ExamPaper
     let spaceID: String
     let mode: ExamRunMode
+    let offlineAnswers: [String: OfflineAnswerKey]?
+    let offlinePackID: String
 
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var localStore: LocalStore
@@ -733,11 +900,17 @@ struct ExamPracticeSheet: View {
     @State private var confirmSubmit = false
     @State private var confirmRestart = false
 
-    init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice) {
+    init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice,
+         offlineAnswers: [String: OfflineAnswerKey]? = nil,
+         offlinePackID: String = "") {
         self.paper = paper
         self.spaceID = spaceID
         self.mode = mode
-        _session = StateObject(wrappedValue: ExamPracticeStore(paper: paper, spaceID: spaceID, mode: mode))
+        self.offlineAnswers = offlineAnswers
+        self.offlinePackID = offlinePackID
+        _session = StateObject(wrappedValue: ExamPracticeStore(paper: paper, spaceID: spaceID, mode: mode,
+                                                               offlineAnswers: offlineAnswers,
+                                                               offlinePackID: offlinePackID))
     }
 
     var body: some View {
@@ -846,7 +1019,7 @@ struct ExamPracticeSheet: View {
                     .foregroundStyle(DS.Palette.warning)
             }
             Button {
-                session.beginMock()
+                session.beginMock(store: localStore)
             } label: {
                 Text("开始考试并启动灵动岛")
                     .frame(maxWidth: .infinity)

@@ -49,6 +49,12 @@ struct LearningHub: View {
                         LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "原版直传 / 本机 OCR，四个去向", trailing: "OCR") {
                             OCRImportPage()
                         }
+                        LSNavRow(icon: "pencil.tip.crop.circle", title: "手写批注", subtitle: "Apple Pencil 圈画 · 分层笔迹 · 导出 PDF", trailing: "INK") {
+                            InkLibraryPage()
+                        }
+                        LSNavRow(icon: "printer", title: "打印与导出", subtitle: "错题册 / 公式 / 背诵稿 / 周任务表", trailing: "PDF") {
+                            PrintCenterPage()
+                        }
                         LSNavRow(icon: "doc.viewfinder", title: "扫描", subtitle: "连拍多页、找边校正，导出 PDF", trailing: "SCAN") {
                             ScanPage()
                         }
@@ -86,7 +92,7 @@ struct LearningHub: View {
                     }
 
                     LSExpandRow(title: "全部工具",
-                                count: showAllTools ? nil : 11,
+                                count: showAllTools ? nil : 13,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
@@ -155,6 +161,14 @@ struct PracticeHub: View {
                                  subtitle: "逐句播放 · 点词入库 · 跟读", trailing: "10 MIN") {
                             ListeningPage()
                         }
+                        LSNavRow(icon: "wifi.slash", title: "考前离线包",
+                                 subtitle: "整卷 / 科目 / 单元 · 断网作答 · 联网补报", trailing: "OFFLINE") {
+                            OfflineExamPackPage()
+                        }
+                        LSNavRow(icon: "chart.bar.doc.horizontal", title: "错因周报",
+                                 subtitle: "五类错因 Top3 · 变式二刷", trailing: "WEEK") {
+                            MistakeWeeklyPage()
+                        }
                         LSNavRow(icon: "pencil.and.outline", title: "作文批改",
                                  subtitle: "语文 / 英语 · 逐句问题 · 升格示例", trailing: "CN EN") {
                             EssayPage()
@@ -170,7 +184,7 @@ struct PracticeHub: View {
                     }
 
                     LSExpandRow(title: "更多练习",
-                                count: showAllTools ? nil : 5,
+                                count: showAllTools ? nil : 7,
                                 expanded: showAllTools) {
                         withAnimation(.easeOut(duration: 0.18)) { showAllTools.toggle() }
                     }
@@ -283,10 +297,14 @@ struct MePage: View {
                 }
             }
 
-            LSSection(index: "01", title: "数据与设置", trailing: "03")
+            LSSection(index: "01", title: "数据与设置", trailing: "04")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
+                    LSRouteRow(title: "本地版本", subtitle: "每日自动快照 · 误删或考前回退",
+                               value: "自动", icon: "clock.arrow.circlepath") {
+                        BackupPage()
+                    }
                     LSRouteRow(title: "数据", subtitle: "专注时长与六科分布",
                                value: "本周", icon: "chart.bar.xaxis") {
                         DataPage()

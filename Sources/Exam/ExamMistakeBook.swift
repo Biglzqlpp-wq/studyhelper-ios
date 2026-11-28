@@ -29,6 +29,9 @@ struct ExamMistakeRecord: Codable, Identifiable {
     var type: String
     var source: String          // exam / photo / daily
     var reason: String
+    /// 五类错因标签：concept / calculation / reading / expression / time。
+    /// 老数据没有标签时按 reason 文本规则推断，见 `MistakeReasonTag.infer`。
+    var reasonTag: String
     var stem: String
     var given: String
     var answer: String
@@ -54,6 +57,7 @@ struct ExamMistakeRecord: Codable, Identifiable {
          type: String = "solve",
          source: String = "photo",
          reason: String = "",
+         reasonTag: String = "",
          stem: String = "",
          given: String = "",
          answer: String = "",
@@ -77,6 +81,7 @@ struct ExamMistakeRecord: Codable, Identifiable {
         self.type = type
         self.source = source
         self.reason = reason
+        self.reasonTag = reasonTag.isEmpty ? MistakeReasonTag.infer(from: reason) : reasonTag
         self.stem = stem
         self.given = given
         self.answer = answer
@@ -101,6 +106,7 @@ struct ExamMistakeRecord: Codable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, subject, point, type, source, reason, stem, given, answer, analysis
+        case reasonTag
         case options, questionId, paperId, paperTitle
         case firstWrongAt, lastWrongAt, repeatCount, mastered, masteredAt
         case nextReview, reviewCount, reviewStage, lastReviewResult
@@ -114,6 +120,7 @@ struct ExamMistakeRecord: Codable, Identifiable {
         try c.encode(type, forKey: .type)
         try c.encode(source, forKey: .source)
         try c.encode(reason, forKey: .reason)
+        try c.encode(reasonTag, forKey: .reasonTag)
         try c.encode(stem, forKey: .stem)
         try c.encode(given, forKey: .given)
         try c.encode(answer, forKey: .answer)
@@ -145,6 +152,8 @@ struct ExamMistakeRecord: Codable, Identifiable {
         type = text(.type, "solve")
         source = text(.source, "exam")
         reason = text(.reason)
+        reasonTag = text(.reasonTag)
+        if reasonTag.isEmpty { reasonTag = MistakeReasonTag.infer(from: reason) }
         stem = text(.stem)
         given = text(.given)
         answer = text(.answer)
@@ -314,6 +323,9 @@ enum ExamMistakeStore {
                 rows[index].paperId = result.paperId
                 rows[index].paperTitle = result.title
                 rows[index].reason = reason
+                if rows[index].reasonTag.isEmpty {
+                    rows[index].reasonTag = MistakeReasonTag.infer(from: reason)
+                }
                 if rows[index].options.isEmpty { rows[index].options = options }
             } else {
                 rows.append(ExamMistakeRecord(subject: subject.isEmpty ? "未分类" : subject,
@@ -321,6 +333,7 @@ enum ExamMistakeStore {
                                               type: item.type,
                                               source: "exam",
                                               reason: reason,
+                                              reasonTag: MistakeReasonTag.infer(from: reason),
                                               stem: item.stem,
                                               given: item.given,
                                               answer: item.correct,
@@ -379,6 +392,9 @@ enum ExamMistakeStore {
             rows[index].paperTitle = "每日三题"
             rows[index].source = "daily"
             rows[index].reason = reason
+            if rows[index].reasonTag.isEmpty {
+                rows[index].reasonTag = MistakeReasonTag.infer(from: reason)
+            }
             if rows[index].options.isEmpty { rows[index].options = options }
             write(rows, to: store)
             return rows[index]
@@ -389,6 +405,7 @@ enum ExamMistakeStore {
                                     type: question.type,
                                     source: "daily",
                                     reason: reason,
+                                    reasonTag: MistakeReasonTag.infer(from: reason),
                                     stem: question.stem,
                                     given: given,
                                     answer: question.answer,
@@ -419,6 +436,7 @@ enum ExamMistakeStore {
                                       type: type,
                                       source: "photo",
                                       reason: reason,
+                                      reasonTag: MistakeReasonTag.infer(from: reason),
                                       stem: stem,
                                       given: given,
                                       answer: answer,
@@ -527,6 +545,7 @@ struct MistakeBookPage: View {
                sideTop: "TO REVIEW", sideBottom: "\(rows.filter { !$0.mastered }.count)") {
 
             statsCard
+            weeklyCard
 
             LSSection(index: "01", title: "筛选", trailing: "\(visibleRows.count)/\(rows.count)")
             statusChips
@@ -564,6 +583,43 @@ struct MistakeBookPage: View {
     }
 
     // MARK: 统计
+
+    /// 最近 7 天错因 Top3 的紧凑入口；详细周报在单独页面。
+    private var weeklyCard: some View {
+        let summary = MistakeWeeklySummary.build(records: rows)
+        return NavigationLink {
+            MistakeWeeklyPage()
+        } label: {
+            DSCard(padding: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        LSCardHeader(kicker: "WEEKLY / 错因周报", tag: summary.isEmpty ? "本周无错题" : "\(summary.total) 次")
+                        Spacer(minLength: 4)
+                        Text("›")
+                            .font(.system(size: 14))
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                    if summary.isEmpty {
+                        Text("本周还没有判错记录。")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text4)
+                    } else {
+                        HStack(spacing: 6) {
+                            ForEach(summary.top) { item in
+                                Chip(text: "\(item.tag.shortTitle) \(item.count)",
+                                     tint: item.tag.color)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        Text("点开看完整周报与下周改法")
+                            .font(DS.Typography.label)
+                            .foregroundStyle(DS.Palette.text5)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
 
     private var statsCard: some View {
         DSCard {
@@ -811,12 +867,16 @@ struct MistakeDetailSheet: View {
 
     @State private var record: ExamMistakeRecord
     @State private var reason: String
+    @State private var tag: MistakeReasonTag
     @State private var showRedo = false
+    @State private var showVariant = false
+    @State private var inkDocument: InkDocumentMeta?
     @State private var confirmDelete = false
 
     init(record: ExamMistakeRecord) {
         _record = State(initialValue: record)
         _reason = State(initialValue: record.reason)
+        _tag = State(initialValue: MistakeReasonTag.resolve(record.reasonTag))
     }
 
     var body: some View {
@@ -843,6 +903,23 @@ struct MistakeDetailSheet: View {
         }
         .sheet(isPresented: $showRedo) {
             MistakeRedoSheet(record: record)
+        }
+        .sheet(isPresented: $showVariant) {
+            VariantPracticeSheet(record: record)
+        }
+        .fullScreenCover(item: $inkDocument) { meta in
+            NavigationStack {
+                InkEditorPage(documentID: meta.id)
+            }
+        }
+        .onChange(of: showVariant) { _, showing in
+            guard !showing,
+                  let latest = ExamMistakeStore.records(from: store).first(where: { $0.id == record.id }) else {
+                return
+            }
+            record = latest
+            reason = latest.reason
+            tag = MistakeReasonTag.resolve(latest.reasonTag)
         }
         .onChange(of: showRedo) { _, showing in
             guard !showing,
@@ -956,6 +1033,36 @@ struct MistakeDetailSheet: View {
         DSCard {
             VStack(alignment: .leading, spacing: 8) {
                 LSCardHeader(kicker: "REASON / 错因")
+                Text("先选一类错因，周报会按这里汇总；自由文本只作补充。")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(MistakeReasonTag.allCases) { item in
+                            Button {
+                                tag = item
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: item.icon)
+                                        .font(.system(size: 9, weight: .semibold))
+                                    Text(item.title)
+                                        .font(.system(size: 10.5, weight: .medium))
+                                }
+                                .foregroundStyle(tag == item ? DS.Palette.text1 : DS.Palette.text4)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 6)
+                                .background {
+                                    Rectangle().fill(tag == item ? item.color.opacity(0.18) : DS.Palette.card3)
+                                }
+                                .overlay {
+                                    Rectangle().stroke(tag == item ? item.color.opacity(0.6) : DS.Palette.separator,
+                                                       lineWidth: 1)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
                 TextField("写一句错因，例如：忽略定义域", text: $reason, axis: .vertical)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text1)
@@ -967,6 +1074,7 @@ struct MistakeDetailSheet: View {
                     ForEach(["概念不清", "计算失误", "审题不清", "思路缺失"], id: \.self) { preset in
                         Button {
                             reason = preset
+                            tag = MistakeReasonTag.resolve(MistakeReasonTag.infer(from: preset))
                         } label: {
                             Chip(text: preset, tint: reason == preset ? DS.Palette.accent : DS.Palette.text4)
                         }
@@ -975,6 +1083,7 @@ struct MistakeDetailSheet: View {
                     Spacer(minLength: 0)
                     Button("保存") {
                         record.reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+                        record.reasonTag = tag.rawValue
                         ExamMistakeStore.update(record, in: store)
                     }
                     .buttonStyle(LSButtonStyle(compact: true))
@@ -992,6 +1101,28 @@ struct MistakeDetailSheet: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(LSButtonStyle())
+
+            Button {
+                showVariant = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text("同类变式 + 二次复盘")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .dark))
+
+            Button {
+                openInkAnnotation()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "pencil.tip.crop.circle")
+                    Text("圈画这道题（Apple Pencil）")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
 
             if !record.mastered {
                 HStack(spacing: 8) {
@@ -1030,6 +1161,18 @@ struct MistakeDetailSheet: View {
             }
             .buttonStyle(LSButtonStyle(kind: .danger))
         }
+    }
+
+    private func openInkAnnotation() {
+        let image = MistakeInkPage.image(record: record)
+        guard let doc = InkDocumentStore.shared.create(title: "错题批注 · \(record.subjectText)",
+                                                       images: [image]) else { return }
+        inkDocument = InkDocumentMeta(id: doc.id,
+                                       title: doc.title,
+                                       createdAt: doc.createdAt,
+                                       updatedAt: doc.updatedAt,
+                                       pageCount: doc.pages.count,
+                                       strokeCount: doc.strokeCount)
     }
 
     private func applyReview(correct: Bool) {

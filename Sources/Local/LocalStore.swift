@@ -74,6 +74,9 @@ final class LocalStore: ObservableObject {
         return docs.appendingPathComponent("StudyHelper", isDirectory: true)
     }
 
+    /// 供版本备份 / 打印导出等旁路模块复用的根目录。
+    var localBaseDirectory: URL { baseDir }
+
     /// 空间名进文件名前做最小净化；账号名本身只允许字母/数字/下划线/中文。
     private static func fileToken(_ space: String) -> String {
         space
@@ -92,6 +95,37 @@ final class LocalStore: ObservableObject {
     var snapshotURL: URL { snapshotURL(for: spaceID) }
     var sleepURL: URL { baseDir.appendingPathComponent("sleep-\(Self.fileToken(spaceID)).json") }
     private var backupsDir: URL { baseDir.appendingPathComponent("Backups", isDirectory: true) }
+
+    /// 旧版「覆盖远端前自动留档」目录，版本备份页会一起展示。
+    var legacyBackupsDirectory: URL { backupsDir }
+
+    /// 从本机版本快照恢复。恢复前先留一份当前档，恢复后标脏，下一次同步会上传。
+    func restoreSnapshotData(_ data: Data) throws {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw StoreError.invalidJSON
+        }
+        guard !object.isEmpty else { throw StoreError.noData }
+        backupCurrentSnapshot()
+        root = object
+        rev = 0
+        isDirty = true
+        hasData = true
+        lastSavedAt = Date()
+        lastError = nil
+        dataVersion &+= 1
+        try persist()
+        try? writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
+    }
+
+    /// 当前存档的轻量统计，版本列表用。
+    func snapshotStats(_ data: Data) -> (tasks: Int, mistakes: Int) {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return (0, 0)
+        }
+        let tasks = (object["计划"] as? [String: Any])?["任务"] as? [[String: Any]] ?? []
+        let mistakes = object["ios.exam.mistakes"] as? [[String: Any]] ?? []
+        return (tasks.count, mistakes.count)
+    }
 
     // MARK: - 启动
 
