@@ -2,7 +2,7 @@
 
 on:
   push:
-    branches: [main, feat/widget-review-goals]
+    branches: [main, feat/widget-review-goals, feat/learning-flow]
     paths-ignore:
       - 'capability-probe/**'
       - '.github/workflows/capability-probe.yml'
