@@ -3,10 +3,12 @@ import AVFoundation
 import MediaPlayer
 import Combine
 
-/// 逐句播放器：一次只合成一句，句末回调推进到下一句，保证高亮与声音同步。
-/// 使用设备端英语语音，不依赖网络；支持后台播放、锁屏控制、倍速、A-B 复听与睡眠定时。
+/// 逐句播放器：一次只取一句，句末回调推进到下一句，保证高亮与声音同步。
+///
+/// 音频三层：服务端神经语音（本地缓存）→ 随包/热更新离线语音包 → 系统英语语音。
+/// 支持后台播放、锁屏控制、倍速、A-B 复听与睡眠定时。
 @MainActor
-final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     @Published private(set) var playing = false
     @Published private(set) var paused = false
     @Published private(set) var currentIndex = 0
@@ -18,9 +20,12 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
     var onPassageFinished: ((Bool) -> Void)?
 
     private let synth = AVSpeechSynthesizer()
+    private var audioPlayer: AVAudioPlayer?
+    private var loadTask: Task<Void, Never>?
+    private var activeUtterance: AVSpeechUtterance?
+
     private static let speedKey = "fx.listening.speed"
     private var sentences: [String] = []
-    private var activeUtterance: AVSpeechUtterance?
     private var continuous = false
     private var slow = false
     private var generation = 0
@@ -31,7 +36,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
 
     override init() {
         super.init()
-        // 默认 1.0×（合成音本身已经整体放慢），之后沿用用户上次选择的倍速。
+        // 默认 1.0×（合成音本身已经按常速标定），之后沿用用户上次选择的倍速。
         let saved = UserDefaults.standard.double(forKey: Self.speedKey)
         if saved > 0 {
             speed = min(1.5, max(0.5, saved))
@@ -69,7 +74,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
         failure = nil
         currentIndex = max(0, min(index, sentences.count - 1))
         guard !sentences.isEmpty else { return }
-        speakCurrent()
+        playCurrent()
     }
 
     func speakOne(_ sentence: String, slow: Bool) {
@@ -88,6 +93,10 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
 
     func pause() {
         guard playing, !paused else { return }
+        generation += 1
+        loadTask?.cancel()
+        loadTask = nil
+        audioPlayer?.pause()
         synth.pauseSpeaking(at: .immediate)
         paused = true
         playing = false
@@ -97,7 +106,15 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
     func resume() {
         guard paused else { return }
         configureSession()
-        synth.continueSpeaking()
+        if let audioPlayer {
+            audioPlayer.play()
+        } else if activeUtterance != nil, synth.isPaused {
+            synth.continueSpeaking()
+        } else {
+            paused = false
+            playCurrent()
+            return
+        }
         paused = false
         playing = true
         refreshNowPlaying()
@@ -105,6 +122,10 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
 
     func stop() {
         generation += 1
+        loadTask?.cancel()
+        loadTask = nil
+        audioPlayer?.stop()
+        audioPlayer = nil
         synth.stopSpeaking(at: .immediate)
         activeUtterance = nil
         sentences = []
@@ -120,10 +141,15 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
         guard !sentences.isEmpty else { return }
         currentIndex = max(0, min(index, sentences.count - 1))
         generation += 1
+        loadTask?.cancel()
+        loadTask = nil
+        audioPlayer?.stop()
+        audioPlayer = nil
         synth.stopSpeaking(at: .immediate)
+        activeUtterance = nil
         playing = false
         paused = false
-        speakCurrent()
+        playCurrent()
     }
 
     // MARK: - 倍速
@@ -222,7 +248,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
             Task { @MainActor in
                 guard let self else { return }
                 if self.paused { self.resume() }
-                else if !self.playing, !self.sentences.isEmpty { self.speakCurrent() }
+                else if !self.playing, !self.sentences.isEmpty { self.playCurrent() }
             }
             return .success
         }
@@ -235,7 +261,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
                 guard let self else { return }
                 if self.playing { self.pause() }
                 else if self.paused { self.resume() }
-                else if !self.sentences.isEmpty { self.speakCurrent() }
+                else if !self.sentences.isEmpty { self.playCurrent() }
             }
             return .success
         }
@@ -255,12 +281,72 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
         }
     }
 
-    // MARK: - 内部
+    // MARK: - 三层取音
 
-    private func speakCurrent() {
-        guard currentIndex < sentences.count else { return }
+    private func playCurrent() {
+        guard sentences.indices.contains(currentIndex) else { return }
         configureSession()
-        let utterance = AVSpeechUtterance(string: sentences[currentIndex])
+        playing = true
+        paused = false
+
+        let text = sentences[currentIndex]
+        let token = generation
+        audioPlayer?.stop()
+        audioPlayer = nil
+        synth.stopSpeaking(at: .immediate)
+        activeUtterance = nil
+
+        if let local = VoiceAudioService.shared.localClip(text: text, language: "en-US", style: .sentence),
+           startAudio(file: local) {
+            prefetchNext()
+            refreshNowPlaying()
+            return
+        }
+
+        loadTask?.cancel()
+        loadTask = Task { [weak self] in
+            let url = await VoiceAudioService.shared.resolve(text: text,
+                                                             language: "en-US",
+                                                             style: .sentence)
+            guard let self, !Task.isCancelled, token == self.generation else { return }
+            if let url, self.startAudio(file: url) {
+                self.prefetchNext()
+                self.refreshNowPlaying()
+                return
+            }
+            self.startSystemSpeech(text, token: token)
+        }
+        refreshNowPlaying()
+    }
+
+    /// 预取下一句，减少连续播放时的句间等待。
+    private func prefetchNext() {
+        let next = currentIndex + 1
+        guard sentences.indices.contains(next) else { return }
+        VoiceAudioService.shared.prefetch(text: sentences[next], language: "en-US", style: .sentence)
+    }
+
+    @discardableResult
+    private func startAudio(file: URL) -> Bool {
+        do {
+            let audio = try AVAudioPlayer(contentsOf: file)
+            audio.enableRate = true
+            let effective = min(1.5, max(0.5, speed * (slow ? 0.72 : 1.0)))
+            audio.rate = Float(effective)
+            audio.prepareToPlay()
+            audio.delegate = self
+            audioPlayer = audio
+            activeUtterance = nil
+            return audio.play()
+        } catch {
+            return false
+        }
+    }
+
+    private func startSystemSpeech(_ text: String, token: Int) {
+        guard token == generation, !paused else { return }
+        configureSession()
+        let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice()
         utterance.rate = utteranceRate()
         utterance.pitchMultiplier = 1.0
@@ -275,15 +361,88 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
     private func restartCurrentSentence() {
         guard currentIndex < sentences.count else { return }
         generation += 1
+        loadTask?.cancel()
+        loadTask = nil
+        audioPlayer?.stop()
+        audioPlayer = nil
         synth.stopSpeaking(at: .immediate)
+        activeUtterance = nil
         playing = false
         paused = false
-        speakCurrent()
+        playCurrent()
     }
 
+    // MARK: - 回调
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            guard player === self.audioPlayer else { return }
+            self.handleFinished()
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            guard utterance === self.activeUtterance else { return }
+            self.handleFinished()
+        }
+    }
+
+    private func handleFinished() {
+        guard playing || paused else { return }
+        audioPlayer = nil
+        activeUtterance = nil
+
+        if paused {
+            playing = false
+            paused = false
+            onPassageFinished?(false)
+            refreshNowPlaying()
+            return
+        }
+        guard continuous else {
+            finishPassage(completed: false)
+            return
+        }
+        if let start = repeatStart, let end = repeatEnd,
+           currentIndex >= end, end < sentences.count {
+            playing = false
+            currentIndex = start
+            scheduleNext(after: 0.18)
+            return
+        }
+        guard currentIndex + 1 < sentences.count else {
+            finishPassage(completed: true)
+            return
+        }
+        playing = false
+        currentIndex += 1
+        scheduleNext(after: 0.18)
+    }
+
+    private func scheduleNext(after delay: TimeInterval) {
+        let token = generation
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard let self, !Task.isCancelled, token == self.generation, !self.paused else { return }
+            self.playCurrent()
+        }
+    }
+
+    private func finishPassage(completed: Bool) {
+        playing = false
+        paused = false
+        currentIndex = min(currentIndex, max(0, sentences.count - 1))
+        cancelSleepTimer()
+        refreshNowPlaying()
+        onPassageFinished?(completed)
+    }
+
+    // MARK: - 语音参数
+
+    /// 绝对标定：英文常速目标 130–150 词/分，取 AVSpeech 默认常速 0.5 略偏慢的 0.45；
+    /// 用户倍速档位仍按 0.5–1.5 在这个基准上缩放。
     private func utteranceRate() -> Float {
-        // 绝对标定：英文常速目标 130–150 词/分，取 AVSpeech 默认常速 0.5 略偏慢的 0.45；
-        // 用户倍速档位仍按 0.5–1.5 在这个基准上缩放。
         let base = 0.45 * pow(Float(speed), 0.55)
         return min(1.0, max(0.4, slow ? base * 0.72 : base))
     }
@@ -302,53 +461,5 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
             return left > right
         }
         return sorted.first ?? AVSpeechSynthesisVoice(language: "en-US")
-    }
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in
-            guard utterance === self.activeUtterance, self.playing || self.paused else { return }
-            if self.paused {
-                self.playing = false
-                self.paused = false
-                self.onPassageFinished?(false)
-                self.refreshNowPlaying()
-                return
-            }
-            guard self.continuous else {
-                self.finishPassage(completed: false)
-                return
-            }
-            if let start = self.repeatStart, let end = self.repeatEnd,
-               self.currentIndex >= end, end < self.sentences.count {
-                self.playing = false
-                self.currentIndex = start
-                let token = self.generation
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                    guard token == self.generation, !self.paused else { return }
-                    self.speakCurrent()
-                }
-                return
-            }
-            guard self.currentIndex + 1 < self.sentences.count else {
-                self.finishPassage(completed: true)
-                return
-            }
-            self.playing = false
-            self.currentIndex += 1
-            let nextToken = self.generation
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                guard nextToken == self.generation, !self.paused else { return }
-                self.speakCurrent()
-            }
-        }
-    }
-
-    private func finishPassage(completed: Bool) {
-        playing = false
-        paused = false
-        currentIndex = min(currentIndex, max(0, sentences.count - 1))
-        cancelSleepTimer()
-        refreshNowPlaying()
-        onPassageFinished?(completed)
     }
 }

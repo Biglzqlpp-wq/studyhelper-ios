@@ -71,6 +71,11 @@ targets:
       - path: Resources/Listening
         type: folder
         buildPhase: resources
+      # 离线语音包：词表/必背古诗文/精听句子的预生成 mp3，断网时三层朗读的兜底层。
+      # 整包可通过 /api/tts/pack/* 热更新，不必重新打包。
+      - path: Resources/Audio
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StudyHelperWidget
         embed: true

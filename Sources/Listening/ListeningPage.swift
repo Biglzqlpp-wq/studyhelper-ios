@@ -125,7 +125,7 @@ private struct ListeningPageContent: View {
                     listening.markHeard(listening.state.lastMaterialID)
                     showTranslation = true
                 }
-                Task {
+                Task { @MainActor in
                     if let endpoint = await sync.examEndpoint() {
                         SpeechPlayer.shared.configure(baseURL: endpoint.baseURL,
                                                        user: endpoint.user, token: endpoint.token)

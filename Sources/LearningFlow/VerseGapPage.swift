@@ -69,30 +69,67 @@ enum VerseSplitter {
 }
 
 @MainActor
-final class LFVoiceSpeaker: ObservableObject {
+final class LFVoiceSpeaker: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
+    private var player: AVAudioPlayer?
+    private var task: Task<Void, Never>?
+    private var token = UUID()
     @Published private(set) var speaking = false
 
+    /// 三层取音：离线包/缓存 → 服务端 → 系统语音。
     func speak(_ text: String) {
         guard !text.isEmpty else { return }
-        synthesizer.stopSpeaking(at: .immediate)
+        stop()
+        let id = UUID()
+        token = id
+        speaking = true
+        task = Task { [weak self] in
+            let url = await VoiceAudioService.shared.resolve(text: text,
+                                                             language: "zh-CN",
+                                                             style: .sentence)
+            guard let self, !Task.isCancelled, self.token == id else { return }
+            if let url, let audio = try? AVAudioPlayer(contentsOf: url) {
+                audio.delegate = self
+                audio.prepareToPlay()
+                self.player = audio
+                if audio.play() { return }
+            }
+            self.speakSystem(text)
+        }
+    }
+
+    private func speakSystem(_ text: String) {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "zh-CN")
+        // 中文按约 4 字/秒标定。
         utterance.rate = 0.44
         synthesizer.speak(utterance)
-        speaking = true
     }
 
     func stop() {
+        token = UUID()
+        task?.cancel()
+        task = nil
+        player?.stop()
+        player = nil
         synthesizer.stopSpeaking(at: .immediate)
         speaking = false
     }
 
     func finish() { speaking = false }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self, self.player === player else { return }
+            self.player = nil
+            self.speaking = false
+        }
+    }
 }
 
 struct VerseGapPage: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
 
     @StateObject private var audio = LFAudioCapture(subdirectory: "verse")
     @StateObject private var speaker = LFVoiceSpeaker()
@@ -172,7 +209,16 @@ struct VerseGapPage: View {
                 }
             }
         }
-        .onAppear { loadIfNeeded() }
+        .onAppear {
+            loadIfNeeded()
+            Task { @MainActor in
+                if let endpoint = await sync.examEndpoint() {
+                    VoiceAudioService.shared.configure(baseURL: endpoint.baseURL,
+                                                       user: endpoint.user,
+                                                       token: endpoint.token)
+                }
+            }
+        }
         .onReceive(ticker) { _ in
             guard checking, audio.phase == .recording else { return }
             recordSeconds = audio.recordedSeconds()
