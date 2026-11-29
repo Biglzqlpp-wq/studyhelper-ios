@@ -207,6 +207,20 @@ final class VoicePackStore {
         return url
     }
 
+    /// 已安装包和随包都没有可用文件时才需要下载，避免同版本时重复拉取整包。
+    func needsDownload(_ item: VoicePackItem) -> Bool {
+        guard let expected = item.b else { return false }
+        if fileMatches(installedFileURL(item), expected: expected) { return false }
+        if let bundleRoot, fileMatches(bundleRoot.appendingPathComponent(item.f), expected: expected) { return false }
+        return true
+    }
+
+    private func fileMatches(_ url: URL, expected: Int) -> Bool {
+        guard fm.fileExists(atPath: url.path) else { return false }
+        let attrs = try? fm.attributesOfItem(atPath: url.path)
+        return (attrs?[.size] as? NSNumber)?.intValue == expected
+    }
+
     /// 离线包下载落盘位置（热更新用）。
     var installRoot: URL { installedRoot }
     var installFilesRoot: URL { installedFiles }
@@ -233,6 +247,8 @@ final class VoicePackStore {
         for item in manifest.items {
             guard !item.f.contains("..") else { continue }
             let url = filesRoot.appendingPathComponent(item.f)
+            if let expected = item.b, !fileMatches(url, expected: expected) { continue }
+            guard fm.fileExists(atPath: url.path) else { continue }
             exact[item.k] = url
             let style = VoiceStyle(rawValue: item.style) ?? .sentence
             loose[VoiceAudioCatalog.looseKey(text: item.t, language: item.lang, style: style)] = url
@@ -254,7 +270,6 @@ final class VoiceAudioService {
 
     private var endpoint: Endpoint?
     private var config: VoiceConfig
-    private var didRefreshConfig = false
     private var refreshingConfig = false
     private var configAttemptAt = Date.distantPast
     private var serverCooldownUntil: Date?
@@ -289,7 +304,7 @@ final class VoiceAudioService {
         let changed = endpoint?.base != next.base || endpoint?.user != next.user || endpoint?.token != next.token
         endpoint = next
         if changed {
-            didRefreshConfig = false
+            configAttemptAt = .distantPast
             serverCooldownUntil = nil
         }
         Task { [weak self] in
@@ -302,16 +317,14 @@ final class VoiceAudioService {
         config.spec(language: language, style: style)
     }
 
-    /// 立即可用：本地缓存 → 离线包精确命中。
-    /// 离线包的同文兜底只在服务端不可用后由 `resolve` 使用，避免在线时抢在服务端新音色前面。
+    /// 已下载的服务端音频缓存；不读随包离线包，确保在线时服务端音色优先。
     func localClip(text: String, language: String, style: VoiceStyle) -> URL? {
         let spec = prosody(language: language, style: style)
         let key = VoiceAudioCatalog.clipKey(text: text, language: language, spec: spec)
-        if let file = cacheFile(key), fileExists(file) { return file }
-        return VoicePackStore.shared.clip(forKey: key)
+        return cacheFile(key).flatMap { fileExists($0) ? $0 : nil }
     }
 
-    /// 完整三层：缓存/离线包 → 服务端 → 离线包同文兜底 → nil（调用方退回系统语音）。
+    /// 完整三层：服务端缓存 → 服务端 /api/tts → 离线包精确命中 → 离线包同文兜底 → nil（调用方退回系统语音）。
     func resolve(text: String, language: String, style: VoiceStyle) async -> URL? {
         if let hit = localClip(text: text, language: language, style: style) {
             return hit
@@ -320,6 +333,9 @@ final class VoiceAudioService {
         let key = VoiceAudioCatalog.clipKey(text: text, language: language, spec: spec)
         if let downloaded = await fetchClip(text: text, language: language, spec: spec, key: key) {
             return downloaded
+        }
+        if let packed = VoicePackStore.shared.clip(forKey: key) {
+            return packed
         }
         return VoicePackStore.shared.clip(text: text, language: language, style: style)
     }
@@ -410,8 +426,9 @@ final class VoiceAudioService {
     // MARK: - 配置与离线包热更新
 
     private func refreshConfigIfNeeded() async {
-        guard !didRefreshConfig, !refreshingConfig, let endpoint else { return }
-        guard Date().timeIntervalSince(configAttemptAt) > 30 else { return }
+        guard !refreshingConfig, let endpoint else { return }
+        // 每 5 分钟最多拉一次：服务端改音色/语速后，最迟下次检查就会切到新音频。
+        guard Date().timeIntervalSince(configAttemptAt) > 300 else { return }
         refreshingConfig = true
         configAttemptAt = Date()
         defer { refreshingConfig = false }
@@ -429,7 +446,6 @@ final class VoiceAudioService {
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
             let fresh = try JSONDecoder().decode(VoiceConfig.self, from: data)
             guard !fresh.version.isEmpty else { return }
-            didRefreshConfig = true
             guard fresh != config else { return }
             config = fresh
             if let encoded = try? JSONEncoder().encode(fresh) {
@@ -461,7 +477,8 @@ final class VoiceAudioService {
             return
         }
         let store = VoicePackStore.shared
-        guard manifest.version != store.currentVersion, !manifest.items.isEmpty else { return }
+        let missingOrStale = manifest.items.contains { store.needsDownload($0) }
+        guard (manifest.version != store.currentVersion || missingOrStale), !manifest.items.isEmpty else { return }
 
         let root = store.installFilesRoot
         try? fm.createDirectory(at: root, withIntermediateDirectories: true)

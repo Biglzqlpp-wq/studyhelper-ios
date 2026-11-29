@@ -69,13 +69,16 @@ final class SyncEngine: ObservableObject {
         // 旧版本单地址配置，仅用于迁移。
         static let legacyLan = "fx.sync.lan"
         static let legacyWan = "fx.sync.wan"
+        static let migrated8443 = "fx.sync.migrated8443"
     }
 
     /// 首次升级时没有候选列表的兜底：先给两条已知局域网地址，再给域名。
     /// 局域网地址只是「历史候选」，DHCP 变了就在设置里加新的、删旧的。
+    /// 公网 443 尚未恢复时优先 8443，443 保留为回退。
     private static let seedCandidates = [
         "http://192.168.31.44:8000",
         "http://172.20.10.5:8000",
+        "https://fxerly.asia:8443",
         "https://fxerly.asia"
     ]
 
@@ -539,6 +542,7 @@ final class SyncEngine: ObservableObject {
     private func loadSettings() {
         if let saved = defaults.stringArray(forKey: Keys.candidates), !saved.isEmpty {
             candidates = Self.dedupe(saved)
+            migratePublicEndpointIfNeeded()
         } else {
             var seeded: [String] = []
             // 迁移旧版单地址：只保留用户真正改过的，跳过出厂占位值。
@@ -555,10 +559,25 @@ final class SyncEngine: ObservableObject {
             }
             seeded.append(contentsOf: Self.seedCandidates)
             candidates = Self.dedupe(seeded)
+            defaults.set(true, forKey: Keys.migrated8443)
         }
+        // 加载期间的 didSet 不会落盘；这里持久化一次性 8443 迁移结果。
+        defaults.set(candidates, forKey: Keys.candidates)
         if let saved = defaults.string(forKey: Keys.probePath), !saved.isEmpty {
             probePath = saved
         }
+    }
+
+    /// 老用户只保存过 https://fxerly.asia 时，在其前面补上当前可用的 8443。
+    /// 只迁移一次，避免用户主动删除 8443 后又被自动加回。
+    private func migratePublicEndpointIfNeeded() {
+        guard !defaults.bool(forKey: Keys.migrated8443),
+              let fallbackIndex = candidates.firstIndex(of: "https://fxerly.asia") else { return }
+        let preferred = "https://fxerly.asia:8443"
+        if !candidates.contains(preferred) {
+            candidates.insert(preferred, at: fallbackIndex)
+        }
+        defaults.set(true, forKey: Keys.migrated8443)
     }
 
     private func saveSettings() {
