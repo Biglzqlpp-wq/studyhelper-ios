@@ -18,6 +18,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
     var onPassageFinished: ((Bool) -> Void)?
 
     private let synth = AVSpeechSynthesizer()
+    private static let speedKey = "fx.listening.speed"
     private var sentences: [String] = []
     private var activeUtterance: AVSpeechUtterance?
     private var continuous = false
@@ -30,6 +31,11 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
 
     override init() {
         super.init()
+        // 默认 1.0×（合成音本身已经整体放慢），之后沿用用户上次选择的倍速。
+        let saved = UserDefaults.standard.double(forKey: Self.speedKey)
+        if saved > 0 {
+            speed = min(1.5, max(0.5, saved))
+        }
         synth.delegate = self
         configureRemoteCommands()
     }
@@ -126,6 +132,7 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
         let next = max(0.5, min(1.5, value))
         guard abs(next - speed) > 0.001 else { return }
         speed = next
+        UserDefaults.standard.set(next, forKey: Self.speedKey)
         if playing || paused {
             restartCurrentSentence()
         }
@@ -275,8 +282,9 @@ final class ListeningPlayer: NSObject, ObservableObject, AVSpeechSynthesizerDele
     }
 
     private func utteranceRate() -> Float {
-        // 1.0× 对应系统 0.86；0.5× 约 0.62，1.5× 封顶 1.0。
-        let base = 0.86 * pow(Float(speed), 0.55)
+        // 绝对标定：英文常速目标 130–150 词/分，取 AVSpeech 默认常速 0.5 略偏慢的 0.45；
+        // 用户倍速档位仍按 0.5–1.5 在这个基准上缩放。
+        let base = 0.45 * pow(Float(speed), 0.55)
         return min(1.0, max(0.4, slow ? base * 0.72 : base))
     }
 
