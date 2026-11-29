@@ -146,7 +146,7 @@ struct SystemIntegrationPage: View {
                     pickerRow(title: "默认专注", selection: $defaultMinutes)
                     pickerRow(title: "系统专注时", selection: $systemMinutes)
 
-                    Text("依赖 com.apple.developer.focus-status。免费自签通常拿不到：授权失败时自动降级为 App 内手动免打扰，不影响计时、锁屏卡和小组件。")
+                    Text("依赖 com.apple.developer.focus-status。安装包未包含该权限或授权失败时，完全跳过系统 Focus API 并自动降级为 App 内手动免打扰，不影响计时、锁屏卡和小组件。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -281,7 +281,7 @@ struct SystemIntegrationPage: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("• StandBy / 交互式小组件 / 锁屏卡 / 控制中心：现有 WidgetKit 扩展即可，不需要新 target。\n• 实时活动按钮：使用 LiveActivityIntent；需要 NSSupportsLiveActivities（已具备）。\n• 系统专注读取：需要 focus-status entitlement，免费自签通常不可用，已做手动降级。\n• 真正屏蔽其他 App：需要 Screen Time / Family Controls 特权，免费自签不可行（详见落实说明）。\n• Share Extension、Camera Control：本次没有新增 target；需要时再单独申请。")
+                    Text("• StandBy / 交互式小组件 / 锁屏卡 / 控制中心：现有 WidgetKit 扩展即可，不需要新 target。\n• 实时活动按钮：使用 LiveActivityIntent；需要 NSSupportsLiveActivities（已具备）。\n• 系统专注读取：需要 focus-status entitlement 与描述文件授权；未满足时构建门禁会完全跳过 Focus API，使用手动免打扰。\n• 真正屏蔽其他 App：需要 Screen Time / Family Controls 特权，免费自签不可行（详见落实说明）。\n• Share Extension、Camera Control：本次没有新增 target；需要时再单独申请。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(4)

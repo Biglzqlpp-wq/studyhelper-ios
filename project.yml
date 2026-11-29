@@ -23,8 +23,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper.widget
         PRODUCT_NAME: StudyHelperWidget
-        MARKETING_VERSION: "0.4.13"
-        CURRENT_PROJECT_VERSION: "70"
+        MARKETING_VERSION: "0.4.14"
+        CURRENT_PROJECT_VERSION: "71"
         CODE_SIGN_ENTITLEMENTS: StudyHelperWidget.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "WIDGET_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
@@ -83,9 +83,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper
         PRODUCT_NAME: StudyHelper
-        MARKETING_VERSION: "0.4.13"
-        CURRENT_PROJECT_VERSION: "70"
+        MARKETING_VERSION: "0.4.14"
+        CURRENT_PROJECT_VERSION: "71"
         CODE_SIGN_ENTITLEMENTS: StudyHelper.entitlements
+        # 仅在 entitlement 与 provisioning profile 均已授予 focus-status 时追加 FOCUS_STATUS_ENTITLED。
+        # 当前自签/CI ad-hoc 包不追加，SystemFocusBridge 会完全跳过 INFocusStatusCenter。
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "APP_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
