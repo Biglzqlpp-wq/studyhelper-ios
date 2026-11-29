@@ -5,13 +5,10 @@ import UserNotifications
 struct SystemIntegrationPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var review: ReviewStore
-    @ObservedObject private var focusBridge = SystemFocusBridge.shared
     @ObservedObject private var privacy = PrivacyLockManager.shared
 
-    @AppStorage(SystemIntegrationKey.followSystemFocus) private var followFocus = false
     @AppStorage(SystemIntegrationKey.filterNotifications) private var filterNotifications = true
     @AppStorage(SystemIntegrationKey.defaultFocusMinutes) private var defaultMinutes = 25
-    @AppStorage(SystemIntegrationKey.systemFocusMinutes) private var systemMinutes = 45
     @AppStorage(SystemIntegrationKey.privacyLock) private var privacyEnabled = false
     @AppStorage(SystemIntegrationKey.briefDailyEnabled) private var briefDaily = true
     @AppStorage(SystemIntegrationKey.briefWeeklyEnabled) private var briefWeekly = true
@@ -76,58 +73,24 @@ struct SystemIntegrationPage: View {
                 }
             }
 
-            LSSection(index: "03", title: "专注模式联动", trailing: "FOCUS")
+            LSSection(index: "03", title: "免打扰与通知", trailing: "DND")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("跟随系统专注")
-                                .font(DS.Typography.bodyStrong)
-                                .foregroundStyle(DS.Palette.text1)
-                            Text(focusBridge.statusText)
+                    Toggle(isOn: $manualDND) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("手动免打扰")
+                                .font(DS.Typography.body)
+                                .foregroundStyle(DS.Palette.text2)
+                            Text("开启后暂停任务提醒与学习简报，只保留计时结束提醒；不读取系统专注状态。")
                                 .font(DS.Typography.small)
-                                .foregroundStyle(focusBridge.authorized ? DS.Palette.success : DS.Palette.text4)
-                        }
-                        Spacer()
-                        Toggle("", isOn: $followFocus)
-                            .labelsHidden()
-                            .tint(DS.Palette.accent)
-                            .onChange(of: followFocus) { _, value in
-                                SystemIntegrationSettings.followSystemFocus = value
-                                if value {
-                                    SystemFocusBridge.shared.startIfNeeded()
-                                } else {
-                                    SystemFocusBridge.shared.stopFollowing()
-                                    SystemDND.setActive(false)
-                                    SystemIntegrationCoordinator.shared.activate(store: store, review: review)
-                                }
-                            }
-                    }
-
-                    if !focusBridge.authorized {
-                        Toggle(isOn: $manualDND) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("手动免打扰（降级）")
-                                    .font(DS.Typography.body)
-                                    .foregroundStyle(DS.Palette.text2)
-                                Text("拿不到系统专注状态时用这个：开启后同样暂停任务提醒与简报，只保留计时结束提醒。")
-                                    .font(DS.Typography.small)
-                                    .foregroundStyle(DS.Palette.text5)
-                                    .lineSpacing(2)
-                            }
-                        }
-                        .tint(DS.Palette.accent)
-                        .onChange(of: manualDND) { _, value in
-                            SystemIntegrationCoordinator.shared.setManualDND(value)
+                                .foregroundStyle(DS.Palette.text5)
+                                .lineSpacing(2)
                         }
                     }
-
-                    if let error = focusBridge.lastError {
-                        Text(error)
-                            .font(DS.Typography.small)
-                            .foregroundStyle(DS.Palette.warning)
-                            .lineSpacing(3)
+                    .tint(DS.Palette.accent)
+                    .onChange(of: manualDND) { _, value in
+                        SystemIntegrationCoordinator.shared.setManualDND(value)
                     }
 
                     Toggle(isOn: $filterNotifications) {
@@ -135,7 +98,7 @@ struct SystemIntegrationPage: View {
                             Text("专注时筛选通知")
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text2)
-                            Text("系统专注开启时，暂停任务提醒与学习简报，只保留计时结束提醒。")
+                            Text("手动免打扰开启时，暂停任务提醒与学习简报，只保留计时结束提醒。")
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text5)
                                 .lineSpacing(2)
@@ -144,9 +107,8 @@ struct SystemIntegrationPage: View {
                     .tint(DS.Palette.accent)
 
                     pickerRow(title: "默认专注", selection: $defaultMinutes)
-                    pickerRow(title: "系统专注时", selection: $systemMinutes)
 
-                    Text("依赖 com.apple.developer.focus-status。安装包未包含该权限或授权失败时，完全跳过系统 Focus API 并自动降级为 App 内手动免打扰，不影响计时、锁屏卡和小组件。")
+                    Text("免打扰完全在 App 内处理，不需要系统专注权限，也不访问 Focus API。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -281,7 +243,7 @@ struct SystemIntegrationPage: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("• StandBy / 交互式小组件 / 锁屏卡 / 控制中心：现有 WidgetKit 扩展即可，不需要新 target。\n• 实时活动按钮：使用 LiveActivityIntent；需要 NSSupportsLiveActivities（已具备）。\n• 系统专注读取：需要 focus-status entitlement 与描述文件授权；未满足时构建门禁会完全跳过 Focus API，使用手动免打扰。\n• 真正屏蔽其他 App：需要 Screen Time / Family Controls 特权，免费自签不可行（详见落实说明）。\n• Share Extension、Camera Control：本次没有新增 target；需要时再单独申请。")
+                    Text("• StandBy / 交互式小组件 / 锁屏卡 / 控制中心：现有 WidgetKit 扩展即可，不需要新 target。\n• 实时活动按钮：使用 LiveActivityIntent；需要 NSSupportsLiveActivities（已具备）。\n• 手动免打扰：只控制本 App 的提醒与简报，不读取系统专注状态。\n• 真正屏蔽其他 App：需要 Screen Time / Family Controls 特权，免费自签不可行（详见落实说明）。\n• Share Extension、Camera Control：本次没有新增 target；需要时再单独申请。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(4)
@@ -297,7 +259,6 @@ struct SystemIntegrationPage: View {
         }
         .task {
             await refreshNotificationStatus()
-            SystemFocusBridge.shared.startIfNeeded()
         }
         .onChange(of: briefDaily) { _, _ in rescheduleBriefs() }
         .onChange(of: briefWeekly) { _, _ in rescheduleBriefs() }
@@ -308,7 +269,6 @@ struct SystemIntegrationPage: View {
             SystemIntegrationCoordinator.shared.refreshNotificationPolicy()
         }
         .onChange(of: defaultMinutes) { _, value in SystemIntegrationSettings.defaultFocusMinutes = value }
-        .onChange(of: systemMinutes) { _, value in SystemIntegrationSettings.systemFocusMinutes = value }
     }
 
     private var snapshot: WidgetSnapshot { WidgetSnapshotStore.load() }
@@ -319,8 +279,8 @@ struct SystemIntegrationPage: View {
                 LSCardHeader(kicker: "STATUS / 当前状态",
                              tag: SystemDND.isActive ? "DND ON" : "NORMAL")
                 HStack(spacing: 8) {
-                    statusChip("系统专注", value: focusBridge.statusText,
-                               ok: focusBridge.authorized && followFocus)
+                    statusChip("手动免打扰", value: SystemDND.isActive ? "已开启" : "已关闭",
+                               ok: SystemDND.isActive)
                     statusChip("隐私锁", value: privacy.enabled ? (privacy.isUnlocked ? "已解锁" : "已上锁") : "关闭",
                                ok: privacy.enabled)
                 }
@@ -330,7 +290,7 @@ struct SystemIntegrationPage: View {
                     statusChip("收集箱", value: "\(snapshot.inboxCount) 条",
                                ok: snapshot.inboxCount == 0)
                 }
-                Text("系统专注开启且授权成功时，App 内会进入免打扰；未授权时一切仍可用，只是需要手动开关。")
+                Text("手动免打扰只控制本 App 的提醒与简报；计时、打卡、锁屏卡和小组件始终可用。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)

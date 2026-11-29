@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import UserNotifications
 
-/// 系统集成总协调：消费 Widget 命令、跟随系统专注、排简报、发布快照。
+/// 系统集成总协调：消费 Widget 命令、应用手动免打扰、排简报、发布快照。
 @MainActor
 final class SystemIntegrationCoordinator: ObservableObject {
     static let shared = SystemIntegrationCoordinator()
@@ -11,8 +11,6 @@ final class SystemIntegrationCoordinator: ObservableObject {
     private weak var review: ReviewStore?
     private var cancellables = Set<AnyCancellable>()
     private var configured = false
-    private var dndApplied = SystemDND.isSystemActive
-    private var pollTask: Task<Void, Never>?
     private var commandTask: Task<Void, Never>?
 
     private init() {}
@@ -23,22 +21,21 @@ final class SystemIntegrationCoordinator: ObservableObject {
         if !configured {
             configure(store: store)
         }
-        SystemFocusBridge.shared.startIfNeeded()
-        applyFocusMode(SystemFocusBridge.shared.isSystemFocused)
+        refreshNotificationPolicy()
         drainCommands(store: store)
         _ = DailyCardBuilder.today(store: store)
         WidgetSnapshotPublisher.publish(store: store)
         StudyBriefScheduler.shared.reschedule(store: store, review: review)
     }
 
-    /// 手动免打扰：拿不到 focus-status entitlement 时的降级开关。
+    /// App 内手动免打扰：不读取系统专注状态，只控制本 App 的提醒与简报。
     func setManualDND(_ enabled: Bool) {
         SystemDND.setManual(enabled)
         refreshNotificationPolicy()
         WidgetSnapshotPublisher.publishIfPossible(store: store)
     }
 
-    /// 用户改了「专注时筛选通知」时立即重新应用，不必等下一次专注开关。
+    /// 用户改了「专注时筛选通知」时立即重新应用。
     func refreshNotificationPolicy() {
         guard let store else { return }
         if SystemDND.isActive && SystemIntegrationSettings.filterNotifications {
@@ -110,7 +107,7 @@ final class SystemIntegrationCoordinator: ObservableObject {
         StudyBriefScheduler.shared.reschedule(store: store, review: review)
     }
 
-    // MARK: - 系统专注模式
+    // MARK: - 本地状态
 
     private func configure(store: LocalStore) {
         configured = true
@@ -126,35 +123,7 @@ final class SystemIntegrationCoordinator: ObservableObject {
             }
             .store(in: &cancellables)
 
-        SystemFocusBridge.shared.$isSystemFocused
-            .removeDuplicates()
-            .sink { [weak self] focused in
-                Task { @MainActor in self?.applyFocusMode(focused) }
-            }
-            .store(in: &cancellables)
-
-        startFocusPolling()
         startCommandPolling()
-    }
-
-    private func applyFocusMode(_ focused: Bool) {
-        let active = focused && SystemIntegrationSettings.followSystemFocus
-        guard active != dndApplied else { return }
-        dndApplied = active
-        SystemDND.setActive(active)
-
-        if active {
-            if SystemIntegrationSettings.filterNotifications {
-                removeNonFocusNotifications()
-            }
-        } else {
-            guard let store else { return }
-            Task {
-                await ReminderScheduler.shared.reschedule(store: store)
-                StudyBriefScheduler.shared.reschedule(store: store, review: review)
-            }
-        }
-        WidgetSnapshotPublisher.publishIfPossible(store: store)
     }
 
     private func removeNonFocusNotifications() {
@@ -166,17 +135,6 @@ final class SystemIntegrationCoordinator: ObservableObject {
             }
             if !stale.isEmpty {
                 center.removePendingNotificationRequests(withIdentifiers: stale)
-            }
-        }
-    }
-
-    private func startFocusPolling() {
-        guard pollTask == nil else { return }
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
-                guard !Task.isCancelled, self != nil else { break }
-                SystemFocusBridge.shared.refresh()
             }
         }
     }
@@ -198,7 +156,7 @@ final class SystemIntegrationCoordinator: ObservableObject {
 }
 
 extension WidgetSnapshotPublisher {
-    /// 系统专注切换时 store 可能还没注入，安全处理。
+    /// store 可能还没注入，安全处理。
     @MainActor
     static func publishIfPossible(store: LocalStore?) {
         guard let store else { return }

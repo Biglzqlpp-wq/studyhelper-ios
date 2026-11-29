@@ -2,10 +2,8 @@ import Foundation
 
 /// 系统集成的本地开关。全部落在 UserDefaults，不随学习存档同步。
 enum SystemIntegrationKey {
-    static let followSystemFocus = "fx.system.followFocus"
     static let filterNotifications = "fx.system.filterNotifications"
     static let defaultFocusMinutes = "fx.focus.defaultMinutes"
-    static let systemFocusMinutes = "fx.focus.systemFocusMinutes"
     static let privacyLock = "fx.privacy.enabled"
     static let privacyGrace = "fx.privacy.graceSeconds"
 
@@ -18,11 +16,6 @@ enum SystemIntegrationKey {
 
 enum SystemIntegrationSettings {
     private static var defaults: UserDefaults { .standard }
-
-    static var followSystemFocus: Bool {
-        get { defaults.bool(forKey: SystemIntegrationKey.followSystemFocus) }
-        set { defaults.set(newValue, forKey: SystemIntegrationKey.followSystemFocus) }
-    }
 
     static var filterNotifications: Bool {
         get {
@@ -40,17 +33,9 @@ enum SystemIntegrationSettings {
         set { defaults.set(newValue, forKey: SystemIntegrationKey.defaultFocusMinutes) }
     }
 
-    static var systemFocusMinutes: Int {
-        get {
-            let value = defaults.integer(forKey: SystemIntegrationKey.systemFocusMinutes)
-            return value > 0 ? value : 45
-        }
-        set { defaults.set(newValue, forKey: SystemIntegrationKey.systemFocusMinutes) }
-    }
-
-    /// 进入专注页时的默认时长：系统专注模式开着时用更长的方案。
+    /// 进入专注页时的默认时长。
     static var initialFocusMinutes: Int {
-        SystemDND.isActive ? systemFocusMinutes : defaultFocusMinutes
+        defaultFocusMinutes
     }
 
     static var privacyEnabled: Bool {
