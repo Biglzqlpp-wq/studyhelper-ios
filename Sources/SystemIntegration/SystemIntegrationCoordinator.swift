@@ -11,7 +11,7 @@ final class SystemIntegrationCoordinator: ObservableObject {
     private weak var review: ReviewStore?
     private var cancellables = Set<AnyCancellable>()
     private var configured = false
-    private var dndApplied = false
+    private var dndApplied = SystemDND.isSystemActive
     private var pollTask: Task<Void, Never>?
     private var commandTask: Task<Void, Never>?
 
