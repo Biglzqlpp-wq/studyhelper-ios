@@ -29,6 +29,7 @@ struct ReviewPage: View {
     @State private var showPicker = false
     @State private var showSession = false
     @State private var showSettings = false
+    @State private var showScheduler = false
     @State private var sessionKeys: [String] = []
     @State private var manualDate = Date()
 
@@ -42,6 +43,7 @@ struct ReviewPage: View {
                sideTop: "\(review.doc.targets.count) POINTS",
                sideBottom: "SM-2") {
             tabBar
+            schedulerEntry
 
             if review.doc.targets.isEmpty {
                 emptyCard
@@ -75,6 +77,40 @@ struct ReviewPage: View {
         .sheet(isPresented: $showSettings) {
             ReviewSettingsPage()
                 .environmentObject(review)
+        }
+        .sheet(isPresented: $showScheduler) {
+            ReviewSchedulerPage()
+                .environmentObject(store)
+                .environmentObject(review)
+                .environmentObject(sync)
+        }
+    }
+
+    /// 双端同步调度入口：手机只领背诵类，推演类留给电脑。
+    private var schedulerEntry: some View {
+        DSCard {
+            HStack(alignment: .center, spacing: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: 6) {
+                    LSCardHeader(kicker: "SYNC / 双端同步", tag: "服务器")
+                    Text("智能复习调度")
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                    Text("错题 / 单词 / 考点共用一条记忆曲线；手机领背诵类，电脑领推演类。")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                }
+                Spacer()
+                Button {
+                    showScheduler = true
+                } label: {
+                    Text("打开")
+                        .font(DS.Typography.small)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.bordered)
+                .tint(DS.Palette.accent)
+            }
         }
     }
 
