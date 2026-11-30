@@ -33,10 +33,16 @@ struct LearningHub: View {
                         CalendarPage()
                     }
                 }
-                LSEntryTile(icon: "arrow.triangle.branch", title: "学习流程",
-                            subtitle: "空档 · 书包 · 碎片 · 口语 · 观察 · 讲解 · 诊断 · 公式 · 古诗 · 覆盖",
-                            trailing: "10") {
-                    LearningFlowHub()
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "arrow.triangle.branch", title: "学习流程",
+                                subtitle: "空档 · 书包 · 碎片 · 口语 · 观察 · 讲解 · 诊断 · 公式 · 古诗 · 覆盖",
+                                trailing: "10") {
+                        LearningFlowHub()
+                    }
+                    LSEntryTile(icon: "square.stack.3d.up.fill", title: "碎片复习",
+                                subtitle: "听写 · 快闪 · 离线音频 · 周末看板", trailing: "FR") {
+                        FragmentReviewHub()
+                    }
                 }
             }
 

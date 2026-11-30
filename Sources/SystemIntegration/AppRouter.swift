@@ -55,6 +55,8 @@ struct SystemRouteHost: View {
             InboxPage()
         case .standby:
             StandByGuidePage()
+        case .weekend:
+            WeekendBoardPage()
         case .qr:
             QRLaunchPage()
         case .integration:

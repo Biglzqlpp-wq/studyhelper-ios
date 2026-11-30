@@ -10,6 +10,7 @@ struct StudyHelperWidgetBundle: WidgetBundle {
         PlanScheduleLiveActivityWidget()
         StudySummaryWidget()
         StudyDeskWidget()
+        WeekendBoardWidget()
         DailyCardWidget()
         QuickLaunchWidget()
         StudyFocusControl()

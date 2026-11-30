@@ -46,6 +46,15 @@ struct WidgetSnapshot: Codable, Equatable {
     var dailyCardDetail: String = ""
     var dailyCardSource: String = ""
 
+    /// 周末学习看板：待打印卷子、薄弱专题与周末日程进度。
+    var printPaperCount: Int = 0
+    var printPaperTitles: [String] = []
+    var weakTopicCount: Int = 0
+    var weakTopicNames: [String] = []
+    var weekendTaskTotal: Int = 0
+    var weekendTaskDone: Int = 0
+    var weekendLabel: String = ""
+
     var hasFocus: Bool {
         focusEndAt != nil || focusPaused
     }

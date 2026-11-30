@@ -35,6 +35,8 @@ enum WidgetSnapshotPublisher {
         let quiz = DailyThreePersistence.load(store: store)
         let quizToday = quiz?.dateKey == DailyThreeSupport.todayKey() ? quiz : nil
         let inbox = (store.rawValue(forKey: "ios.inbox") as? [[String: Any]])?.count ?? 0
+        // 周末看板只从现有计划 / 掌握度 / 错题本推导，不新增服务端接口。
+        let weekend = WeekendBoardBuilder.build(store: store)
 
         let snapshot = WidgetSnapshot(
             generatedAt: Date(),
@@ -63,7 +65,14 @@ enum WidgetSnapshotPublisher {
             dailyCardTitle: card.title,
             dailyCardBody: card.body,
             dailyCardDetail: card.detail,
-            dailyCardSource: card.source
+            dailyCardSource: card.source,
+            printPaperCount: weekend.pendingPrintCount,
+            printPaperTitles: weekend.printSheets.filter { !$0.done }.prefix(4).map(\.title),
+            weakTopicCount: weekend.pendingWeakCount,
+            weakTopicNames: weekend.weakTopics.filter { !$0.done }.prefix(5).map { "\($0.subject)·\($0.name)" },
+            weekendTaskTotal: weekend.weekendTasks.count,
+            weekendTaskDone: weekend.weekendDoneCount,
+            weekendLabel: weekend.weekendLabel
         )
         WidgetSnapshotStore.save(snapshot)
     }

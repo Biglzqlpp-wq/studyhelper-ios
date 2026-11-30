@@ -24,6 +24,7 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
     case dailyCard = "daily-card"
     case inbox = "inbox"
     case standby = "standby"
+    case weekend = "weekend"
     case qr = "qr"
     case integration = "system"
 
@@ -40,6 +41,7 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
         case .dailyCard: return "每日一卡"
         case .inbox: return "收集箱"
         case .standby: return "桌面作战台"
+        case .weekend: return "周末学习看板"
         case .qr: return "二维码启动卡"
         case .integration: return "系统集成"
         }
@@ -56,6 +58,7 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
         case .dailyCard: return "公式 / 易错点 / 单词全文"
         case .inbox: return "把速记分类到笔记、错题或计划"
         case .standby: return "充电横放时的桌面卡片说明"
+        case .weekend: return "待打印卷子与未刷完的薄弱专题"
         case .qr: return "生成并打印固定流程二维码"
         case .integration: return "系统能力、依赖与降级"
         }
@@ -72,6 +75,7 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
         case .dailyCard: return "rectangle.on.rectangle"
         case .inbox: return "tray"
         case .standby: return "display"
+        case .weekend: return "calendar.badge.checkmark"
         case .qr: return "qrcode"
         case .integration: return "switch.2"
         }
