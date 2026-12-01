@@ -107,7 +107,7 @@ struct SyncV2Client {
 
     /// 原始字节提交；`offset` 必须等于服务端已收字节数（重复提交幂等）。
     func assetChunk(assetId: String, offset: Int, data: Data) async throws -> SyncAssetChunk {
-        let response: SyncAssetChunk = try await postRaw(
+        let raw = try await postRaw(
             path: "api/sync/asset/chunk",
             query: [
                 URLQueryItem(name: "assetId", value: assetId),
@@ -117,6 +117,7 @@ struct SyncV2Client {
             contentType: "application/octet-stream",
             timeout: 120
         )
+        let response = try decode(SyncAssetChunk.self, from: raw)
         try ensureOK(response.ok, response.error)
         return response
     }
