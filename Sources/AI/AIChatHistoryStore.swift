@@ -240,7 +240,8 @@ final class AIChatHistoryStore: ObservableObject {
     }
 
     private func fetchSessionList() async -> [RemoteSessionRow] {
-        guard let url = apiURL("api/ask/sessions", query: [URLQueryItem(name: "user", value: syncUser)]) else { return [] }
+        guard let url = apiURL("api/ask/sessions", query: [URLQueryItem(name: "user", value: syncUser),
+                                                            URLQueryItem(name: "token", value: syncToken)]) else { return [] }
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let response = try? JSONDecoder().decode(RemoteListResponse.self, from: data),
               response.ok else { return [] }
@@ -250,6 +251,7 @@ final class AIChatHistoryStore: ObservableObject {
     private func fetchSession(code: String) async -> RemoteSessionDetail? {
         guard let url = apiURL("api/ask/session",
                                query: [URLQueryItem(name: "user", value: syncUser),
+                                       URLQueryItem(name: "token", value: syncToken),
                                        URLQueryItem(name: "code", value: code)]) else { return nil }
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let response = try? JSONDecoder().decode(RemoteSessionResponse.self, from: data),
