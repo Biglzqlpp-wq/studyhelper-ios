@@ -29,6 +29,12 @@ final class SyncEngine: ObservableObject {
         let detectedAt: Date
     }
 
+    /// v2 实体同步接管后为 true：旧的整份 `/api/save` 必须停下，避免与新协议双写。
+    /// 由 `SyncV2Engine` 在至少完成一轮同步后置位；v2 不可用（404/405）时保持 false。
+    static var v2Authoritative = false
+
+    var isV2Authoritative: Bool { Self.v2Authoritative }
+
     // MARK: - 对外状态
 
     @Published private(set) var channel: Channel = .offline
@@ -96,7 +102,7 @@ final class SyncEngine: ObservableObject {
             .dropFirst()
             .debounce(for: .seconds(0.3), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self, self.pendingConflict == nil else { return }
+                guard let self, self.pendingConflict == nil, !SyncEngine.v2Authoritative else { return }
                 Task { @MainActor in
                     await self.syncNow(reason: "local-change")
                 }
@@ -118,6 +124,8 @@ final class SyncEngine: ObservableObject {
 
     /// 设置页改完地址后主动触发一次。
     func applySettingsAndSync() async {
+        // v2 接管后旧引擎只保留地址探测，不再整份推送。
+        guard !Self.v2Authoritative else { return }
         retryCount = 0
         nextRetryAt = nil
         await syncNow(reason: "settings")
@@ -155,6 +163,8 @@ final class SyncEngine: ObservableObject {
     // MARK: - 同步主流程
 
     func syncNow(reason: String = "manual") async {
+        // v2 可用后旧引擎只保留地址探测，不再整份推送。
+        guard !Self.v2Authoritative else { return }
         guard !isWorking else { return }
         if reason != "manual", reason != "local-change", let nextRetryAt, nextRetryAt > Date() { return }
 
@@ -261,6 +271,7 @@ final class SyncEngine: ObservableObject {
 
     /// 「使用远端」：丢弃本地未推送改动（已保留上一份备份，可恢复）。
     func acceptRemote() {
+        guard !Self.v2Authoritative else { return }
         guard let conflict = pendingConflict else { return }
         do {
             try store.applyRemote(data: conflict.data, rev: conflict.rev)
@@ -275,6 +286,7 @@ final class SyncEngine: ObservableObject {
 
     /// 「保留本地」：以远端 rev 为 base 再推一次，覆盖远端。用户明确点击才会走这里。
     func keepLocal() async {
+        guard !Self.v2Authoritative else { return }
         guard let conflict = pendingConflict else { return }
         guard let (_, client) = await resolveChannel() else {
             state = .offline(pending: true)
@@ -395,7 +407,7 @@ final class SyncEngine: ObservableObject {
         return result.ok ? client : nil
     }
 
-    private func makeClient(_ url: URL) -> APIClient {
+    func makeClient(_ url: URL) -> APIClient {
         let path = probePath.trimmingCharacters(in: .whitespacesAndNewlines)
         return APIClient(baseURL: url,
                          user: auth?.effectiveUser ?? store.user,
@@ -459,7 +471,7 @@ final class SyncEngine: ObservableObject {
         return parts.allSatisfy { Int($0) != nil }
     }
 
-    private static func isLocal(_ url: URL) -> Bool {
+    static func isLocal(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         if host == "localhost" || host.hasSuffix(".local") || host.hasPrefix("127.") { return true }
         if host.hasPrefix("10.") || host.hasPrefix("192.168.") { return true }

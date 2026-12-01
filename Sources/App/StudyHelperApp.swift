@@ -6,6 +6,7 @@ struct StudyHelperApp: App {
     @StateObject private var store: LocalStore
     @StateObject private var sync: SyncEngine
     @StateObject private var auth: AuthStore
+    @StateObject private var syncV2: SyncV2Engine
     @StateObject private var health: HealthStore
     @StateObject private var content: ContentStore
     @StateObject private var review: ReviewStore
@@ -26,6 +27,8 @@ struct StudyHelperApp: App {
         _store = StateObject(wrappedValue: store)
         _sync = StateObject(wrappedValue: sync)
         _auth = StateObject(wrappedValue: auth)
+        // v2 实体同步：复用地址探测与账号凭据；建好后自己观察空间切换。
+        _syncV2 = StateObject(wrappedValue: SyncV2Engine(store: store, sync: sync, auth: auth))
         _health = StateObject(wrappedValue: HealthStore(store: store))
         _content = StateObject(wrappedValue: ContentStore(sync: sync))
         _review = StateObject(wrappedValue: ReviewStore())
@@ -41,6 +44,7 @@ struct StudyHelperApp: App {
                 RootTabView()
                     .environmentObject(store)
                     .environmentObject(sync)
+                    .environmentObject(syncV2)
                     .environmentObject(auth)
                     .environmentObject(health)
                     .environmentObject(content)
@@ -57,6 +61,7 @@ struct StudyHelperApp: App {
                         }
                             .environmentObject(store)
                             .environmentObject(sync)
+                            .environmentObject(syncV2)
                             .environmentObject(auth)
                             .environmentObject(review)
                             .environmentObject(placement)
@@ -68,6 +73,8 @@ struct StudyHelperApp: App {
                     }
                     .task {
                         store.bootstrap()
+                        // 先探测 v2：可用时由它接管实体同步，并让旧引擎停写整份快照。
+                        await syncV2.bootstrap()
                         await sync.bootstrap()
                         // 本机版本快照：每天第一次启动留一份，误删 / 考前可回退。
                         LocalBackupManager.shared.prepare(spaceID: store.spaceID)
@@ -78,6 +85,10 @@ struct StudyHelperApp: App {
                         await auth.refreshAdminStatus()
                         // 强制对齐一次云端头像，避免换账号后仍显示上一张。
                         await auth.refreshAvatar(force: true)
+                        // 冷启动时 token 可能还没就绪，登录态确认后再探一次 v2。
+                        if !syncV2.available {
+                            await syncV2.retryNow()
+                        }
                         // 复习计划与成绩档案都落主存档；登录态确认后再同步与补录提示。
                         review.prepare(store: store)
                         review.materialize()

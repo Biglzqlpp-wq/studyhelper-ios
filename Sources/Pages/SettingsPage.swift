@@ -4,6 +4,7 @@ import UIKit
 struct SettingsPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var syncV2: SyncV2Engine
     @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var content: ContentStore
 
@@ -251,7 +252,13 @@ struct SettingsPage: View {
                         .buttonStyle(LSButtonStyle(kind: .ghost))
 
                         Button {
-                            Task { await sync.applySettingsAndSync() }
+                            Task {
+                                if syncV2.available {
+                                    await syncV2.retryNow()
+                                } else {
+                                    await sync.applySettingsAndSync()
+                                }
+                            }
                         } label: {
                             Text("保存并同步").frame(maxWidth: .infinity)
                         }
@@ -287,8 +294,96 @@ struct SettingsPage: View {
                 }
             }
 
+            LSSection(index: "04", title: "双端路线", trailing: "DUAL-END")
+
+            DSCard {
+                VStack(alignment: .leading, spacing: 9) {
+                    Picker("双端路线", selection: Binding(
+                        get: { syncV2.mode },
+                        set: { syncV2.setMode($0) }
+                    )) {
+                        ForEach(SyncRouteMode.allCases) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text(syncV2.mode.caption)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text5)
+                        .lineSpacing(2)
+
+                    Picker("账号优先级", selection: Binding(
+                        get: { syncV2.priority },
+                        set: { syncV2.setPriority($0) }
+                    )) {
+                        ForEach(SyncPriority.allCases) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        kv("协议", syncV2.available ? "实体级 v2" : "不可用（回退整份）",
+                           tint: syncV2.available ? DS.Palette.success : DS.Palette.warning)
+                        kv("当前路线", syncV2.routeText)
+                        kv("状态", syncV2.statusText)
+                        kv("待发", "\(syncV2.pendingCount) 条",
+                           tint: syncV2.pendingCount > 0 ? DS.Palette.warning : DS.Palette.text2)
+                        kv("冲突", "\(syncV2.conflicts.count) 条",
+                           tint: syncV2.conflicts.isEmpty ? DS.Palette.success : DS.Palette.danger,
+                           last: true)
+                    }
+                    .padding(.top, 2)
+
+                    if let error = syncV2.lastError {
+                        Text(error)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.danger)
+                            .lineSpacing(2)
+                    }
+
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await syncV2.retryNow() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text("立即同步")
+                                if syncV2.state == .syncing {
+                                    ProgressView().controlSize(.mini)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                        Button {
+                            Task { await syncV2.switchRoute(to: syncV2.mode) }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text("切换并对账")
+                                if syncV2.isSwitching {
+                                    ProgressView().controlSize(.mini)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(LSButtonStyle())
+                        .disabled(syncV2.isSwitching || syncV2.state == .syncing)
+                    }
+
+                    LSRouteRow(title: "冲突中心",
+                               subtitle: "逐条选择保留哪一端，查看审计",
+                               value: syncV2.conflicts.isEmpty ? "无" : "\(syncV2.conflicts.count)",
+                               icon: "arrow.triangle.branch") {
+                        ConflictCenterPage()
+                    }
+                    .padding(.top, 2)
+                }
+            }
+
             if let conflict = sync.pendingConflict {
-                LSSection(index: "04", title: "待处理", trailing: "CONFLICT")
+                LSSection(index: "05", title: "待处理", trailing: "CONFLICT")
                 DSCard {
                     VStack(alignment: .leading, spacing: 9) {
                         Text("电脑端 rev \(conflict.rev) 与本地改动冲突。")
@@ -312,7 +407,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "05", title: "凭据", trailing: "TOKEN")
+            LSSection(index: "06", title: "凭据", trailing: "TOKEN")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 9) {
@@ -355,7 +450,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "06", title: "数据", trailing: "LOCAL")
+            LSSection(index: "07", title: "数据", trailing: "LOCAL")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -369,7 +464,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "07", title: "健康", trailing: "HEALTHKIT")
+            LSSection(index: "08", title: "健康", trailing: "HEALTHKIT")
 
             DSCard(padding: 12) {
                 LSRouteRow(title: "健康数据",
@@ -379,7 +474,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "08", title: "关于", trailing: "ABOUT")
+            LSSection(index: "09", title: "关于", trailing: "ABOUT")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -394,7 +489,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "09", title: "成绩", trailing: "TARGETS")
+            LSSection(index: "10", title: "成绩", trailing: "TARGETS")
 
             DSCard(padding: 12) {
                 LSRouteRow(title: "成绩目标",
@@ -404,7 +499,7 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "10", title: "更新日志", trailing: "CHANGELOG")
+            LSSection(index: "11", title: "更新日志", trailing: "CHANGELOG")
 
             DSCard(padding: 12) {
                 LSRouteRow(title: "更新日志",
@@ -416,7 +511,7 @@ struct SettingsPage: View {
 
             // 管理员入口：只在服务端确认身份后显示；非管理员即使进来，接口也会逐项拒绝。
             if auth.isAdmin {
-                LSSection(index: "11", title: "管理员", trailing: "ADMIN")
+                LSSection(index: "12", title: "管理员", trailing: "ADMIN")
 
                 DSCard(padding: 12) {
                     LSRouteRow(title: "管理员控制台",
