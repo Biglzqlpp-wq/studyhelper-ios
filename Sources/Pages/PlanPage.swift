@@ -59,6 +59,7 @@ struct PlanPage: View {
                sideTop: selectedDate.replacingOccurrences(of: ".", with: " / "),
                sideBottom: "\(items.count) 项") {
 
+            planActions
             dateStrip
 
             if let selectedTask {
@@ -73,8 +74,8 @@ struct PlanPage: View {
                 EmptyStateView(icon: hideDone ? "line.3.horizontal.decrease" : "calendar",
                                title: hideDone ? "没有未完成的任务" : "这一天还没有任务",
                                message: hideDone
-                                   ? "关掉底部「筛选」，可以看到已完成的。"
-                                   : "点下面的「添加任务」，或用「智能排」根据本机待办生成时间块。")
+                                   ? "关闭「筛选」即可查看已完成任务。"
+                                   : "点上方的「添加任务」，或用「智能排」根据本机待办生成时间块。")
             } else {
                 ForEach(slotOrder, id: \.self) { slot in
                     let slotItems = visibleItems.filter { $0.slot == slot }
@@ -93,31 +94,6 @@ struct PlanPage: View {
                         taskCard(task)
                     }
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            LSToolbar {
-                LSToolbarInfo(
-                    text: "\(dateLabel) · \(pendingCount) 项待办",
-                    note: hideDone ? "筛选：只看未完成" : nil,
-                    hot: pendingCount > 0
-                )
-            } actions: {
-                LSToolbarIconButton(icon: "line.3.horizontal.decrease",
-                                    title: "筛选",
-                                    active: hideDone) {
-                    withAnimation(.easeOut(duration: 0.18)) { hideDone.toggle() }
-                }
-                LSToolbarIconButton(icon: "sparkles",
-                                    title: "智能排") {
-                    showAutoPlanSheet = true
-                }
-                Button {
-                    showAddSheet = true
-                } label: {
-                    Text("＋ 添加任务")
-                }
-                .buttonStyle(LSToolbarPrimaryButtonStyle())
             }
         }
         .confirmationDialog("删除这个任务？",
@@ -154,6 +130,41 @@ struct PlanPage: View {
         }
         .onChange(of: scheduleActivity.selectedID) { _, value in
             selectedTaskID = value
+        }
+    }
+
+    private var planActions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    showAutoPlanSheet = true
+                } label: {
+                    Label("智能排", systemImage: "sparkles")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .primary))
+
+                Button {
+                    showAddSheet = true
+                } label: {
+                    Label("添加任务", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+            }
+
+            HStack {
+                LSToolbarInfo(
+                    text: "\(dateLabel) · \(pendingCount) 项待办",
+                    note: hideDone ? "筛选：只看未完成" : nil,
+                    hot: pendingCount > 0
+                )
+                Spacer(minLength: 8)
+                LSToolbarIconButton(icon: "line.3.horizontal.decrease",
+                                    title: "筛选", active: hideDone) {
+                    withAnimation(.easeOut(duration: 0.18)) { hideDone.toggle() }
+                }
+            }
         }
     }
 

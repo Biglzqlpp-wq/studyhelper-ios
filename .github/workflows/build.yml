@@ -61,7 +61,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=0.4.16 \
-            CURRENT_PROJECT_VERSION=74 \
+            CURRENT_PROJECT_VERSION=75 \
             build
 
       - name: 校验 Bundle 内容
@@ -91,7 +91,7 @@ jobs:
           # 系统日历权限文案必须进包，否则运行时直接崩。
           /usr/libexec/PlistBuddy -c "Print :NSCalendarsFullAccessUsageDescription" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -q "0.4.16"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" | grep -qx "74"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" | grep -qx "75"
           # 局域网 HTTP 必须放开 ATS，否则运行时一直接离线（-1022）。
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP/Info.plist" | grep -qi true
