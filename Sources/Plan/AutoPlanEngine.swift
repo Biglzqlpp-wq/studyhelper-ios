@@ -26,6 +26,7 @@ struct AutoPlanCandidate: Identifiable, Equatable {
     let taskName: String
     let taskType: String
     let reason: String
+    var goalPriority = 0.0
 }
 
 struct AutoPlanSourceCount: Identifiable, Equatable {
@@ -92,7 +93,7 @@ enum AutoPlanEngine {
             .sorted { $0.date > $1.date }
             .first
         let existing = store.allTasks()
-        let candidates = Self.candidates(request: request, store: store, existing: existing)
+        let candidates = Self.candidates(request: request, store: store, existing: existing, now: now)
         let sourceCounts = AutoPlanCandidate.Source.allCases.compactMap { source -> AutoPlanSourceCount? in
             let count = candidates.filter { $0.source == source }.count
             return count > 0 ? AutoPlanSourceCount(id: source.rawValue, count: count) : nil
@@ -254,9 +255,10 @@ enum AutoPlanEngine {
     // MARK: - 候选来源
 
     private static func candidates(request: AutoPlanRequest, store: LocalStore,
-                                   existing: [PlanTask]) -> [AutoPlanCandidate] {
+                                   existing: [PlanTask], now: Date) -> [AutoPlanCandidate] {
         let targetDay = TaskDate.dayKey(for: request.date)
-        let today = TaskDate.dayKey(for: Date())
+        let today = TaskDate.dayKey(for: now)
+        let gaps = scoreGoalGaps(store: store, asOf: min(targetDay, today))
         var rows: [AutoPlanCandidate] = []
 
         for task in existing where !isGenerated(task)
@@ -300,7 +302,7 @@ enum AutoPlanEngine {
         }
 
         let weakSubjects = request.subjects.isEmpty
-            ? [DailyThreeSupport.preferredSubject(store: store)]
+            ? Set(gaps.keys).union([DailyThreeSupport.preferredSubject(store: store)]).sorted()
             : request.subjects
         for subject in weakSubjects {
             for point in DailyThreeSupport.weakKnowledgeNames(store: store, subject: subject).sorted() {
@@ -314,10 +316,43 @@ enum AutoPlanEngine {
         }
 
         var seen = Set<String>()
-        let unique = rows.filter { seen.insert($0.id).inserted }
+        let unique = rows.filter { seen.insert($0.id).inserted }.map { candidate in
+            guard candidate.source == .mistake || candidate.source == .knowledge,
+                  let subject = candidate.subject, let gap = gaps[subject] else { return candidate }
+            return AutoPlanCandidate(id: candidate.id, source: candidate.source,
+                                     subject: subject, taskName: candidate.taskName,
+                                     taskType: candidate.taskType,
+                                     reason: "\(candidate.reason) · \(subject)目标 \(gap.target) 分，近期折算 \(String(format: "%.1f", gap.recent)) 分（\(gap.samples) 次）",
+                                     goalPriority: gap.priority)
+        }
         guard !request.subjects.isEmpty else { return unique }
         let requested = Set(request.subjects)
         return unique.filter { $0.subject.map { requested.contains($0) } ?? false }
+    }
+
+    private struct ScoreGoalGap {
+        let target: Int
+        let recent: Double
+        let samples: Int
+        let priority: Double
+    }
+
+    private static func scoreGoalGaps(store: LocalStore, asOf day: String) -> [String: ScoreGoalGap] {
+        let goals = ExamScoreGoals.goals(from: store.rawValue(forKey: ExamScoreGoals.key))
+        guard !goals.isEmpty else { return [:] }
+        let entries = ExamScoreArchive.load(store: store).filter { !$0.date.isEmpty && $0.date <= day }
+        let bySubject = Dictionary(grouping: entries, by: \.subject)
+        var gaps: [String: ScoreGoalGap] = [:]
+        for (subject, target) in goals {
+            guard let fullMark = ExamScoreGoals.fullMarks[subject],
+                  let entries = bySubject[subject] else { continue }
+            let recent = entries.suffix(3).map { $0.score / $0.full * Double(fullMark) }.sorted()
+            let score = (recent[recent.count / 2] + recent[(recent.count - 1) / 2]) / 2
+            guard score < Double(target) else { continue }
+            gaps[subject] = ScoreGoalGap(target: target, recent: score, samples: recent.count,
+                                         priority: (Double(target) - score) / Double(fullMark))
+        }
+        return gaps
     }
 
     private static func orderedCandidates(_ rows: [AutoPlanCandidate]) -> [AutoPlanCandidate] {
@@ -344,7 +379,19 @@ enum AutoPlanEngine {
             }
             if !advanced { break }
         }
-        return output
+        // 保留原计划候选的位置，只在练习候选间分配目标优先级。
+        let practice = output.enumerated().filter { $0.element.source != .plan }.sorted {
+            if $0.element.goalPriority != $1.element.goalPriority {
+                return $0.element.goalPriority > $1.element.goalPriority
+            }
+            return $0.offset < $1.offset
+        }
+        var nextPractice = 0
+        return output.map { candidate in
+            guard candidate.source != .plan else { return candidate }
+            defer { nextPractice += 1 }
+            return practice[nextPractice].element
+        }
     }
 
     private static func isGenerated(_ task: PlanTask) -> Bool {
