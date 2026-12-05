@@ -202,11 +202,14 @@ final class SyncEngine: ObservableObject {
 
             if store.isDirty {
                 let payload = try store.snapshotData()
-                let result = try await client.save(data: payload, baseRev: store.rev)
+                let mutationId = saveMutationID(forRev: store.rev, dataVersion: store.dataVersion)
+                let result = try await client.save(data: payload, baseRev: store.rev, mutationId: mutationId)
                 if result.ok {
+                    clearSaveMutationID()
                     store.markSynced(rev: result.rev)
                     await completeSync(client)
                 } else {
+                    clearSaveMutationID()
                     // 推送期间远端又变了：不覆盖，拉影子副本。
                     let remote = (try? await client.load()) ?? Data()
                     pendingConflict = ConflictBundle(data: remote, rev: result.rev, detectedAt: Date())
@@ -227,6 +230,7 @@ final class SyncEngine: ObservableObject {
     private func completeSync(_ client: APIClient) async {
         do {
             try await pushPendingSleep(client)
+            await LearningEventStore.shared.flushPending(using: client)
             finishSuccess()
         } catch {
             handle(error)
@@ -275,6 +279,7 @@ final class SyncEngine: ObservableObject {
         guard let conflict = pendingConflict else { return }
         do {
             try store.applyRemote(data: conflict.data, rev: conflict.rev)
+            clearSaveMutationID()
             pendingConflict = nil
             lastError = nil
             finishSuccess()
@@ -296,13 +301,16 @@ final class SyncEngine: ObservableObject {
         defer { isWorking = false }
         do {
             let payload = try store.snapshotData()
-            let result = try await client.save(data: payload, baseRev: conflict.rev)
+            let mutationId = saveMutationID(forRev: conflict.rev, dataVersion: store.dataVersion)
+            let result = try await client.save(data: payload, baseRev: conflict.rev, mutationId: mutationId)
             if result.ok {
+                clearSaveMutationID()
                 store.markSynced(rev: result.rev)
                 pendingConflict = nil
                 lastError = nil
                 await completeSync(client)
             } else {
+                clearSaveMutationID()
                 pendingConflict = ConflictBundle(data: conflict.data, rev: result.rev, detectedAt: Date())
                 state = .conflict
             }
@@ -323,11 +331,33 @@ final class SyncEngine: ObservableObject {
 
     /// 账号/空间切换：清掉上一个空间的冲突、错误与重试，避免把 A 的远端快照确认到 B。
     func resetAfterSpaceSwitch() {
+        clearSaveMutationID()
         pendingConflict = nil
         lastError = nil
         retryCount = 0
         nextRetryAt = nil
         state = store.isDirty ? .offline(pending: true) : .idle
+    }
+
+    // MARK: - 保存幂等键
+
+    private var saveMutationKey: String { "fx.sync.saveMutation." + store.spaceID }
+
+    private func saveMutationID(forRev rev: Int, dataVersion: Int) -> String {
+        let fingerprint = "\(rev)|\(dataVersion)"
+        if let saved = defaults.string(forKey: saveMutationKey) {
+            let parts = saved.split(separator: "|", maxSplits: 2).map(String.init)
+            if parts.count == 3, parts[0] + "|" + parts[1] == fingerprint, !parts[2].isEmpty {
+                return parts[2]
+            }
+        }
+        let fresh = UUID().uuidString.lowercased()
+        defaults.set("\(fingerprint)|\(fresh)", forKey: saveMutationKey)
+        return fresh
+    }
+
+    private func clearSaveMutationID() {
+        defaults.removeObject(forKey: saveMutationKey)
     }
 
     // MARK: - 通道

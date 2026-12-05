@@ -1185,11 +1185,14 @@ struct MistakeDetailSheet: View {
 
 struct MistakeRedoSheet: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
     @Environment(\.dismiss) private var dismiss
 
     @State private var record: ExamMistakeRecord
     @State private var given = ""
     @State private var revealed = false
+    @State private var hadAttemptBeforeReveal = false
+    @State private var openedAt = Date()
     @State private var hint: String?
 
     init(record: ExamMistakeRecord) {
@@ -1259,6 +1262,7 @@ struct MistakeRedoSheet: View {
                             }
                             if !revealed {
                                 Button {
+                                    hadAttemptBeforeReveal = !given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                     revealed = true
                                 } label: {
                                     Text("对答案")
@@ -1287,12 +1291,15 @@ struct MistakeRedoSheet: View {
                                         .foregroundStyle(DS.Palette.text3)
                                         .lineSpacing(3)
                                 }
-                                Text("这次做对了吗？")
+                                Text(hadAttemptBeforeReveal
+                                     ? "这次做对了吗？（已记录独立作答）"
+                                     : "未先作答即对答案：本次仅记为辅助回顾，不计入独立掌握证据")
                                     .font(DS.Typography.label)
-                                    .foregroundStyle(DS.Palette.text5)
+                                    .foregroundStyle(hadAttemptBeforeReveal ? DS.Palette.text5 : DS.Palette.warning)
                                 HStack(spacing: 8) {
                                     Button {
                                         _ = ExamMistakeStore.recordReview(id: record.id, correct: true, in: store)
+                                        recordRedoEvidence(correct: true)
                                         dismiss()
                                     } label: {
                                         Text("答对了，安排下次复习")
@@ -1305,6 +1312,7 @@ struct MistakeRedoSheet: View {
                                         latest.lastWrongAt = TaskDate.stampFormatter.string(from: Date())
                                         ExamMistakeStore.update(latest, in: store)
                                         record = latest
+                                        recordRedoEvidence(correct: false)
                                         hint = "已记为第 \(latest.repeatCount) 次错误，明天再见。"
                                     } label: {
                                         Text("还是错了")
@@ -1347,6 +1355,36 @@ struct MistakeRedoSheet: View {
             given = set.sorted().map { String($0) }.joined()
         } else {
             given = selected(key) ? "" : key
+        }
+    }
+
+    private func recordRedoEvidence(correct: Bool) {
+        let durationSec = max(0, Int(Date().timeIntervalSince(openedAt)))
+        let evidence: LearningEvidenceType = hadAttemptBeforeReveal
+            ? (correct ? .independentCorrect : .independentIncorrect)
+            : .afterAnswer
+        let targetQuestionId = record.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? record.questionId
+            : record.id
+        let knowledge = record.point.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? []
+            : [record.point]
+        guard let event = LearningEventV1.answer(
+            questionId: targetQuestionId,
+            subject: record.subject,
+            knowledgeIds: knowledge,
+            evidence: evidence,
+            result: correct ? "correct" : "incorrect",
+            durationSec: durationSec
+        ) else { return }
+        let shouldEnqueue = hadAttemptBeforeReveal
+        LearningEventStore.shared.record(event, enqueueReviewEvidence: shouldEnqueue)
+        if shouldEnqueue {
+            Task {
+                if let client = await sync.activeClient() {
+                    await LearningEventStore.shared.flushPending(using: client)
+                }
+            }
         }
     }
 }

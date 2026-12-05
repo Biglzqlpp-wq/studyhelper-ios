@@ -170,15 +170,25 @@ struct APIClient {
     }
 
     /// `baseRev` 不匹配时服务端返回 `{ok:false, rev}`，这里原样交给上层，不重试、不覆盖。
-    func save(data: Data, baseRev: Int, clientName: String = "ios") async throws -> SaveResult {
-        let request = try makeRequest(
+    /// 携带可选 `mutationId` 供支持 `StudySavePair` 的后端做掉线重传幂等去重；旧后端会安全忽略。
+    func save(data: Data, baseRev: Int, clientName: String = "ios", mutationId: String? = nil) async throws -> SaveResult {
+        var query = [
+            URLQueryItem(name: "baseRev", value: String(baseRev)),
+            URLQueryItem(name: "client", value: clientName)
+        ]
+        if let mutationId, !mutationId.isEmpty {
+            query.append(URLQueryItem(name: "mutationId", value: mutationId))
+        }
+        var request = try makeRequest(
             path: "api/save",
             method: "POST",
-            query: [URLQueryItem(name: "baseRev", value: String(baseRev)),
-                    URLQueryItem(name: "client", value: clientName)],
+            query: query,
             body: data,
             contentType: "application/json; charset=utf-8"
         )
+        if let mutationId, !mutationId.isEmpty {
+            request.setValue(mutationId, forHTTPHeaderField: "X-Fxly-Mutation-Id")
+        }
         let (payload, _) = try await send(request)
         guard let object = try JSONSerialization.jsonObject(with: payload) as? [String: Any],
               let ok = object["ok"] as? Bool,
@@ -269,6 +279,52 @@ struct APIClient {
         let response = try JSONDecoder().decode(DailyModelEventResponse.self, from: try examPayload(data))
         guard response.ok else {
             throw APIError.server(response.error ?? "学习事件上报失败")
+        }
+    }
+
+    /// 2.0 P0 幂等复习证据写入（对应 Windows `today-review-bridge.ps1` 的 `POST /api/today/review-evidence`）。
+    /// 404 视为旧服务端尚未启用该路由，由本地队列保留等待；503/网络抖动返回 `.retryable`。
+    func postTodayReviewEvidence(_ event: LearningEventV1) async -> TodayReviewEvidenceOutcome {
+        guard let bodyData = try? JSONEncoder().encode(event),
+              var request = try? makeRequest(
+                path: "api/today/review-evidence",
+                method: "POST",
+                body: bodyData,
+                contentType: "application/json; charset=utf-8",
+                timeout: 20
+              ) else {
+            return .retryable
+        }
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue(user, forHTTPHeaderField: "X-Study-User")
+        if let token, !token.isEmpty {
+            request.setValue(token, forHTTPHeaderField: "X-Study-Token")
+        }
+
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return .retryable }
+            if http.statusCode == 401 || http.statusCode == 403 { return .authRequired }
+            if http.statusCode == 404 { return .unsupported }
+            if http.statusCode >= 500 { return .retryable }
+
+            let obj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            if (200..<300).contains(http.statusCode), (obj["ok"] as? Bool) == true {
+                let disposition = (obj["disposition"] as? String) ?? "scheduled"
+                let nextDue = obj["nextDue"] as? String
+                let reviewDate = obj["reviewDate"] as? String
+                if disposition == "history_only" || (disposition == "scheduled" && nextDue != nil) {
+                    return .saved(disposition: disposition, nextDue: nextDue, reviewDate: reviewDate)
+                }
+            }
+            if http.statusCode == 409 || http.statusCode == 422 {
+                if (obj["retryable"] as? Bool) == true { return .retryable }
+                let code = (obj["code"] as? String) ?? "review_rejected"
+                return .rejected(code: code)
+            }
+            return .retryable
+        } catch {
+            return .retryable
         }
     }
 

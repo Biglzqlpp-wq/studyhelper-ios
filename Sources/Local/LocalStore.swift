@@ -176,16 +176,25 @@ final class LocalStore: ObservableObject {
             loaded = true
             lastSavedAt = record.updatedAt
             reconcileSleepWithSnapshot()
-        } else if let data = try? Data(contentsOf: snapshotURL(for: next)),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  !object.isEmpty {
-            root = object
-            rev = 0
-            isDirty = false
-            hasData = true
-            loaded = true
-            lastSavedAt = nil
-            reconcileSleepWithSnapshot()
+        } else if let data = try? Data(contentsOf: snapshotURL(for: next)) {
+            if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               !object.isEmpty {
+                root = object
+                rev = 0
+                isDirty = false
+                hasData = true
+                loaded = true
+                lastSavedAt = nil
+                reconcileSleepWithSnapshot()
+            } else {
+                preserveCorruptedSnapshot(data: data, space: next, reason: "空间快照 JSON 损坏")
+                root = Self.emptyDocument
+                rev = 0
+                isDirty = false
+                hasData = false
+                loaded = true
+                lastSavedAt = nil
+            }
         } else if canClaim, previous == LocalStore.anonymousSpace, hasData {
             rev = 0
             isDirty = true
@@ -213,15 +222,20 @@ final class LocalStore: ObservableObject {
 
     private func loadSnapshot() {
         if let record = fetchRecord() {
-            applyLoaded(data: record.json, rev: record.rev, dirty: record.dirty)
-            return
+            if (try? JSONSerialization.jsonObject(with: record.json) as? [String: Any]) != nil {
+                applyLoaded(data: record.json, rev: record.rev, dirty: record.dirty)
+                return
+            }
+            preserveCorruptedSnapshot(data: record.json, space: spaceID, reason: "SwiftData 快照损坏")
         }
-        if let data = try? Data(contentsOf: snapshotURL),
-           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            root = object
-            hasData = !object.isEmpty
-            isDirty = false
-            return
+        if let data = try? Data(contentsOf: snapshotURL) {
+            if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                root = object
+                hasData = !object.isEmpty
+                isDirty = false
+                return
+            }
+            preserveCorruptedSnapshot(data: data, space: spaceID, reason: "磁盘快照 JSON 损坏")
         }
         root = Self.emptyDocument
     }
@@ -317,10 +331,14 @@ final class LocalStore: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let reminder = reminderTime.trimmingCharacters(in: .whitespacesAndNewlines)
+        let legacyKey = "\(date)|\(slot)|\(trimmed)"
+        let uuid = TaskIdentityHelper.makeUUID()
         mutate { root in
             var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
             var tasks = plan["任务"] as? [[String: Any]] ?? []
             var item: [String: Any] = [
+                "id": uuid,
+                "legacyRefs": [legacyKey],
                 "日期": date, "时段": slot, "名称": trimmed,
                 "类型": type, "保底": floor, "时间": time,
                 "提醒": reminderEnabled
@@ -334,14 +352,19 @@ final class LocalStore: ObservableObject {
     }
 
     /// 批量新增任务：整批只走一次 `mutate`，保持计划里的未知字段不变。
-    /// ID 仍为「日期|时段|名称」；已有任务和本批重复项都不会再次插入。
+    /// 写入持久 `id` (UUID) 与 `legacyRefs`，兼容旧键「日期|时段|名称」去重；已有任务和本批重复项都不会再次插入。
     /// - Returns: 实际新增的任务数（不含被去重跳过的任务）。
     @discardableResult
     func addTasks(_ tasks: [PlanTask]) -> Int {
         let drafts = tasks.compactMap { task -> [String: Any]? in
             let name = task.name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }
+            let legacyKey = "\(task.date)|\(task.slot)|\(name)"
+            let uuid = TaskIdentityHelper.normalizedUUID(task.taskUUID) ?? TaskIdentityHelper.makeUUID()
+            let refs = TaskIdentityHelper.mergedLegacyRefs(task.legacyRefs, currentKey: legacyKey)
             var item: [String: Any] = [
+                "id": uuid,
+                "legacyRefs": refs,
                 "日期": task.date, "时段": task.slot, "名称": name,
                 "类型": task.type ?? "作业", "保底": task.floor ?? "",
                 "时间": task.time ?? "", "提醒": task.reminderEnabled
@@ -443,12 +466,14 @@ final class LocalStore: ObservableObject {
         }
     }
 
-    /// 完成/终止：先结算这一段，再补一条完成记录（字段与 Windows 端一致）。
+    /// 完成/终止：先结算这一段，补写或继承任务持久 UUID，再记入完成记录与 P0 学习事件总线。
     func finishTask(_ task: PlanTask, status: String, elapsedMs: Int, from: String = "ios") {
+        let resolvedTaskUUID = ensureTaskUUID(for: task)
         writeTimer(id: task.id, status: status, elapsedMs: elapsedMs, lastStart: nil)
         mutate { root in
             var records = root["完成记录"] as? [[String: Any]] ?? []
             records.append([
+                "taskId": resolvedTaskUUID,
                 "task": task.name,
                 "date": task.date,
                 "slot": task.slot,
@@ -461,6 +486,36 @@ final class LocalStore: ObservableObject {
             if records.count > 500 { records.removeFirst(records.count - 500) }
             root["完成记录"] = records
         }
+        let actionResult: LearningActionResult = status == "done" ? .completed : .endedEarly
+        if let event = LearningEventV1.actionEnded(taskId: resolvedTaskUUID,
+                                                  subject: task.type,
+                                                  result: actionResult,
+                                                  durationSec: max(0, elapsedMs / 1000)) {
+            LearningEventStore.shared.record(event, enqueueReviewEvidence: false)
+        }
+    }
+
+    private func ensureTaskUUID(for task: PlanTask) -> String {
+        if let existing = TaskIdentityHelper.normalizedUUID(task.taskUUID) {
+            return existing
+        }
+        let legacyKey = task.id
+        var resolved = TaskIdentityHelper.makeUUID()
+        mutate { root in
+            guard var plan = root["计划"] as? [String: Any],
+                  var tasks = plan["任务"] as? [[String: Any]],
+                  let index = tasks.firstIndex(where: { Self.taskID($0) == legacyKey }) else { return }
+            if let existing = TaskIdentityHelper.normalizedUUID(tasks[index]["id"] as? String) {
+                resolved = existing
+            } else {
+                tasks[index]["id"] = resolved
+            }
+            let existingRefs = tasks[index]["legacyRefs"] as? [String] ?? []
+            tasks[index]["legacyRefs"] = TaskIdentityHelper.mergedLegacyRefs(existingRefs, currentKey: legacyKey)
+            plan["任务"] = tasks
+            root["计划"] = plan
+        }
+        return resolved
     }
 
     // MARK: - 睡眠（主存档 ios.sleep + 独立文件）
@@ -536,9 +591,36 @@ final class LocalStore: ObservableObject {
 
     private func persist() throws {
         try ensureDirectories()
+        guard !root.isEmpty, JSONSerialization.isValidJSONObject(root) else {
+            throw StoreError.invalidJSON
+        }
         let data = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])
+        guard data.count >= 2,
+              let verified = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              !verified.isEmpty else {
+            throw StoreError.invalidJSON
+        }
         try data.write(to: snapshotURL, options: .atomic)
+        let readBack = try Data(contentsOf: snapshotURL)
+        guard let diskObject = try? JSONSerialization.jsonObject(with: readBack) as? [String: Any],
+              !diskObject.isEmpty else {
+            throw StoreError.invalidJSON
+        }
         upsertRecord(json: data)
+    }
+
+    private func preserveCorruptedSnapshot(data: Data, space: String, reason: String) {
+        do {
+            try fileManager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            let target = backupsDir.appendingPathComponent("corrupted-\(Self.fileToken(space))-\(stamp).json")
+            if !fileManager.fileExists(atPath: target.path) {
+                try data.write(to: target, options: .atomic)
+            }
+            lastError = "检测到损坏存档（\(reason)），已保留现场备份"
+        } catch {
+            lastError = "检测到损坏存档（\(reason)）"
+        }
     }
 
     private func ensureDirectories() throws {
@@ -626,6 +708,8 @@ final class LocalStore: ObservableObject {
     private static func parseTask(_ dict: [String: Any]) -> PlanTask? {
         guard let date = dict["日期"] as? String,
               let name = dict["名称"] as? String else { return nil }
+        let taskUUID = TaskIdentityHelper.normalizedUUID(dict["id"] as? String)
+        let legacyRefs = (dict["legacyRefs"] as? [String]) ?? []
         return PlanTask(
             date: date,
             slot: dict["时段"] as? String ?? "",
@@ -635,7 +719,9 @@ final class LocalStore: ObservableObject {
             floor: dict["保底"] as? String,
             time: dict["时间"] as? String,
             reminderEnabled: Self.boolValue(dict["提醒"]) ?? true,
-            reminderTime: dict["提醒时间"] as? String
+            reminderTime: dict["提醒时间"] as? String,
+            taskUUID: taskUUID,
+            legacyRefs: legacyRefs
         )
     }
 

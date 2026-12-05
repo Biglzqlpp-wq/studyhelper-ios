@@ -17,9 +17,20 @@ struct PlanTask: Identifiable, Hashable {
     var reminderEnabled: Bool = true
     /// 单独的提醒时间（HH:mm）。留空时退回任务时间。
     var reminderTime: String? = nil
+    /// 2.0 P0 持久任务身份（UUID）与旧键别名（日期|时段|名称），向后兼容旧版任务状态/计时。
+    var taskUUID: String? = nil
+    var legacyRefs: [String] = []
 
-    /// 与 Windows 端 taskId 一致：日期|时段|名称
+    /// 与 Windows 端兼容任务键一致：日期|时段|名称
     var id: String { "\(date)|\(slot)|\(name)" }
+
+    /// 优先返回持久 UUID，缺省回退旧复合键。
+    var stableId: String {
+        if let uuid = taskUUID?.trimmingCharacters(in: .whitespacesAndNewlines), !uuid.isEmpty {
+            return uuid
+        }
+        return id
+    }
 
     /// 提醒基准时间：优先用单独设置的提醒时间，其次任务时间。
     var reminderBaseTime: String? {

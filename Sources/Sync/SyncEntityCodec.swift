@@ -141,8 +141,20 @@ enum SyncEntityCodec {
                     if let index = taskIndex[encoded] {
                         tasks[index] = ["__deleted__": true]
                     }
-                } else if let dict = value as? [String: Any] {
+                } else if var dict = value as? [String: Any] {
                     if let index = taskIndex[encoded] {
+                        let existing = tasks[index]
+                        if TaskIdentityHelper.normalizedUUID(dict["id"] as? String) == nil,
+                           let localID = TaskIdentityHelper.normalizedUUID(existing["id"] as? String) {
+                            dict["id"] = localID
+                        }
+                        let mergedRefs = TaskIdentityHelper.mergedLegacyRefs(
+                            (existing["legacyRefs"] as? [String] ?? []) + (dict["legacyRefs"] as? [String] ?? []),
+                            currentKey: taskKey(dict)
+                        )
+                        if !mergedRefs.isEmpty {
+                            dict["legacyRefs"] = mergedRefs
+                        }
                         tasks[index] = dict
                     } else {
                         taskIndex[encoded] = tasks.count

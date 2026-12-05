@@ -73,9 +73,13 @@ struct StudyHelperApp: App {
                     }
                     .task {
                         store.bootstrap()
+                        LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         // 先探测 v2：可用时由它接管实体同步，并让旧引擎停写整份快照。
                         await syncV2.bootstrap()
                         await sync.bootstrap()
+                        if let client = await sync.activeClient() {
+                            await LearningEventStore.shared.flushPending(using: client)
+                        }
                         // 本机版本快照：每天第一次启动留一份，误删 / 考前可回退。
                         LocalBackupManager.shared.prepare(spaceID: store.spaceID)
                         LocalBackupManager.shared.autoCaptureIfNeeded(store: store)
@@ -107,6 +111,7 @@ struct StudyHelperApp: App {
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
+                        LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         LocalBackupManager.shared.prepare(spaceID: store.spaceID)
                         PlanScheduleActivity.shared.restore(store: store)
                         review.prepare(store: store)
@@ -152,6 +157,10 @@ struct StudyHelperApp: App {
                     // 离线交卷的补报：联网后自动把作答重新提交给服务端判分。
                     await OfflineExamPackStore.shared.prepare(store: store, sync: sync)
                     await OfflineExamPackStore.shared.syncPending(store: store)
+                    LearningEventStore.shared.prepare(spaceID: store.spaceID)
+                    if let client = await sync.activeClient() {
+                        await LearningEventStore.shared.flushPending(using: client)
+                    }
                 }
             case .background:
                 privacy.appDidEnterBackground()

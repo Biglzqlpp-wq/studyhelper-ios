@@ -230,6 +230,16 @@ final class DailyThreeStore: ObservableObject {
                                                             questionID: question.id,
                                                             correct: correct))
         }
+        let knowledgeIds = node.isEmpty ? question.knowledge : [node]
+        if let p0Event = LearningEventV1.answer(
+            questionId: question.id,
+            subject: question.subject,
+            knowledgeIds: knowledgeIds,
+            evidence: correct ? .independentCorrect : .independentIncorrect,
+            result: correct ? "correct" : "incorrect"
+        ) {
+            LearningEventStore.shared.record(p0Event, enqueueReviewEvidence: false)
+        }
         if !correct {
             ExamMistakeStore.recordDaily(question, given: given, in: store)
         }

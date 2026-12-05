@@ -77,8 +77,23 @@ final class ReviewSchedulerStore: ObservableObject {
 
     @discardableResult
     func grade(_ item: ReviewServerItem, _ grade: ReviewGrade) async -> Bool {
-        guard let client else { return false }
         let minutes = state?.settings?.minutesPerItem ?? 3
+        let knowledgeIds = item.key.isEmpty ? [] : [item.key]
+        if let p0Event = LearningEventV1.answer(
+            questionId: item.key,
+            subject: item.subject,
+            knowledgeIds: knowledgeIds,
+            evidence: .selfReport,
+            result: grade == .good ? "correct" : "incorrect",
+            durationSec: max(1, minutes) * 60
+        ) {
+            LearningEventStore.shared.record(p0Event, enqueueReviewEvidence: false)
+        }
+        guard let client else {
+            LearningEventStore.shared.enqueueLegacyReviewGrade(key: item.key, grade: grade.code, minutes: minutes)
+            message = "离线状态，评分已暂存本地，联网后自动补传"
+            return false
+        }
         do {
             let result = try await client.reviewGrade(key: item.key, grade: grade.code, minutes: minutes)
             if let updated = result.item {
@@ -89,7 +104,8 @@ final class ReviewSchedulerStore: ObservableObject {
             await scheduleWindowReminder()
             return true
         } catch {
-            message = "评分没传上去：\(error.localizedDescription)"
+            LearningEventStore.shared.enqueueLegacyReviewGrade(key: item.key, grade: grade.code, minutes: minutes)
+            message = "评分已暂存本地，联网后自动补传：\(error.localizedDescription)"
             return false
         }
     }
