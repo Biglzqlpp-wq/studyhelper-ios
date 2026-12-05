@@ -40,6 +40,31 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+      - name: 自动计算并同步版本号
+        run: |
+          BASE_RUN=85
+          BASE_MAJOR_MINOR="0.4"
+          BASE_PATCH=18
+          BASE_BUILD=79
+          RUN_NUM="${GITHUB_RUN_NUMBER:-85}"
+          DELTA=$(( RUN_NUM - BASE_RUN ))
+          if [ "$DELTA" -lt 0 ]; then DELTA=0; fi
+          AUTO_VERSION="${BASE_MAJOR_MINOR}.$(( BASE_PATCH + DELTA ))"
+          AUTO_BUILD="$(( BASE_BUILD + DELTA ))"
+          echo "AUTO_VERSION=$AUTO_VERSION" >> "$GITHUB_ENV"
+          echo "AUTO_BUILD=$AUTO_BUILD" >> "$GITHUB_ENV"
+          echo ">>> 自动版本号: ${AUTO_VERSION} (build ${AUTO_BUILD}, run_number=${RUN_NUM})"
+          python3 - "$AUTO_VERSION" "$AUTO_BUILD" <<'PY'
+          import re, sys
+          ver, bld = sys.argv[1], sys.argv[2]
+          with open("project.yml", "r", encoding="utf-8") as f:
+              s = f.read()
+          s = re.sub(r'(MARKETING_VERSION:\s*)"[^"]+"', r'\1"' + ver + '"', s)
+          s = re.sub(r'(CURRENT_PROJECT_VERSION:\s*)"[^"]+"', r'\1"' + bld + '"', s)
+          with open("project.yml", "w", encoding="utf-8") as f:
+              f.write(s)
+          PY
+
       - name: 生成工程
         run: xcodegen generate
 
@@ -60,8 +85,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=0.4.16 \
-            CURRENT_PROJECT_VERSION=77 \
+            MARKETING_VERSION="$AUTO_VERSION" \
+            CURRENT_PROJECT_VERSION="$AUTO_BUILD" \
             build
 
       - name: 校验 Bundle 内容
@@ -90,8 +115,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :NSSpeechRecognitionUsageDescription" "$APP/Info.plist"
           # 系统日历权限文案必须进包，否则运行时直接崩。
           /usr/libexec/PlistBuddy -c "Print :NSCalendarsFullAccessUsageDescription" "$APP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -q "0.4.16"
-          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" | grep -qx "77"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist" | grep -qx "$AUTO_VERSION"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist" | grep -qx "$AUTO_BUILD"
           # 局域网 HTTP 必须放开 ATS，否则运行时一直接离线（-1022）。
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsArbitraryLoads" "$APP/Info.plist" | grep -qi true
@@ -141,7 +166,9 @@ jobs:
           mv AdhocPayload Payload
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload StudyHelper-adhoc.ipa
 
-          ls -lh StudyHelper-*.ipa
+          printf '{"marketing_version":"%s","build_number":"%s","run_number":"%s","commit":"%s"}\n' \
+            "$AUTO_VERSION" "$AUTO_BUILD" "${GITHUB_RUN_NUMBER:-0}" "${GITHUB_SHA:-unknown}" > version.json
+          ls -lh StudyHelper-*.ipa version.json
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
@@ -150,4 +177,5 @@ jobs:
           path: |
             StudyHelper-unsigned.ipa
             StudyHelper-adhoc.ipa
+            version.json
           retention-days: 14
