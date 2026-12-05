@@ -92,9 +92,11 @@ struct OverviewPage: View {
     }
 
     var body: some View {
-        LSPage(no: "01", en: "OVERVIEW", title: "今日作战",
-               subtitle: "第一屏只做一件事。",
+        LSPage(no: "01", en: "TODAY OS", title: "今日行动中枢",
+               subtitle: "四种工作方式随心切换 · 全量核心引擎支持本机离线运行。",
                sideTop: headDate, sideBottom: headWeekday, back: false) {
+
+            TodayOSInlineBanner()
 
             HomeHeader(streak: vocab.streak, line: headerLine)
 

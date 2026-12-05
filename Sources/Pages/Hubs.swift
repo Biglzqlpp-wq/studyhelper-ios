@@ -316,6 +316,10 @@ struct MePage: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
+                    LSRouteRow(title: "Today OS 2.1 全量中枢", subtitle: "状态/决策审计/多科校次/手表协同/数据体检/14天自评",
+                               value: "离线可用", icon: "cpu") {
+                        TodayOSFullCenterView()
+                    }
                     LSRouteRow(title: "本地版本", subtitle: "每日自动快照 · 误删或考前回退",
                                value: "自动", icon: "clock.arrow.circlepath") {
                         BackupPage()
