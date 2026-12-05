@@ -225,9 +225,11 @@ struct TodayOSFullCenterView: View {
     @State private var lcDraft: String = ""
     @State private var lcMsg: String = ""
 
-    // AI 五角色
+    // AI 五角色 & 生成参数配置
     @State private var aiRole: AIRoleKind = .tutor
     @State private var aiKeyDraft: String = ""
+    @State private var aiPromptDraft: String = ""
+    @State private var aiConfigMsg: String = ""
     @State private var aiQuestion: String = ""
     @State private var aiReply: String = ""
     @State private var aiBusy: Bool = false
@@ -586,6 +588,93 @@ struct TodayOSFullCenterView: View {
                     Button("保存Key") { os.saveDeepSeekKey(aiKeyDraft) }
                         .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("生成参数 & 自定义规则（预设：\(os.aiGenConfig.presetName)）")
+                        .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.Palette.brass)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(["默认学习", "长文创作", "极简直答", "自定义"], id: \.self) { pn in
+                                Button(pn) {
+                                    os.applyAIPreset(pn)
+                                    aiPromptDraft = os.aiGenConfig.customSystemPrompt
+                                    aiConfigMsg = "已切换预设：\(pn)"
+                                }
+                                .font(.system(size: 10.5)).padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(os.aiGenConfig.presetName == pn ? DS.Palette.accent : DS.Palette.card3)
+                                .foregroundStyle(.white)
+                            }
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        Text("模型:").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
+                        ForEach(["deepseek-chat", "deepseek-reasoner"], id: \.self) { mdl in
+                            Button(mdl == "deepseek-chat" ? "Chat" : "Reasoner") {
+                                os.updateAIGenConfig { $0.model = mdl }
+                            }
+                            .font(.system(size: 10)).padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(os.aiGenConfig.model == mdl ? DS.Palette.brass : DS.Palette.card3)
+                            .foregroundStyle(os.aiGenConfig.model == mdl ? Color.black : DS.Palette.text2)
+                        }
+                        Spacer()
+                        Text("上限:").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
+                        ForEach([900, 2048, 4096, 8192], id: \.self) { tk in
+                            Button("\(tk)") {
+                                os.updateAIGenConfig { $0.maxTokens = tk }
+                            }
+                            .font(.system(size: 10, design: .monospaced)).padding(.horizontal, 5).padding(.vertical, 3)
+                            .background(os.aiGenConfig.maxTokens == tk ? DS.Palette.brass : DS.Palette.card3)
+                            .foregroundStyle(os.aiGenConfig.maxTokens == tk ? Color.black : DS.Palette.text2)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Text(String(format: "温度 %.1f", os.aiGenConfig.temperature))
+                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
+                        Slider(value: Binding(
+                            get: { os.aiGenConfig.temperature },
+                            set: { val in os.updateAIGenConfig { $0.temperature = (val * 10).rounded() / 10 } }
+                        ), in: 0.0...1.5, step: 0.1)
+                    }
+                    HStack(spacing: 8) {
+                        Text(String(format: "TopP %.2f", os.aiGenConfig.topP))
+                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
+                        Slider(value: Binding(
+                            get: { os.aiGenConfig.topP },
+                            set: { val in os.updateAIGenConfig { $0.topP = (val * 20).rounded() / 20 } }
+                        ), in: 0.1...1.0, step: 0.05)
+                    }
+                    Toggle(isOn: Binding(
+                        get: { os.aiGenConfig.overrideDefaultPrompt },
+                        set: { v in os.updateAIGenConfig { $0.overrideDefaultPrompt = v; $0.presetName = "自定义" } }
+                    )) {
+                        Text("用自定义 System Prompt 替换默认学习人设").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text2)
+                    }.toggleStyle(.switch)
+                    TextEditor(text: $aiPromptDraft)
+                        .frame(minHeight: 64, maxHeight: 110)
+                        .scrollContentBackground(.hidden)
+                        .background(DS.Palette.canvas)
+                        .foregroundStyle(DS.Palette.text1)
+                        .font(.system(size: 11))
+                        .onAppear {
+                            if aiPromptDraft.isEmpty { aiPromptDraft = os.aiGenConfig.customSystemPrompt }
+                        }
+                    HStack(spacing: 8) {
+                        Button("保存规则") {
+                            os.updateAIGenConfig {
+                                $0.customSystemPrompt = aiPromptDraft
+                                $0.presetName = "自定义"
+                            }
+                            aiConfigMsg = "已保存本机规则（上限 \(os.aiGenConfig.maxTokens) tok）"
+                        }.buttonStyle(LSButtonStyle(kind: .ghost))
+                        Button("重置默认") {
+                            os.resetAIGenConfig()
+                            aiPromptDraft = ""
+                            aiConfigMsg = "已恢复默认生成参数"
+                        }.buttonStyle(LSButtonStyle(kind: .ghost))
+                        if !aiConfigMsg.isEmpty {
+                            Text(aiConfigMsg).font(.system(size: 10)).foregroundStyle(DS.Palette.success)
+                        }
+                    }
+                }.padding(8).background(DS.Palette.card3.opacity(0.45))
                 HStack {
                     TextField("输入问题（自动脱敏手机号/证件号/邮箱）", text: $aiQuestion).padding(6).background(DS.Palette.canvas)
                     Button(aiBusy ? "发送中…" : "发送") {
@@ -594,13 +683,13 @@ struct TodayOSFullCenterView: View {
                         aiBusy = true
                         Task {
                             let res = await os.askDeepSeekDirect(role: aiRole, question: q)
-                            aiReply = (res.isOnline ? "[DeepSeek 独立直连]\n" : "[本机离线回退]\n") + res.text
+                            aiReply = (res.isOnline ? "[DeepSeek 独立直连 · \(os.aiGenConfig.model)]\n" : "[本机离线回退]\n") + res.text
                             aiBusy = false
                         }
                     }.disabled(aiBusy).buttonStyle(LSButtonStyle(kind: .primary))
                 }
                 if !aiReply.isEmpty {
-                    Text(aiReply).font(DS.Typography.caption).foregroundStyle(DS.Palette.text2).padding(8).background(DS.Palette.canvas)
+                    Text(aiReply).font(DS.Typography.caption).foregroundStyle(DS.Palette.text2).textSelection(.enabled).padding(8).background(DS.Palette.canvas)
                     HStack {
                         Button("👍 有用") { os.recordAIFeedback(up: true) }.font(.system(size: 11))
                         Button("👎 不太准") { os.recordAIFeedback(up: false) }.font(.system(size: 11))

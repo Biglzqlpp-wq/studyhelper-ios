@@ -187,6 +187,16 @@ struct AIMetricsDaily: Codable {
     var route: String = "auto" // auto / deepseek / local_only
 }
 
+struct AIGenConfig: Codable, Equatable {
+    var model: String = "deepseek-chat"
+    var maxTokens: Int = 4096
+    var temperature: Double = 0.8
+    var topP: Double = 0.95
+    var presetName: String = "默认学习"
+    var customSystemPrompt: String = ""
+    var overrideDefaultPrompt: Bool = false
+}
+
 @MainActor
 final class TodayOSStore: ObservableObject {
     static let shared = TodayOSStore()
@@ -204,6 +214,7 @@ final class TodayOSStore: ObservableObject {
     @Published var lifePrivate: String = "" // 严格独立存储 fx.ios.life_private.v1
     @Published var healthSnap: HealthBridgeSnapshot? = nil
     @Published var aiMetrics: AIMetricsDaily
+    @Published var aiGenConfig: AIGenConfig = AIGenConfig()
     @Published var deepSeekApiKey: String = "" // 仅本机保存，绝不硬编码进仓库
     @Published var pageUsage: [String: Int] = [:]
     @Published var daysSinceLastVisit: Int = 0
@@ -223,6 +234,7 @@ final class TodayOSStore: ObservableObject {
     private let kLifePriv = "fx.ios.life_private.v1"
     private let kHealth = "fx.ios.health_bridge.v1"
     private let kAIMetrics = "fx.ios.ai_metrics.v1"
+    private let kAIGenConfig = "fx.ios.ai_gen_config.v1"
     private let kDeepSeekKey = "fx.ios.deepseek_key.v1"
     private let kTaskIdMap = "fx.ios.task_id_map.v1"
     private let kUsage = "fx.ios.page_usage.v1"
@@ -274,6 +286,7 @@ final class TodayOSStore: ObservableObject {
         lifePrivate = ud.string(forKey: kLifePriv) ?? ""
         healthSnap = decode(HealthBridgeSnapshot.self, key: kHealth)
         if let am = decode(AIMetricsDaily.self, key: kAIMetrics), am.date == today { aiMetrics = am }
+        if let cfg = decode(AIGenConfig.self, key: kAIGenConfig) { aiGenConfig = cfg }
         deepSeekApiKey = ud.string(forKey: kDeepSeekKey) ?? ""
         pageUsage = decode([String: Int].self, key: kUsage) ?? [:]
     }
@@ -596,6 +609,49 @@ final class TodayOSStore: ObservableObject {
         ud.set(clean, forKey: kDeepSeekKey)
     }
 
+    func updateAIGenConfig(_ mutate: (inout AIGenConfig) -> Void) {
+        var cfg = aiGenConfig
+        mutate(&cfg)
+        aiGenConfig = cfg
+        encode(cfg, key: kAIGenConfig)
+    }
+
+    func applyAIPreset(_ name: String) {
+        updateAIGenConfig { cfg in
+            cfg.presetName = name
+            switch name {
+            case "长文创作":
+                cfg.model = "deepseek-chat"
+                cfg.maxTokens = 8192
+                cfg.temperature = 1.1
+                cfg.topP = 0.95
+                cfg.overrideDefaultPrompt = true
+                cfg.customSystemPrompt = "请用简体中文直接输出完整、连贯、细节丰富的正文内容，不截断、不省略，减少不必要的开场寒暄和重复总结。"
+            case "极简直答":
+                cfg.model = "deepseek-chat"
+                cfg.maxTokens = 2048
+                cfg.temperature = 0.3
+                cfg.topP = 0.9
+                cfg.overrideDefaultPrompt = false
+                cfg.customSystemPrompt = "请省去寒暄和套话，直接给出核心结论、关键依据和可执行步骤。"
+            case "默认学习":
+                cfg.model = "deepseek-chat"
+                cfg.maxTokens = 4096
+                cfg.temperature = 0.7
+                cfg.topP = 0.95
+                cfg.overrideDefaultPrompt = false
+                cfg.customSystemPrompt = ""
+            default:
+                break
+            }
+        }
+    }
+
+    func resetAIGenConfig() {
+        aiGenConfig = AIGenConfig()
+        encode(aiGenConfig, key: kAIGenConfig)
+    }
+
     /// iOS 独立直连 DeepSeek 官方 API（不依赖电脑 8000 服务；无 Key 或 local_only 时优雅回退本机 ¥0 模式）
     func askDeepSeekDirect(role: AIRoleKind, question: String, fallbackHint: String = "") async -> (text: String, isOnline: Bool) {
         let cleanQ = Self.redactSensitive(question).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -609,18 +665,32 @@ final class TodayOSStore: ObservableObject {
         guard let url = URL(string: "https://api.deepseek.com/chat/completions") else {
             return ("接口地址无效。", false)
         }
-        let sysPrompt = "你是 StudyHelper 的高中学习辅助 AI，用简体中文回答。遵守支持性原则：区分事实、推测与建议；不羞辱用户、不制造失败恐惧、不利用家庭责任施压、不做临床心理诊断；引导独立思考与小步行动。\(role.systemPrefix)"
-        let payload: [String: Any] = [
-            "model": "deepseek-chat",
-            "max_tokens": 900,
+        let cfg = aiGenConfig
+        let baseSys = "你是 StudyHelper 的高中学习辅助 AI，用简体中文回答。遵守支持性原则：区分事实、推测与建议；不羞辱用户、不制造失败恐惧、不利用家庭责任施压、不做临床心理诊断；引导独立思考与小步行动。\(role.systemPrefix)"
+        let customTrim = cfg.customSystemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sysPrompt: String
+        if cfg.overrideDefaultPrompt && !customTrim.isEmpty {
+            sysPrompt = customTrim
+        } else if !customTrim.isEmpty {
+            sysPrompt = baseSys + "\n补充规则：" + customTrim
+        } else {
+            sysPrompt = baseSys
+        }
+        var payload: [String: Any] = [
+            "model": cfg.model,
+            "max_tokens": max(256, min(8192, cfg.maxTokens)),
             "messages": [
                 ["role": "system", "content": sysPrompt],
                 ["role": "user", "content": cleanQ]
             ]
         ]
+        if cfg.model != "deepseek-reasoner" {
+            payload["temperature"] = cfg.temperature
+            payload["top_p"] = cfg.topP
+        }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 30
+        req.timeoutInterval = 90
         req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(deepSeekApiKey)", forHTTPHeaderField: "Authorization")
         req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
