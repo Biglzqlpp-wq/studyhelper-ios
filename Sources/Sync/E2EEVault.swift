@@ -1,7 +1,6 @@
 import Foundation
 import SwiftUI
 import CryptoKit
-import CommonCrypto
 import Security
 
 /// Today OS 端到端加密（E2EE）跨端同步引擎（AES-256-GCM + PBKDF2-HMAC-SHA256）
@@ -125,26 +124,20 @@ enum E2EECrypto {
               let saltData = saltStr.data(using: .utf8) else {
             throw E2EEError.invalidKeyDerivation
         }
-        var derived = Data(count: 32)
-        let status = derived.withUnsafeMutableBytes { outPtr in
-            saltData.withUnsafeBytes { saltPtr in
-                passData.withUnsafeBytes { passPtr in
-                    CCKeyDerivationPBKDF2(
-                        CCPBKDFAlgorithm(kCCPBKDF2),
-                        passPtr.bindMemory(to: Int8.self).baseAddress,
-                        passData.count,
-                        saltPtr.bindMemory(to: UInt8.self).baseAddress,
-                        saltData.count,
-                        CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
-                        100_000,
-                        outPtr.bindMemory(to: UInt8.self).baseAddress,
-                        32
-                    )
-                }
+        // Pure CryptoKit RFC 2898 PBKDF2-HMAC-SHA256 (dkLen = 32 bytes = 1 SHA-256 block)
+        let prfKey = SymmetricKey(data: passData)
+        var saltBlock = saltData
+        saltBlock.append(contentsOf: [0, 0, 0, 1]) // big-endian block index 1
+
+        var u = Array(HMAC<SHA256>.authenticationCode(for: saltBlock, using: prfKey))
+        var result = u
+        for _ in 1..<100_000 {
+            u = Array(HMAC<SHA256>.authenticationCode(for: u, using: prfKey))
+            for i in 0..<32 {
+                result[i] ^= u[i]
             }
         }
-        guard status == kCCSuccess else { throw E2EEError.invalidKeyDerivation }
-        return SymmetricKey(data: derived)
+        return SymmetricKey(data: Data(result))
     }
 
     static func encrypt(_ data: Data, key: SymmetricKey, aad: String) throws -> E2EEEnvelope {

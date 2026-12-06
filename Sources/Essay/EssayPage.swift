@@ -58,7 +58,7 @@ struct EssayPage: View {
                 stickyActionBar
             }
         }
-        .background(DS.Palette.bg)
+        .background(DS.Palette.canvas)
         .onAppear {
             essays.prepare(store: store, sync: sync, user: auth.effectiveUser)
             Task { await essays.syncE2EE() }

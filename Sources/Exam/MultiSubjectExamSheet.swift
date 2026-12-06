@@ -95,7 +95,7 @@ struct MultiSubjectExamSheet: View {
                 }
                 .padding(16)
             }
-            .background(DS.Palette.bg.ignoresSafeArea())
+            .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("录入整次考试")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

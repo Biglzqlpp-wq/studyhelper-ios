@@ -296,67 +296,16 @@ private struct MomentComposerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(tags, id: \.self) { t in
-                                Button {
-                                    tag = t
-                                } label: {
-                                    Text("#\(t)")
-                                        .font(DS.Typography.small)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .foregroundStyle(tag == t ? DS.Palette.text1 : DS.Palette.text3)
-                                        .background(tag == t ? DS.Palette.accentSoft : DS.Palette.card3)
-                                        .overlay(Rectangle().stroke(tag == t ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    TextEditor(text: $text)
-                        .font(DS.Typography.body)
-                        .foregroundStyle(DS.Palette.text1)
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 130)
-                        .padding(10)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-
-                    PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
-                        Label("添加配图（最多 6 张，自动压缩加密）", systemImage: "photo.on.rectangle.angled")
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .foregroundStyle(DS.Palette.text2)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    }
-
+                    tagSelector
+                    editorBox
+                    photoPickerButton
                     if !images.isEmpty {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6)], spacing: 6) {
-                            ForEach(Array(images.enumerated()), id: \.offset) { idx, ui in
-                                Image(uiImage: ui)
-                                    .resizable().scaledToFill()
-                                    .frame(height: 76).clipped()
-                                    .overlay(alignment: .topTrailing) {
-                                        Button {
-                                            images.remove(at: idx)
-                                        } label: {
-                                            Image(systemName: "xmark")
-                                                .font(.system(size: 9, weight: .bold))
-                                                .foregroundStyle(.white)
-                                                .padding(4).background(Color.black.opacity(0.7))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                            }
-                        }
+                        selectedImagesGrid
                     }
                 }
                 .padding(16)
             }
-            .background(DS.Palette.bg.ignoresSafeArea())
+            .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("发布动态")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -393,6 +342,71 @@ private struct MomentComposerSheet: View {
                     }
                     pickerItems = []
                 }
+            }
+        }
+    }
+
+    private var tagSelector: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(tags, id: \.self) { t in
+                    let isSelected = (tag == t)
+                    Button {
+                        tag = t
+                    } label: {
+                        Text("#\(t)")
+                            .font(DS.Typography.small)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(isSelected ? DS.Palette.text1 : DS.Palette.text3)
+                            .background(isSelected ? DS.Palette.accentSoft : DS.Palette.card3)
+                            .overlay(Rectangle().stroke(isSelected ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var editorBox: some View {
+        TextEditor(text: $text)
+            .font(DS.Typography.body)
+            .foregroundStyle(DS.Palette.text1)
+            .scrollContentBackground(.hidden)
+            .frame(minHeight: 130)
+            .padding(10)
+            .background(DS.Palette.card3)
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+
+    private var photoPickerButton: some View {
+        PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
+            Label("添加配图（最多 6 张，自动压缩加密）", systemImage: "photo.on.rectangle.angled")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .foregroundStyle(DS.Palette.text2)
+                .background(DS.Palette.card3)
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        }
+    }
+
+    private var selectedImagesGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6)], spacing: 6) {
+            ForEach(Array(images.enumerated()), id: \.offset) { idx, ui in
+                Image(uiImage: ui)
+                    .resizable().scaledToFill()
+                    .frame(height: 76).clipped()
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            images.remove(at: idx)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(4).background(Color.black.opacity(0.7))
+                        }
+                        .buttonStyle(.plain)
+                    }
             }
         }
     }
