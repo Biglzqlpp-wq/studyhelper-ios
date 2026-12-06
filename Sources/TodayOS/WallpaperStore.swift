@@ -103,91 +103,8 @@ struct WallpaperSettingsPage: View {
     var body: some View {
         LSPage(no: "05.B", en: "WALLPAPER", title: "背景图与封面",
                subtitle: "自定义 App 全局背景图与朋友圈封面，支持 E2EE 跨端同步。") {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
-                    LSCardHeader(kicker: "GLOBAL · App 全局背景图", tag: wp.wallpaperImage == nil ? "默认" : "自定义")
-
-                    if let img = wp.wallpaperImage {
-                        Image(uiImage: img)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(height: 140)
-                            .clipped()
-                            .overlay(Color.black.opacity(wp.dimOpacity))
-                            .overlay(alignment: .center) {
-                                Text("预览效果（当前暗度 \(Int(wp.dimOpacity * 100))%）")
-                                    .font(DS.Typography.caption)
-                                    .foregroundStyle(DS.Palette.text1)
-                            }
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    }
-
-                    HStack(spacing: 10) {
-                        PhotosPicker(selection: $bgPicker, matching: .images) {
-                            Label("选择全局背景图", systemImage: "photo.on.rectangle")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(LSButtonStyle())
-
-                        if wp.wallpaperImage != nil {
-                            Button("恢复默认") {
-                                wp.clearWallpaper()
-                                msg = "已恢复默认 PRTS 暗黑背景"
-                            }
-                            .buttonStyle(LSButtonStyle(kind: .ghost))
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("背景暗度遮罩（保证文字清晰）")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(DS.Palette.text3)
-                            Spacer()
-                            Text("\(Int(wp.dimOpacity * 100))%")
-                                .font(DS.Typography.mono)
-                                .foregroundStyle(DS.Palette.brass)
-                        }
-                        Slider(value: Binding(
-                            get: { wp.dimOpacity },
-                            set: { wp.setDimOpacity($0) }
-                        ), in: 0.30...0.92, step: 0.02)
-                        .tint(DS.Palette.brass)
-                    }
-                }
-            }
-
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
-                    LSCardHeader(kicker: "MOMENTS · 朋友圈封面背景图", tag: wp.coverImage == nil ? "默认" : "自定义")
-
-                    if let cImg = wp.coverImage {
-                        Image(uiImage: cImg)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(height: 120)
-                            .clipped()
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    }
-
-                    HStack(spacing: 10) {
-                        PhotosPicker(selection: $coverPicker, matching: .images) {
-                            Label("更换朋友圈封面", systemImage: "photo")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .ghost))
-
-                        if wp.coverImage != nil {
-                            Button("恢复默认") {
-                                wp.clearCover()
-                                msg = "已恢复默认朋友圈封面"
-                            }
-                            .buttonStyle(LSButtonStyle(kind: .ghost))
-                        }
-                    }
-                }
-            }
-
+            globalWallpaperCard
+            momentsCoverCard
             if let msg {
                 DSCard(padding: 10) {
                     Text(msg)
@@ -216,6 +133,95 @@ struct WallpaperSettingsPage: View {
                     msg = "朋友圈封面背景图已更新"
                 }
                 coverPicker = nil
+            }
+        }
+    }
+
+    private var globalWallpaperCard: some View {
+        DSCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 12) {
+                LSCardHeader(kicker: "GLOBAL · App 全局背景图", tag: wp.wallpaperImage == nil ? "默认" : "自定义")
+
+                if let img = wp.wallpaperImage {
+                    Image(uiImage: img)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 140)
+                        .clipped()
+                        .overlay(Color.black.opacity(wp.dimOpacity))
+                        .overlay(alignment: .center) {
+                            Text("预览效果（当前暗度 \(Int(wp.dimOpacity * 100))%）")
+                                .font(DS.Typography.caption)
+                                .foregroundStyle(DS.Palette.text1)
+                        }
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+
+                HStack(spacing: 10) {
+                    PhotosPicker(selection: $bgPicker, matching: .images) {
+                        Label("选择全局背景图", systemImage: "photo.on.rectangle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+
+                    if wp.wallpaperImage != nil {
+                        Button("恢复默认") {
+                            wp.clearWallpaper()
+                            msg = "已恢复默认 PRTS 暗黑背景"
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("背景暗度遮罩（保证文字清晰）")
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text3)
+                        Spacer()
+                        Text("\(Int(wp.dimOpacity * 100))%")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.brass)
+                    }
+                    Slider(value: Binding(
+                        get: { wp.dimOpacity },
+                        set: { wp.setDimOpacity($0) }
+                    ), in: 0.30...0.92, step: 0.02)
+                    .tint(DS.Palette.brass)
+                }
+            }
+        }
+    }
+
+    private var momentsCoverCard: some View {
+        DSCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 12) {
+                LSCardHeader(kicker: "MOMENTS · 朋友圈封面背景图", tag: wp.coverImage == nil ? "默认" : "自定义")
+
+                if let cImg = wp.coverImage {
+                    Image(uiImage: cImg)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 120)
+                        .clipped()
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+
+                HStack(spacing: 10) {
+                    PhotosPicker(selection: $coverPicker, matching: .images) {
+                        Label("更换朋友圈封面", systemImage: "photo")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                    if wp.coverImage != nil {
+                        Button("恢复默认") {
+                            wp.clearCover()
+                            msg = "已恢复默认朋友圈封面"
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                    }
+                }
             }
         }
     }
