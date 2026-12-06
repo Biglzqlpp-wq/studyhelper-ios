@@ -1513,7 +1513,8 @@ struct ExamPracticeSheet: View {
                 }
             }
             if lv >= 1 {
-                Text("L1 知识点：\(question.point.isEmpty ? (paper.subject.isEmpty ? "综合考点" : paper.subject) : question.point)")
+                let kpHint = paper.subject.isEmpty ? "综合考点" : "\(paper.subject) · \(paper.title)"
+                Text("L1 知识点：\(kpHint)")
                     .font(DS.Typography.caption)
                     .foregroundStyle(DS.Palette.text2)
             }

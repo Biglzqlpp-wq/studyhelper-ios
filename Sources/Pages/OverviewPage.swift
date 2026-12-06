@@ -428,7 +428,7 @@ private struct TodayStatusSheet: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.brass)
             HStack(spacing: 8) {
-                ForEach(StudyModeKind.allCases) { mode in
+                ForEach(StudyModeKind.allCases, id: \.rawValue) { mode in
                     let on = activeMode == mode
                     Button(mode.label) {
                         DSHaptics.tap()

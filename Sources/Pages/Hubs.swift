@@ -220,7 +220,7 @@ struct MePage: View {
                         .foregroundStyle(DS.Palette.brass)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(auth.username.isEmpty ? "本机离线用户" : auth.username)
+                    Text(auth.accountName.isEmpty ? "本机离线用户" : auth.accountName)
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
                     Text("StudyHelper \(appVersion) · 本地存档优先")
