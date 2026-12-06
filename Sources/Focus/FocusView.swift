@@ -211,8 +211,7 @@ struct FocusView: View {
                      subject: subjectName(task),
                      minutes: durationMinutes,
                      taskID: task.id)
-        GeminiPetStore.shared.setPose(.focus)
-        GeminiPetStore.shared.say("进入专注模式啦！我会乖乖在屏幕角落陪你冲刺~", seconds: 3.6)
+        GeminiPetStore.shared.setPoseForFocus(active: true)
     }
 
     private func finish(_ task: PlanTask, status: String) {
@@ -224,7 +223,7 @@ struct FocusView: View {
             let mins = max(5, Int((Double(elapsed) / 60000.0).rounded()))
             GeminiPetStore.shared.rewardFocus(minutes: mins)
         } else {
-            GeminiPetStore.shared.setPose(.idle)
+            GeminiPetStore.shared.setPoseForFocus(active: false)
         }
     }
 

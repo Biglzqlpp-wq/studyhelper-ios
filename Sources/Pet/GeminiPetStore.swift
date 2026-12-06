@@ -3,59 +3,42 @@ import SwiftUI
 import UIKit
 
 enum GeminiPetForm: String, CaseIterable, Identifiable {
+    case bigcat
     case girl
-    case catBig = "cat_big"
-    case catKitten = "cat_kitten"
-    case catLoaf = "cat_loaf"
+    case kitten
+    case loaf
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
+        case .bigcat: return "星轨大猫"
         case .girl: return "星轨猫娘"
-        case .catBig: return "星轨大猫"
-        case .catKitten: return "软糯小猫"
-        case .catLoaf: return "揣手猫饼"
+        case .kitten: return "软糯小猫"
+        case .loaf: return "揣手猫饼"
         }
     }
 
     var morphMessage: String {
         switch self {
-        case .girl: return "星轨闪耀~ 变回猫娘形态继续陪你学习！"
-        case .catBig: return "噗咻~ 变身星轨大猫！蓬松蓝紫大尾巴甩起来~"
-        case .catKitten: return "噗咻~ 变身超 Q 弹软糯小奶猫！快戳我试试喵~"
-        case .catLoaf: return "噗咻~ 缩成揣手猫饼啦，呼噜呼噜..."
+        case .bigcat: return "星轨流转~ 变身优雅星轨大猫！（完整 9 动作模组）"
+        case .girl: return "星轨闪耀~ 变回星轨猫娘陪你学习！"
+        case .kitten: return "噗咻~ 变身软糯小奶猫，举起小肉垫喵~"
+        case .loaf: return "呼噜呼噜~ 缩成蓝紫星轨揣手猫饼打个盹..."
         }
     }
 
     var displayScale: CGFloat {
         switch self {
-        case .girl, .catBig: return 1.0
-        case .catKitten: return 0.80
-        case .catLoaf: return 0.86
+        case .bigcat, .girl: return 1.0
+        case .kitten: return 0.80
+        case .loaf: return 0.84
         }
     }
 }
 
-enum GeminiPetPose: String, CaseIterable, Identifiable {
-    case hero, charm, idle, apose, focus, happy, cheer, sleep, side, back
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .hero: return "指星主视觉"
-        case .charm: return "托腮卖萌"
-        case .idle: return "抱猫招手"
-        case .apose: return "礼服展示"
-        case .focus: return "星轨专注"
-        case .happy: return "吃鲷鱼烧"
-        case .cheer: return "星光加油"
-        case .sleep: return "星夜打盹"
-        case .side: return "侧面漫步"
-        case .back: return "转身甩尾"
-        }
-    }
+enum GeminiPetActivity: String {
+    case idle, walk, groom, stretch, roll, perch, hunt, pounce, study, play, sit, snack, nap
 }
 
 struct GeminiPetRecord: E2EESyncable {
@@ -71,7 +54,7 @@ struct GeminiPetRecord: E2EESyncable {
     var feedCount: Int = 0
     var dailySignDate: String = ""
     var signStreak: Int = 0
-    var pose: String = "hero"
+    var pose: String = "bigcat_sit"
     var updatedAt: String = ISO8601DateFormatter().string(from: Date())
     var updatedAtMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
 }
@@ -86,41 +69,42 @@ final class GeminiPetStore: ObservableObject {
         "灵感猫娘", "极速提分官", "首席星轨官", "命定羁绊", "永恒星辰伴侣"
     ]
     static let unlockLines: [String] = [
-        "Lv.1 喵呜~ 我是你的专属星轨猫娘哈基米，今天也一起加油吧！",
-        "Lv.2 摸摸头可以充能哦，点「变身」还能变成星轨大猫和软糯小奶猫！",
-        "Lv.3 每次专注学习都会掉小鱼干，我最喜欢看你认真解题的样子啦~",
+        "Lv.1 喵呜~ 我是你的专属星轨猫娘哈基米，也可以随时变身优雅星轨大猫陪你！",
+        "Lv.2 我会自己巡逻走猫步、闭眼洗脸、伸大懒腰、逗小白猫、搬星轨笔记本写笔记~",
+        "Lv.3 每次专注学习都会掉小鱼干，我最喜欢坐在旁边写星轨笔记陪你啦！",
         "Lv.4 遇到卡壳的题别慌，随时去问 AI 我们一起拆解！",
-        "Lv.5 已经一起走过这么多番茄钟啦，你比自己想象的还要厉害！",
-        "Lv.6 错题本复盘完奖励你一个超大星光拥抱，喵~",
-        "Lv.7 夜晚学习也别熬太晚呀，我会变成揣手猫饼守在角落陪你。",
+        "Lv.5 变身星轨大猫时多摸几下，我会开心得翻肚皮四爪朝天打滚哦~",
+        "Lv.6 错题本复盘完奖励你一个超大星光拥抱和蹭蹭，咕噜咕噜~",
+        "Lv.7 夜晚学习也别熬太晚呀，23点后我会抱紧小白猫或变揣手猫饼提醒你早睡。",
         "Lv.8 咱们的默契值已经突破天际，冲刺目标一定稳稳拿下！",
         "Lv.9 不管是电脑独立桌宠还是 iOS 手机端，我都在你身边哦~",
         "Lv.10 永恒星轨契约达成！这颗宇宙里最闪亮的星永远为你亮着~"
     ]
-    static let girlQuotes: [String] = [
-        "喵呜~ 软绵绵地被摸头了好开心，学习效率 +10%！",
-        "嘿嘿，点「变身」可以变成星轨大猫 / 软糯小奶猫哦~",
-        "再戳一下猫耳就要 duang~ 地翘上天啦！",
-        "星轨充能完毕！今天也要把任务稳稳拿下哦~",
-        "别忘喝口水放松一下眼睛呀，我一直在这里陪你！"
+    static let bigCatQuotes: [String] = [
+        "咕噜咕噜~ 摸得好舒服，要不要看我翻肚皮打滚？",
+        "喵呜~ 蓬松蓝紫大尾巴给你扫扫灰尘~",
+        "舔舔爪子洗个脸，今天也要保持星轨大猫的优雅！",
+        "盯—— 我随时准备扑上去捉住小星星！"
     ]
-    static let catQuotes: [String] = [
-        "咕噜咕噜~ 变身猫猫超级 Q 弹，快多揉几下！",
-        "喵~ 举起粉嫩小肉垫给你加油打气！",
-        "呼噜呼噜... 揣手猫饼就位，监督你专心学习中~",
-        "喵呜！(甩甩蓝紫蓬松大尾巴) 小鱼干交出来就放你过关！"
+    static let girlQuotes: [String] = [
+        "喵呜~ 被摸头啦，好感度充能完毕！",
+        "我在写星轨笔记陪你哦，点「变身」可切星轨大猫完整动作模组~",
+        "怀里的小白猫也在偷偷给你打气呢！",
+        "别忘喝口水放松一下眼睛呀，我一直在这里陪你！"
     ]
 
     private let stateKey = "todayos.pet.v1"
     private let visibleKey = "todayos.pet.visible.v1"
     private let collapsedKey = "todayos.pet.collapsed.v1"
-    private let formKey = "todayos.pet.form.v1"
+    private let formKey = "todayos.pet.form.v3"
 
     @Published var state: GeminiPetRecord
     @Published var currentForm: GeminiPetForm {
         didSet { UserDefaults.standard.set(currentForm.rawValue, forKey: formKey) }
     }
-    @Published var currentPose: GeminiPetPose = .hero
+    @Published var activeSpriteKey: String = "bigcat_sit"
+    @Published var activity: GeminiPetActivity = .idle
+    @Published var flipX: Bool = false
     @Published var bubbleText: String = ""
     @Published var statusNote: String = ""
     @Published var showSheet: Bool = false
@@ -130,15 +114,15 @@ final class GeminiPetStore: ObservableObject {
     @Published var collapsed: Bool {
         didSet { UserDefaults.standard.set(collapsed, forKey: collapsedKey) }
     }
-    // 软体 Q 弹动画触发信号（Overlay 订阅执行真弹簧压缩回弹与星光粒子爆发）
-    @Published var squishEventId: Int = 0
-    @Published var spinEventId: Int = 0
-    @Published var stretchEventId: Int = 0
+    @Published var autonomousLife: Bool = true
+    @Published var touchEventId: Int = 0
+    @Published var morphEventId: Int = 0
     @Published var burstHearts: Bool = false
 
     private var imageCache: [String: UIImage] = [:]
     private var bubbleTask: Task<Void, Never>?
-    private var revertTask: Task<Void, Never>?
+    private var lifeTask: Task<Void, Never>?
+    private var walkTask: Task<Void, Never>?
     private var comboPets: Int = 0
     private var lastPetAt: Date = .distantPast
 
@@ -146,8 +130,10 @@ final class GeminiPetStore: ObservableObject {
         let ud = UserDefaults.standard
         self.visible = ud.object(forKey: visibleKey) as? Bool ?? true
         self.collapsed = ud.bool(forKey: collapsedKey)
-        let savedForm = ud.string(forKey: formKey) ?? GeminiPetForm.girl.rawValue
-        self.currentForm = GeminiPetForm(rawValue: savedForm) ?? .girl
+        let savedForm = ud.string(forKey: formKey) ?? GeminiPetForm.bigcat.rawValue
+        let fm = GeminiPetForm(rawValue: savedForm) ?? .bigcat
+        self.currentForm = fm
+        self.activeSpriteKey = Self.idleSprite(for: fm)
         if let data = ud.data(forKey: stateKey),
            let decoded = try? JSONDecoder().decode(GeminiPetRecord.self, from: data) {
             var s = decoded
@@ -155,6 +141,16 @@ final class GeminiPetStore: ObservableObject {
             self.state = s
         } else {
             self.state = GeminiPetRecord()
+        }
+        startAutonomousLoop()
+    }
+
+    static func idleSprite(for form: GeminiPetForm) -> String {
+        switch form {
+        case .bigcat: return "bigcat_sit"
+        case .girl: return "girl_hero"
+        case .kitten: return "kitten"
+        case .loaf: return "loaf"
         }
     }
 
@@ -164,15 +160,6 @@ final class GeminiPetStore: ObservableObject {
             if aff >= th { lv = i + 1 }
         }
         return lv
-    }
-
-    var activeSpriteKey: String {
-        switch currentForm {
-        case .girl: return currentPose.rawValue
-        case .catBig: return "cat_big"
-        case .catKitten: return "cat_kitten"
-        case .catLoaf: return "cat_loaf"
-        }
     }
 
     var levelTitle: String {
@@ -222,26 +209,17 @@ final class GeminiPetStore: ObservableObject {
         }
     }
 
-    func setPose(_ pose: GeminiPetPose, autoRevertSeconds: Double? = nil) {
-        if currentForm != .girl { currentForm = .girl }
-        currentPose = pose
-        burstHearts = false
-        squishEventId += 1
-        revertTask?.cancel()
-        if let sec = autoRevertSeconds {
-            revertTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(sec * 1_000_000_000))
-                guard !Task.isCancelled else { return }
-                self?.currentPose = .hero
-            }
-        }
-    }
-
     func morph(to form: GeminiPetForm) {
         DSHaptics.tap()
+        walkTask?.cancel()
         currentForm = form
+        activity = .idle
+        flipX = false
+        withAnimation(.easeInOut(duration: 0.22)) {
+            activeSpriteKey = Self.idleSprite(for: form)
+        }
         burstHearts = false
-        spinEventId += 1
+        morphEventId += 1
         statusNote = form.morphMessage
         say(form.morphMessage, seconds: 3.8)
     }
@@ -252,17 +230,132 @@ final class GeminiPetStore: ObservableObject {
         morph(to: all[(idx + 1) % all.count])
     }
 
-    func triggerStretch() {
-        DSHaptics.tap()
-        stretchEventId += 1
-        say(currentForm == .girl ? "唔~ 伸个大懒腰继续冲刺！" : "喵呜~~~ 拉成长长猫猫伸懒腰！", seconds: 3.2)
+    /// 兼容旧专注计时器入口调用
+    func setPoseForFocus(active: Bool) {
+        if active {
+            startActivity(.study, forceForm: .girl)
+        } else {
+            activity = .idle
+            withAnimation(.easeInOut(duration: 0.22)) {
+                activeSpriteKey = Self.idleSprite(for: currentForm)
+            }
+        }
     }
 
-    func triggerSpinHop() {
-        DSHaptics.tap()
-        burstHearts = false
-        spinEventId += 1
-        say("转圈星轨跳~ 嘿嘿！", seconds: 3.0)
+    func startActivity(_ act: GeminiPetActivity, forceForm: GeminiPetForm? = nil) {
+        walkTask?.cancel()
+        if let fm = forceForm { currentForm = fm }
+        activity = act
+        flipX = false
+        switch act {
+        case .walk:
+            if currentForm == .kitten || currentForm == .loaf { currentForm = .bigcat }
+            let isCat = (currentForm == .bigcat)
+            let f1 = isCat ? "bigcat_walk1" : "girl_walk1"
+            let f2 = isCat ? "bigcat_walk2" : "girl_walk2"
+            flipX = Bool.random()
+            activeSpriteKey = f1
+            walkTask = Task { [weak self] in
+                for i in 0..<18 {
+                    try? await Task.sleep(nanoseconds: 240_000_000)
+                    guard !Task.isCancelled, let self else { return }
+                    withAnimation(.easeInOut(duration: 0.14)) {
+                        self.activeSpriteKey = (i % 2 == 0) ? f2 : f1
+                    }
+                }
+                guard !Task.isCancelled, let self else { return }
+                self.flipX = false
+                self.activity = .idle
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    self.activeSpriteKey = Self.idleSprite(for: self.currentForm)
+                }
+            }
+        case .groom:
+            currentForm = .bigcat
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_groom" }
+            say("舔舔爪子洗个脸，保持星轨大猫的优雅~", seconds: 3.4)
+        case .stretch:
+            currentForm = .bigcat
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_stretch" }
+            say("喵呜~~~ 伸一个超级舒服的大懒腰！", seconds: 3.2)
+        case .roll:
+            currentForm = .bigcat
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_roll" }
+            burstHearts = true
+            touchEventId += 1
+            say("咕噜咕噜~ 翻出软乎乎肚皮给你摸摸！", seconds: 3.5)
+        case .perch:
+            currentForm = .bigcat
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_perch" }
+            say("趴着把蓬松大尾巴垂下来看你学习~", seconds: 3.5)
+        case .hunt:
+            currentForm = .bigcat
+            withAnimation(.easeInOut(duration: 0.2)) { activeSpriteKey = "bigcat_hunt" }
+            say("盯—— 发现猎物，准备扑抓！", seconds: 2.0)
+            walkTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 1_800_000_000)
+                guard !Task.isCancelled, let self else { return }
+                self.activity = .pounce
+                withAnimation(.easeInOut(duration: 0.15)) { self.activeSpriteKey = "bigcat_pounce" }
+                self.burstHearts = false
+                self.touchEventId += 1
+                self.say("扑中啦！喵哈哈~", seconds: 2.5)
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                guard !Task.isCancelled else { return }
+                self.activity = .idle
+                withAnimation(.easeInOut(duration: 0.2)) { self.activeSpriteKey = "bigcat_sit" }
+            }
+        case .pounce:
+            currentForm = .bigcat
+            withAnimation(.easeInOut(duration: 0.18)) { activeSpriteKey = "bigcat_pounce" }
+            touchEventId += 1
+        case .study:
+            currentForm = .girl
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_study" }
+            say("搬出星轨笔记本，和小白猫一起认真陪你学习~", seconds: 3.8)
+        case .play:
+            currentForm = .girl
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_play" }
+            say("来来来小白猫，抓这颗会发光的小星星！", seconds: 3.6)
+        case .sit:
+            currentForm = .girl
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_sit" }
+            say("坐下来晃晃小腿陪你刷题~", seconds: 3.4)
+        case .snack:
+            currentForm = .girl
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_happy" }
+            say("偷偷摸出一块金黄鲷鱼烧，咔嚓咔嚓真香~", seconds: 3.6)
+        case .nap:
+            currentForm = .girl
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_nap" }
+            say("Zzz... 抱紧小白猫在星紫软枕上打个小盹~", seconds: 3.8)
+        case .idle:
+            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = Self.idleSprite(for: currentForm) }
+        }
+    }
+
+    private func startAutonomousLoop() {
+        lifeTask?.cancel()
+        lifeTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let waitSec = UInt64.random(in: 8...14)
+                try? await Task.sleep(nanoseconds: waitSec * 1_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                guard self.visible, !self.collapsed, self.autonomousLife, self.activity != .walk else { continue }
+                let hour = Calendar.current.component(.hour, from: Date())
+                if (hour >= 23 || hour < 5) && Int.random(in: 0..<100) < 40 {
+                    self.startActivity(.nap)
+                    continue
+                }
+                if self.currentForm == .bigcat {
+                    let pool: [GeminiPetActivity] = [.walk, .groom, .stretch, .perch, .roll, .hunt, .idle]
+                    self.startActivity(pool.randomElement() ?? .idle)
+                } else if self.currentForm == .girl {
+                    let pool: [GeminiPetActivity] = [.study, .play, .sit, .snack, .walk, .nap, .idle]
+                    self.startActivity(pool.randomElement() ?? .idle)
+                }
+            }
+        }
     }
 
     private func touchTimestamp() {
@@ -281,7 +374,7 @@ final class GeminiPetStore: ObservableObject {
     func pet(sync: SyncEngine? = nil, auth: AuthStore? = nil) {
         DSHaptics.tap()
         let now = Date()
-        comboPets = now.timeIntervalSince(lastPetAt) < 2.4 ? (comboPets + 1) : 1
+        comboPets = now.timeIntervalSince(lastPetAt) < 2.5 ? (comboPets + 1) : 1
         lastPetAt = now
 
         let oldLv = state.level
@@ -292,27 +385,21 @@ final class GeminiPetStore: ObservableObject {
         saveLocal()
 
         burstHearts = true
-        if comboPets >= 3 {
-            spinEventId += 1
-        } else {
-            squishEventId += 1
+        touchEventId += 1
+        if currentForm == .bigcat {
+            let nextKey = comboPets >= 2 ? "bigcat_roll" : "bigcat_groom"
+            activity = comboPets >= 2 ? .roll : .groom
+            withAnimation(.easeInOut(duration: 0.2)) { activeSpriteKey = nextKey }
+        } else if currentForm == .girl {
+            let nextKey = (comboPets % 2 == 0) ? "girl_happy" : "girl_charm"
+            withAnimation(.easeInOut(duration: 0.2)) { activeSpriteKey = nextKey }
         }
-        if currentForm == .girl {
-            currentPose = (comboPets % 2 == 0) ? .happy : .charm
-            revertTask?.cancel()
-            revertTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 8_000_000_000)
-                guard !Task.isCancelled else { return }
-                self?.currentPose = .hero
-            }
-        }
-        let pool = currentForm == .girl ? Self.girlQuotes : Self.catQuotes
+        let pool = currentForm == .girl ? Self.girlQuotes : Self.bigCatQuotes
         let quote = pool.randomElement() ?? "喵呜~"
         let note = "好感度 +5，心情 +6"
         statusNote = note
         if state.level > oldLv {
-            spinEventId += 1
-            if currentForm == .girl { currentPose = .cheer }
+            morphEventId += 1
             say("升级啦！Lv.\(state.level) \(levelTitle)\n[\(note)]", seconds: 4.5)
         } else {
             say("\(quote)\n[\(note)]", seconds: 3.8)
@@ -336,12 +423,13 @@ final class GeminiPetStore: ObservableObject {
         touchTimestamp()
         saveLocal()
         burstHearts = false
-        squishEventId += 1
-        if currentForm == .girl { setPose(.happy, autoRevertSeconds: 9) }
+        touchEventId += 1
+        if currentForm == .bigcat { startActivity(.roll) }
+        else if currentForm == .girl { startActivity(.snack) }
         let note = "消耗 10 小鱼干，好感度 +25，心情 +18"
         statusNote = note
         if state.level > oldLv {
-            spinEventId += 1
+            morphEventId += 1
             say("升级啦！Lv.\(state.level) \(levelTitle)\n\(note)", seconds: 4.5)
         } else {
             say("咔嚓咔嚓~ 小鱼干真香！\n\(note)", seconds: 4.0)
@@ -374,8 +462,7 @@ final class GeminiPetStore: ObservableObject {
         touchTimestamp()
         saveLocal()
         burstHearts = false
-        spinEventId += 1
-        if currentForm == .girl { setPose(.cheer, autoRevertSeconds: 10) }
+        morphEventId += 1
         let note = "连续签到第 \(state.signStreak) 天：小鱼干 +\(bonus)，好感度 +15"
         statusNote = note
         say(note, seconds: 4.4)
@@ -392,8 +479,7 @@ final class GeminiPetStore: ObservableObject {
         state.mood = min(100, state.mood + 10)
         touchTimestamp()
         saveLocal()
-        spinEventId += 1
-        if currentForm == .girl { setPose(.cheer, autoRevertSeconds: 10) }
+        morphEventId += 1
         let note = "专注 \(m) 分钟结算：小鱼干 +\(earnFish)，好感度 +\(earnAff)"
         statusNote = note
         say(note, seconds: 4.5)
