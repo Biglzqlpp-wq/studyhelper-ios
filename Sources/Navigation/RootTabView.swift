@@ -47,7 +47,7 @@ struct RootTabView: View {
             case 2:
                 NavigationStack { PracticeHub() }
             case 3:
-                NavigationStack { BoostHub() }
+                NavigationStack { GrowthHub() }
             default:
                 NavigationStack { MePage() }
             }
@@ -70,6 +70,7 @@ struct RootTabView: View {
 struct LSTabBar: View {
     @Binding var selection: Int
     var appearance: TabBarAppearance = .glass
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private struct Item {
         let name: String
@@ -78,44 +79,43 @@ struct LSTabBar: View {
     }
 
     private let items: [Item] = [
-        .init(name: "概览", en: "HOME", icon: "house"),
+        .init(name: "今日", en: "TODAY", icon: "scope"),
         .init(name: "学习", en: "STUDY", icon: "book.closed"),
-        .init(name: "练习", en: "DRILL", icon: "square.and.pencil"),
-        .init(name: "提高", en: "BOOST", icon: "chart.line.uptrend.xyaxis"),
+        .init(name: "训练", en: "DRILL", icon: "square.and.pencil"),
+        .init(name: "成长", en: "GROW", icon: "chart.line.uptrend.xyaxis"),
         .init(name: "我的", en: "ME", icon: "person")
     ]
 
     var body: some View {
+        let effectiveAppearance: TabBarAppearance = reduceTransparency ? .solid : appearance
         HStack(spacing: 0) {
             ForEach(items.indices, id: \.self) { i in
                 let active = selection == i
                 Button {
+                    DSHaptics.tap()
                     selection = i
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: items[i].icon)
                             .font(.system(size: 18, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text4)
-                            .shadow(color: active ? DS.Palette.accent.opacity(0.5) : .clear, radius: 6)
                         Text(items[i].name)
-                            .font(.system(size: 8.5, weight: .medium))
-                            .tracking(0.8)
+                            .font(.system(size: 10, weight: active ? .semibold : .medium))
                             .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
                         Text(items[i].en)
-                            .font(.system(size: 6, weight: .medium, design: .monospaced))
-                            .tracking(1.2)
-                            .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text5)
+                            .font(.system(size: 7.5, weight: .medium, design: .monospaced))
+                            .tracking(1.0)
+                            .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text5)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 10)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .padding(.top, 8)
                     .padding(.bottom, 6)
                     .contentShape(Rectangle())
                     .overlay(alignment: .top) {
                         if active {
                             Rectangle()
                                 .fill(DS.Palette.accent)
-                                .frame(width: 24, height: 2)
-                                .shadow(color: DS.Palette.accent.opacity(0.7), radius: 5)
+                                .frame(width: 26, height: 2)
                         }
                     }
                 }
@@ -123,7 +123,7 @@ struct LSTabBar: View {
             }
         }
         .background {
-            TabBarBackground(appearance: appearance)
+            TabBarBackground(appearance: effectiveAppearance)
                 .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) {

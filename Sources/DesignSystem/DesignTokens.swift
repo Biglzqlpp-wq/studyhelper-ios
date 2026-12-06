@@ -71,18 +71,22 @@ enum DS {
     }
 
     enum Typography {
-        static let pageTitle = Font.system(size: 27, weight: .bold)
-        static let cardTitle = Font.system(size: 19, weight: .bold)
-        static let heroTitle = Font.system(size: 21, weight: .bold)
-        static let sectionTitle = Font.system(size: 12, weight: .bold)
-        static let body = Font.system(size: 12, weight: .regular)
-        static let bodyStrong = Font.system(size: 12, weight: .medium)
-        static let caption = Font.system(size: 10.5, weight: .regular)
-        static let small = Font.system(size: 9.5, weight: .regular)
-        static let label = Font.system(size: 8.5, weight: .semibold, design: .monospaced)
-        static let tag = Font.system(size: 8, weight: .bold, design: .monospaced)
+        static let pageTitle = Font.system(.title2, design: .default).weight(.bold)
+        static let cardTitle = Font.system(.headline, design: .default).weight(.bold)
+        static let heroTitle = Font.system(.title3, design: .default).weight(.bold)
+        static let sectionTitle = Font.system(.subheadline, design: .default).weight(.bold)
+        /// 题干、解析、古诗文等长阅读正文（17pt 基准，支持 Dynamic Type）
+        static let reading = Font.system(.body, design: .default)
+        /// 卡片摘要与常规正文（15pt 基准，支持 Dynamic Type）
+        static let body = Font.system(.subheadline, design: .default)
+        static let bodyStrong = Font.system(.subheadline, design: .default).weight(.medium)
+        /// 次要元信息（13pt 基准，支持 Dynamic Type）
+        static let caption = Font.system(.footnote, design: .default)
+        static let small = Font.system(.caption, design: .default)
+        static let label = Font.system(size: 10, weight: .semibold, design: .monospaced)
+        static let tag = Font.system(size: 9, weight: .bold, design: .monospaced)
         static let numeric = Font.system(size: 27, weight: .semibold, design: .monospaced).monospacedDigit()
-        static let numericLarge = Font.system(size: 44, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let numericLarge = Font.system(size: 42, weight: .semibold, design: .monospaced).monospacedDigit()
         static let numericSmall = Font.system(size: 17, weight: .semibold, design: .monospaced).monospacedDigit()
     }
 }
@@ -1209,5 +1213,45 @@ struct PhasePlaceholder: View {
             EmptyStateView(icon: icon, title: page, message: note)
             LSTag(text: phase, tone: .ghost)
         }
+    }
+}
+
+// MARK: - 1.1.0 克制主行动卡 & 轻触觉
+
+/// 每屏至多一张的主行动卡：保留 PRTS 切角与深墨底，仅用单侧强调条拉出权重，不堆砌多层光效。
+struct DSHeroCard<Content: View>: View {
+    var accent: Color = DS.Palette.accent
+    var padding: CGFloat = 16
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .padding(padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DS.Palette.card3)
+        .overlay(alignment: .leading) {
+            Rectangle().fill(accent).frame(width: 3)
+        }
+        .clipShape(CutCorner(cut: DS.Radius.cut))
+        .overlay {
+            CutCorner(cut: DS.Radius.cut)
+                .stroke(DS.Palette.hairline, lineWidth: 1)
+        }
+    }
+}
+
+enum DSHaptics {
+    static func tap() {
+        #if canImport(UIKit)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        #endif
+    }
+
+    static func success() {
+        #if canImport(UIKit)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
     }
 }
