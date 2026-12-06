@@ -73,7 +73,7 @@ struct OverviewPage: View {
                         .foregroundStyle(DS.Palette.text2)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(sync.isSyncing ? "同步中" : (store.hasData ? "状态与模式 ›" : "未同步 ›"))
+                    Text(store.hasData ? "状态与模式 ›" : "未同步 ›")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
                 }
@@ -370,89 +370,10 @@ private struct TodayStatusSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("WORKSTYLE · 工作方式")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.brass)
-                        ForEach(TodayWorkstyle.allCases) { ws in
-                            let on = os.workstyle == ws
-                            Button {
-                                DSHaptics.tap()
-                                os.setWorkstyle(ws)
-                            } label: {
-                                HStack {
-                                    Text(ws.title)
-                                        .font(DS.Typography.bodyStrong)
-                                        .foregroundStyle(on ? DS.Palette.text1 : DS.Palette.text2)
-                                    Spacer()
-                                    if on {
-                                        Text("当前")
-                                            .font(DS.Typography.label)
-                                            .foregroundStyle(DS.Palette.brass)
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(on ? DS.Palette.card3 : DS.Palette.card)
-                                .overlay(Rectangle().stroke(on ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("SUBJECTIVE STATE · 主观自评模式")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.brass)
-                        HStack(spacing: 8) {
-                            ForEach(StateModeKind.allCases) { mode in
-                                let on = os.evaluateState().active == mode
-                                Button(mode.label) {
-                                    DSHaptics.tap()
-                                    os.saveState { $0.overrideMode = mode.rawValue }
-                                }
-                                .font(DS.Typography.caption.weight(on ? .bold : .regular))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(on ? DS.Palette.accent : DS.Palette.card)
-                                .foregroundStyle(on ? Color.white : DS.Palette.text2)
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("HEALTH DATA · 已有健康数据（只读参考，非实时检测）")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.text3)
-                        if let h = os.healthSnap {
-                            Text("最近同步：\(h.syncedAt) · 睡眠 \(h.sleepHours.map { String(format: "%.1fh", $0) } ?? "—") · 心率 \(h.hr.map { "\(Int($0)) bpm" } ?? "—")")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(DS.Palette.text2)
-                        } else {
-                            Text("尚未导入 Apple Watch / HealthKit 数据，当前仅依据主观自评与任务记录安排。")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(DS.Palette.text3)
-                        }
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("OFFLINE & SYNC · 离线能力与同步")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.text3)
-                        Text("本机离线可用：任务打卡、错题重做、英语默写与本地缓存题库均可断网使用（存档 rev \(store.rev)）。")
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(DS.Palette.text2)
-                        Button {
-                            Task { await sync.syncNow(reason: "status-sheet") }
-                        } label: {
-                            Text(sync.isSyncing ? "同步中…" : "立即同步电脑端")
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .ghost))
-                    }
+                    workstyleBlock
+                    subjectiveStateBlock
+                    healthDataBlock
+                    offlineSyncBlock
                 }
                 .padding(18)
             }
@@ -466,6 +387,101 @@ private struct TodayStatusSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var workstyleBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("WORKSTYLE · 工作方式")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.brass)
+            ForEach(TodayWorkstyle.allCases) { ws in
+                let on = os.workstyle == ws
+                Button {
+                    DSHaptics.tap()
+                    os.setWorkstyle(ws)
+                } label: {
+                    HStack {
+                        Text(ws.title)
+                            .font(DS.Typography.bodyStrong)
+                            .foregroundStyle(on ? DS.Palette.text1 : DS.Palette.text2)
+                        Spacer()
+                        if on {
+                            Text("当前")
+                                .font(DS.Typography.label)
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(on ? DS.Palette.card3 : DS.Palette.card)
+                    .overlay(Rectangle().stroke(on ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var subjectiveStateBlock: some View {
+        let activeMode = os.evaluateState().active
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("SUBJECTIVE STATE · 主观自评模式")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.brass)
+            HStack(spacing: 8) {
+                ForEach(StudyModeKind.allCases) { mode in
+                    let on = activeMode == mode
+                    Button(mode.label) {
+                        DSHaptics.tap()
+                        os.saveState { $0.overrideMode = mode.rawValue }
+                    }
+                    .font(DS.Typography.caption.weight(on ? .bold : .regular))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(on ? DS.Palette.accent : DS.Palette.card)
+                    .foregroundStyle(on ? Color.white : DS.Palette.text2)
+                }
+            }
+        }
+    }
+
+    private var healthDataBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("HEALTH DATA · 已有健康数据（只读参考，非实时检测）")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text3)
+            if let h = os.healthSnap {
+                let sleepStr = h.sleepHours.map { String(format: "%.1fh", $0) } ?? "—"
+                let hrStr = h.hr.map { "\(Int($0)) bpm" } ?? "—"
+                Text("最近同步：\(h.syncedAt) · 睡眠 \(sleepStr) · 心率 \(hrStr)")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text2)
+            } else {
+                Text("尚未导入 Apple Watch / HealthKit 数据，当前仅依据主观自评与任务记录安排。")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text3)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+
+    private var offlineSyncBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("OFFLINE & SYNC · 离线能力与同步")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.text3)
+            Text("本机离线可用：任务打卡、错题重做、英语默写与本地缓存题库均可断网使用（存档 rev \(store.rev)）。")
+                .font(DS.Typography.caption)
+                .foregroundStyle(DS.Palette.text2)
+            Button {
+                Task { await sync.syncNow(reason: "status-sheet") }
+            } label: {
+                Text("立即同步电脑端（\(sync.channelText)）")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+        }
     }
 }
 

@@ -1234,9 +1234,9 @@ struct DSHeroCard<Content: View>: View {
         .overlay(alignment: .leading) {
             Rectangle().fill(accent).frame(width: 3)
         }
-        .clipShape(CutCorner(cut: DS.Radius.cut))
+        .clipShape(CutCornerShape(cut: DS.Radius.cut))
         .overlay {
-            CutCorner(cut: DS.Radius.cut)
+            CutCornerShape(cut: DS.Radius.cut)
                 .stroke(DS.Palette.hairline, lineWidth: 1)
         }
     }

@@ -899,6 +899,9 @@ struct ExamPracticeSheet: View {
     @StateObject private var session: ExamPracticeStore
     @State private var confirmSubmit = false
     @State private var confirmRestart = false
+    /// Phase 2: 渐进提示等级记录（仅练习模式可用，考试模式严格禁用；使用提示后不计入独立掌握）
+    @State private var hintLevels: [String: Int] = [:]
+    @State private var evidenceRecorded = false
 
     init(paper: ExamPaper, spaceID: String, mode: ExamRunMode = .practice,
          offlineAnswers: [String: OfflineAnswerKey]? = nil,
@@ -963,6 +966,22 @@ struct ExamPracticeSheet: View {
         .onChange(of: session.deadlineExpired) { _, expired in
             guard expired, !session.isSubmitted, !session.submitting else { return }
             Task { await session.submit(localStore: localStore, automatic: true) }
+        }
+        .onChange(of: session.isSubmitted) { _, submitted in
+            guard submitted, !evidenceRecorded, let res = session.result else { return }
+            evidenceRecorded = true
+            let sub = paper.subject.isEmpty ? "综合" : paper.subject
+            for it in res.items {
+                guard let ok = it.ok else { continue }
+                let usedHint = (hintLevels[it.id] ?? 0) > 0
+                TodayOSStore.shared.recordLearningEvent(
+                    type: usedHint ? "assisted_practice" : "practice_independent",
+                    subject: sub,
+                    result: ok ? (usedHint ? "assisted" : "correct") : "wrong",
+                    assisted: usedHint,
+                    source: mode == .mock ? "ios_mock_exam" : "ios_exam_practice"
+                )
+            }
         }
         .interactiveDismissDisabled(mode == .mock && session.started && !session.isSubmitted)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -1212,14 +1231,22 @@ struct ExamPracticeSheet: View {
                 }
 
                 Text(question.stem)
-                    .font(DS.Typography.body)
+                    .font(DS.Typography.reading)
                     .foregroundStyle(DS.Palette.text1)
-                    .lineSpacing(4)
+                    .lineSpacing(5)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
 
                 answerEditor(question)
                     .disabled(session.paused)
+
+                if mode == .practice {
+                    progressiveHintBox(question)
+                } else {
+                    Text("考试模式：交卷前不开放提示与解析，保障真实独立证据。")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text4)
+                }
             }
         }
     }
@@ -1279,14 +1306,15 @@ struct ExamPracticeSheet: View {
                         Rectangle().stroke(selected ? DS.Palette.accent : DS.Palette.hairline, lineWidth: 1)
                     }
                 Text(option.v)
-                    .font(DS.Typography.small)
+                    .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
                     .multilineTextAlignment(.leading)
-                    .lineSpacing(2)
+                    .lineSpacing(3)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 7)
-            .padding(.horizontal, 8)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 44)
             .background(selected ? DS.Palette.accentSoft : .clear)
             .contentShape(Rectangle())
         }
@@ -1454,6 +1482,88 @@ struct ExamPracticeSheet: View {
                 Text("主观题不自动给分，只展示参考答案与解析；题库缺答案的题不参与计分。")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
+
+                Divider().overlay(DS.Palette.separator).padding(.vertical, 4)
+                postExamNextSteps(result)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func progressiveHintBox(_ question: ExamPaperQuestion) -> some View {
+        let lv = hintLevels[question.id] ?? 0
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Button {
+                    DSHaptics.tap()
+                    if lv < 3 { hintLevels[question.id] = lv + 1 }
+                } label: {
+                    Text(lv == 0 ? "💡 获取 L1 知识点提示" : (lv < 3 ? "继续解锁 L\(lv + 1) 提示" : "已解锁全部 3 级提示（答案交卷后见）"))
+                        .font(DS.Typography.caption.weight(.medium))
+                        .foregroundStyle(lv < 3 ? DS.Palette.brass : DS.Palette.text4)
+                        .frame(minHeight: 38)
+                }
+                .disabled(lv >= 3)
+                .buttonStyle(.plain)
+                Spacer()
+                if lv > 0 {
+                    Text("辅助作答")
+                        .font(DS.Typography.tag)
+                        .foregroundStyle(DS.Palette.warning)
+                }
+            }
+            if lv >= 1 {
+                Text("L1 知识点：\(question.point.isEmpty ? (paper.subject.isEmpty ? "综合考点" : paper.subject) : question.point)")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text2)
+            }
+            if lv >= 2 {
+                Text("L2 解题方向：\(question.type == "single" || question.type == "multiple" ? "先排除明显违背定义/量纲的选项，再回扣题干限定词。" : "先列出已知量与待求量，画出受力/流程简图再套用核心公式。")")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text2)
+            }
+            if lv >= 3 {
+                Text("L3 核验步骤：检查正负号、单位换算与边界条件；提交后查看完整解析（本题已标记为辅助练习，不污染独立掌握率）。")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text3)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DS.Palette.canvas)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+
+    @ViewBuilder
+    private func postExamNextSteps(_ result: ExamSubmitResult) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("NEXT STEP · 下一步建议")
+                .font(DS.Typography.label)
+                .foregroundStyle(DS.Palette.brass)
+            if result.wrongCount > 0 {
+                Text("本次有 \(result.wrongCount) 道错题，建议先趁热订正，不必立刻加刷整套新卷。")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text2)
+                HStack(spacing: 8) {
+                    NavigationLink {
+                        MistakeBookPage()
+                    } label: {
+                        Text("去错题本订正")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .primary))
+
+                    Button("重做巩固") { confirmRestart = true }
+                        .frame(minHeight: 44)
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                }
+            } else {
+                Text("本轮客观题全部独立通过，可以正常休息或按计划进入下一项。")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.success)
+                Button("再做一轮巩固") { confirmRestart = true }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
             }
         }
     }

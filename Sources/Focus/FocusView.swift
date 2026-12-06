@@ -126,18 +126,18 @@ struct FocusView: View {
         let remaining = remainingSeconds(for: task)
         let progress = 1 - Double(remaining) / Double(max(1, durationMinutes * 60))
 
-        DSCard {
-            VStack(alignment: .leading, spacing: 11) {
-                LSCardHeader(kicker: "FOCUS LOCK / 进行中", tag: "\(durationMinutes) MIN")
+        DSHeroCard(accent: DS.Palette.accent) {
+            VStack(alignment: .leading, spacing: 12) {
+                LSCardHeader(kicker: "FOCUS LOCK · 战术专注中", tag: "\(durationMinutes) MIN")
 
                 Text(task.name)
-                    .font(DS.Typography.cardTitle)
+                    .font(DS.Typography.heroTitle)
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(2)
 
                 Text(timeText(remaining))
                     .font(DS.Typography.numericLarge)
-                    .foregroundStyle(DS.Palette.accent)
+                    .foregroundStyle(DS.Palette.brass)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(spacing: 6) {
@@ -145,21 +145,28 @@ struct FocusView: View {
                     LSProgressMeta(left: "本轮 \(durationMinutes) 分钟", right: "\(Int(progress * 100))%")
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Button {
+                        DSHaptics.success()
                         finish(task, status: "done")
                     } label: {
-                        Text("结束并结算").frame(maxWidth: .infinity)
+                        Text("结束并结算").frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(LSButtonStyle())
+                    .buttonStyle(LSButtonStyle(kind: .primary))
 
                     Button {
+                        DSHaptics.tap()
                         finish(task, status: "stopped")
                     } label: {
-                        Text("放弃")
+                        Text("暂缓")
+                            .frame(minHeight: 44)
                     }
                     .buttonStyle(LSButtonStyle(kind: .danger))
                 }
+
+                Text("锁屏与灵动岛同步计时 · 私人记录与健康数据严格本地隔离")
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text4)
             }
         }
     }

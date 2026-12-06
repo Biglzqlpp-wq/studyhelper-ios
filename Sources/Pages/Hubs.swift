@@ -171,7 +171,7 @@ struct MePage: View {
                         DSHaptics.tap()
                         Task { await sync.syncNow(reason: "me") }
                     } label: {
-                        Text(sync.isSyncing ? "同步中…" : "立即同步 SYNC NOW")
+                        Text("立即同步 SYNC NOW")
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
@@ -212,7 +212,7 @@ struct MePage: View {
         DSCard(padding: 14) {
             HStack(spacing: 12) {
                 ZStack {
-                    CutCorner(cut: 8)
+                    CutCornerShape(cut: 8)
                         .fill(DS.Palette.card3)
                         .frame(width: 46, height: 46)
                     Image(systemName: "person.fill")
