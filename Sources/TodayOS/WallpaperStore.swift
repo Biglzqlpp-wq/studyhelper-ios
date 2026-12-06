@@ -10,16 +10,25 @@ final class TodayOSWallpaperStore: ObservableObject {
     private static let wallpaperKey = "todayos.wallpaper.v1"
     private static let dimKey = "todayos.wallpaper.dim.v1"
     private static let coverKey = "todayos.cover.v1"
+    private static let profileUpdatedKey = "todayos.profile.updatedAt.v1"
 
     @Published var wallpaperDataURL: String = ""
     @Published var dimOpacity: Double = 0.76
     @Published var coverDataURL: String = ""
+    @Published var profileUpdatedAt: String = "2020-01-01T00:00:00.000Z"
 
     private init() {
         wallpaperDataURL = UserDefaults.standard.string(forKey: Self.wallpaperKey) ?? ""
         let savedDim = UserDefaults.standard.double(forKey: Self.dimKey)
         dimOpacity = (savedDim >= 0.25 && savedDim <= 0.95) ? savedDim : 0.76
         coverDataURL = UserDefaults.standard.string(forKey: Self.coverKey) ?? ""
+        profileUpdatedAt = UserDefaults.standard.string(forKey: Self.profileUpdatedKey) ?? "2020-01-01T00:00:00.000Z"
+    }
+
+    func touchProfileUpdatedAt(_ iso: String? = nil) {
+        let ts = iso ?? ISO8601DateFormatter().string(from: .now)
+        profileUpdatedAt = ts
+        UserDefaults.standard.set(ts, forKey: Self.profileUpdatedKey)
     }
 
     var wallpaperImage: UIImage? { Self.decodeDataURL(wallpaperDataURL) }
@@ -29,6 +38,7 @@ final class TodayOSWallpaperStore: ObservableObject {
         if let du = Self.compressToDataURL(image, maxSide: 1440, quality: 0.76) {
             wallpaperDataURL = du
             UserDefaults.standard.set(du, forKey: Self.wallpaperKey)
+            touchProfileUpdatedAt()
         }
     }
 
@@ -52,6 +62,7 @@ final class TodayOSWallpaperStore: ObservableObject {
         if let du = Self.compressToDataURL(image, maxSide: 1280, quality: 0.76) {
             coverDataURL = du
             UserDefaults.standard.set(du, forKey: Self.coverKey)
+            touchProfileUpdatedAt()
         }
     }
 

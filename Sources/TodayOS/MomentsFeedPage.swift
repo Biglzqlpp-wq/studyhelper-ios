@@ -313,23 +313,33 @@ struct MomentsFeedPage: View {
             let merged = try await E2EEVaultClient.syncNamespace("moments", localItems: posts, client: client, passphrase: pass)
             posts = merged
             saveLocal()
+            let localAvatarImg = AvatarStore.loadLocalImage(store: store)
+                ?? AvatarStore.loadSnapshotImage(store.rawValue(forKey: AvatarStore.snapshotKey))
+            let localAvatarDU = localAvatarImg.flatMap { TodayOSWallpaperStore.compressToDataURL($0, maxSide: 240, quality: 0.80) } ?? ""
             let localProf = TodayOSProfileItem(
                 id: "main",
                 name: displayName,
-                avatar: "",
+                avatar: localAvatarDU,
                 cover: wp.coverDataURL,
                 wallpaper: wp.wallpaperDataURL,
-                updatedAt: ISO8601DateFormatter().string(from: .now)
+                updatedAt: wp.profileUpdatedAt
             )
             if let mergedProf = try? await E2EEVaultClient.syncNamespace("profile", localItems: [localProf], client: client, passphrase: pass).first {
+                if !mergedProf.avatar.isEmpty,
+                   mergedProf.avatar != localAvatarDU,
+                   let remoteAvatarImg = TodayOSWallpaperStore.decodeDataURL(mergedProf.avatar),
+                   let jpeg = remoteAvatarImg.jpegData(compressionQuality: 0.85) {
+                    AvatarStore.save(jpeg, store: store)
+                }
                 if !mergedProf.cover.isEmpty && mergedProf.cover != wp.coverDataURL {
                     wp.setCoverDataURL(mergedProf.cover)
                 }
                 if !mergedProf.wallpaper.isEmpty && mergedProf.wallpaper != wp.wallpaperDataURL {
                     wp.setWallpaperDataURL(mergedProf.wallpaper)
                 }
+                wp.touchProfileUpdatedAt(mergedProf.updatedAt)
             }
-            if !silent { statusBanner = "端到端加密同步完成（共 \(posts.count) 条动态 · 封面与背景图已对齐）。" }
+            if !silent { statusBanner = "端到端加密同步完成（共 \(posts.count) 条动态 · 头像/封面/背景图已对齐）。" }
         } catch {
             if !silent { statusBanner = "同步失败：\(error.localizedDescription)" }
         }

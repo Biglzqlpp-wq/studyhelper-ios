@@ -40,6 +40,7 @@ struct AvatarButton: View {
                 AvatarCropView(source: source) { jpeg in
                     AvatarStore.save(jpeg, store: store)
                     image = UIImage(data: jpeg)
+                    TodayOSWallpaperStore.shared.touchProfileUpdatedAt()
                     // 登录后同一张头像上传云端，各端同步；未登录只留本机。
                     guard auth.isSignedIn else { return }
                     Task {
@@ -67,8 +68,8 @@ struct AvatarButton: View {
         }
         .task { load() }
         .onChange(of: store.dataVersion) { _, _ in
-            // 其它设备同步过来的头像也能即时显示；本地文件优先。
-            if image == nil { load() }
+            // 其它设备（含 E2EE profile 同步）更新头像后即时刷新。
+            load()
         }
         .onChange(of: auth.avatarVersion) { _, _ in
             // 登录 / 换设备后云端头像落到本地，这里重新读一次。
