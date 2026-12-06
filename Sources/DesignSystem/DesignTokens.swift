@@ -71,23 +71,23 @@ enum DS {
     }
 
     enum Typography {
-        static let pageTitle = Font.system(.title2, design: .default).weight(.bold)
-        static let cardTitle = Font.system(.headline, design: .default).weight(.bold)
-        static let heroTitle = Font.system(.title3, design: .default).weight(.bold)
-        static let sectionTitle = Font.system(.subheadline, design: .default).weight(.bold)
-        /// 题干、解析、古诗文等长阅读正文（17pt 基准，支持 Dynamic Type）
-        static let reading = Font.system(.body, design: .default)
-        /// 卡片摘要与常规正文（15pt 基准，支持 Dynamic Type）
-        static let body = Font.system(.subheadline, design: .default)
-        static let bodyStrong = Font.system(.subheadline, design: .default).weight(.medium)
-        /// 次要元信息（13pt 基准，支持 Dynamic Type）
-        static let caption = Font.system(.footnote, design: .default)
-        static let small = Font.system(.caption, design: .default)
-        static let label = Font.system(size: 10, weight: .semibold, design: .monospaced)
-        static let tag = Font.system(size: 9, weight: .bold, design: .monospaced)
-        static let numeric = Font.system(size: 27, weight: .semibold, design: .monospaced).monospacedDigit()
-        static let numericLarge = Font.system(size: 42, weight: .semibold, design: .monospaced).monospacedDigit()
-        static let numericSmall = Font.system(size: 17, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let pageTitle = Font.system(size: 20, weight: .bold)
+        static let cardTitle = Font.system(size: 15, weight: .bold)
+        static let heroTitle = Font.system(size: 16.5, weight: .bold)
+        static let sectionTitle = Font.system(size: 12.5, weight: .bold)
+        /// 题干、解析、古诗文等长阅读正文（15pt 紧凑清晰）
+        static let reading = Font.system(size: 15, weight: .regular)
+        /// 卡片摘要与常规正文（13.5pt）
+        static let body = Font.system(size: 13.5, weight: .regular)
+        static let bodyStrong = Font.system(size: 13.5, weight: .medium)
+        /// 次要元信息（12pt）
+        static let caption = Font.system(size: 12, weight: .regular)
+        static let small = Font.system(size: 11, weight: .regular)
+        static let label = Font.system(size: 9.5, weight: .semibold, design: .monospaced)
+        static let tag = Font.system(size: 8.5, weight: .bold, design: .monospaced)
+        static let numeric = Font.system(size: 24, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let numericLarge = Font.system(size: 34, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let numericSmall = Font.system(size: 16, weight: .semibold, design: .monospaced).monospacedDigit()
     }
 }
 

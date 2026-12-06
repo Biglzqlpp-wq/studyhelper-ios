@@ -76,6 +76,10 @@ targets:
       - path: Resources/Audio
         type: folder
         buildPhase: resources
+      # 随包离线六科 L1-L5 题库（301 题），断网即可本地组卷、作答与判分。
+      - path: Resources/Exam
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StudyHelperWidget
         embed: true

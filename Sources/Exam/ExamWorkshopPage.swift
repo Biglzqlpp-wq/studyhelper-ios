@@ -37,7 +37,7 @@ struct ExamWorkshopPage: View {
             await reload()
         }
         .sheet(item: $store.viewingPaper) { paper in
-            ExamPaperSheet(paper: paper)
+            ExamPaperSheet(paper: paper, offlineAnswers: store.viewingOfflineAnswers)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             toolbar
@@ -60,7 +60,7 @@ struct ExamWorkshopPage: View {
         DSCard {
             VStack(alignment: .leading, spacing: 10) {
                 LSCardHeader(kicker: "EXAM BANK / 题库",
-                             tag: store.loadState == .loading ? "LOADING" : "SERVER")
+                             tag: store.loadState == .loading ? "LOADING" : (store.isOfflineBank ? "LOCAL OFFLINE" : "SERVER"))
                 LSStatStrip(items: [
                     .init(value: "\(store.bankCount)", label: "题目总数"),
                     .init(value: "\(store.subjects.count)", label: "可组科目"),
@@ -587,6 +587,8 @@ final class ExamWorkshopStore: ObservableObject {
     @Published private(set) var bankCount = 0
     @Published private(set) var bank: [ExamQuestion] = []
     @Published private(set) var bankLoading = false
+    @Published private(set) var isOfflineBank = false
+    @Published var viewingOfflineAnswers: [String: OfflineAnswerKey]? = nil
     @Published private(set) var composing = false
     @Published private(set) var loadingPaperID: String?
     @Published private(set) var errorText: String?
@@ -643,15 +645,31 @@ final class ExamWorkshopStore: ObservableObject {
     }
 
     var connectionText: String {
-        guard let client else { return "尚未连接到服务端" }
+        if isOfflineBank {
+            return "本机离线题库（\(bankCount) 题 · 断网可组卷判分）"
+        }
+        guard let client else { return "本机离线题库模式" }
         let host = client.baseURL.host ?? client.baseURL.absoluteString
         return "服务端：\(host) · 用户：\(client.user)"
     }
 
+    private func activateLocalOfflineBank(hint: String?) {
+        let all = LocalExamBank.shared.allQuestions()
+        isOfflineBank = true
+        bankCount = all.count
+        subjects = LocalExamBank.shared.subjects(order: Self.subjectOrder)
+        if selectedSubject.isEmpty || !subjects.contains(where: { $0.name == selectedSubject }) {
+            selectedSubject = subjects.first?.name ?? ""
+        }
+        bank = selectedSubject.isEmpty ? [] : LocalExamBank.shared.questions(subject: selectedSubject)
+        loadState = .ready
+        errorText = nil
+        notice = hint ?? "已切换为本机离线题库（共 \(all.count) 题，六科 L1–L5 断网可用）。"
+    }
+
     func loadOverview(client: APIClient?) async {
         guard let client else {
-            loadState = .failed("没有可用的服务端地址")
-            errorText = "找不到可用的同步地址。请到「我的 → 同步设置」确认局域网 IP 或 https://fxerly.asia 可达，再回来重试。"
+            activateLocalOfflineBank(hint: "当前未连电脑服务端，已自动启用本机离线题库（断网可组卷判分）。")
             return
         }
         self.client = client
@@ -660,6 +678,7 @@ final class ExamWorkshopStore: ObservableObject {
         notice = nil
         do {
             let state = try await client.examState()
+            isOfflineBank = false
             bankCount = state.bankCount
             subjects = state.subjects
                 .filter { $0.count > 0 }
@@ -678,9 +697,7 @@ final class ExamWorkshopStore: ObservableObject {
                 await loadBlueprints()
             }
         } catch {
-            let text = "题库加载失败：\(Self.describe(error))"
-            loadState = .failed(text)
-            errorText = text
+            activateLocalOfflineBank(hint: "服务端暂不可达，已无缝切换为本机离线题库（断网可组卷判分）。")
         }
     }
 
@@ -704,7 +721,13 @@ final class ExamWorkshopStore: ObservableObject {
     }
 
     func loadBank() async {
-        guard let client, !selectedSubject.isEmpty else { return }
+        guard !selectedSubject.isEmpty else { return }
+        if isOfflineBank || client == nil {
+            bank = LocalExamBank.shared.questions(subject: selectedSubject)
+            selectedIDs = selectedIDs.intersection(Set(bank.map(\.id)))
+            return
+        }
+        guard let client else { return }
         bankLoading = true
         errorText = nil
         defer { bankLoading = false }
@@ -713,8 +736,9 @@ final class ExamWorkshopStore: ObservableObject {
             bank = response.rows.filter { !$0.stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             selectedIDs = selectedIDs.intersection(Set(bank.map(\.id)))
         } catch {
-            bank = []
-            errorText = "「\(selectedSubject)」题目加载失败：\(Self.describe(error))"
+            bank = LocalExamBank.shared.questions(subject: selectedSubject)
+            isOfflineBank = true
+            notice = "已切换为本机离线题库加载「\(selectedSubject)」（\(bank.count) 题）。"
         }
     }
 
@@ -767,10 +791,6 @@ final class ExamWorkshopStore: ObservableObject {
     }
 
     func composeSmart() async {
-        guard let client else {
-            errorText = "还没有连接服务端，先重试连接。"
-            return
-        }
         guard !selectedSubject.isEmpty else {
             errorText = "先选一个科目再智能组卷。"
             return
@@ -779,6 +799,24 @@ final class ExamWorkshopStore: ObservableObject {
             errorText = "题量至少 1 道。"
             return
         }
+        if isOfflineBank || client == nil {
+            if let built = LocalExamBank.shared.composeOffline(
+                subject: selectedSubject,
+                singleCount: singleCount,
+                fillCount: fillCount,
+                solveCount: solveCount,
+                difficultyPreset: difficultyPreset,
+                title: "\(selectedSubject) · 本地智能组卷"
+            ) {
+                viewingOfflineAnswers = built.answers
+                viewingPaper = built.paper
+                notice = "已在本机离线生成：\(built.paper.title) · \(built.paper.questionCount) 题 / \(built.paper.totalScore ?? 0) 分"
+            } else {
+                errorText = "本机离线题库中暂无「\(selectedSubject)」题目。"
+            }
+            return
+        }
+        guard let client else { return }
 
         smartComposing = true
         errorText = nil
@@ -844,15 +882,25 @@ final class ExamWorkshopStore: ObservableObject {
     }
 
     func compose() async {
-        guard let client else {
-            errorText = "还没有连接服务端，先重试连接。"
-            return
-        }
         let picked = bank.filter { selectedIDs.contains($0.id) }
         guard !picked.isEmpty else {
             errorText = "先勾选至少一道题再组卷。"
             return
         }
+        if isOfflineBank || client == nil {
+            if let built = LocalExamBank.shared.composeOffline(
+                subject: selectedSubject,
+                pickedIDs: picked.map(\.id),
+                title: "\(selectedSubject) · 本地选题组卷"
+            ) {
+                viewingOfflineAnswers = built.answers
+                viewingPaper = built.paper
+                selectedIDs.removeAll()
+                notice = "已在本机离线组卷：\(built.paper.title) · \(built.paper.questionCount) 题 / \(built.paper.totalScore ?? 0) 分"
+            }
+            return
+        }
+        guard let client else { return }
 
         composing = true
         errorText = nil

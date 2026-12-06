@@ -5,6 +5,7 @@ import UIKit
 /// 服务端下发的详情不含答案与解析，这里也只排版题干与选项。
 struct ExamPaperSheet: View {
     let paper: ExamPaper
+    var offlineAnswers: [String: OfflineAnswerKey]? = nil
 
     @EnvironmentObject private var localStore: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -59,10 +60,10 @@ struct ExamPaperSheet: View {
             refreshMockState()
         }
         .sheet(isPresented: $showPractice) {
-            ExamPracticeSheet(paper: paper, spaceID: localStore.spaceID)
+            ExamPracticeSheet(paper: paper, spaceID: localStore.spaceID, offlineAnswers: offlineAnswers)
         }
         .sheet(item: $mockPaper) { attempt in
-            ExamPracticeSheet(paper: attempt, spaceID: localStore.spaceID, mode: .mock)
+            ExamPracticeSheet(paper: attempt, spaceID: localStore.spaceID, mode: .mock, offlineAnswers: offlineAnswers)
         }
     }
 
