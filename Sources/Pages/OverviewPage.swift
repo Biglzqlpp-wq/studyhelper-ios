@@ -432,7 +432,7 @@ private struct TodayStatusSheet: View {
                     let on = activeMode == mode
                     Button(mode.label) {
                         DSHaptics.tap()
-                        os.saveState { $0.overrideMode = mode.rawValue }
+                        os.saveState { $0.manualMode = mode }
                     }
                     .font(DS.Typography.caption.weight(on ? .bold : .regular))
                     .frame(maxWidth: .infinity, minHeight: 44)
