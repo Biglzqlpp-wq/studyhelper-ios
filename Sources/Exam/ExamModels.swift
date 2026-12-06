@@ -68,7 +68,7 @@ struct ExamOption: Codable, Identifiable {
     }
 }
 
-struct ExamQuestion: Decodable, Identifiable {
+struct ExamQuestion: Codable, Identifiable {
     let id: String
     let subject: String?
     let type: String?

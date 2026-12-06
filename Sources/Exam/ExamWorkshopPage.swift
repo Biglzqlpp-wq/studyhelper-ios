@@ -69,6 +69,23 @@ struct ExamWorkshopPage: View {
                 Text(store.connectionText)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
+                HStack(spacing: 8) {
+                    Text(store.hotSyncText.isEmpty
+                         ? "本机离线缓存：\(LocalExamBank.shared.allQuestions().count) 题"
+                         : store.hotSyncText)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                    Spacer()
+                    if !store.isOfflineBank {
+                        Button(store.hotSyncing ? "热同步中…" : "热同步题库") {
+                            Task { await store.triggerHotSync() }
+                        }
+                        .disabled(store.hotSyncing)
+                        .font(DS.Typography.label)
+                        .foregroundStyle(DS.Palette.brass)
+                        .buttonStyle(.plain)
+                    }
+                }
             }
         }
     }
@@ -588,6 +605,8 @@ final class ExamWorkshopStore: ObservableObject {
     @Published private(set) var bank: [ExamQuestion] = []
     @Published private(set) var bankLoading = false
     @Published private(set) var isOfflineBank = false
+    @Published private(set) var hotSyncing = false
+    @Published private(set) var hotSyncText: String = ""
     @Published var viewingOfflineAnswers: [String: OfflineAnswerKey]? = nil
     @Published private(set) var composing = false
     @Published private(set) var loadingPaperID: String?
@@ -696,9 +715,21 @@ final class ExamWorkshopStore: ObservableObject {
                 await loadBank()
                 await loadBlueprints()
             }
+            Task { await self.triggerHotSync() }
         } catch {
             activateLocalOfflineBank(hint: "服务端暂不可达，已无缝切换为本机离线题库（断网可组卷判分）。")
         }
+    }
+
+    func triggerHotSync() async {
+        guard let client, !hotSyncing else { return }
+        let subs = subjects.map(\.name)
+        guard !subs.isEmpty else { return }
+        hotSyncing = true
+        hotSyncText = "正在热同步服务端题库到本机…"
+        let total = await LocalExamBank.shared.hotSyncFromServer(client: client, subjects: subs)
+        hotSyncing = false
+        hotSyncText = "已热同步至本机离线库（共 \(total) 题 · 断网可用）"
     }
 
     func selectSubject(_ name: String) async {

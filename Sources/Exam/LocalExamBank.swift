@@ -5,13 +5,52 @@ import Foundation
 final class LocalExamBank {
     static let shared = LocalExamBank()
 
-    private struct RawRoot: Decodable {
+    private struct RawRoot: Codable {
         let questions: [ExamQuestion]
     }
 
     private var cached: [ExamQuestion]?
+    private let kLastSyncKey = "fx.ios.exam_bank_hot_sync_at"
 
     private init() {}
+
+    var cacheFileURL: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("exam_bank_cache.json")
+    }
+
+    var lastHotSyncAt: String {
+        UserDefaults.standard.string(forKey: kLastSyncKey) ?? ""
+    }
+
+    /// 连接服务端时热同步题库到本机 Documents/exam_bank_cache.json（按 id 合并去重，保留随包底库）
+    func hotSyncFromServer(client: APIClient, subjects: [String]) async -> Int {
+        var merged: [String: ExamQuestion] = [:]
+        for q in allQuestions() { merged[q.id] = q }
+        var fetchedAny = false
+        for sub in subjects where !sub.isEmpty {
+            if let resp = try? await client.examBank(subject: sub, limit: 500) {
+                for q in resp.rows where !q.stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    merged[q.id] = q
+                    fetchedAny = true
+                }
+            }
+        }
+        guard fetchedAny else { return allQuestions().count }
+        let list = Array(merged.values).sorted { ($0.subject ?? "") < ($1.subject ?? "") }
+        if let url = cacheFileURL,
+           let data = try? JSONEncoder().encode(RawRoot(questions: list)) {
+            let tmp = url.appendingPathExtension("tmp")
+            if (try? data.write(to: tmp, options: .atomic)) != nil {
+                try? FileManager.default.removeItem(at: url)
+                try? FileManager.default.moveItem(at: tmp, to: url)
+                cached = list
+                let stamp = TaskDate.stampFormatter.string(from: Date())
+                UserDefaults.standard.set(stamp, forKey: kLastSyncKey)
+            }
+        }
+        return list.count
+    }
 
     func allQuestions() -> [ExamQuestion] {
         if let cached { return cached }
