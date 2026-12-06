@@ -136,11 +136,21 @@ struct ParallelogramShape: Shape {
 
 // MARK: - 背景
 
-/// 近黑底 + 26pt 细网格 + 顶部红晕 + 极淡扫描线。
+/// 近黑底 + 自定义全局背景图（可选）+ 26pt 细网格 + 顶部红晕 + 极淡扫描线。
 struct LSBackground: View {
+    @ObservedObject private var wp = TodayOSWallpaperStore.shared
+
     var body: some View {
         ZStack {
             DS.Palette.canvas
+            if let img = wp.wallpaperImage {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFill()
+                    .ignoresSafeArea()
+                Color.black.opacity(wp.dimOpacity)
+                    .ignoresSafeArea()
+            }
             Canvas { ctx, size in
                 var p = Path()
                 var x: CGFloat = 0

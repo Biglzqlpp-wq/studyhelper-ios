@@ -19,10 +19,12 @@ struct MomentsFeedPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var auth: AuthStore
+    @ObservedObject private var wp = TodayOSWallpaperStore.shared
 
     @State private var posts: [MomentPost] = []
     @State private var showComposer = false
     @State private var showKeySheet = false
+    @State private var coverPickerItem: PhotosPickerItem?
     @State private var syncing = false
     @State private var statusBanner: String?
 
@@ -88,12 +90,26 @@ struct MomentsFeedPage: View {
 
     private var coverHeader: some View {
         ZStack(alignment: .bottomTrailing) {
-            LinearGradient(
-                colors: [Color(red: 0.09, green: 0.11, blue: 0.15), Color(red: 0.06, green: 0.06, blue: 0.08), Color(red: 0.12, green: 0.10, blue: 0.07)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .frame(height: 132)
+            ZStack {
+                if let img = wp.coverImage {
+                    Image(uiImage: img)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: [Color(red: 0.09, green: 0.11, blue: 0.15), Color(red: 0.06, green: 0.06, blue: 0.08), Color(red: 0.12, green: 0.10, blue: 0.07)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+                LinearGradient(
+                    colors: [Color.black.opacity(0.18), Color.black.opacity(0.68)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .frame(height: 146)
+            .clipped()
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("TODAY OS · LIFE STREAM")
@@ -104,6 +120,18 @@ struct MomentsFeedPage: View {
                         .foregroundStyle(DS.Palette.text1)
                 }
                 .padding(14)
+            }
+            .overlay(alignment: .topTrailing) {
+                PhotosPicker(selection: $coverPickerItem, matching: .images) {
+                    Label("换封面", systemImage: "photo")
+                        .font(DS.Typography.tag)
+                        .foregroundStyle(DS.Palette.text1)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Color.black.opacity(0.65))
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .padding(10)
             }
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -119,6 +147,18 @@ struct MomentsFeedPage: View {
                 AvatarButton(size: 52)
             }
             .padding(12)
+        }
+        .onChange(of: coverPickerItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self),
+                   let ui = UIImage(data: data) {
+                    wp.setCover(ui)
+                    statusBanner = "封面背景图已更新"
+                    await syncNow(silent: true)
+                }
+                coverPickerItem = nil
+            }
         }
     }
 
@@ -273,7 +313,23 @@ struct MomentsFeedPage: View {
             let merged = try await E2EEVaultClient.syncNamespace("moments", localItems: posts, client: client, passphrase: pass)
             posts = merged
             saveLocal()
-            if !silent { statusBanner = "端到端加密同步完成（共 \(posts.count) 条动态，已与 Windows 端对齐）。" }
+            let localProf = TodayOSProfileItem(
+                id: "main",
+                name: displayName,
+                avatar: "",
+                cover: wp.coverDataURL,
+                wallpaper: wp.wallpaperDataURL,
+                updatedAt: ISO8601DateFormatter().string(from: .now)
+            )
+            if let mergedProf = try? await E2EEVaultClient.syncNamespace("profile", localItems: [localProf], client: client, passphrase: pass).first {
+                if !mergedProf.cover.isEmpty && mergedProf.cover != wp.coverDataURL {
+                    wp.setCoverDataURL(mergedProf.cover)
+                }
+                if !mergedProf.wallpaper.isEmpty && mergedProf.wallpaper != wp.wallpaperDataURL {
+                    wp.setWallpaperDataURL(mergedProf.wallpaper)
+                }
+            }
+            if !silent { statusBanner = "端到端加密同步完成（共 \(posts.count) 条动态 · 封面与背景图已对齐）。" }
         } catch {
             if !silent { statusBanner = "同步失败：\(error.localizedDescription)" }
         }

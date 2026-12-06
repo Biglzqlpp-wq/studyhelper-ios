@@ -179,13 +179,17 @@ struct MePage: View {
                 }
             }
 
-            LSSection(index: "01", title: "工具与设备", trailing: "06")
+            LSSection(index: "01", title: "工具与设备", trailing: "07")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
                     LSRouteRow(title: "端到端同步密钥", subtitle: "同账号 AES-256 加密互通 iPhone 与 Win",
                                value: "E2EE", icon: "key.fill") {
                         E2EEKeySettingsPage()
+                    }
+                    LSRouteRow(title: "背景图与封面", subtitle: "自定义全局背景图、暗度遮罩与朋友圈封面",
+                               value: "BG", icon: "photo.on.rectangle.angled") {
+                        WallpaperSettingsPage()
                     }
                     LSRouteRow(title: "统一专注工作台", subtitle: "普通计时器 + 专注锁 + 灵动岛倒计时",
                                value: "FOCUS", icon: "lock.shield") {
