@@ -434,15 +434,69 @@ struct APIClient {
     // MARK: - 作文批改
 
     /// 文本在本机 OCR 后提交；接口不接收图片，也不把作文内容送进扫描链路。
-    func gradeEssay(kind: String, prompt: String, text: String, clientID: String) async throws -> EssayEnvelope {
+    func gradeEssay(kind: String, prompt: String, text: String, clientID: String, consent: Bool = true) async throws -> EssayEnvelope {
         let data = try await postData(path: "api/essay/grade", body: [
             "u": user,
             "token": token ?? "",
             "kind": kind,
             "prompt": prompt,
             "text": text,
-            "clientId": clientID
+            "submissionId": clientID,
+            "clientId": clientID,
+            "consent": consent
         ], timeout: 140)
+        let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
+        try ensureEssayOK(result)
+        return result
+    }
+
+    func localGradeEssay(kind: String, prompt: String, text: String, submissionID: String) async throws -> EssayEnvelope {
+        let data = try await postData(path: "api/essay/local", body: [
+            "u": user,
+            "token": token ?? "",
+            "kind": kind,
+            "prompt": prompt,
+            "text": text,
+            "submissionId": submissionID
+        ], timeout: 25)
+        let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
+        try ensureEssayOK(result)
+        return result
+    }
+
+    func startOfflineDeepEssay(kind: String, prompt: String, text: String, submissionID: String) async throws -> EssayJobEnvelope {
+        let data = try await postData(path: "api/essay/offline-deep", body: [
+            "u": user,
+            "token": token ?? "",
+            "kind": kind,
+            "prompt": prompt,
+            "text": text,
+            "submissionId": submissionID,
+            "model": "qwen2.5:1.5b"
+        ], timeout: 20)
+        let result = try JSONDecoder().decode(EssayJobEnvelope.self, from: examPayload(data))
+        if !result.ok { throw APIError.server(result.error ?? "启动电脑离线深评失败") }
+        return result
+    }
+
+    func pollEssayJob(id: String) async throws -> EssayJobEnvelope {
+        let data = try await getData(path: "api/essay/job", query: [
+            URLQueryItem(name: "id", value: id)
+        ])
+        let result = try JSONDecoder().decode(EssayJobEnvelope.self, from: examPayload(data))
+        if !result.ok { throw APIError.server(result.error ?? "查询深评进度失败") }
+        return result
+    }
+
+    func saveEssayRevision(id: String, text: String, accepted: [String], rejected: [String]) async throws -> EssayEnvelope {
+        let data = try await postData(path: "api/essay/revision", body: [
+            "u": user,
+            "token": token ?? "",
+            "id": id,
+            "text": text,
+            "acceptedIssueIds": accepted,
+            "rejectedIssueIds": rejected
+        ], timeout: 25)
         let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
         try ensureEssayOK(result)
         return result
@@ -640,13 +694,13 @@ struct APIClient {
         return data
     }
 
-    private func getData(path: String, query: [URLQueryItem] = []) async throws -> Data {
+    func getData(path: String, query: [URLQueryItem] = []) async throws -> Data {
         let request = try makeRequest(path: path, query: query)
         let (data, _) = try await send(request)
         return data
     }
 
-    private func postData(path: String, body: [String: Any], timeout: TimeInterval) async throws -> Data {
+    func postData(path: String, body: [String: Any], timeout: TimeInterval = 18) async throws -> Data {
         let payload = try JSONSerialization.data(withJSONObject: body)
         let request = try makeRequest(path: path,
                                       method: "POST",

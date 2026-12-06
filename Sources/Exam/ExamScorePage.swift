@@ -64,6 +64,7 @@ struct ExamScorePage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var placement: PlacementStore
+    @EnvironmentObject private var auth: AuthStore
 
     @State private var archiveEntries: [ExamScoreEntry] = []
     @State private var selectedSubject = "语文"
@@ -71,12 +72,22 @@ struct ExamScorePage: View {
     @State private var goalError: String?
     @State private var isRefreshing = false
     @State private var statusMessage: String?
+    @State private var showMultiEntry = false
 
     var body: some View {
         LSPage(no: "14.1", en: "SCORE TREND", title: "成绩趋势",
-               subtitle: "模拟卷、手动填报与卷面识别，放在同一条时间线上。",
+               subtitle: "模拟卷、多科填报与卷面识别，统一时间线并支持云端同步。",
                sideTop: selectedSubject,
                sideBottom: "\(subjectRecords.count) 次") {
+            HStack(spacing: 8) {
+                Button {
+                    showMultiEntry = true
+                } label: {
+                    Label("录入整次考试（多科同步）", systemImage: "plus.rectangle.on.rectangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(LSButtonStyle())
+            }
             subjectPicker
             latestAndGoalSection
             trendSection
@@ -95,6 +106,47 @@ struct ExamScorePage: View {
         .onChange(of: store.dataVersion) { _, _ in reloadData() }
         .onChange(of: selectedSubject) { _, _ in reloadGoalInput() }
         .task { refreshScores() }
+        .sheet(isPresented: $showMultiEntry) {
+            MultiSubjectExamSheet { examName, examDate, items in
+                for item in items {
+                    _ = placement.addRecord(
+                        subject: item.subject,
+                        score: item.score,
+                        fullScore: item.full,
+                        examName: examName,
+                        examDate: examDate,
+                        source: "manual",
+                        imageData: nil
+                    )
+                }
+                showMultiEntry = false
+                reloadData()
+                statusMessage = "已录入「\(examName)」共 \(items.count) 科成绩，正在同步云端…"
+                Task {
+                    await placement.syncNow()
+                    await sync.syncNow(reason: "multi-score")
+                    // 若已配置 E2EE 同步密钥，同步推送整次多科成绩到加密库与 Win 端互通
+                    let pass = E2EEKeychain.load(user: auth.effectiveUser)
+                    if !pass.isEmpty, let client = await sync.activeClient() {
+                        let now = ISO8601DateFormatter().string(from: .now)
+                        let total = items.reduce(0.0) { $0 + $1.score }
+                        let fullTotal = items.reduce(0.0) { $0 + $1.full }
+                        let batch = MultiScoreBatch(
+                            id: "exam-" + UUID().uuidString.prefix(10).lowercased(),
+                            examName: examName,
+                            date: examDate,
+                            subjects: items,
+                            total: (total * 10).rounded() / 10,
+                            fullTotal: fullTotal,
+                            createdAt: now,
+                            updatedAt: now
+                        )
+                        _ = try? await E2EEVaultClient.syncNamespace("scores", localItems: [batch], client: client, passphrase: pass)
+                    }
+                    statusMessage = "「\(examName)」\(items.count) 科成绩已同步云端。"
+                }
+            }
+        }
     }
 
     private var availableSubjects: [String] {

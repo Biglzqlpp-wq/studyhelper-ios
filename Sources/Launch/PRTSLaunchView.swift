@@ -185,7 +185,7 @@ struct PRTSCanvas: View {
         let size: CGFloat = 11.33
         let tracking = size * CGFloat(em)
         return VStack(spacing: 7.33) {
-            Text("STUDYHELPER")
+            Text("TODAY OS")
                 .font(.system(size: size, weight: .light))
                 .tracking(tracking)
                 .offset(x: tracking / 2)

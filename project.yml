@@ -37,7 +37,7 @@ targets:
     info:
       path: WidgetInfo.plist
       properties:
-        CFBundleDisplayName: StudyHelper 专注
+        CFBundleDisplayName: Today OS 专注
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
@@ -100,7 +100,7 @@ targets:
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: 学习助手
+        CFBundleDisplayName: Today OS
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen:

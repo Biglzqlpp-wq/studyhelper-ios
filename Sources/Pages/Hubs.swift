@@ -132,9 +132,9 @@ struct GrowthHub: View {
                                 subtitle: "月历 · 计划清单 · 提醒排程", trailing: "PLAN") {
                         PlanAndCalendarWorkbench()
                     }
-                    LSEntryTile(icon: "cpu", title: "Today OS 中枢",
-                                subtitle: "14天自评 · 决策审计 · 私人档案", trailing: "OS") {
-                        TodayOSFullCenterView()
+                    LSEntryTile(icon: "sparkles.rectangle.stack", title: "体验与生活",
+                                subtitle: "朋友圈图文流 · 打卡 · 加密同步", trailing: "LIFE") {
+                        MomentsFeedPage()
                     }
                 }
             }
@@ -179,10 +179,14 @@ struct MePage: View {
                 }
             }
 
-            LSSection(index: "01", title: "工具与设备", trailing: "05")
+            LSSection(index: "01", title: "工具与设备", trailing: "06")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
+                    LSRouteRow(title: "端到端同步密钥", subtitle: "同账号 AES-256 加密互通 iPhone 与 Win",
+                               value: "E2EE", icon: "key.fill") {
+                        E2EEKeySettingsPage()
+                    }
                     LSRouteRow(title: "统一专注工作台", subtitle: "普通计时器 + 专注锁 + 灵动岛倒计时",
                                value: "FOCUS", icon: "lock.shield") {
                         FocusWorkbench()
@@ -211,19 +215,12 @@ struct MePage: View {
     private var identityCard: some View {
         DSCard(padding: 14) {
             HStack(spacing: 12) {
-                ZStack {
-                    CutCornerShape(cut: 8)
-                        .fill(DS.Palette.card3)
-                        .frame(width: 46, height: 46)
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(DS.Palette.brass)
-                }
+                AvatarButton(size: 50)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(auth.accountName.isEmpty ? "本机离线用户" : auth.accountName)
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
-                    Text("StudyHelper \(appVersion) · 本地存档优先")
+                    Text("Today OS \(appVersion) · 端到端加密同步")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
                 }

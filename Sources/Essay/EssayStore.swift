@@ -11,6 +11,7 @@ final class EssayStore: ObservableObject {
     @Published private(set) var loadingDetail = false
     @Published private(set) var errorText: String?
     @Published private(set) var remainingToday: Int?
+    @Published private(set) var progressHint: String?
 
     private weak var store: LocalStore?
     private weak var sync: SyncEngine?
@@ -132,6 +133,117 @@ final class EssayStore: ObservableObject {
             ]
         }
         store.setRawValue(raw, forKey: Self.draftKey)
+    }
+
+    /// 本地快评：连上家里电脑时走服务端 v1.2 Python 单一引擎，断网/飞行模式自动切 iPhone 端侧规则秒出分。
+    func gradeLocal() async -> EssayEntry? {
+        guard !busy else { return nil }
+        let kind = selectedKind
+        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 20 else {
+            errorText = "作文太短：先写至少 20 个字符，并检查拍照识别结果。"
+            return nil
+        }
+        saveDraft()
+        busy = true
+        errorText = nil
+        progressHint = "正在执行本地快评…"
+        defer { busy = false; progressHint = nil }
+
+        let subID = "ios-loc-" + UUID().uuidString.prefix(12).lowercased()
+        if let sync, let client = await sync.activeClient(),
+           let resp = try? await client.localGradeEssay(kind: kind.rawValue, prompt: draft.prompt, text: text, submissionID: subID),
+           let entry = resp.entry {
+            insert(entry)
+            return entry
+        }
+        let localEntry = LocalEssayEvaluator.evaluate(kind: kind, prompt: draft.prompt, text: text)
+        insert(localEntry)
+        return localEntry
+    }
+
+    /// 电脑离线深评（调用家里电脑 Ollama qwen2.5:1.5b，后台异步轮询进度，0 Token）
+    func gradeOfflineDeep() async -> EssayEntry? {
+        guard !busy, let sync else { return nil }
+        let kind = selectedKind
+        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= 20 else {
+            errorText = "作文太短：先写至少 20 个字符。"
+            return nil
+        }
+        saveDraft()
+        busy = true
+        errorText = nil
+        progressHint = "正在提交电脑离线深评（qwen2.5:1.5b）…"
+        defer { busy = false; progressHint = nil }
+        do {
+            guard let client = await sync.activeClient() else {
+                errorText = "未连接到电脑服务端，已为你自动转为手机端离线快评。"
+                let fallback = LocalEssayEvaluator.evaluate(kind: kind, prompt: draft.prompt, text: text)
+                insert(fallback)
+                return fallback
+            }
+            let subID = "ios-deep-" + UUID().uuidString.prefix(12).lowercased()
+            let job = try await client.startOfflineDeepEssay(kind: kind.rawValue, prompt: draft.prompt, text: text, submissionID: subID)
+            guard let jid = job.jobId else { throw APIError.badPayload }
+            for _ in 0..<75 {
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+                let polled = try await client.pollEssayJob(id: jid)
+                if polled.status == "done", let entry = polled.entry {
+                    insert(entry)
+                    return entry
+                }
+                progressHint = "\(polled.message ?? "电脑本地模型分析中…") (\(polled.progress ?? 10)%)"
+            }
+            errorText = "电脑深评超时，请稍后在历史中查看。"
+            return nil
+        } catch {
+            errorText = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// 保存修改稿（原文永不覆盖）
+    func saveRevision(for entry: EssayEntry, revisedText: String, accepted: [String], rejected: [String]) async -> EssayEntry {
+        let trimmed = revisedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 20 else { return entry }
+        if let sync, let client = await sync.activeClient(),
+           let resp = try? await client.saveEssayRevision(id: entry.id, text: trimmed, accepted: accepted, rejected: rejected),
+           let updated = resp.entry {
+            insert(updated)
+            return updated
+        }
+        // 断网本地留存修改稿
+        let localRep = LocalEssayEvaluator.evaluate(kind: entry.category, prompt: entry.prompt, text: trimmed).report
+        var revs = entry.revisions ?? []
+        let rev = EssayRevision(
+            revId: "rev-\(revs.count + 1)",
+            createdAt: EssayDate.stamp(),
+            text: trimmed,
+            acceptedIssueIds: accepted,
+            rejectedIssueIds: rejected,
+            localReport: localRep
+        )
+        revs.append(rev)
+        let updated = EssayEntry(
+            id: entry.id, kind: entry.kind, kindLabel: entry.kindLabel, title: entry.title,
+            createdAt: entry.createdAt, prompt: entry.prompt, text: entry.text, rubric: entry.rubric,
+            report: entry.report, model: entry.model, clientID: entry.clientID,
+            updatedAtValue: EssayDate.stamp(), primarySource: entry.primarySource,
+            consistency: entry.consistency, revisions: revs
+        )
+        insert(updated)
+        return updated
+    }
+
+    /// 端到端加密同步作文记录（与 Windows 客户端互通）
+    func syncE2EE() async {
+        let pass = E2EEKeychain.load(user: user)
+        guard !pass.isEmpty, let sync, let client = await sync.activeClient() else { return }
+        if let merged = try? await E2EEVaultClient.syncNamespace("essays", localItems: entries, client: client, passphrase: pass) {
+            entries = Array(merged.prefix(localCapacity))
+            persistEntries()
+        }
     }
 
     func grade() async -> EssayEntry? {
@@ -264,7 +376,9 @@ final class EssayStore: ObservableObject {
             id: entry.id, kind: entry.kind, kindLabel: entry.kindLabel,
             title: entry.title, createdAt: entry.createdAt, total: entry.report.total,
             maxScore: entry.report.maxScore, overallBand: entry.report.overallBand,
-            count: entry.report.count, excerpt: String(entry.text.prefix(90))
+            count: entry.report.count, excerpt: String(entry.text.prefix(90)),
+            primarySource: entry.primarySource ?? entry.report.evaluationSource,
+            revisionCount: entry.revisions?.count ?? 0
         )
     }
 }

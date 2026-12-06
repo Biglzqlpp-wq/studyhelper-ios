@@ -35,28 +35,33 @@ enum EssayKind: String, CaseIterable, Identifiable {
         case .englishContinuation: return 150
         }
     }
-    var unit: String { self == .chinese ? "字" : "词" }
+    var unit: String { self == .chinese ? "格" : "词" }
     var placeholder: String {
         switch self {
-        case .chinese: return "在这里输入或粘贴作文正文。建议先写完整，再批改。"
+        case .chinese: return "在这里输入或粘贴作文正文。语文首行可独立拟题。"
         case .englishApplication: return "Write your application essay here…"
-        case .englishContinuation: return "Paste the source passage and your two paragraphs here…"
+        case .englishContinuation: return "Write your two continuation paragraphs here…"
         }
     }
     var promptPlaceholder: String {
         switch self {
-        case .chinese: return "粘贴作文题目与材料；英语续写请同时粘贴原文和两段开头。"
-        case .englishApplication: return "Paste the writing task and requirements…"
+        case .chinese: return "粘贴作文题目与材料…"
+        case .englishApplication: return "Paste the writing task and points…"
         case .englishContinuation: return "Paste the story and both paragraph beginnings…"
         }
     }
     var isEnglish: Bool { self != .chinese }
 
+    /// 语文按作文纸格数口径（含中文标点，去空白）；英语按英文词数。
     func count(in text: String) -> Int {
-        let pattern = isEnglish ? "[A-Za-z]+(?:['’\\-][A-Za-z]+)*" : "[\\p{IsCJKUnifiedIdeographs}\\p{IsCJKUnifiedIdeographsExtensionA}A-Za-z0-9]"
-        return (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(
-            in: text, range: NSRange(text.startIndex..., in: text)
-        ) ?? 0
+        if isEnglish {
+            let pattern = "[A-Za-z]+(?:['’\\-][A-Za-z]+)*"
+            return (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(
+                in: text, range: NSRange(text.startIndex..., in: text)
+            ) ?? 0
+        } else {
+            return text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.count
+        }
     }
 }
 
@@ -67,8 +72,14 @@ struct EssayDimension: Identifiable, Codable, Equatable {
     let maxScore: Int
     let band: String
     let evidence: String
+    var scoreLow: Int? = nil
+    var scoreHigh: Int? = nil
+    var topFeatures: [String]? = nil
+
     var id: String { key }
     var ratio: Double { maxScore > 0 ? min(1, Double(score) / Double(maxScore)) : 0 }
+    var lowRatio: Double { maxScore > 0 ? min(1, Double(scoreLow ?? score) / Double(maxScore)) : 0 }
+    var highRatio: Double { maxScore > 0 ? min(1, Double(scoreHigh ?? score) / Double(maxScore)) : 0 }
 }
 
 struct EssayIssue: Identifiable, Codable, Equatable {
@@ -80,7 +91,11 @@ struct EssayIssue: Identifiable, Codable, Equatable {
     let title: String
     let explanation: String
     let upgraded: String
-    var id: String { "\(sentenceIndex)-\(quote)-\(title)" }
+    var issueId: String? = nil
+    var tagId: String? = nil
+    var suspected: Bool? = nil
+
+    var id: String { issueId ?? "\(sentenceIndex)-\(quote)-\(title)" }
 
     var severityLabel: String {
         switch severity {
@@ -102,6 +117,38 @@ struct EssayIssue: Identifiable, Codable, Equatable {
     }
 }
 
+struct EssayBaseline: Codable, Equatable {
+    let sampleCount: Int
+    let countDelta: Double?
+    let scoreMidDelta: Double?
+    let frequentTags: [String]?
+    let resolvedTags: [String]?
+    let note: String?
+}
+
+struct EssayConsistencyItem: Codable, Equatable, Identifiable {
+    var id: String { "\(key)-\(kind)-\(detail)" }
+    let key: String
+    let kind: String
+    let detail: String
+    let checkAt: [Int]?
+}
+
+struct EssayConsistency: Codable, Equatable {
+    let status: String
+    let items: [EssayConsistencyItem]
+}
+
+struct EssayRevision: Codable, Equatable, Identifiable {
+    var id: String { revId }
+    let revId: String
+    let createdAt: String
+    let text: String
+    let acceptedIssueIds: [String]?
+    let rejectedIssueIds: [String]?
+    let localReport: EssayReport?
+}
+
 struct EssayReport: Codable, Equatable {
     let overallBand: String
     let subtotal: Int
@@ -116,11 +163,24 @@ struct EssayReport: Codable, Equatable {
     let warnings: [String]
     let count: Int
     let targetCount: Int
+    var evaluationSource: String? = nil
+    var scoreLow: Int? = nil
+    var scoreHigh: Int? = nil
+    var personalBaseline: EssayBaseline? = nil
+    var suspectedTags: [String]? = nil
 
     var ratio: Double { maxScore > 0 ? min(1, Double(total) / Double(maxScore)) : 0 }
+    var isOffline: Bool { (evaluationSource ?? "").hasPrefix("offline") }
+    var isOfflineDeep: Bool { evaluationSource == "offline-deep" }
+    var displayScoreText: String {
+        if isOffline, let lo = scoreLow, let hi = scoreHigh {
+            return "\(lo)–\(hi)"
+        }
+        return "\(total)"
+    }
 }
 
-struct EssayEntry: Identifiable, Codable, Equatable {
+struct EssayEntry: Identifiable, Codable, Equatable, E2EESyncable {
     let id: String
     let kind: String
     let kindLabel: String
@@ -132,10 +192,19 @@ struct EssayEntry: Identifiable, Codable, Equatable {
     let report: EssayReport
     let model: String?
     let clientID: String?
+    var updatedAtValue: String? = nil
+    var primarySource: String? = nil
+    var consistency: EssayConsistency? = nil
+    var revisions: [EssayRevision]? = nil
 
-    var category: EssayKind {
-        EssayKind(rawValue: kind) ?? .chinese
+    enum CodingKeys: String, CodingKey {
+        case id, kind, kindLabel, title, createdAt, prompt, text, rubric, report, model, clientID
+        case updatedAtValue = "updatedAt"
+        case primarySource, consistency, revisions
     }
+
+    var updatedAt: String { updatedAtValue ?? createdAt }
+    var category: EssayKind { EssayKind(rawValue: kind) ?? .chinese }
     var date: Date? { EssayDate.parse(createdAt) }
 }
 
@@ -150,6 +219,8 @@ struct EssayHistorySummary: Identifiable, Codable, Equatable {
     let overallBand: String
     let count: Int
     let excerpt: String
+    var primarySource: String? = nil
+    var revisionCount: Int? = nil
 
     var category: EssayKind { EssayKind(rawValue: kind) ?? .chinese }
     var date: Date? { EssayDate.parse(createdAt) }
@@ -161,9 +232,22 @@ struct EssayEnvelope: Decodable {
     let error: String?
     let entry: EssayEntry?
     let entries: [EssayHistorySummary]?
+    let revision: EssayRevision?
     let count: Int?
     let limit: Int?
     let used: Int?
+}
+
+struct EssayJobEnvelope: Decodable {
+    let ok: Bool
+    let code: String?
+    let error: String?
+    let jobId: String?
+    let status: String?
+    let stage: String?
+    let progress: Int?
+    let message: String?
+    let entry: EssayEntry?
 }
 
 struct EssayDraft: Codable, Equatable {
@@ -175,13 +259,21 @@ struct EssayDraft: Codable, Equatable {
 
 enum EssayDate {
     static func parse(_ value: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: value) ?? ISO8601DateFormatter().date(from: value)
+        let f1 = ISO8601DateFormatter()
+        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f1.date(from: value) { return d }
+        let f2 = ISO8601DateFormatter()
+        f2.formatOptions = [.withInternetDateTime]
+        if let d = f2.date(from: value) { return d }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return df.date(from: value)
     }
 
     static func stamp(_ date: Date = .now) -> String {
         let formatter = ISO8601DateFormatter()
+        formatter.timeZone = TimeZone.current
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.string(from: date)
     }
