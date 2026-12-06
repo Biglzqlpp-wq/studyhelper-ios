@@ -12,6 +12,13 @@ import SwiftUI
 
 struct LearningHub: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
+
+    private var mathServerURL: String {
+        let addr = sync.activeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        return addr.isEmpty ? (sync.candidates.first ?? "http://127.0.0.1:8000") : addr
+    }
 
     private var todayList: [PlanTask] { store.todayTasks() }
     private var doneCount: Int {
@@ -84,7 +91,9 @@ struct LearningHub: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 subjectChip(code: "语", name: "语文提高", color: Color(hex: 0xE0A33E)) { BoostPage() }
-                subjectChip(code: "数", name: "数学专题", color: Color(hex: 0x5BA4E6)) { MathModuleView() }
+                subjectChip(code: "数", name: "数学专题", color: Color(hex: 0x5BA4E6)) {
+                    MathModuleView(serverBaseURL: mathServerURL, user: auth.effectiveUser, token: auth.effectiveToken)
+                }
                 subjectChip(code: "英", name: "英语精听", color: Color(hex: 0x62C88B)) { ListeningPage() }
                 subjectChip(code: "物", name: "物理公式", color: Color(hex: 0xC878E8)) { FormulaCardPage() }
                 subjectChip(code: "化", name: "化学热力", color: Color(hex: 0xE67E5B)) { CoverageHeatmapPage() }
@@ -111,7 +120,7 @@ struct LearningHub: View {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "function", title: "数学模块化工作台",
                              subtitle: "高频压轴专题 · 错因拆解 · 变式训练", trailing: "MATH") {
-                        MathModuleView()
+                        MathModuleView(serverBaseURL: mathServerURL, user: auth.effectiveUser, token: auth.effectiveToken)
                     }
                     LSNavRow(icon: "globe.asia.australia", title: "地理 3D 地图",
                              subtitle: "3D 地球 · 六图层 · 区域详情", trailing: "3D") {
