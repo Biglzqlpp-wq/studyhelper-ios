@@ -235,15 +235,17 @@ struct LearningHub: View {
     }
 }
 
-// MARK: - 训练 Tab（检索记忆、做题与错题闭环）
+// MARK: - 训练 Tab（扁平化重构：快启卡 + 4 核心训练 + 复盘直达）
 
 struct PracticeHub: View {
     var body: some View {
         LSPage(no: "03", en: "DRILL", title: "训练",
-               subtitle: "做题判分、错题重做与碎片记忆检索。",
-               sideTop: "4 HUBS", sideBottom: "DRILL", back: false) {
+               subtitle: "刷题判分、错题重做、默写检索与作文升格一步直达。",
+               sideTop: "DRILL", sideBottom: "LOOP", back: false) {
 
-            LSSection(index: "01", title: "核心训练入口", trailing: "04")
+            drillHeroCard
+
+            LSSection(index: "01", title: "核心训练工作台", trailing: "04")
 
             VStack(spacing: DS.Spacing.sm) {
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
@@ -252,33 +254,78 @@ struct PracticeHub: View {
                         ExamAndSprintWorkbench()
                     }
                     LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习",
-                                subtitle: "错题本 · 考点 SM-2 · 错因周报", trailing: "LOOP") {
+                                subtitle: "错题本 · SM-2 · 错因周报", trailing: "LOOP") {
                         MistakeAndReviewWorkbench()
                     }
                 }
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "square.stack.3d.up.fill", title: "默写与碎片",
+                    LSEntryTile(icon: "pencil.and.outline", title: "作文工坊",
+                                subtitle: "离线快评 · 深评 · 修改稿 Diff", trailing: "ESSAY") {
+                        EssayPage()
+                    }
+                    LSEntryTile(icon: "square.stack.3d.up.fill", title: "默写与记忆",
                                 subtitle: "英语默写 · 碎片快闪 · 小老师", trailing: "MEM") {
                         DictationAndFragmentWorkbench()
-                    }
-                    LSEntryTile(icon: "pencil.and.outline", title: "作文专项",
-                                subtitle: "语文 / 英语 · 批改与升格", trailing: "ESSAY") {
-                        EssayPage()
                     }
                 }
             }
 
+            LSSection(index: "02", title: "高频检索直达", trailing: "03")
+
             DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("WORKFLOW · 训练闭环")
-                        .font(DS.Typography.label)
-                        .foregroundStyle(DS.Palette.brass)
-                    Text("先组卷/默写检索，再进错题与复习按错因独立重做，所有记录写入同一本地证据库。")
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(DS.Palette.text3)
+                VStack(spacing: 0) {
+                    LSNavRow(icon: "chart.bar.doc.horizontal", title: "错因周报",
+                             subtitle: "五类错因 Top3 · 针对性变式二刷", trailing: "WEEK") {
+                        MistakeWeeklyPage()
+                    }
+                    LSNavRow(icon: "sparkles.rectangle.stack", title: "碎片复习大厅",
+                             subtitle: "通勤快闪 · 离线音频 · 周末看板", trailing: "FR") {
+                        FragmentReviewHub()
+                    }
+                    LSNavRow(icon: "person.wave.2", title: "三分钟小老师",
+                             subtitle: "随机抽考点 · 录音讲解自评", trailing: "TEACH") {
+                        MiniTeacherPage()
+                    }
                 }
             }
         }
+    }
+
+    private var drillHeroCard: some View {
+        DSCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("QUICK DRILL · 零层级训练快启")
+                    .font(DS.Typography.tag)
+                    .foregroundStyle(DS.Palette.brass)
+                Text("先检索做题，再按错因重做，所有记录统一沉淀到本地证据库。")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text3)
+                HStack(spacing: 8) {
+                    drillPill(icon: "exclamationmark.bubble", title: "错题重做", tint: DS.Palette.accent) { MistakeBookPage() }
+                    drillPill(icon: "arrow.triangle.2.circlepath", title: "考点 SM-2", tint: DS.Palette.brass) { ReviewPage() }
+                    drillPill(icon: "character.book.closed", title: "英语默写", tint: DS.Palette.text1) { DictationPage() }
+                }
+            }
+        }
+    }
+
+    private func drillPill<Dest: View>(icon: String, title: String, tint: Color, @ViewBuilder dest: () -> Dest) -> some View {
+        NavigationLink(destination: dest()) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(DS.Typography.small.weight(.medium))
+                    .foregroundStyle(DS.Palette.text1)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(DS.Palette.card3)
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -355,37 +402,25 @@ struct MePage: View {
                 }
             }
 
-            LSSection(index: "01", title: "工具与设备", trailing: "07")
+            LSSection(index: "01", title: "我的工作台", trailing: "04")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSRouteRow(title: "端到端同步密钥", subtitle: "同账号 AES-256 加密互通 iPhone 与 Win",
+                    LSRouteRow(title: "账号与加密同步", subtitle: "端到端同步密钥 · 同账号互通 iPhone 与 Win",
                                value: "E2EE", icon: "key.fill") {
                         E2EEKeySettingsPage()
                     }
-                    LSRouteRow(title: "背景图与封面", subtitle: "自定义全局背景图、暗度遮罩与朋友圈封面",
+                    LSRouteRow(title: "专注与健康", subtitle: "专注锁灵动岛 · 计时器 · 睡眠与状态问卷",
+                               value: "FOCUS", icon: "lock.shield") {
+                        FocusAndHealthWorkbench()
+                    }
+                    LSRouteRow(title: "外观与背景图", subtitle: "自定义全局背景图 · 暗度遮罩 · 朋友圈封面",
                                value: "BG", icon: "photo.on.rectangle.angled") {
                         WallpaperSettingsPage()
                     }
-                    LSRouteRow(title: "统一专注工作台", subtitle: "普通计时器 + 专注锁 + 灵动岛倒计时",
-                               value: "FOCUS", icon: "lock.shield") {
-                        FocusWorkbench()
-                    }
-                    LSRouteRow(title: "健康与状态自评", subtitle: "HealthKit 睡眠 + 每日 1 分钟问卷",
-                               value: "HEALTH", icon: "heart.text.square") {
-                        HealthAndSurveyWorkbench()
-                    }
-                    LSRouteRow(title: "本地版本备份", subtitle: "每日自动快照 · 误删或考前回退",
-                               value: "BACKUP", icon: "clock.arrow.circlepath") {
-                        BackupPage()
-                    }
-                    LSRouteRow(title: "设置", subtitle: "服务端地址、外观与同步策略",
+                    LSRouteRow(title: "设置与系统", subtitle: "服务端地址 · 本地版本备份 · 系统集成",
                                value: "v\(appVersion)", icon: "gearshape") {
-                        SettingsPage()
-                    }
-                    LSRouteRow(title: "系统集成", subtitle: "StandBy · 锁屏卡 · 控制中心 · Siri · 隐私锁",
-                               value: "SYS", icon: "switch.2") {
-                        SystemIntegrationPage()
+                        SettingsAndSystemWorkbench()
                     }
                 }
             }
@@ -578,26 +613,31 @@ private struct PlanAndCalendarWorkbench: View {
     }
 }
 
-private struct FocusWorkbench: View {
+private struct FocusAndHealthWorkbench: View {
     var body: some View {
-        LSPage(no: "05A", en: "FOCUS", title: "统一专注工作台", subtitle: "普通计时与灵动岛专注锁。") {
+        LSPage(no: "05A", en: "FOCUS & HEALTH", title: "专注与健康", subtitle: "灵动岛专注锁、任务计时与客观健康/每日自评。") {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
+                    LSCardGroupLabel(text: "专注与计时")
                     LSNavRow(icon: "lock.shield", title: "专注锁 + 灵动岛", subtitle: "专注计时 + 锁屏实时活动", trailing: "LIVE") { FocusView() }
                     LSNavRow(icon: "timer", title: "任务计时器", subtitle: "一个任务一段专注记录", trailing: "TIMER") { TimerPage() }
+                    LSCardGroupLabel(text: "健康与自评")
+                    LSNavRow(icon: "heart.text.square", title: "HealthKit 睡眠与健康", subtitle: "读取本机睡眠与心率（只读参考）", trailing: "APPLE") { HealthView() }
+                    LSNavRow(icon: "list.bullet.clipboard", title: "每日 1 分钟问卷", subtitle: "主观状态与精力回顾", trailing: "1 MIN") { PrivacyGate { SurveyPage() } }
                 }
             }
         }
     }
 }
 
-private struct HealthAndSurveyWorkbench: View {
+private struct SettingsAndSystemWorkbench: View {
     var body: some View {
-        LSPage(no: "05B", en: "WELLBEING", title: "健康与状态自评", subtitle: "客观健康数据与主观每日回顾分界管理。") {
+        LSPage(no: "05B", en: "SETTINGS & SYS", title: "设置与系统", subtitle: "服务端连接、本地快照备份与 iOS 系统集成。") {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "heart.text.square", title: "HealthKit 睡眠与健康", subtitle: "读取本机睡眠与心率（只读参考）", trailing: "APPLE") { HealthView() }
-                    LSNavRow(icon: "list.bullet.clipboard", title: "每日 1 分钟问卷", subtitle: "主观状态与精力回顾", trailing: "1 MIN") { PrivacyGate { SurveyPage() } }
+                    LSNavRow(icon: "gearshape", title: "连接与同步设置", subtitle: "服务端地址、账号与同步策略", trailing: "SYNC") { SettingsPage() }
+                    LSNavRow(icon: "clock.arrow.circlepath", title: "本地版本备份", subtitle: "每日自动快照 · 误删或考前回退", trailing: "BACKUP") { BackupPage() }
+                    LSNavRow(icon: "switch.2", title: "系统集成", subtitle: "StandBy · 锁屏卡 · 控制中心 · Siri · 隐私锁", trailing: "SYS") { SystemIntegrationPage() }
                 }
             }
         }
