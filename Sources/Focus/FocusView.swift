@@ -211,6 +211,8 @@ struct FocusView: View {
                      subject: subjectName(task),
                      minutes: durationMinutes,
                      taskID: task.id)
+        GeminiPetStore.shared.setPose(.focus)
+        GeminiPetStore.shared.say("进入专注模式啦！我会乖乖在屏幕角落陪你冲刺~", seconds: 3.6)
     }
 
     private func finish(_ task: PlanTask, status: String) {
@@ -218,6 +220,12 @@ struct FocusView: View {
         store.finishTask(task, status: status, elapsedMs: elapsed, from: "focuslock-ios")
         runningID = nil
         engine.finish(store: store, completed: status == "done", reason: status == "done" ? "专注完成" : "放弃")
+        if status == "done" {
+            let mins = max(5, Int((Double(elapsed) / 60000.0).rounded()))
+            GeminiPetStore.shared.rewardFocus(minutes: mins)
+        } else {
+            GeminiPetStore.shared.setPose(.idle)
+        }
     }
 
     private func restoreRunning() {

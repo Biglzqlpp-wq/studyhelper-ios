@@ -406,6 +406,10 @@ struct MePage: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
+                    LSRouteRow(title: "星轨 Gemini 猫娘", subtitle: "悬浮伴学桌宠 · 小鱼干喂食 · 三端好感度同步",
+                               value: "PET", icon: "sparkles") {
+                        GeminiPetHubPage()
+                    }
                     LSRouteRow(title: "账号与加密同步", subtitle: "端到端同步密钥 · 同账号互通 iPhone 与 Win",
                                value: "E2EE", icon: "key.fill") {
                         E2EEKeySettingsPage()

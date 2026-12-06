@@ -58,6 +58,9 @@ struct RootTabView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             LSTabBar(selection: $selection, appearance: appearance)
         }
+        .overlay {
+            GeminiPetOverlay()
+        }
         .preferredColorScheme(.dark)
         .tint(DS.Palette.accent)
         .sheet(isPresented: $placement.showOnboarding) {

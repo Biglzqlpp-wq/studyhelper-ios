@@ -80,6 +80,10 @@ targets:
       - path: Resources/Exam
         type: folder
         buildPhase: resources
+      # 星轨 Gemini 猫娘伴学桌宠高清透明底立绘（6 姿态 + 头像）
+      - path: Resources/Pet
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: StudyHelperWidget
         embed: true
