@@ -38,7 +38,19 @@ enum GeminiPetForm: String, CaseIterable, Identifiable {
 }
 
 enum GeminiPetActivity: String {
-    case idle, walk, groom, stretch, roll, perch, hunt, pounce, study, play, sit, snack, nap
+    case idle, prep, walk, groom, stretch, roll, perch, hunt, pounce, study, play, sit, snack, nap
+}
+
+private struct PetChoreoStep {
+    let act: GeminiPetActivity
+    let pose: String
+    let duration: Double
+    var flip: Bool? = nil
+    var walkSteps: Int = 0
+    var tiltDeg: Double = 0
+    var sayText: String? = nil
+    var triggerTouch: Bool = false
+    var hearts: Bool = false
 }
 
 struct GeminiPetRecord: E2EESyncable {
@@ -118,11 +130,13 @@ final class GeminiPetStore: ObservableObject {
     @Published var touchEventId: Int = 0
     @Published var morphEventId: Int = 0
     @Published var burstHearts: Bool = false
+    @Published var actionTiltDeg: Double = 0
 
     private var imageCache: [String: UIImage] = [:]
     private var bubbleTask: Task<Void, Never>?
     private var lifeTask: Task<Void, Never>?
-    private var walkTask: Task<Void, Never>?
+    private var choreoTask: Task<Void, Never>?
+    private var isScriptRunning: Bool = false
     private var comboPets: Int = 0
     private var lastPetAt: Date = .distantPast
 
@@ -211,11 +225,13 @@ final class GeminiPetStore: ObservableObject {
 
     func morph(to form: GeminiPetForm) {
         DSHaptics.tap()
-        walkTask?.cancel()
+        choreoTask?.cancel()
+        isScriptRunning = false
         currentForm = form
         activity = .idle
         flipX = false
-        withAnimation(.easeInOut(duration: 0.22)) {
+        withAnimation(.easeInOut(duration: 0.24)) {
+            actionTiltDeg = 0
             activeSpriteKey = Self.idleSprite(for: form)
         }
         burstHearts = false
@@ -235,102 +251,194 @@ final class GeminiPetStore: ObservableObject {
         if active {
             startActivity(.study, forceForm: .girl)
         } else {
+            choreoTask?.cancel()
+            isScriptRunning = false
             activity = .idle
-            withAnimation(.easeInOut(duration: 0.22)) {
+            withAnimation(.easeInOut(duration: 0.24)) {
+                actionTiltDeg = 0
                 activeSpriteKey = Self.idleSprite(for: currentForm)
             }
         }
     }
 
+    private func runScript(_ steps: [PetChoreoStep]) {
+        choreoTask?.cancel()
+        isScriptRunning = true
+        choreoTask = Task { [weak self] in
+            defer {
+                Task { @MainActor [weak self] in
+                    self?.isScriptRunning = false
+                }
+            }
+            for step in steps {
+                guard !Task.isCancelled, let self else { return }
+                self.activity = step.act
+                if let fl = step.flip { self.flipX = fl }
+                if let text = step.sayText { self.say(text, seconds: max(2.2, min(4.0, step.duration))) }
+                if step.triggerTouch {
+                    self.burstHearts = step.hearts
+                    self.touchEventId += 1
+                }
+                if step.walkSteps > 0 {
+                    let isCat = (self.currentForm == .bigcat)
+                    let f1 = isCat ? "bigcat_walk1" : "girl_walk1"
+                    let f2 = isCat ? "bigcat_walk2" : "girl_walk2"
+                    for i in 0..<step.walkSteps {
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            self.activeSpriteKey = (i % 2 == 0) ? f1 : f2
+                            self.actionTiltDeg = (i % 2 == 0) ? 2.2 : -2.2
+                        }
+                        try? await Task.sleep(nanoseconds: 230_000_000)
+                    }
+                    withAnimation(.easeInOut(duration: 0.2)) { self.actionTiltDeg = 0 }
+                } else {
+                    withAnimation(.easeInOut(duration: 0.24)) {
+                        self.activeSpriteKey = step.pose
+                        self.actionTiltDeg = step.tiltDeg
+                    }
+                    if step.act == .roll {
+                        let halfNs = UInt64(max(0.3, step.duration / 4.0) * 1_000_000_000)
+                        for r in 0..<4 {
+                            guard !Task.isCancelled else { return }
+                            withAnimation(.easeInOut(duration: 0.45)) {
+                                self.actionTiltDeg = (r % 2 == 0) ? 4.2 : -4.2
+                            }
+                            try? await Task.sleep(nanoseconds: halfNs)
+                        }
+                        withAnimation(.easeInOut(duration: 0.22)) { self.actionTiltDeg = 0 }
+                    } else {
+                        let ns = UInt64(max(0.15, step.duration) * 1_000_000_000)
+                        try? await Task.sleep(nanoseconds: ns)
+                    }
+                }
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.activity = .idle
+            self.flipX = false
+            withAnimation(.easeInOut(duration: 0.24)) {
+                self.actionTiltDeg = 0
+                self.activeSpriteKey = Self.idleSprite(for: self.currentForm)
+            }
+        }
+    }
+
     func startActivity(_ act: GeminiPetActivity, forceForm: GeminiPetForm? = nil) {
-        walkTask?.cancel()
         if let fm = forceForm { currentForm = fm }
-        activity = act
-        flipX = false
+        let faceRight = Bool.random()
         switch act {
         case .walk:
             if currentForm == .kitten || currentForm == .loaf { currentForm = .bigcat }
-            let isCat = (currentForm == .bigcat)
-            let f1 = isCat ? "bigcat_walk1" : "girl_walk1"
-            let f2 = isCat ? "bigcat_walk2" : "girl_walk2"
-            flipX = Bool.random()
-            activeSpriteKey = f1
-            walkTask = Task { [weak self] in
-                for i in 0..<18 {
-                    try? await Task.sleep(nanoseconds: 240_000_000)
-                    guard !Task.isCancelled, let self else { return }
-                    withAnimation(.easeInOut(duration: 0.14)) {
-                        self.activeSpriteKey = (i % 2 == 0) ? f2 : f1
-                    }
-                }
-                guard !Task.isCancelled, let self else { return }
-                self.flipX = false
-                self.activity = .idle
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    self.activeSpriteKey = Self.idleSprite(for: self.currentForm)
-                }
+            if currentForm == .bigcat {
+                runScript([
+                    PetChoreoStep(act: .prep, pose: "bigcat_sit", duration: 0.4, flip: faceRight),
+                    PetChoreoStep(act: .walk, pose: "bigcat_walk1", duration: 3.8, flip: faceRight, walkSteps: 16, sayText: "优雅地走个猫步巡逻一圈~"),
+                    PetChoreoStep(act: .prep, pose: "bigcat_sit", duration: 0.55, flip: false),
+                    PetChoreoStep(act: .groom, pose: "bigcat_groom", duration: 3.4, flip: false, sayText: "巡逻回来舔舔爪子理顺毛发~"),
+                    PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.4, flip: false)
+                ])
+            } else {
+                runScript([
+                    PetChoreoStep(act: .prep, pose: "girl_idle", duration: 0.4, flip: faceRight),
+                    PetChoreoStep(act: .walk, pose: "girl_walk1", duration: 3.4, flip: faceRight, walkSteps: 14, sayText: "出来散散步活动一下~"),
+                    PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.5, flip: false)
+                ])
             }
         case .groom:
             currentForm = .bigcat
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_groom" }
-            say("舔舔爪子洗个脸，保持星轨大猫的优雅~", seconds: 3.4)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "bigcat_sit", duration: 0.4, flip: false),
+                PetChoreoStep(act: .groom, pose: "bigcat_groom", duration: 4.8, flip: false, sayText: "舔舔爪子洗个脸，保持星轨大猫的优雅~"),
+                PetChoreoStep(act: .stretch, pose: "bigcat_stretch", duration: 2.0, flip: false),
+                PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+            ])
         case .stretch:
             currentForm = .bigcat
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_stretch" }
-            say("喵呜~~~ 伸一个超级舒服的大懒腰！", seconds: 3.2)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "bigcat_sit", duration: 0.35, flip: false),
+                PetChoreoStep(act: .stretch, pose: "bigcat_stretch", duration: 3.0, flip: false, sayText: "喵呜~~~ 伸一个超级舒服的大懒腰！"),
+                PetChoreoStep(act: .roll, pose: "bigcat_roll", duration: 3.4, flip: false, sayText: "顺势倒下来打个小滚~", triggerTouch: true, hearts: true),
+                PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+            ])
         case .roll:
             currentForm = .bigcat
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_roll" }
-            burstHearts = true
-            touchEventId += 1
-            say("咕噜咕噜~ 翻出软乎乎肚皮给你摸摸！", seconds: 3.5)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "bigcat_stretch", duration: 0.75, flip: false),
+                PetChoreoStep(act: .roll, pose: "bigcat_roll", duration: 4.6, flip: false, sayText: "咕噜咕噜~ 翻出软乎乎肚皮给你摸摸！", triggerTouch: true, hearts: true),
+                PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+            ])
         case .perch:
             currentForm = .bigcat
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "bigcat_perch" }
-            say("趴着把蓬松大尾巴垂下来看你学习~", seconds: 3.5)
+            runScript([
+                PetChoreoStep(act: .walk, pose: "bigcat_walk1", duration: 1.4, flip: faceRight, walkSteps: 6),
+                PetChoreoStep(act: .prep, pose: "bigcat_sit", duration: 0.4, flip: false),
+                PetChoreoStep(act: .perch, pose: "bigcat_perch", duration: 7.5, flip: false, sayText: "趴好把蓬松大尾巴垂下来看你学习~"),
+                PetChoreoStep(act: .stretch, pose: "bigcat_stretch", duration: 1.8, flip: false),
+                PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+            ])
         case .hunt:
             currentForm = .bigcat
-            withAnimation(.easeInOut(duration: 0.2)) { activeSpriteKey = "bigcat_hunt" }
-            say("盯—— 发现猎物，准备扑抓！", seconds: 2.0)
-            walkTask = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 1_800_000_000)
-                guard !Task.isCancelled, let self else { return }
-                self.activity = .pounce
-                withAnimation(.easeInOut(duration: 0.15)) { self.activeSpriteKey = "bigcat_pounce" }
-                self.burstHearts = false
-                self.touchEventId += 1
-                self.say("扑中啦！喵哈哈~", seconds: 2.5)
-                try? await Task.sleep(nanoseconds: 900_000_000)
-                guard !Task.isCancelled else { return }
-                self.activity = .idle
-                withAnimation(.easeInOut(duration: 0.2)) { self.activeSpriteKey = "bigcat_sit" }
-            }
+            runScript([
+                PetChoreoStep(act: .prep, pose: "bigcat_sit", duration: 0.35, flip: faceRight),
+                PetChoreoStep(act: .hunt, pose: "bigcat_hunt", duration: 2.0, flip: faceRight, tiltDeg: faceRight ? 2.5 : -2.5, sayText: "盯—— 发现猎物，准备扑抓！"),
+                PetChoreoStep(act: .pounce, pose: "bigcat_pounce", duration: 0.9, flip: faceRight, tiltDeg: faceRight ? 5.0 : -5.0, sayText: "扑中啦！喵哈哈~", triggerTouch: true, hearts: false),
+                PetChoreoStep(act: .roll, pose: "bigcat_roll", duration: 2.6, flip: false, triggerTouch: true, hearts: true),
+                PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+            ])
         case .pounce:
             currentForm = .bigcat
-            withAnimation(.easeInOut(duration: 0.18)) { activeSpriteKey = "bigcat_pounce" }
-            touchEventId += 1
+            runScript([
+                PetChoreoStep(act: .hunt, pose: "bigcat_hunt", duration: 0.55, flip: false),
+                PetChoreoStep(act: .pounce, pose: "bigcat_pounce", duration: 0.85, flip: false, triggerTouch: true, hearts: false),
+                PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+            ])
         case .study:
             currentForm = .girl
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_study" }
-            say("搬出星轨笔记本，和小白猫一起认真陪你学习~", seconds: 3.8)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "girl_sit", duration: 0.6, flip: false),
+                PetChoreoStep(act: .study, pose: "girl_study", duration: 12.0, flip: false, sayText: "搬出星轨笔记本，和小白猫一起认真陪你学习~"),
+                PetChoreoStep(act: .prep, pose: "girl_sit", duration: 0.65, flip: false),
+                PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.45, flip: false)
+            ])
         case .play:
             currentForm = .girl
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_play" }
-            say("来来来小白猫，抓这颗会发光的小星星！", seconds: 3.6)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "girl_idle", duration: 0.45, flip: false),
+                PetChoreoStep(act: .play, pose: "girl_play", duration: 7.2, flip: false, sayText: "来来来小白猫，抓这颗会发光的小星星！", triggerTouch: true, hearts: false),
+                PetChoreoStep(act: .prep, pose: "girl_charm", duration: 1.4, flip: false),
+                PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.45, flip: false)
+            ])
         case .sit:
             currentForm = .girl
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_sit" }
-            say("坐下来晃晃小腿陪你刷题~", seconds: 3.4)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "girl_idle", duration: 0.45, flip: false),
+                PetChoreoStep(act: .sit, pose: "girl_sit", duration: 8.0, flip: false, sayText: "坐下来晃晃小腿陪你刷题~"),
+                PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.45, flip: false)
+            ])
         case .snack:
             currentForm = .girl
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_happy" }
-            say("偷偷摸出一块金黄鲷鱼烧，咔嚓咔嚓真香~", seconds: 3.6)
+            runScript([
+                PetChoreoStep(act: .prep, pose: "girl_charm", duration: 0.6, flip: false),
+                PetChoreoStep(act: .snack, pose: "girl_happy", duration: 6.0, flip: false, sayText: "偷偷摸出一块金黄鲷鱼烧，咔嚓咔嚓真香~", triggerTouch: true, hearts: false),
+                PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.45, flip: false)
+            ])
         case .nap:
             currentForm = .girl
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = "girl_nap" }
-            say("Zzz... 抱紧小白猫在星紫软枕上打个小盹~", seconds: 3.8)
-        case .idle:
-            withAnimation(.easeInOut(duration: 0.22)) { activeSpriteKey = Self.idleSprite(for: currentForm) }
+            runScript([
+                PetChoreoStep(act: .prep, pose: "girl_sit", duration: 0.8, flip: false),
+                PetChoreoStep(act: .nap, pose: "girl_nap", duration: 12.5, flip: false, sayText: "Zzz... 抱紧小白猫在星紫软枕上打个小盹~"),
+                PetChoreoStep(act: .prep, pose: "girl_sit", duration: 0.8, flip: false),
+                PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.45, flip: false)
+            ])
+        case .idle, .prep:
+            choreoTask?.cancel()
+            isScriptRunning = false
+            activity = .idle
+            flipX = false
+            withAnimation(.easeInOut(duration: 0.24)) {
+                actionTiltDeg = 0
+                activeSpriteKey = Self.idleSprite(for: currentForm)
+            }
         }
     }
 
@@ -338,21 +446,21 @@ final class GeminiPetStore: ObservableObject {
         lifeTask?.cancel()
         lifeTask = Task { [weak self] in
             while !Task.isCancelled {
-                let waitSec = UInt64.random(in: 8...14)
+                let waitSec = UInt64.random(in: 7...12)
                 try? await Task.sleep(nanoseconds: waitSec * 1_000_000_000)
                 guard !Task.isCancelled, let self else { return }
-                guard self.visible, !self.collapsed, self.autonomousLife, self.activity != .walk else { continue }
+                guard self.visible, !self.collapsed, self.autonomousLife, !self.isScriptRunning else { continue }
                 let hour = Calendar.current.component(.hour, from: Date())
                 if (hour >= 23 || hour < 5) && Int.random(in: 0..<100) < 40 {
                     self.startActivity(.nap)
                     continue
                 }
                 if self.currentForm == .bigcat {
-                    let pool: [GeminiPetActivity] = [.walk, .groom, .stretch, .perch, .roll, .hunt, .idle]
-                    self.startActivity(pool.randomElement() ?? .idle)
+                    let pool: [GeminiPetActivity] = [.walk, .groom, .stretch, .perch, .roll, .hunt]
+                    self.startActivity(pool.randomElement() ?? .groom)
                 } else if self.currentForm == .girl {
-                    let pool: [GeminiPetActivity] = [.study, .play, .sit, .snack, .walk, .nap, .idle]
-                    self.startActivity(pool.randomElement() ?? .idle)
+                    let pool: [GeminiPetActivity] = [.study, .play, .sit, .snack, .walk, .nap]
+                    self.startActivity(pool.randomElement() ?? .study)
                 }
             }
         }
@@ -387,12 +495,23 @@ final class GeminiPetStore: ObservableObject {
         burstHearts = true
         touchEventId += 1
         if currentForm == .bigcat {
-            let nextKey = comboPets >= 2 ? "bigcat_roll" : "bigcat_groom"
-            activity = comboPets >= 2 ? .roll : .groom
-            withAnimation(.easeInOut(duration: 0.2)) { activeSpriteKey = nextKey }
+            if comboPets >= 2 {
+                runScript([
+                    PetChoreoStep(act: .prep, pose: "bigcat_stretch", duration: 0.4, flip: false),
+                    PetChoreoStep(act: .roll, pose: "bigcat_roll", duration: 4.4, flip: false),
+                    PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+                ])
+            } else {
+                runScript([
+                    PetChoreoStep(act: .groom, pose: "bigcat_groom", duration: 3.8, flip: false),
+                    PetChoreoStep(act: .idle, pose: "bigcat_sit", duration: 0.45, flip: false)
+                ])
+            }
         } else if currentForm == .girl {
-            let nextKey = (comboPets % 2 == 0) ? "girl_happy" : "girl_charm"
-            withAnimation(.easeInOut(duration: 0.2)) { activeSpriteKey = nextKey }
+            runScript([
+                PetChoreoStep(act: .idle, pose: (comboPets % 2 == 0) ? "girl_happy" : "girl_charm", duration: 4.2, flip: false),
+                PetChoreoStep(act: .idle, pose: "girl_hero", duration: 0.45, flip: false)
+            ])
         }
         let pool = currentForm == .girl ? Self.girlQuotes : Self.bigCatQuotes
         let quote = pool.randomElement() ?? "喵呜~"

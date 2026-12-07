@@ -85,6 +85,52 @@ struct OverviewPage: View {
             }
             .buttonStyle(.plain)
 
+            // 1.5 Today OS 3.0 统一 tell_me 极速入口（优先连电脑 Node 核心，电脑离线时 0ms 本地确定性降级）
+            DSCard(padding: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("TELL ME · 今天，想做什么？")
+                            .font(DS.Typography.label)
+                            .tracking(1.2)
+                            .foregroundStyle(DS.Palette.brass)
+                        Spacer()
+                        Text("TODAY OS 3.0")
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("说目标或困境：如「今晚剩 90 分钟有点累，物理先补受力」", text: $assistPrompt)
+                            .font(DS.Typography.body)
+                            .padding(9)
+                            .background(DS.Palette.canvas)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .foregroundStyle(DS.Palette.text1)
+                        Button(assistBusy ? "…" : "分流") {
+                            let q = assistPrompt
+                            assistPrompt = ""
+                            assistBusy = true
+                            Task {
+                                let r = await TodayOSBrainClient.routeTellMe(text: q, sync: sync, fallbackBudget: dec.budget)
+                                assistReply = "[\(r.executionTier)] \(r.suggestion)"
+                                assistBusy = false
+                            }
+                        }
+                        .disabled(assistBusy)
+                        .frame(minHeight: 40)
+                        .buttonStyle(LSButtonStyle(kind: .primary))
+                    }
+                    if !assistReply.isEmpty {
+                        Text(assistReply)
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text2)
+                            .padding(9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DS.Palette.canvas)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    }
+                }
+            }
+
             // 2. 全屏唯一 Hero 主行动卡（欢迎回来就地替换，绝不叠两张重点卡）
             DSHeroCard(accent: os.showReturnBanner ? DS.Palette.success : DS.Palette.accent) {
                 if os.showReturnBanner {

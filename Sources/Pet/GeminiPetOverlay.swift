@@ -190,7 +190,7 @@ struct GeminiPetOverlay: View {
                         .id(pet.activeSpriteKey)
                         .transition(.opacity)
                         .scaleEffect(x: (pet.flipX ? -1 : 1) * scaleX * baseScale, y: scaleY * baseScale, anchor: .bottom)
-                        .rotationEffect(.degrees(dragTilt + (sway ? 1.6 : -1.6)), anchor: .bottom)
+                        .rotationEffect(.degrees(dragTilt + pet.actionTiltDeg + (sway ? 1.4 : -1.4)), anchor: .bottom)
                         .offset(y: jumpY)
                 }
 
@@ -271,8 +271,8 @@ struct GeminiPetHubPage: View {
     ]
 
     var body: some View {
-        LSPage(no: "PET", en: "STARRAIL CATGIRL v3 HD", title: pet.state.name,
-               subtitle: "无损高清原画 · 大猫9动作模组 · 自主生活行为树 · 三端共享进度。",
+        LSPage(no: "PET", en: "STARRAIL CATGIRL v3.1 HD", title: pet.state.name,
+               subtitle: "无损高清原画 · 60fps 整图平滑 · 连贯动作剧本 · 三端共享进度。",
                sideTop: "LV.\(pet.state.level)", sideBottom: "\(pet.state.fish) FISH", back: true) {
             heroCard
             actionCard
