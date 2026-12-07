@@ -38,6 +38,8 @@ struct GeminiPetOverlay: View {
                             .position(x: geo.size.width - 58, y: max(120, geo.size.height - 126))
                     } else {
                         floatingPetView
+                            .opacity(pet.isFocusSilenced ? 0.30 : 1.0)
+                            .allowsHitTesting(!pet.isFocusSilenced)
                             .position(
                                 x: clampedX(posX + dragDelta.width, in: geo.size),
                                 y: clampedY(posY + dragDelta.height, in: geo.size)

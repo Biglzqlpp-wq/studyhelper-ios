@@ -5,20 +5,26 @@ struct OverviewPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @ObservedObject private var os = TodayOSStore.shared
+    @ObservedObject private var plannerV3 = LocalPlannerV3Store.shared
+    @ObservedObject private var core = TodayOSCoreMonitor.shared
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
     @State private var showStatusSheet: Bool = false
     @State private var showDecideSheet: Bool = false
+    @State private var showRescheduleSheet: Bool = false
+    @State private var reschedulePreview: ReschedulePreviewV3?
+    @State private var previewBusy: Bool = false
 
     // 5 分钟轻量启动状态
     @State private var start5Active: Bool = false
     @State private var start5SecLeft: Int = 300
     @State private var start5DoneSheet: Bool = false
 
-    // 私人助理模式输入
+    // Today OS 3.0 统一 tell_me 状态
     @State private var assistPrompt: String = ""
     @State private var assistReply: String = ""
+    @State private var assistResult: TodayOSTellResult?
     @State private var assistBusy: Bool = false
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -57,79 +63,127 @@ struct OverviewPage: View {
                subtitle: "\(dec.scene.label) · 建议预算 \(dec.budget) 分钟",
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
-            // 1. 顶部单一模式与状态入口（告别拥挤单行）
-            Button {
-                DSHaptics.tap()
-                showStatusSheet = true
-            } label: {
-                HStack(spacing: 10) {
-                    Text(ev.active.label)
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Palette.brass)
-                    Text("·")
-                        .foregroundStyle(DS.Palette.text4)
-                    Text(os.workstyle.title)
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(DS.Palette.text2)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(store.hasData ? "状态与模式 ›" : "未同步 ›")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text3)
-                }
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            // 1.5 Today OS 3.0 统一 tell_me 极速入口（优先连电脑 Node 核心，电脑离线时 0ms 本地确定性降级）
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("TELL ME · 今天，想做什么？")
-                            .font(DS.Typography.label)
-                            .tracking(1.2)
-                            .foregroundStyle(DS.Palette.brass)
-                        Spacer()
-                        Text("TODAY OS 3.0")
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+            // 1. 顶部单一模式与双机连接状态条
+            HStack(spacing: 8) {
+                Button {
+                    DSHaptics.tap()
+                    showStatusSheet = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.brass)
+                            .frame(width: 7, height: 7)
+                        Text(plannerV3.energy.shortLabel)
+                            .font(DS.Typography.caption.weight(.semibold))
+                            .foregroundStyle(plannerV3.energy.tint)
+                        Text("·")
+                            .foregroundStyle(DS.Palette.text4)
+                        Text(core.status.badgeText)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text2)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("状态 ›")
+                            .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
                     }
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(DS.Palette.card)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .qrPair
+                } label: {
+                    Image(systemName: core.status.isNodeV3 ? "desktopcomputer" : "qrcode.viewfinder")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.brass)
+                        .frame(width: 44, height: 44)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("扫码或寻机连接电脑")
+            }
+
+            // 1.5 Today OS 3.0 统一 tell_me 指挥框（含 #12 免弹窗 PasteButton + ?秒搜 + 可执行直达行动按钮）
+            DSCard(padding: 12) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("TELL ME · 告诉我目标，或输入 ?关键词 秒搜")
+                            .font(DS.Typography.label)
+                            .tracking(1.0)
+                            .foregroundStyle(DS.Palette.brass)
+                        Spacer()
+                        PasteButton(payloadType: String.self) { items in
+                            if let pasted = items.first?.trimmingCharacters(in: .whitespacesAndNewlines), !pasted.isEmpty {
+                                assistPrompt = pasted
+                                runTellMe(pasted, budget: plannerV3.budgetMinutes)
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                        .tint(DS.Palette.brass)
+                    }
                     HStack(spacing: 8) {
-                        TextField("说目标或困境：如「今晚剩 90 分钟有点累，物理先补受力」", text: $assistPrompt)
+                        TextField("如「?柯西不等式」「今晚剩 60 分钟有点累」", text: $assistPrompt)
                             .font(DS.Typography.body)
-                            .padding(9)
+                            .padding(10)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             .foregroundStyle(DS.Palette.text1)
+                            .submitLabel(.go)
+                            .onSubmit {
+                                let q = assistPrompt
+                                assistPrompt = ""
+                                runTellMe(q, budget: plannerV3.budgetMinutes)
+                            }
                         Button(assistBusy ? "…" : "分流") {
                             let q = assistPrompt
                             assistPrompt = ""
-                            assistBusy = true
-                            Task {
-                                let r = await TodayOSBrainClient.routeTellMe(text: q, sync: sync, fallbackBudget: dec.budget)
-                                assistReply = "[\(r.executionTier)] \(r.suggestion)"
-                                assistBusy = false
-                            }
+                            runTellMe(q, budget: plannerV3.budgetMinutes)
                         }
                         .disabled(assistBusy)
-                        .frame(minHeight: 40)
+                        .frame(minHeight: 44)
                         .buttonStyle(LSButtonStyle(kind: .primary))
                     }
-                    if !assistReply.isEmpty {
-                        Text(assistReply)
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(DS.Palette.text2)
-                            .padding(9)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(DS.Palette.canvas)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    if let result = assistResult {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("[\(result.executionTier)] \(result.suggestion)")
+                                .font(DS.Typography.caption)
+                                .foregroundStyle(DS.Palette.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button {
+                                DSHaptics.tap()
+                                AppFlowCoordinator.shared.routeTellIntent(result.targetIntent, query: result.searchQuery)
+                            } label: {
+                                HStack {
+                                    Text(result.actionLabel)
+                                        .font(DS.Typography.caption.weight(.bold))
+                                    Spacer()
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 11, weight: .bold))
+                                }
+                                .foregroundStyle(DS.Palette.text1)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 40)
+                                .background(DS.Palette.accent.opacity(0.22))
+                                .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.55), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(10)
+                        .background(DS.Palette.canvas)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
                 }
             }
+
+            // 1.8 Today OS 3.0 预算与精力档战情条（手动三档 + 超载预警 + 可撤销动态重排 + 呼吸减压）
+            plannerV3ControlCard(pendingMinutes: plannerV3.totalPendingMinutes(tasks: tasks, store: store))
 
             // 2. 全屏唯一 Hero 主行动卡（欢迎回来就地替换，绝不叠两张重点卡）
             DSHeroCard(accent: os.showReturnBanner ? DS.Palette.success : DS.Palette.accent) {
@@ -308,17 +362,35 @@ struct OverviewPage: View {
                     let shown = Array(tasks.prefix(limit))
                     ForEach(shown) { task in
                         let st = store.status(for: task.id)
-                        Button {
-                            DSHaptics.tap()
-                            store.toggleTaskDone(task)
-                        } label: {
-                            TaskSummaryRow(task: task, status: st)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .frame(minHeight: 48)
-                                .contentShape(Rectangle())
+                        let locked = plannerV3.isLocked(task.id)
+                        HStack(spacing: 6) {
+                            Button {
+                                DSHaptics.tap()
+                                store.toggleTaskDone(task)
+                            } label: {
+                                TaskSummaryRow(task: task, status: st)
+                                    .padding(.leading, 12)
+                                    .padding(.vertical, 6)
+                                    .frame(minHeight: 48)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+
+                            if st != "done" {
+                                Button {
+                                    DSHaptics.tap()
+                                    plannerV3.toggleLock(task.id)
+                                    GlobalToastCenter.shared.show(locked ? "已解锁任务，重排时允许顺延" : "已锁定（🔒），动态重排时将优先保留")
+                                } label: {
+                                    Image(systemName: locked ? "lock.fill" : "lock.open")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(locked ? DS.Palette.brass : DS.Palette.text4)
+                                        .frame(width: 40, height: 44)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(locked ? "取消锁定" : "锁定必做项")
+                            }
                         }
-                        .buttonStyle(.plain)
                         .background(DS.Palette.card)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -364,6 +436,7 @@ struct OverviewPage: View {
         .refreshable { await sync.syncNow(reason: "refresh") }
         .onAppear {
             if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
+            Task { await core.refreshCoreStatus(sync: sync) }
         }
         .onReceive(ticker) { _ in
             guard start5Active else { return }
@@ -394,6 +467,109 @@ struct OverviewPage: View {
         }
         .sheet(isPresented: $showDecideSheet) {
             TodayQuickDecideSheet(heroName: heroTask?.name ?? "独立重做 1 道旧错题", budget: dec.budget)
+        }
+        .sheet(isPresented: $showRescheduleSheet) {
+            if let preview = reschedulePreview {
+                ReschedulePreviewSheet(preview: preview) {
+                    Task {
+                        _ = await plannerV3.applyReschedule(preview, store: store, sync: sync)
+                        showRescheduleSheet = false
+                    }
+                }
+            }
+        }
+    }
+
+    private func runTellMe(_ q: String, budget: Int) {
+        assistBusy = true
+        Task {
+            let r = await TodayOSBrainClient.routeTellMe(text: q, sync: sync, fallbackBudget: budget)
+            assistResult = r
+            assistReply = "[\(r.executionTier)] \(r.suggestion)"
+            assistBusy = false
+            if r.targetIntent == "search", !r.searchQuery.isEmpty {
+                AppFlowCoordinator.shared.openSearch(query: r.searchQuery)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func plannerV3ControlCard(pendingMinutes: Int) -> some View {
+        let overloaded = pendingMinutes > plannerV3.budgetMinutes && pendingMinutes > 0
+        DSCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("BUDGET & ENERGY · 今日预算与精力档")
+                        .font(DS.Typography.label)
+                        .tracking(1.0)
+                        .foregroundStyle(overloaded ? DS.Palette.warning : DS.Palette.brass)
+                    Spacer()
+                    Text("待办 \(pendingMinutes)m / 预算 \(plannerV3.budgetMinutes)m")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(overloaded ? DS.Palette.warning : DS.Palette.text2)
+                }
+
+                // 手动精力三档（不强绑 HealthKit）
+                HStack(spacing: 6) {
+                    ForEach(EnergyLevelV3.allCases) { level in
+                        let selected = plannerV3.energy == level
+                        Button {
+                            DSHaptics.tap()
+                            plannerV3.selectEnergy(level)
+                        } label: {
+                            Text(level.shortLabel)
+                                .font(.system(size: 11.5, weight: selected ? .bold : .medium))
+                                .foregroundStyle(selected ? Color.black : DS.Palette.text2)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                                .background(selected ? level.tint : DS.Palette.card3)
+                                .overlay(Rectangle().stroke(selected ? level.tint : DS.Palette.separator, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    Button {
+                        DSHaptics.tap()
+                        previewBusy = true
+                        Task {
+                            let p = await plannerV3.previewReschedule(tasks: tasks, store: store, sync: sync)
+                            reschedulePreview = p
+                            previewBusy = false
+                            showRescheduleSheet = true
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: overloaded ? "exclamationmark.triangle.fill" : "slider.horizontal.3")
+                            Text(previewBusy ? "测算中…" : (overloaded ? "已超载 \(pendingMinutes - plannerV3.budgetMinutes)m · 预览重排" : "预览动态重排 Diff"))
+                        }
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: overloaded ? .primary : .ghost))
+                    .disabled(previewBusy || pendingTasks.isEmpty)
+
+                    if plannerV3.canUndo {
+                        Button("撤销重排") {
+                            DSHaptics.tap()
+                            Task { _ = await plannerV3.undoLastReschedule(store: store, sync: sync) }
+                        }
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .frame(minHeight: 40)
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                    } else if plannerV3.energy == .low {
+                        Button {
+                            DSHaptics.tap()
+                            AppFlowCoordinator.shared.activeSheet = .breathCalm
+                        } label: {
+                            Label("60s 呼吸", systemImage: "wind")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .frame(minHeight: 40)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                    }
+                }
+            }
         }
     }
 

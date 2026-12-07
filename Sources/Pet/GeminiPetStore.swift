@@ -109,11 +109,26 @@ final class GeminiPetStore: ObservableObject {
     private let visibleKey = "todayos.pet.visible.v1"
     private let collapsedKey = "todayos.pet.collapsed.v1"
     private let formKey = "todayos.pet.form.v3"
+    private let linkageKey = "todayos.pet.linkage.v1"
+    private let purrKey = "todayos.pet.purr.v1"
+    private let smoothRigKey = "todayos.pet.smoothrig.v1"
+    private let nightReminderDateKey = "todayos.pet.nightReminderDate.v1"
 
     @Published var state: GeminiPetRecord
     @Published var currentForm: GeminiPetForm {
         didSet { UserDefaults.standard.set(currentForm.rawValue, forKey: formKey) }
     }
+    @Published var linkageEnabled: Bool {
+        didSet { UserDefaults.standard.set(linkageEnabled, forKey: linkageKey) }
+    }
+    @Published var purrHapticsEnabled: Bool {
+        didSet { UserDefaults.standard.set(purrHapticsEnabled, forKey: purrKey) }
+    }
+    @Published var smoothCatRigEnabled: Bool {
+        didSet { UserDefaults.standard.set(smoothCatRigEnabled, forKey: smoothRigKey) }
+    }
+    @Published private(set) var isFocusSilenced: Bool = false
+    private var lastEventTimeByKind: [String: Date] = [:]
     @Published var activeSpriteKey: String = "bigcat_sit"
     @Published var activity: GeminiPetActivity = .idle
     @Published var flipX: Bool = false
@@ -144,6 +159,9 @@ final class GeminiPetStore: ObservableObject {
         let ud = UserDefaults.standard
         self.visible = ud.object(forKey: visibleKey) as? Bool ?? true
         self.collapsed = ud.bool(forKey: collapsedKey)
+        self.linkageEnabled = ud.object(forKey: linkageKey) as? Bool ?? true
+        self.purrHapticsEnabled = ud.object(forKey: purrKey) as? Bool ?? true
+        self.smoothCatRigEnabled = ud.object(forKey: smoothRigKey) as? Bool ?? false
         let savedForm = ud.string(forKey: formKey) ?? GeminiPetForm.bigcat.rawValue
         let fm = GeminiPetForm(rawValue: savedForm) ?? .bigcat
         self.currentForm = fm
@@ -214,6 +232,7 @@ final class GeminiPetStore: ObservableObject {
     }
 
     func say(_ text: String, seconds: Double = 3.8) {
+        guard !isFocusSilenced else { return }
         bubbleText = text
         bubbleTask?.cancel()
         bubbleTask = Task { [weak self] in
@@ -480,7 +499,11 @@ final class GeminiPetStore: ObservableObject {
     }
 
     func pet(sync: SyncEngine? = nil, auth: AuthStore? = nil) {
-        DSHaptics.tap()
+        if purrHapticsEnabled && !isFocusSilenced {
+            TodayOSHapticsEngine.shared.playCatPurr()
+        } else {
+            DSHaptics.tap()
+        }
         let now = Date()
         comboPets = now.timeIntervalSince(lastPetAt) < 2.5 ? (comboPets + 1) : 1
         lastPetAt = now
@@ -688,5 +711,49 @@ final class GeminiPetStore: ObservableObject {
         if !silent {
             statusNote = "已与电脑端同步最新进度（Lv.\(state.level) · \(state.fish) 条小鱼干）"
         }
+    }
+
+    // MARK: - Today OS 3.0 温和学习事件联动护栏（专注静音 / 180s 冷却 / 晚间最多 1 次 / 一键关闭）
+
+    func setFocusSilence(_ silent: Bool) {
+        isFocusSilenced = silent
+        if silent {
+            bubbleTask?.cancel()
+            bubbleText = ""
+        }
+    }
+
+    func notifyLearningEvent(kind: String, detail: String) {
+        guard linkageEnabled, !isFocusSilenced else { return }
+        let now = Date()
+        // 同类事件 180s 冷却，绝不刷屏打扰
+        if let last = lastEventTimeByKind[kind], now.timeIntervalSince(last) < 180 {
+            return
+        }
+        // 晚间 22:00 后最多温和提醒 1 次
+        let hour = Calendar.current.component(.hour, from: now)
+        if hour >= 22 {
+            let todayTag = Self.linkageTodayKey()
+            if UserDefaults.standard.string(forKey: nightReminderDateKey) == todayTag {
+                return
+            }
+            UserDefaults.standard.set(todayTag, forKey: nightReminderDateKey)
+        }
+        lastEventTimeByKind[kind] = now
+        state.fish += 2
+        state.affection += 4
+        saveLocal()
+        burstHearts = true
+        say("喵呜~ \(detail)，奖励 +2 小鱼干！", seconds: 4.0)
+        if purrHapticsEnabled {
+            TodayOSHapticsEngine.shared.playCatPurr(duration: 0.45)
+        }
+    }
+
+    private static func linkageTodayKey() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
     }
 }

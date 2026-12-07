@@ -3,6 +3,7 @@ import SwiftUI
 @main
 @MainActor
 struct StudyHelperApp: App {
+    @UIApplicationDelegateAdaptor(StudyHelperAppDelegate.self) private var appDelegate
     @StateObject private var store: LocalStore
     @StateObject private var sync: SyncEngine
     @StateObject private var auth: AuthStore
@@ -108,6 +109,8 @@ struct StudyHelperApp: App {
                         WidgetSnapshotPublisher.publish(store: store)
                         WidgetSnapshotPublisher.scheduleBackgroundRefresh()
                         SystemIntegrationCoordinator.shared.activate(store: store, review: review)
+                        await TodayOSCoreMonitor.shared.refreshCoreStatus(sync: sync)
+                        StudySpotlightIndexer.refreshPublicIndex()
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
@@ -161,6 +164,8 @@ struct StudyHelperApp: App {
                     if let client = await sync.activeClient() {
                         await LearningEventStore.shared.flushPending(using: client)
                     }
+                    await TodayOSCoreMonitor.shared.refreshCoreStatus(sync: sync)
+                    StudySpotlightIndexer.refreshPublicIndex()
                 }
             case .background:
                 privacy.appDidEnterBackground()

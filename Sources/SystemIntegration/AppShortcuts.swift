@@ -84,6 +84,39 @@ struct OpenDailyCardAppIntent: AppIntent {
     }
 }
 
+struct OpenLightningInboxAppIntent: AppIntent {
+    static var title: LocalizedStringResource = "1 秒闪电入箱"
+    static var description = IntentDescription("支持绑定操作按钮或系统「轻点背面两下」，直接打开闪电收件箱语音或文字暂存。")
+    static var openAppWhenRun: Bool { true }
+
+    func perform() async throws -> some IntentResult {
+        WidgetCommandCenter.enqueue(.open(.inbox))
+        return .result(dialog: "闪电收件箱已打开，直接说或记下来。")
+    }
+}
+
+struct OpenWirelessScanAppIntent: AppIntent {
+    static var title: LocalizedStringResource = "拍卷传给电脑"
+    static var description = IntentDescription("打开手机无线高清高拍仪，拍完直推电脑端复盘与收件箱。")
+    static var openAppWhenRun: Bool { true }
+
+    func perform() async throws -> some IntentResult {
+        WidgetCommandCenter.enqueue(.open(.wirelessScan))
+        return .result()
+    }
+}
+
+struct OpenExamEmergencyAppIntent: AppIntent {
+    static var title: LocalizedStringResource = "考前 10 分钟急救"
+    static var description = IntentDescription("进考场前离线查看高频失因警钟与 3 条核心公式。")
+    static var openAppWhenRun: Bool { true }
+
+    func perform() async throws -> some IntentResult {
+        WidgetCommandCenter.enqueue(.open(.emergency))
+        return .result()
+    }
+}
+
 /// 在「快捷指令」App 与 Siri 里可用的口令。
 struct StudyHelperShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
@@ -136,7 +169,26 @@ struct StudyHelperShortcuts: AppShortcutsProvider {
                         "打开\(.applicationName)每日一卡"
                     ],
                     shortTitle: "每日一卡",
-                    systemImageName: "rectangle.on.rectangle")
+                    systemImageName: "rectangle.on.rectangle"),
+        AppShortcut(intent: OpenLightningInboxAppIntent(),
+                    phrases: [
+                        "用\(.applicationName)闪电入箱",
+                        "在\(.applicationName)记一条灵感"
+                    ],
+                    shortTitle: "闪电入箱",
+                    systemImageName: "bolt.fill"),
+        AppShortcut(intent: OpenWirelessScanAppIntent(),
+                    phrases: [
+                        "用\(.applicationName)拍卷传电脑"
+                    ],
+                    shortTitle: "拍卷传电脑",
+                    systemImageName: "camera.viewfinder"),
+        AppShortcut(intent: OpenExamEmergencyAppIntent(),
+                    phrases: [
+                        "打开\(.applicationName)考前急救"
+                    ],
+                    shortTitle: "考前急救",
+                    systemImageName: "cross.case.fill")
         ]
     }
 }

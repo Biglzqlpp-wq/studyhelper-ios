@@ -73,15 +73,43 @@ struct LearningHub: View {
                 }
 
                 HStack(spacing: 8) {
+                    quickPill(icon: "waveform.path.ecg", title: "活体四态", tint: DS.Palette.success) {
+                        LiveKnowledgeStatusPage()
+                    }
                     quickPill(icon: "character.book.closed", title: "每日词汇", tint: DS.Palette.brass) {
                         VocabPage()
                     }
-                    quickPill(icon: "point.3.connected.trianglepath.dotted", title: "知识网格", tint: DS.Palette.accent) {
-                        KnowledgeGridPage()
-                    }
-                    quickPill(icon: "doc.text.viewfinder", title: "识图导入", tint: DS.Palette.text1) {
+                    quickPill(icon: "doc.text.viewfinder", title: "识图 OCR", tint: DS.Palette.text1) {
                         OCRImportPage()
                     }
+                }
+
+                HStack(spacing: 8) {
+                    Button {
+                        DSHaptics.tap()
+                        AppFlowCoordinator.shared.activeSheet = .wirelessScanner
+                    } label: {
+                        Label("无线高拍传电脑", systemImage: "camera.viewfinder")
+                            .font(DS.Typography.small.weight(.semibold))
+                            .foregroundStyle(DS.Palette.brass)
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background(DS.Palette.card3)
+                            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        DSHaptics.tap()
+                        AppFlowCoordinator.shared.activeSheet = .quickInbox
+                    } label: {
+                        Label("1 秒闪电入箱", systemImage: "bolt.fill")
+                            .font(DS.Typography.small.weight(.semibold))
+                            .foregroundStyle(DS.Palette.accent)
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background(DS.Palette.card3)
+                            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -292,14 +320,66 @@ struct PracticeHub: View {
     }
 
     private var drillHeroCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("QUICK DRILL · 零层级训练快启")
-                    .font(DS.Typography.tag)
-                    .foregroundStyle(DS.Palette.brass)
-                Text("先检索做题，再按错因重做，所有记录统一沉淀到本地证据库。")
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(DS.Palette.text3)
+        VStack(spacing: DS.Spacing.sm) {
+            // Today OS 3.0 训练三大主闭环直通卡（流程明确、一步进入）
+            DSCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    LSCardHeader(kicker: "TODAY OS 3.0 · 三大高频主闭环", tag: "FLOW")
+                    NavigationLink {
+                        ExamReviewV3Page()
+                    } label: {
+                        flowBannerRow(
+                            icon: "doc.text.magnifyingglass",
+                            title: "① 考后四步复盘 & 18 分钟 A4 短卷",
+                            subtitle: "拍卷三留档 → 多维标因 → approved 短卷打印 → 四阶掌握",
+                            tint: DS.Palette.accent
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    NavigationLink {
+                        PaperExamSimPage()
+                    } label: {
+                        flowBannerRow(
+                            icon: "stopwatch",
+                            title: "② 纸笔静默双震考场复盘",
+                            subtitle: "分段无声震动提醒切题 · 真实交卷观察（不捏造逐题耗时）",
+                            tint: DS.Palette.brass
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    HStack(spacing: 8) {
+                        Button {
+                            DSHaptics.tap()
+                            AppFlowCoordinator.shared.activeSheet = .examEmergency
+                        } label: {
+                            Label("考前 10 分钟急救", systemImage: "cross.case.fill")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .foregroundStyle(DS.Palette.warning)
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(DS.Palette.card3)
+                                .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.45), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            DSHaptics.tap()
+                            AppFlowCoordinator.shared.activeSheet = .audioReview
+                        } label: {
+                            Label("黑屏 3 分钟口播", systemImage: "headphones")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .foregroundStyle(DS.Palette.success)
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(DS.Palette.card3)
+                                .overlay(Rectangle().stroke(DS.Palette.success.opacity(0.45), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            DSCard(padding: 12) {
                 HStack(spacing: 8) {
                     drillPill(icon: "exclamationmark.bubble", title: "错题重做", tint: DS.Palette.accent) { MistakeBookPage() }
                     drillPill(icon: "arrow.triangle.2.circlepath", title: "考点 SM-2", tint: DS.Palette.brass) { ReviewPage() }
@@ -307,6 +387,33 @@ struct PracticeHub: View {
                 }
             }
         }
+    }
+
+    private func flowBannerRow(icon: String, title: String, subtitle: String, tint: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.14))
+                .overlay(Rectangle().stroke(tint.opacity(0.45), lineWidth: 1))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(DS.Typography.bodyStrong)
+                    .foregroundStyle(DS.Palette.text1)
+                Text(subtitle)
+                    .font(DS.Typography.small)
+                    .foregroundStyle(DS.Palette.text3)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(DS.Palette.text4)
+        }
+        .padding(10)
+        .background(DS.Palette.canvas)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
     private func drillPill<Dest: View>(icon: String, title: String, tint: Color, @ViewBuilder dest: () -> Dest) -> some View {
@@ -374,6 +481,9 @@ struct MePage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var auth: AuthStore
+    @ObservedObject private var core = TodayOSCoreMonitor.shared
+    @ObservedObject private var appearance = TodayOSAppearanceStore.shared
+    @ObservedObject private var pet = GeminiPetStore.shared
 
     var body: some View {
         LSPage(no: "05", en: "ME", title: "我的",
@@ -382,23 +492,72 @@ struct MePage: View {
 
             identityCard
 
-            // 明确可验证的离线能力与同步卡片
+            // 明确可验证的离线能力与双机互联卡片
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 8) {
-                    LSCardHeader(kicker: "OFFLINE & SYNC · 离线能力与同步", tag: sync.channelText.uppercased())
+                    LSCardHeader(kicker: "DUAL-LINK · 双机互联与离线能力", tag: core.status.badgeText)
+                    kv("当前通道", sync.channelText)
                     kv("本机存档版本", "rev \(store.rev)")
-                    kv("离线可用能力", "任务 / 错题 / 默写 / 缓存题库可断网使用")
+                    kv("离线可用能力", "计划 / 拍卷短卷 / 扣桌专注 / 考前急救 100% 离线可用")
                     kv("待同步变更", store.isDirty ? "有未同步改动" : "已对齐",
                        tint: store.isDirty ? DS.Palette.warning : DS.Palette.success, last: true)
+                    HStack(spacing: 8) {
+                        Button {
+                            DSHaptics.tap()
+                            AppFlowCoordinator.shared.activeSheet = .qrPair
+                        } label: {
+                            Label("扫码连电脑", systemImage: "qrcode.viewfinder")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .primary))
+
+                        Button {
+                            DSHaptics.tap()
+                            Task { _ = await core.discoverLanCore(sync: sync) }
+                        } label: {
+                            Label(core.isDiscoveringLan ? "寻机中…" : "3 秒自动寻机", systemImage: "wifi.router")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                        .disabled(core.isDiscoveringLan)
+                    }
+                    .padding(.top, 4)
+
                     Button {
                         DSHaptics.tap()
-                        Task { await sync.syncNow(reason: "me") }
+                        Task {
+                            await sync.syncNow(reason: "me")
+                            await core.refreshCoreStatus(sync: sync)
+                        }
                     } label: {
                         Text("立即同步 SYNC NOW")
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .frame(maxWidth: .infinity, minHeight: 40)
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
-                    .padding(.top, 4)
+                }
+            }
+
+            // Today OS 3.0 单手护眼与桌宠温和护栏总控
+            DSCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    LSCardHeader(kicker: "IOS 3.0 · 护眼、单手与桌宠护栏", tag: appearance.isOLEDNightActive ? "OLED" : "STD")
+                    Toggle("深夜 OLED 纯黑低蓝光（22:00 自动）", isOn: $appearance.oledAutoNight)
+                        .font(DS.Typography.caption)
+                        .tint(DS.Palette.brass)
+                    Toggle("右下角单手拇指快捷浮钮", isOn: $appearance.showThumbDock)
+                        .font(DS.Typography.caption)
+                        .tint(DS.Palette.brass)
+                    Toggle("App 内摇一摇秒唤闪电收件箱", isOn: $appearance.shakeToInboxEnabled)
+                        .font(DS.Typography.caption)
+                        .tint(DS.Palette.brass)
+                    Toggle("桌宠学习温和联动（专注静音 / 180s 冷却）", isOn: $pet.linkageEnabled)
+                        .font(DS.Typography.caption)
+                        .tint(DS.Palette.success)
+                    Toggle("摸大猫线性马达呼噜触觉", isOn: $pet.purrHapticsEnabled)
+                        .font(DS.Typography.caption)
+                        .tint(DS.Palette.success)
                 }
             }
 

@@ -5,7 +5,9 @@ import SwiftUI
 struct SyncStatusCard: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @ObservedObject private var core = TodayOSCoreMonitor.shared
     @State private var confirmOverwrite = false
+    @State private var showQRPair = false
 
     var body: some View {
         DSCard {
@@ -31,10 +33,34 @@ struct SyncStatusCard: View {
 
                 HStack(spacing: DS.Spacing.sm) {
                     Chip(text: "通道：\(sync.channelText)")
+                    Chip(text: core.status.badgeText, tint: core.status.isNodeV3 ? DS.Palette.success : DS.Palette.brass)
                     Chip(text: "rev \(store.rev)", tint: .secondary)
                     if store.isDirty {
                         Chip(text: "本地有改动", tint: DS.Palette.warning)
                     }
+                }
+
+                HStack(spacing: 8) {
+                    Button {
+                        DSHaptics.tap()
+                        showQRPair = true
+                    } label: {
+                        Label("扫码连电脑", systemImage: "qrcode.viewfinder")
+                            .font(DS.Typography.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                    Button {
+                        DSHaptics.tap()
+                        Task { _ = await core.discoverLanCore(sync: sync) }
+                    } label: {
+                        Label(core.isDiscoveringLan ? "寻机中…" : "3 秒自动寻机", systemImage: "wifi.router")
+                            .font(DS.Typography.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                    .disabled(core.isDiscoveringLan)
                 }
 
                 if let advice = sync.diagnosticAdvice {
@@ -62,6 +88,10 @@ struct SyncStatusCard: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showQRPair) {
+            ServerQRScannerSheet()
+                .environmentObject(sync)
         }
         .confirmationDialog("用本地覆盖电脑端？",
                             isPresented: $confirmOverwrite,

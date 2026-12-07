@@ -52,7 +52,7 @@ struct SystemRouteHost: View {
         case .dailyCard:
             DailyCardPage()
         case .inbox:
-            InboxPage()
+            LightningInboxV3Sheet()
         case .standby:
             StandByGuidePage()
         case .weekend:
@@ -61,6 +61,18 @@ struct SystemRouteHost: View {
             QRLaunchPage()
         case .integration:
             SystemIntegrationPage()
+        case .examReview:
+            ExamReviewV3Page()
+        case .paperSim:
+            PaperExamSimPage()
+        case .unifiedSearch:
+            StudyUnifiedSearchSheet(initialQuery: AppFlowCoordinator.shared.initialSearchQuery)
+        case .wirelessScan:
+            WirelessScannerSheet()
+        case .emergency:
+            ExamEmergencyKitSheet()
+        case .faceDownFocus:
+            FaceDownFocusSheet()
         }
     }
 }

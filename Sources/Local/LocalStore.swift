@@ -333,16 +333,19 @@ final class LocalStore: ObservableObject {
         let reminder = reminderTime.trimmingCharacters(in: .whitespacesAndNewlines)
         let legacyKey = "\(date)|\(slot)|\(trimmed)"
         let uuid = TaskIdentityHelper.makeUUID()
+        let fullDate = Self.resolvedFullDate(from: date)
         mutate { root in
             var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
             var tasks = plan["任务"] as? [[String: Any]] ?? []
             var item: [String: Any] = [
                 "id": uuid,
+                "taskId": uuid,
                 "legacyRefs": [legacyKey],
                 "日期": date, "时段": slot, "名称": trimmed,
                 "类型": type, "保底": floor, "时间": time,
                 "提醒": reminderEnabled
             ]
+            if let fullDate { item["fullDate"] = fullDate }
             if reminderEnabled, !reminder.isEmpty { item["提醒时间"] = reminder }
             if let minutes { item["预计分钟"] = minutes }
             tasks.append(item)
@@ -362,13 +365,16 @@ final class LocalStore: ObservableObject {
             let legacyKey = "\(task.date)|\(task.slot)|\(name)"
             let uuid = TaskIdentityHelper.normalizedUUID(task.taskUUID) ?? TaskIdentityHelper.makeUUID()
             let refs = TaskIdentityHelper.mergedLegacyRefs(task.legacyRefs, currentKey: legacyKey)
+            let fullDate = Self.resolvedFullDate(from: task.date)
             var item: [String: Any] = [
                 "id": uuid,
+                "taskId": uuid,
                 "legacyRefs": refs,
                 "日期": task.date, "时段": task.slot, "名称": name,
                 "类型": task.type ?? "作业", "保底": task.floor ?? "",
                 "时间": task.time ?? "", "提醒": task.reminderEnabled
             ]
+            if let fullDate { item["fullDate"] = fullDate }
             if let minutes = task.plannedMinutes { item["预计分钟"] = minutes }
             let reminder = task.reminderTime?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if task.reminderEnabled, !reminder.isEmpty { item["提醒时间"] = reminder }
@@ -723,6 +729,22 @@ final class LocalStore: ObservableObject {
             taskUUID: taskUUID,
             legacyRefs: legacyRefs
         )
+    }
+
+    /// 兼容 Win 端跨年 fullDate (YYYY-MM-DD)：仅对合法 ISO 日期或当前年份的新建 M.d 任务写入，绝不盲猜历史年份。
+    private static func resolvedFullDate(from raw: String) -> String? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.count == 10, s[s.index(s.startIndex, offsetBy: 4)] == "-", s[s.index(s.startIndex, offsetBy: 7)] == "-" {
+            return s
+        }
+        let parts = s.split(separator: ".")
+        guard parts.count == 2,
+              let m = Int(parts[0]), (1...12).contains(m),
+              let d = Int(parts[1]), (1...31).contains(d) else {
+            return nil
+        }
+        let year = Calendar.current.component(.year, from: Date())
+        return String(format: "%04d-%02d-%02d", year, m, d)
     }
 
     private static func taskID(_ dict: [String: Any]) -> String {

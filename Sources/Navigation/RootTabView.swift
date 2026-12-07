@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 
 /// 底部导航栏外观。设置页可切换，选择持久化在 UserDefaults。
@@ -30,16 +31,19 @@ enum AppSettingKey {
 /// 主站是 6 组导航，这里收敛为：概览 / 学习 / 练习 / 提高 / 我的。
 struct RootTabView: View {
     @EnvironmentObject private var placement: PlacementStore
-    @State private var selection: Int = 0
+    @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
+    @ObservedObject private var flow = AppFlowCoordinator.shared
+    @ObservedObject private var appearance = TodayOSAppearanceStore.shared
     @AppStorage(AppSettingKey.tabBarAppearance) private var appearanceRaw = TabBarAppearance.glass.rawValue
 
-    private var appearance: TabBarAppearance {
+    private var appearanceMode: TabBarAppearance {
         TabBarAppearance(rawValue: appearanceRaw) ?? .glass
     }
 
     var body: some View {
         Group {
-            switch selection {
+            switch flow.selectedTab {
             case 0:
                 NavigationStack { OverviewPage() }
             case 1:
@@ -56,16 +60,65 @@ struct RootTabView: View {
         // 导航栏背景自己再向下 ignoresSafeArea，盖住 Home Indicator 那条缝，
         // 否则页面内容会从导航栏底下漏出来。
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            LSTabBar(selection: $selection, appearance: appearance)
+            LSTabBar(selection: $flow.selectedTab, appearance: appearanceMode)
         }
         .overlay {
             GeminiPetOverlay()
+        }
+        .overlay {
+            ThumbQuickDockOverlay()
+        }
+        .overlay {
+            GlobalToastOverlay()
         }
         .preferredColorScheme(.dark)
         .tint(DS.Palette.accent)
         .sheet(isPresented: $placement.showOnboarding) {
             PlacementOnboardingView()
                 .environmentObject(placement)
+        }
+        .sheet(item: $flow.activeSheet) { sheet in
+            globalSheetView(sheet)
+                .environmentObject(store)
+                .environmentObject(sync)
+                .preferredColorScheme(.dark)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .todayOSDeviceDidShake)) { _ in
+            guard appearance.shakeToInboxEnabled, flow.activeSheet == nil else { return }
+            DSHaptics.tap()
+            flow.activeSheet = .quickInbox
+        }
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let uid = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+               let url = URL(string: uid),
+               let comp = URLComponents(url: url, resolvingAgainstBaseURL: false),
+               let q = comp.queryItems?.first(where: { $0.name == "q" })?.value {
+                flow.openSearch(query: q)
+            } else {
+                flow.openSearch()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func globalSheetView(_ sheet: GlobalQuickSheet) -> some View {
+        switch sheet {
+        case .quickInbox:
+            LightningInboxV3Sheet()
+        case .wirelessScanner:
+            WirelessScannerSheet()
+        case .unifiedSearch:
+            StudyUnifiedSearchSheet(initialQuery: flow.initialSearchQuery)
+        case .faceDownFocus:
+            FaceDownFocusSheet()
+        case .examEmergency:
+            ExamEmergencyKitSheet()
+        case .breathCalm:
+            BreathCalmSheet()
+        case .qrPair:
+            ServerQRScannerSheet()
+        case .audioReview:
+            AudioMistakeBriefSheet()
         }
     }
 }

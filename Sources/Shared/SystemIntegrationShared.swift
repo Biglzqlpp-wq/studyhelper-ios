@@ -27,6 +27,12 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
     case weekend = "weekend"
     case qr = "qr"
     case integration = "system"
+    case examReview = "exam-review"
+    case paperSim = "paper-sim"
+    case unifiedSearch = "search"
+    case wirelessScan = "wireless-scan"
+    case emergency = "emergency"
+    case faceDownFocus = "facedown-focus"
 
     var id: String { rawValue }
 
@@ -44,6 +50,12 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
         case .weekend: return "周末学习看板"
         case .qr: return "二维码启动卡"
         case .integration: return "系统集成"
+        case .examReview: return "考后四步复盘"
+        case .paperSim: return "纸笔限时考场"
+        case .unifiedSearch: return "统一秒搜"
+        case .wirelessScan: return "无线高拍传电脑"
+        case .emergency: return "考前 10 分钟急救"
+        case .faceDownFocus: return "扣桌纸笔专注"
         }
     }
 
@@ -61,6 +73,12 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
         case .weekend: return "待打印卷子与未刷完的薄弱专题"
         case .qr: return "生成并打印固定流程二维码"
         case .integration: return "系统能力、依赖与降级"
+        case .examReview: return "拍卷留档、标失因、生成 18 分钟 A4 短卷"
+        case .paperSim: return "静默震动分段计时与真实交卷复盘"
+        case .unifiedSearch: return "学习库 + 端侧 E2EE 内存秒搜"
+        case .wirelessScan: return "手机连拍直传电脑复盘与收件箱"
+        case .emergency: return "Top 5 失因警钟、核心公式与呼吸"
+        case .faceDownFocus: return "手机朝下扣桌自动开始专注计时"
         }
     }
 
@@ -78,6 +96,12 @@ enum SystemDeepLink: String, CaseIterable, Identifiable, Codable {
         case .weekend: return "calendar.badge.checkmark"
         case .qr: return "qrcode"
         case .integration: return "switch.2"
+        case .examReview: return "doc.text.magnifyingglass"
+        case .paperSim: return "stopwatch"
+        case .unifiedSearch: return "magnifyingglass"
+        case .wirelessScan: return "camera.viewfinder"
+        case .emergency: return "cross.case.fill"
+        case .faceDownFocus: return "iphone.gen3"
         }
     }
 

@@ -27,11 +27,11 @@ enum DS {
         static let danger = Color(hex: 0xE2504B)
         static let cold = Color(hex: 0x8FA3AD)
 
-        static let text1 = Color(hex: 0xF2F3F5)
-        static let text2 = Color(hex: 0xC4C8CE)
-        static let text3 = Color(hex: 0x8A9099)
-        static let text4 = Color(hex: 0x5A6068)
-        static let text5 = Color(hex: 0x373B42)
+        static let text1 = Color(hex: 0xF5F6F8)
+        static let text2 = Color(hex: 0xCFD4DC)
+        static let text3 = Color(hex: 0x9BA3AF)
+        static let text4 = Color(hex: 0x747D8A)
+        static let text5 = Color(hex: 0x525A66)
 
         static let separator = Color.white.opacity(0.07)
         static let hairline = Color.white.opacity(0.14)
@@ -139,11 +139,12 @@ struct ParallelogramShape: Shape {
 /// 近黑底 + 自定义全局背景图（可选）+ 26pt 细网格 + 顶部红晕 + 极淡扫描线。
 struct LSBackground: View {
     @ObservedObject private var wp = TodayOSWallpaperStore.shared
+    @ObservedObject private var appearance = TodayOSAppearanceStore.shared
 
     var body: some View {
         ZStack {
-            DS.Palette.canvas
-            if let img = wp.wallpaperImage {
+            (appearance.isOLEDNightActive ? Color.black : DS.Palette.canvas)
+            if let img = wp.wallpaperImage, !appearance.isOLEDNightActive {
                 Image(uiImage: img)
                     .resizable()
                     .scaledToFill()
