@@ -197,9 +197,9 @@ struct LiveKnowledgeStatusPage: View {
         }
 
         // 2. 电脑离线：用内嵌 LocalExamBank 考点 + 本地真实 LearningEventStore 计算四态（绝不误染红）
-        let bank = LocalExamBank()
-        let qs = bank.questions(subject: subject)
-        var kpNames = Array(Set(qs.flatMap(\.knowledge))).sorted()
+        let bank = LocalExamBank.shared
+        let qs: [ExamQuestion] = bank.questions(subject: subject)
+        var kpNames = Array(Set(qs.flatMap { $0.knowledge })).sorted()
         if kpNames.isEmpty {
             kpNames = ["函数与导数", "圆锥曲线", "数列综合", "概率统计", "立体几何", "三角与向量"]
         }
@@ -250,7 +250,7 @@ struct LiveKnowledgeStatusPage: View {
     }
 
     private func startDiagnostic(for node: LiveKnowledgeNodeItem) {
-        let bank = LocalExamBank()
+        let bank = LocalExamBank.shared
         let pool = bank.questions(subject: node.subject)
         let exact = pool.filter { $0.knowledge.contains(node.name) || $0.stem.contains(node.name) }
         let chosen = Array((exact.isEmpty ? pool : exact).prefix(3))

@@ -279,7 +279,7 @@ struct StudyUnifiedSearchSheet: View {
                 }
             }
 
-            let bank = LocalExamBank()
+            let bank = LocalExamBank.shared
             for qItem in bank.allQuestions() {
                 let hay = normalizeMathQuery(qItem.stem + " " + qItem.knowledge.joined(separator: " ") + " " + (qItem.analysis ?? ""))
                 if matchesBigramOrSubstr(query: normQ, target: hay) {

@@ -275,19 +275,21 @@ final class ExamReviewV3Store: ObservableObject {
         }
 
         // 2. 电脑离线：从 iOS 内嵌 301 道已审 LocalExamBank 应急生成 15-20 分钟短卷
-        let bank = LocalExamBank()
+        let bank = LocalExamBank.shared
         let pool = bank.questions(subject: session.subject)
         let effectivePool = pool.isEmpty ? bank.allQuestions() : pool
 
         // 优先命中薄弱标签的题，其次补足到 18 分钟预算
         var picked: [ExamQuestion] = []
         var usedMinutes = 0
-        let matched = effectivePool.filter { q in
+        let matched: [ExamQuestion] = effectivePool.filter { q in
             weakTags.contains { tag in
                 q.knowledge.contains(where: { $0.contains(tag) }) || q.stem.contains(tag)
             }
         }
-        let ordered = matched + effectivePool.filter { cand in !matched.contains(where: { $0.id == cand.id }) }
+        let matchedIDs = Set(matched.map { $0.id })
+        let rest: [ExamQuestion] = effectivePool.filter { !matchedIDs.contains($0.id) }
+        let ordered: [ExamQuestion] = matched + rest
         for q in ordered {
             let est = (q.type == "solve" || q.type == "solution") ? 6 : 3
             if usedMinutes + est > targetMinutes + 2 && !picked.isEmpty { break }
