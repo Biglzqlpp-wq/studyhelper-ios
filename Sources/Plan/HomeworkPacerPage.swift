@@ -169,7 +169,7 @@ final class HomeworkPacerStore: ObservableObject {
     }
 
     func clearDone() {
-        items.removeAll(\.isDone)
+        items.removeAll { $0.isDone }
         persist()
     }
 

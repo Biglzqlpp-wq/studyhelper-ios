@@ -278,6 +278,10 @@ struct StudyCurvesCardView: View {
         let rawMax = allVals.max() ?? 100
         let minV = rawMin == rawMax ? max(0, rawMin - 10) : max(0, rawMin - (rawMax - rawMin) * 0.15)
         let maxV = rawMin == rawMax ? rawMax + 10 : rawMax + (rawMax - rawMin) * 0.15
+        let calcY: (Double, CGFloat, CGFloat) -> CGFloat = { v, padT, ph in
+            let ratio = (v - minV) / max(0.001, maxV - minV)
+            return invertY ? (padT + ratio * ph) : (padT + (1.0 - ratio) * ph)
+        }
 
         return AnyView(
             VStack(spacing: 4) {
@@ -289,16 +293,11 @@ struct StudyCurvesCardView: View {
                     let pw = max(10, geo.size.width - padL - padR)
                     let ph = max(10, geo.size.height - padT - padB)
 
-                    func yPos(_ v: Double) -> CGFloat {
-                        let ratio = (v - minV) / max(0.001, maxV - minV)
-                        return invertY ? (padT + ratio * ph) : (padT + (1.0 - ratio) * ph)
-                    }
-
                     ZStack(alignment: .topLeading) {
                         // 网格线与 Y 刻度
                         ForEach(0..<4, id: \.self) { i in
                             let val = minV + (maxV - minV) * Double(i) / 3.0
-                            let y = yPos(val)
+                            let y = calcY(val, padT, ph)
                             Path { p in
                                 p.move(to: CGPoint(x: padL, y: y))
                                 p.addLine(to: CGPoint(x: padL + pw, y: y))
@@ -317,7 +316,7 @@ struct StudyCurvesCardView: View {
                             Path { p in
                                 for (idx, pt) in pts.enumerated() {
                                     let x = padL + (pts.count > 1 ? CGFloat(idx) / CGFloat(pts.count - 1) * pw : pw * 0.5)
-                                    let y = yPos(pt.value)
+                                    let y = calcY(pt.value, padT, ph)
                                     if idx == 0 { p.move(to: CGPoint(x: x, y: y)) }
                                     else { p.addLine(to: CGPoint(x: x, y: y)) }
                                 }
@@ -326,7 +325,7 @@ struct StudyCurvesCardView: View {
 
                             ForEach(Array(pts.enumerated()), id: \.offset) { idx, pt in
                                 let x = padL + (pts.count > 1 ? CGFloat(idx) / CGFloat(pts.count - 1) * pw : pw * 0.5)
-                                let y = yPos(pt.value)
+                                let y = calcY(pt.value, padT, ph)
                                 Circle()
                                     .fill(s.color)
                                     .frame(width: 6.5, height: 6.5)

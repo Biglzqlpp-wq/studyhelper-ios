@@ -56,7 +56,7 @@ final class ScoreSlipStore: ObservableObject {
     func hiddenSlideSubjects() -> [(subject: String, latestRate: Double, drop: Double)] {
         guard records.count >= 3 else { return [] }
         let subs = ["语文", "数学", "英语", "物理", "化学", "生物", "地理"]
-        var alerts: [(String, Double, Double)] = []
+        var alerts: [(subject: String, latestRate: Double, drop: Double)] = []
         for sub in subs {
             let vals = records.compactMap { $0.rate(for: sub) }
             guard vals.count >= 3 else { continue }
@@ -64,10 +64,10 @@ final class ScoreSlipStore: ObservableObject {
             let a = vals[n - 3], b = vals[n - 2], c = vals[n - 1]
             let avg = vals.reduce(0, +) / Double(n)
             if c < b && b <= a && c < avg - 2.0 {
-                alerts.append((sub, c, a - c))
+                alerts.append((subject: sub, latestRate: c, drop: a - c))
             }
         }
-        return alerts.sorted { $0.drop > $1.drop }
+        return alerts.sorted(by: { $0.drop > $1.drop })
     }
 
     private func load() {
