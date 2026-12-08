@@ -1,48 +1,63 @@
 import SwiftUI
 
-// MARK: - 主页 4 态场景切换模式（不同模式拥有完全不同的布局骨架、显示位置与侧重点）
+// MARK: - 主页 5 大 PRTS 多态工作空间（不同空间拥有彻底不同的排版骨架、视觉色系与专属工具）
 
 enum HomeLayoutMode: String, CaseIterable, Identifiable {
-    case nightStudy = "night"   // 🌙 晚自习：超大居中作业计时盘 + 纯净单列任务轴（隐藏坐标图与杂项）
-    case drillReview = "drill"  // 🎯 刷题复盘：顶部直接 2×3 提分工具矩阵 + 横滑复盘行动带 + 底部倒数
-    case dataBoard = "data"     // 📊 数据看板：首屏超大 8 视图可切换坐标大卡 + 滑坡提醒 + 战略 3 联卡
-    case lightCalm = "calm"     // 🌿 轻量早读：居中极简高留白 2 张卡（无倒计时无红字零焦虑）
+    case nightStudy        = "night"     // 沉浸自习室：居中超大防烂尾计时 + 固定攻关横幅 + 纯净作业轴
+    case drillReview       = "drill"     // 提分攻坚台：顶部固定攻关目标台 + 2×3 提分工具矩阵 + 横滑复盘带
+    case dataBoard         = "data"      // 战情数据舱：首屏全宽 8 视图高清坐标 + 态势条 + 隐性滑坡预警
+    case morningRecite     = "recite"    // 早读背诵馆：暖纸琥珀护眼大字排版 + 挖空/生词/语音复盘
+    case recoverySanctuary = "recovery"  // 休整护航站：柔绿静谧零红字 · 番剧/音乐/阅读内置去广告观影仓 + 灵感墙
 
     var id: String { rawValue }
 
+    var code: String {
+        switch self {
+        case .nightStudy:        return "NIGHT"
+        case .drillReview:       return "DRILL"
+        case .dataBoard:         return "TELEMETRY"
+        case .morningRecite:     return "RECITE"
+        case .recoverySanctuary: return "RECOVERY"
+        }
+    }
+
     var title: String {
         switch self {
-        case .nightStudy: return "晚自习"
-        case .drillReview: return "刷题"
-        case .dataBoard: return "数据盘"
-        case .lightCalm: return "轻量"
+        case .nightStudy:        return "沉浸自习室"
+        case .drillReview:       return "提分攻坚台"
+        case .dataBoard:         return "战情数据舱"
+        case .morningRecite:     return "早读背诵馆"
+        case .recoverySanctuary: return "休整护航站"
         }
     }
 
     var icon: String {
         switch self {
-        case .nightStudy: return "moon.stars.fill"
-        case .drillReview: return "target"
-        case .dataBoard: return "chart.xyaxis.line"
-        case .lightCalm: return "leaf.fill"
+        case .nightStudy:        return "moon.stars.fill"
+        case .drillReview:       return "target"
+        case .dataBoard:         return "chart.xyaxis.line"
+        case .morningRecite:     return "book.pages.fill"
+        case .recoverySanctuary: return "leaf.fill"
         }
     }
 
     var accent: Color {
         switch self {
-        case .nightStudy: return DS.Palette.accent
-        case .drillReview: return DS.Palette.brass
-        case .dataBoard: return Color(hex: 0x5BA4E6)
-        case .lightCalm: return DS.Palette.success
+        case .nightStudy:        return DS.Palette.accent
+        case .drillReview:       return DS.Palette.brass
+        case .dataBoard:         return Color(hex: 0x5BA4E6)
+        case .morningRecite:     return Color(hex: 0xE8B058)
+        case .recoverySanctuary: return DS.Palette.success
         }
     }
 
     var subtitle: String {
         switch self {
-        case .nightStudy: return "沉浸写作业 · 超大防烂尾计时与纯净清单"
-        case .drillReview: return "提分工具直放首屏 · 拍卷/挖空/点拨/对答案零滚动"
-        case .dataBoard: return "8 视图学情坐标置顶 · 滑坡预警与全局排期"
-        case .lightCalm: return "极简温和模式 · 隐藏倒计时与作业压力，轻松起步"
+        case .nightStudy:        return "暗绯专注 · 防烂尾大计时盘与纯净作业轴，零娱乐干扰"
+        case .drillReview:       return "战损金工坊 · 固定攻关靶点与 6 大提分工具零滚动直达"
+        case .dataBoard:         return "星穹仪表 · 首屏 8 视图高清坐标与学科隐性滑坡雷达"
+        case .morningRecite:     return "暖纸护眼 · 放大阅读层级，专攻拍书挖空与真题高频词"
+        case .recoverySanctuary: return "柔绿静谧 · 零倒计时压力，内置去广告观影仓与灵感墙"
         }
     }
 }
@@ -57,8 +72,11 @@ struct OverviewPage: View {
     @ObservedObject private var pacer = HomeworkPacerStore.shared
     @ObservedObject private var countdown = ExamCountdownStore.shared
     @ObservedObject private var slipStore = ScoreSlipStore.shared
+    @ObservedObject private var raidStore = KnowledgeRaidStore.shared
+    @ObservedObject private var ideaStore = IdeaSparkStore.shared
+    @ObservedObject private var relaxStore = RelaxSanctuaryStore.shared
 
-    @AppStorage("todayos.ios.homeLayoutMode.v1") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
+    @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
@@ -66,6 +84,24 @@ struct OverviewPage: View {
     @State private var showLightenSheet: Bool = false
     @State private var showRescheduleSheet: Bool = false
     @State private var showWeeklyPoster: Bool = false
+    @State private var showIdeaSheet: Bool = false
+    @State private var showRaidSheet: Bool = false
+    @State private var activeRelaxSite: RelaxSiteItem? = nil
+    @State private var relaxCategory: RelaxSiteCategory? = nil
+    @State private var showAddRelaxBox: Bool = false
+    @State private var newRelaxCategory: RelaxSiteCategory = .anime
+    @State private var newRelaxName: String = ""
+    @State private var newRelaxUrl: String = ""
+    @State private var newRelaxDesc: String = ""
+
+    // 15 分钟温柔充电闹钟
+    @State private var relaxClockActive: Bool = false
+    @State private var relaxClockRemainSec: Int = 0
+
+    // 0.40s PRTS 工作空间过场重载遮罩
+    @State private var switchingToMode: HomeLayoutMode? = nil
+    @State private var switchProgress: CGFloat = 0
+
     @State private var reschedulePreview: ReschedulePreviewV3?
     @State private var previewBusy: Bool = false
 
@@ -112,15 +148,15 @@ struct OverviewPage: View {
             ? plannerV3.totalPendingMinutes(tasks: tasks, store: store)
             : pacer.remainingMinutes
 
-        LSPage(no: "01", en: mode.rawValue.uppercased(), title: greeting,
+        LSPage(no: "01", en: mode.code, title: greeting,
                subtitle: mode.subtitle,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
-            // 顶部极简人话状态 + 4 态主页模式切换条（点击原地变成完全不同布局）
+            // 顶部极简状态与快捷入口 + 5 大 PRTS 工作空间横滑切换条
             topStatusAndActionsBar
             modeSwitcherBar
 
-            // 根据不同模式渲染完全不同骨架、显示位置与侧重点的专属 UI
+            // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
             switch mode {
             case .nightStudy:
                 nightStudyLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
@@ -128,11 +164,19 @@ struct OverviewPage: View {
                 drillReviewLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
             case .dataBoard:
                 dataBoardLayout(pendingCount: max(pendingTasks.count, pacer.pendingItems.count), pendingMinutes: pendingMinutes)
-            case .lightCalm:
-                lightCalmLayout(heroTask: heroTask)
+            case .morningRecite:
+                morningReciteLayout(heroTask: heroTask)
+            case .recoverySanctuary:
+                recoverySanctuaryLayout()
             }
         }
-        .animation(.easeInOut(duration: 0.22), value: homeModeRaw)
+        .overlay {
+            if let target = switchingToMode {
+                workspaceReloadVeil(target: target)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: homeModeRaw)
         .refreshable {
             await sync.syncNow(reason: "refresh")
             await core.refreshCoreStatus(sync: sync)
@@ -142,13 +186,22 @@ struct OverviewPage: View {
             Task { await core.refreshCoreStatus(sync: sync) }
         }
         .onReceive(ticker) { _ in
-            guard start5Active else { return }
-            if start5SecLeft > 0 { start5SecLeft -= 1 }
-            else {
-                start5Active = false
-                DSHaptics.success()
-                os.logAction(mode: "5min", task: "5 分钟轻量启动", durationMin: 5, outcome: "done")
-                start5DoneSheet = true
+            if start5Active {
+                if start5SecLeft > 0 { start5SecLeft -= 1 }
+                else {
+                    start5Active = false
+                    DSHaptics.success()
+                    os.logAction(mode: "5min", task: "5 分钟轻量启动", durationMin: 5, outcome: "done")
+                    start5DoneSheet = true
+                }
+            }
+            if relaxClockActive {
+                if relaxClockRemainSec > 0 {
+                    relaxClockRemainSec -= 1
+                } else {
+                    relaxClockActive = false
+                    DSHaptics.success()
+                }
             }
         }
         .confirmationDialog("这 5 分钟启动完成了，接下来？", isPresented: $start5DoneSheet, titleVisibility: .visible) {
@@ -173,6 +226,15 @@ struct OverviewPage: View {
         }
         .sheet(isPresented: $showWeeklyPoster) {
             WeeklyEvidencePosterSheet()
+        }
+        .sheet(isPresented: $showIdeaSheet) {
+            IdeaSparkSheet()
+        }
+        .sheet(isPresented: $showRaidSheet) {
+            KnowledgeRaidManagerSheet()
+        }
+        .fullScreenCover(item: $activeRelaxSite) { site in
+            RelaxAdBlockBrowserSheet(site: site)
         }
         .sheet(isPresented: $showRescheduleSheet) {
             if let preview = reschedulePreview {
@@ -227,12 +289,36 @@ struct OverviewPage: View {
 
             Button {
                 DSHaptics.tap()
+                showIdeaSheet = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("灵感")
+                        .font(DS.Typography.caption.weight(.semibold))
+                    if !ideaStore.items.isEmpty {
+                        Text("\(ideaStore.items.count)")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 4)
+                            .background(DS.Palette.brass.opacity(0.22))
+                    }
+                }
+                .foregroundStyle(DS.Palette.brass)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 38)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.42), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                DSHaptics.tap()
                 AppFlowCoordinator.shared.activeSheet = .quickInbox
             } label: {
                 Label("记一笔", systemImage: "bolt.fill")
                     .font(DS.Typography.caption.weight(.semibold))
-                    .foregroundStyle(DS.Palette.brass)
-                    .padding(.horizontal, 11)
+                    .foregroundStyle(DS.Palette.text1)
+                    .padding(.horizontal, 10)
                     .frame(minHeight: 38)
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -241,27 +327,89 @@ struct OverviewPage: View {
         }
     }
 
-    private var modeSwitcherBar: some View {
-        HStack(spacing: 6) {
-            ForEach(HomeLayoutMode.allCases) { item in
-                let active = mode == item
-                Button {
-                    DSHaptics.tap()
-                    homeModeRaw = item.rawValue
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(item.title)
-                            .font(.system(size: 12, weight: active ? .bold : .medium))
-                            .lineLimit(1)
+    private func triggerWorkspaceSwitch(_ target: HomeLayoutMode) {
+        guard target != mode else { return }
+        DSHaptics.tap()
+        switchingToMode = target
+        switchProgress = 0.08
+        withAnimation(.easeOut(duration: 0.30)) {
+            switchProgress = 1.0
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            homeModeRaw = target.rawValue
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) {
+            withAnimation(.easeOut(duration: 0.14)) {
+                switchingToMode = nil
+            }
+        }
+    }
+
+    private func workspaceReloadVeil(target: HomeLayoutMode) -> some View {
+        ZStack {
+            DS.Palette.bg.opacity(0.95).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Text("WORKSPACE // \(target.code)")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .tracking(2)
+                    .foregroundStyle(target.accent)
+                Text("正在载入「\(target.title)」")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(DS.Palette.text1)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(DS.Palette.separator)
+                        Rectangle()
+                            .fill(target.accent)
+                            .frame(width: geo.size.width * switchProgress)
                     }
-                    .foregroundStyle(active ? Color.black : DS.Palette.text2)
-                    .frame(maxWidth: .infinity, minHeight: 38)
-                    .background(active ? item.accent : DS.Palette.card)
-                    .overlay(Rectangle().stroke(active ? item.accent : DS.Palette.separator, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .frame(width: 210, height: 3)
+                Text(target.subtitle)
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(DS.Palette.text3)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 28)
+            }
+        }
+    }
+
+    private var modeSwitcherBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(HomeLayoutMode.allCases) { item in
+                    let active = mode == item
+                    Button {
+                        triggerWorkspaceSwitch(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 4) {
+                                Image(systemName: item.icon)
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text(item.code)
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .tracking(0.8)
+                            }
+                            .foregroundStyle(active ? item.accent : DS.Palette.text3)
+
+                            Text(item.title)
+                                .font(.system(size: 12.5, weight: active ? .bold : .medium))
+                                .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(active ? item.accent.opacity(0.12) : DS.Palette.card)
+                        .overlay(Rectangle().stroke(active ? item.accent.opacity(0.65) : DS.Palette.separator, lineWidth: 1))
+                        .overlay(
+                            Rectangle()
+                                .frame(height: active ? 2.5 : 0)
+                                .foregroundStyle(item.accent),
+                            alignment: .bottom
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
@@ -273,6 +421,33 @@ struct OverviewPage: View {
     private func nightStudyLayout(heroTask: PlanTask?, pendingMinutes: Int) -> some View {
         let activeHW = pacer.activeItem
         return VStack(spacing: 14) {
+            // 顶部联动显示当前锁定的固定攻关靶点
+            if let raid = raidStore.lockedItem {
+                Button {
+                    DSHaptics.tap()
+                    showRaidSheet = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "target")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                        Text("主攻 · \(raid.subject)｜\(raid.topic)")
+                            .font(DS.Typography.caption.weight(.semibold))
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineLimit(1)
+                        Spacer()
+                        Text("\(raid.doneRounds)/\(raid.targetRounds)")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.brass)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(DS.Palette.card)
+                    .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+
             // 居中超大晚自习防烂尾计时仪表盘
             DSHeroCard(accent: DS.Palette.accent) {
                 VStack(spacing: 12) {
@@ -365,7 +540,86 @@ struct OverviewPage: View {
 
     private func drillReviewLayout(heroTask: PlanTask?, pendingMinutes: Int) -> some View {
         VStack(spacing: 14) {
-            // 首屏最上方就是高频实用 6 宫格（零滚动直接用）
+            // 顶部：固定攻关知识点目标台
+            DSCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("PINNED RAID // 固定攻关知识点")
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.brass)
+                        Spacer()
+                        Button {
+                            DSHaptics.tap()
+                            showRaidSheet = true
+                        } label: {
+                            Text("设定/切换 (\(raidStore.items.count)) ›")
+                                .font(DS.Typography.small.weight(.semibold))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if let raid = raidStore.lockedItem {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("[\(raid.subject)] \(raid.topic)")
+                                .font(DS.Typography.cardTitle)
+                                .foregroundStyle(DS.Palette.text1)
+                            Spacer()
+                            Text("\(raid.doneRounds)/\(raid.targetRounds) 轮")
+                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+
+                        if !raid.note.isEmpty {
+                            Text(raid.note)
+                                .font(DS.Typography.caption)
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineLimit(2)
+                        }
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(DS.Palette.separator)
+                                Rectangle().fill(DS.Palette.brass).frame(width: geo.size.width * raid.progressRatio)
+                            }
+                        }
+                        .frame(height: 4)
+
+                        HStack(spacing: 8) {
+                            Button {
+                                DSHaptics.success()
+                                raidStore.incrementRound(id: raid.id)
+                            } label: {
+                                Label("攻关打卡 +1", systemImage: "checkmark.circle.fill")
+                                    .font(DS.Typography.caption.weight(.bold))
+                                    .frame(maxWidth: .infinity, minHeight: 38)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .primary))
+
+                            Button {
+                                triggerWorkspaceSwitch(.nightStudy)
+                            } label: {
+                                Text("进自习室攻关 ›")
+                                    .font(DS.Typography.caption.weight(.semibold))
+                                    .frame(minHeight: 38)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+                        }
+                    } else {
+                        Button {
+                            DSHaptics.tap()
+                            showRaidSheet = true
+                        } label: {
+                            Label("设定你的第一个固定攻关知识点", systemImage: "plus.circle")
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+                    }
+                }
+            }
+            .overlay(Rectangle().frame(width: 3).foregroundStyle(DS.Palette.brass), alignment: .leading)
+
+            // 首屏高频实用 6 宫格（零滚动直接用）
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 toolTile(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", subtitle: "去手写与黑板变白纸", tint: DS.Palette.accent) {
                     PaperWashCleanPage()
@@ -494,20 +748,29 @@ struct OverviewPage: View {
     }
 
     // =========================================================================
-    // 模式 4：🌿 轻量早读（高留白居中双卡 · 彻底隐藏倒计时与作业压力）
+    // 模式 4：📖 早读背诵馆（暖纸琥珀护眼大字排版 · 挖空/生词/语音复盘）
     // =========================================================================
 
-    private func lightCalmLayout(heroTask: PlanTask?) -> some View {
+    private func morningReciteLayout(heroTask: PlanTask?) -> some View {
         VStack(spacing: 16) {
-            // 卡 1：居中高留白「今日 2 分钟速记」大卡
             singleDailyQuickDrillCard
 
-            // 卡 2：柔和 5 分钟起步 + 60 秒 4-6 触觉呼吸
-            DSHeroCard(accent: DS.Palette.success) {
+            // 2 张大字早读专属卡
+            HStack(spacing: 10) {
+                toolTile(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书挖空默写", subtitle: "古诗文/政史地秒遮罩", tint: Color(hex: 0xE8B058)) {
+                    ClozeRecitePage()
+                }
+                toolTile(icon: "character.book.closed", title: "真题高频生词", subtitle: "熟词生义早读过一遍", tint: DS.Palette.brass) {
+                    RealExamVocabPage()
+                }
+            }
+
+            // 柔和 5 分钟起步 + 60 秒呼吸 / 闭眼听口播
+            DSHeroCard(accent: Color(hex: 0xE8B058)) {
                 VStack(spacing: 12) {
-                    Text("今天不赶进度，只稳稳走好一小步")
+                    Text("早读稳稳过一遍，不赶进度零压迫")
                         .font(DS.Typography.cardTitle)
-                        .foregroundStyle(DS.Palette.success)
+                        .foregroundStyle(Color(hex: 0xE8B058))
 
                     if start5Active {
                         Text(String(format: "%02d:%02d", start5SecLeft / 60, start5SecLeft % 60))
@@ -527,16 +790,16 @@ struct OverviewPage: View {
                                 .buttonStyle(LSButtonStyle(kind: .ghost))
                         }
                     } else {
-                        Text(heroTask?.name ?? "翻开错题本看 1 道旧错题，或背 3 个真题生词就够了")
+                        Text(heroTask?.name ?? "背 3 个真题生词或默写 1 段必背古诗就够了")
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text2)
                             .multilineTextAlignment(.center)
 
                         Button {
                             DSHaptics.tap()
-                            begin5MinStart(taskName: heroTask?.name ?? "5 分钟轻量起步")
+                            begin5MinStart(taskName: heroTask?.name ?? "早读 5 分钟起步")
                         } label: {
-                            Label("轻轻开始 5 分钟", systemImage: "play.fill")
+                            Label("轻轻开始 5 分钟早读", systemImage: "play.fill")
                                 .font(DS.Typography.bodyStrong)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                         }
@@ -547,7 +810,7 @@ struct OverviewPage: View {
                                 DSHaptics.tap()
                                 AppFlowCoordinator.shared.activeSheet = .breathCalm
                             } label: {
-                                Label("60 秒 4-6 呼吸减压", systemImage: "wind")
+                                Label("60 秒呼吸", systemImage: "wind")
                                     .font(DS.Typography.caption.weight(.semibold))
                                     .frame(maxWidth: .infinity, minHeight: 42)
                             }
@@ -557,7 +820,7 @@ struct OverviewPage: View {
                                 DSHaptics.tap()
                                 AppFlowCoordinator.shared.activeSheet = .audioReview
                             } label: {
-                                Label("闭眼听 3 分钟口播", systemImage: "headphones")
+                                Label("闭眼听口播", systemImage: "headphones")
                                     .font(DS.Typography.caption.weight(.semibold))
                                     .frame(maxWidth: .infinity, minHeight: 42)
                             }
@@ -568,7 +831,247 @@ struct OverviewPage: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
+    }
+
+    // =========================================================================
+    // 模式 5：🌿 休整护航站（柔绿静谧 · 正版番剧/QQ音乐内置去广告观影仓 + 灵感墙）
+    // =========================================================================
+
+    private func recoverySanctuaryLayout() -> some View {
+        let filteredSites = relaxStore.sites.filter { relaxCategory == nil || $0.category == relaxCategory }
+
+        return VStack(spacing: 14) {
+            // 顶部护航头卡：15 分钟温柔充电闹钟 + 去广告状态
+            DSCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("RECOVERY SANCTUARY // 休整护航站")
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.success)
+                            Text("已隐藏倒计时与作业压力 · 安心充会儿电")
+                                .font(DS.Typography.caption)
+                                .foregroundStyle(DS.Palette.text2)
+                        }
+                        Spacer()
+                        if relaxClockActive {
+                            Text(String(format: "%02d:%02d", relaxClockRemainSec / 60, relaxClockRemainSec % 60))
+                                .font(.system(size: 16, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.success)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Button {
+                            DSHaptics.tap()
+                            if relaxClockActive {
+                                relaxClockActive = false
+                                relaxClockRemainSec = 0
+                            } else {
+                                relaxClockRemainSec = 15 * 60
+                                relaxClockActive = true
+                            }
+                        } label: {
+                            Label(relaxClockActive ? "停止充电闹钟" : "15 分钟温柔闹钟", systemImage: "timer")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                        Button {
+                            DSHaptics.tap()
+                            showAddRelaxBox.toggle()
+                        } label: {
+                            Label("添加站点", systemImage: "plus")
+                                .font(DS.Typography.caption.weight(.bold))
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 38)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .primary))
+                    }
+                }
+            }
+            .overlay(Rectangle().frame(width: 3).foregroundStyle(DS.Palette.success), alignment: .leading)
+
+            // 添加自定义站点表单（展开时显示）
+            if showAddRelaxBox {
+                DSCard(padding: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(RelaxSiteCategory.allCases) { cat in
+                                    let active = newRelaxCategory == cat
+                                    Button {
+                                        DSHaptics.tap()
+                                        newRelaxCategory = cat
+                                    } label: {
+                                        Text(cat.label)
+                                            .font(.system(size: 11.5, weight: active ? .bold : .medium))
+                                            .foregroundStyle(active ? Color.black : DS.Palette.text2)
+                                            .padding(.horizontal, 9)
+                                            .frame(height: 28)
+                                            .background(active ? DS.Palette.success : DS.Palette.bg)
+                                            .overlay(Rectangle().stroke(active ? DS.Palette.success : DS.Palette.separator, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        TextField("名称（如：我常看的番剧站 / QQ音乐歌单）", text: $newRelaxName)
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text1)
+                            .padding(9)
+                            .background(DS.Palette.bg)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        TextField("网址（如：https://...）", text: $newRelaxUrl)
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text1)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(9)
+                            .background(DS.Palette.bg)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        TextField("备注（可选）", text: $newRelaxDesc)
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text1)
+                            .padding(9)
+                            .background(DS.Palette.bg)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+
+                        HStack(spacing: 8) {
+                            Button("保存并启用内置去广告") {
+                                guard !newRelaxName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                      !newRelaxUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                                DSHaptics.success()
+                                relaxStore.add(category: newRelaxCategory, name: newRelaxName, url: newRelaxUrl, desc: newRelaxDesc)
+                                newRelaxName = ""
+                                newRelaxUrl = ""
+                                newRelaxDesc = ""
+                                showAddRelaxBox = false
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .buttonStyle(LSButtonStyle(kind: .primary))
+
+                            Button("取消") { showAddRelaxBox = false }
+                                .frame(minHeight: 38)
+                                .buttonStyle(LSButtonStyle(kind: .ghost))
+                        }
+                    }
+                }
+            }
+
+            // 分类筛选胶囊
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    relaxCategoryPill(title: "全部 (\(relaxStore.sites.count))", active: relaxCategory == nil) {
+                        relaxCategory = nil
+                    }
+                    ForEach(RelaxSiteCategory.allCases) { cat in
+                        relaxCategoryPill(title: cat.label, active: relaxCategory == cat) {
+                            relaxCategory = cat
+                        }
+                    }
+                }
+            }
+
+            // 2 列高质感充电站卡片网格（点击直接进内置三层去广告护航观影仓）
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(filteredSites) { site in
+                    Button {
+                        DSHaptics.tap()
+                        activeRelaxSite = site
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(site.category.badgeText)
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(DS.Palette.success)
+                                Spacer()
+                                Image(systemName: relaxStore.adBlockEnabled ? "shield.checkered" : "arrow.up.right")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(DS.Palette.success.opacity(0.85))
+                            }
+                            Text(site.name)
+                                .font(DS.Typography.bodyStrong)
+                                .foregroundStyle(DS.Palette.text1)
+                                .lineLimit(1)
+                            Text(site.desc)
+                                .font(.system(size: 11))
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineLimit(2)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            relaxStore.remove(id: site.id)
+                        } label: {
+                            Label("删除该站点", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+
+            // 底部灵感速记入口卡 + 回到自习室
+            Button {
+                DSHaptics.tap()
+                showIdeaSheet = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(DS.Palette.brass)
+                        .frame(width: 34, height: 34)
+                        .background(DS.Palette.brass.opacity(0.14))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("灵感速记墙（已存 \(ideaStore.items.count) 条）")
+                            .font(DS.Typography.bodyStrong)
+                            .foregroundStyle(DS.Palette.text1)
+                        Text("看番听歌冒出的金句、顿悟或奇思妙想，随手记一笔")
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(DS.Palette.brass)
+                }
+                .padding(12)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.4), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                triggerWorkspaceSwitch(.nightStudy)
+            } label: {
+                Label("充好电了 → 切回「沉浸自习室」轻轻起步", systemImage: "moon.stars.fill")
+                    .font(DS.Typography.bodyStrong)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+            }
+            .buttonStyle(LSButtonStyle(kind: .ghost))
+        }
+    }
+
+    private func relaxCategoryPill(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            DSHaptics.tap()
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: active ? .bold : .medium))
+                .foregroundStyle(active ? Color.black : DS.Palette.text2)
+                .padding(.horizontal, 10)
+                .frame(height: 30)
+                .background(active ? DS.Palette.success : DS.Palette.card)
+                .overlay(Rectangle().stroke(active ? DS.Palette.success : DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 复用基础组件
