@@ -73,43 +73,27 @@ struct LearningHub: View {
                 }
 
                 HStack(spacing: 8) {
-                    quickPill(icon: "waveform.path.ecg", title: "活体四态", tint: DS.Palette.success) {
-                        LiveKnowledgeStatusPage()
+                    quickPill(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", tint: DS.Palette.accent) {
+                        PaperWashCleanPage()
                     }
-                    quickPill(icon: "character.book.closed", title: "每日词汇", tint: DS.Palette.brass) {
-                        VocabPage()
+                    quickPill(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书挖空", tint: DS.Palette.brass) {
+                        ClozeRecitePage()
                     }
-                    quickPill(icon: "doc.text.viewfinder", title: "识图 OCR", tint: DS.Palette.text1) {
-                        OCRImportPage()
+                    quickPill(icon: "character.book.closed", title: "真题生词", tint: DS.Palette.success) {
+                        RealExamVocabPage()
                     }
                 }
 
                 HStack(spacing: 8) {
-                    Button {
-                        DSHaptics.tap()
-                        AppFlowCoordinator.shared.activeSheet = .wirelessScanner
-                    } label: {
-                        Label("无线高拍传电脑", systemImage: "camera.viewfinder")
-                            .font(DS.Typography.small.weight(.semibold))
-                            .foregroundStyle(DS.Palette.brass)
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                    quickPill(icon: "text.quote", title: "古诗易错字", tint: DS.Palette.warning) {
+                        PoetryTrapDrillPage()
                     }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        DSHaptics.tap()
-                        AppFlowCoordinator.shared.activeSheet = .quickInbox
-                    } label: {
-                        Label("1 秒闪电入箱", systemImage: "bolt.fill")
-                            .font(DS.Typography.small.weight(.semibold))
-                            .foregroundStyle(DS.Palette.accent)
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                    quickPill(icon: "checkmark.seal", title: "一字之差", tint: DS.Palette.cold) {
+                        TrapJudgeFlashPage()
                     }
-                    .buttonStyle(.plain)
+                    quickPill(icon: "waveform.path.ecg", title: "薄弱知识点", tint: DS.Palette.success) {
+                        LiveKnowledgeStatusPage()
+                    }
                 }
             }
         }
@@ -321,35 +305,71 @@ struct PracticeHub: View {
 
     private var drillHeroCard: some View {
         VStack(spacing: DS.Spacing.sm) {
-            // Today OS 3.0 训练三大主闭环直通卡（流程明确、一步进入）
+            // Today OS 实用提分四大核心闭环（全人话、一步直达）
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    LSCardHeader(kicker: "TODAY OS 3.0 · 三大高频主闭环", tag: "FLOW")
+                    LSCardHeader(kicker: "实用提分主流程", tag: "4 项核心")
+                    NavigationLink {
+                        SocraticTutorPage()
+                    } label: {
+                        flowBannerRow(
+                            icon: "lightbulb.fill",
+                            title: "3 阶分步点拨 & 草稿 5 秒查算错行",
+                            subtitle: "绝不剧透答案：点思路 → 拆卡点 → 高考采分点 / 逐行找算错",
+                            tint: DS.Palette.brass
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    NavigationLink {
+                        QuickAnswerSheetGraderPage()
+                    } label: {
+                        flowBannerRow(
+                            icon: "checkmark.square.fill",
+                            title: "10 秒极速对答案（刷真题神速判卡）",
+                            subtitle: "一屏快涂卡 + 粘贴标答串 1 秒出分，错题号直通复盘",
+                            tint: DS.Palette.success
+                        )
+                    }
+                    .buttonStyle(.plain)
+
                     NavigationLink {
                         ExamReviewV3Page()
                     } label: {
                         flowBannerRow(
                             icon: "doc.text.magnifyingglass",
-                            title: "① 考后四步复盘 & 18 分钟 A4 短卷",
-                            subtitle: "拍卷三留档 → 多维标因 → approved 短卷打印 → 四阶掌握",
+                            title: "考后四步复盘 · 18 分钟短卷 & 换皮同母题",
+                            subtitle: "拍卷留档 → 标失因 → 生成 18 分钟巩固卷与 2 道换皮变式",
                             tint: DS.Palette.accent
                         )
                     }
                     .buttonStyle(.plain)
 
                     NavigationLink {
-                        PaperExamSimPage()
+                        EssayUpgradeSheet()
                     } label: {
                         flowBannerRow(
-                            icon: "stopwatch",
-                            title: "② 纸笔静默双震考场复盘",
-                            subtitle: "分段无声震动提醒切题 · 真实交卷观察（不捏造逐题耗时）",
-                            tint: DS.Palette.brass
+                            icon: "wand.and.stars",
+                            title: "作文外科手术 · 改 3 句大白话 + 换冷门事例",
+                            subtitle: "直接给 52+ 升格对比句与可背诵 80 字高分人物微段",
+                            tint: Color(hex: 0x5BA4E6)
                         )
                     }
                     .buttonStyle(.plain)
 
                     HStack(spacing: 8) {
+                        NavigationLink {
+                            PaperExamSimPage()
+                        } label: {
+                            Label("纸笔限时考场", systemImage: "stopwatch")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .foregroundStyle(DS.Palette.text1)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(DS.Palette.card3)
+                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+
                         Button {
                             DSHaptics.tap()
                             AppFlowCoordinator.shared.activeSheet = .examEmergency
@@ -357,22 +377,9 @@ struct PracticeHub: View {
                             Label("考前 10 分钟急救", systemImage: "cross.case.fill")
                                 .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.warning)
-                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .frame(maxWidth: .infinity, minHeight: 40)
                                 .background(DS.Palette.card3)
                                 .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.45), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            DSHaptics.tap()
-                            AppFlowCoordinator.shared.activeSheet = .audioReview
-                        } label: {
-                            Label("黑屏 3 分钟口播", systemImage: "headphones")
-                                .font(DS.Typography.caption.weight(.semibold))
-                                .foregroundStyle(DS.Palette.success)
-                                .frame(maxWidth: .infinity, minHeight: 42)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.success.opacity(0.45), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
@@ -439,17 +446,62 @@ struct PracticeHub: View {
 // MARK: - 成长 Tab（成绩证据、计划日历与统一 AI）
 
 struct GrowthHub: View {
-    var body: some View {
-        LSPage(no: "04", en: "GROW", title: "成长",
-               subtitle: "真实学习证据、计划日历与统一 AI 助手。",
-               sideTop: "4 HUBS", sideBottom: "GROW", back: false) {
+    @State private var showWeeklyPoster = false
 
-            LSSection(index: "01", title: "成长与规划", trailing: "04")
+    var body: some View {
+        LSPage(no: "04", en: "GROW", title: "成长与坐标",
+               subtitle: "8 视图真实学情坐标、成绩建档、考前倒推排期与每周隐分周报。",
+               sideTop: "8 CHARTS", sideBottom: "GROW", back: false) {
+
+            StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 220)
+
+            LSSection(index: "01", title: "成绩与考前战略", trailing: "03")
+
+            VStack(spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "camera.viewfinder", title: "拍成绩条建档",
+                                subtitle: "OCR 抽分 · 加密 · 滑坡预警", trailing: "SCORE") {
+                        ScoreSlipScanPage()
+                    }
+                    LSEntryTile(icon: "calendar.badge.clock", title: "考前倒推排期",
+                                subtitle: "按考试日反推三阶段日程", trailing: "PLAN") {
+                        ExamCountdownPlannerPage()
+                    }
+                }
+                Button {
+                    DSHaptics.tap()
+                    showWeeklyPoster = true
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "photo.badge.arrow.down")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(DS.Palette.success)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("生成本周学习证据周报长图（默认隐分）")
+                                .font(DS.Typography.bodyStrong)
+                                .foregroundStyle(DS.Palette.text1)
+                            Text("只晒真实投入与攻克的漏洞，体面留档或发给家长")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text3)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DS.Palette.text4)
+                    }
+                    .padding(12)
+                    .background(DS.Palette.card)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+
+            LSSection(index: "02", title: "档案与日常记录", trailing: "04")
 
             VStack(spacing: DS.Spacing.sm) {
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     LSEntryTile(icon: "chart.bar.doc.horizontal", title: "成绩与诊断",
-                                subtitle: "成绩档案 · 时长统计 · 考后策略", trailing: "SCORE") {
+                                subtitle: "成绩档案 · 时长统计 · 考后策略", trailing: "DATA") {
                         ScoreAndDataWorkbench()
                     }
                     LSEntryTile(icon: "bubble.left.and.bubble.right", title: "统一 AI 助手",
@@ -459,7 +511,7 @@ struct GrowthHub: View {
                 }
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     LSEntryTile(icon: "calendar", title: "计划与日历",
-                                subtitle: "月历 · 计划清单 · 提醒排程", trailing: "PLAN") {
+                                subtitle: "月历 · 计划清单 · 提醒排程", trailing: "CAL") {
                         PlanAndCalendarWorkbench()
                     }
                     LSEntryTile(icon: "sparkles.rectangle.stack", title: "体验与生活",
@@ -468,6 +520,9 @@ struct GrowthHub: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showWeeklyPoster) {
+            WeeklyEvidencePosterSheet()
         }
     }
 }

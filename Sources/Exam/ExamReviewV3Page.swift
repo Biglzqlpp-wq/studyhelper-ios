@@ -51,6 +51,9 @@ struct ExamReviewV3Page: View {
     @State private var desensitizedPrint = true
     @State private var exportedPDFURL: URL?
     @State private var busy = false
+    // #5 错题换皮同母题（强标 AI 变式，0 污染 approved 官方题库）
+    @State private var variantQuestions: [(label: String, stem: String, trap: String)] = []
+    @State private var variantBusy = false
 
     var body: some View {
         LSPage(no: "REV", en: "EXAM V3", title: "考后四步复盘",
@@ -446,6 +449,41 @@ struct ExamReviewV3Page: View {
                         .buttonStyle(LSButtonStyle(kind: .ghost))
                         .disabled(currentSession == nil && entries.isEmpty)
                     }
+
+                    Button {
+                        generateSkinSwapVariants()
+                    } label: {
+                        Label(variantBusy ? "生成换皮同母题中…" : "生成 2 道「换皮同母题」（防背答案）", systemImage: "arrow.triangle.2.circlepath")
+                            .font(DS.Typography.caption.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                    }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
+                    .disabled(variantBusy)
+                }
+            }
+
+            if !variantQuestions.isEmpty {
+                DSCard(padding: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LSCardHeader(kicker: "AI VARIANT · 换皮同母题（3 天后独立重做才销错）", tag: "不入官方库")
+                        ForEach(Array(variantQuestions.enumerated()), id: \.offset) { _, v in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(v.label)
+                                    .font(DS.Typography.small.weight(.bold))
+                                    .foregroundStyle(DS.Palette.warning)
+                                Text(v.stem)
+                                    .font(DS.Typography.body)
+                                    .foregroundStyle(DS.Palette.text1)
+                                Text(v.trap)
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text3)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DS.Palette.canvas)
+                            .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.4), lineWidth: 1))
+                        }
+                    }
                 }
             }
 
@@ -707,6 +745,49 @@ struct ExamReviewV3Page: View {
         if let url = reviewStore.buildMistakeBookletPDF(session: sess, desensitized: desensitizedPrint) {
             exportedPDFURL = url
             GlobalToastCenter.shared.show("A4 个人错题小册子已生成（\(desensitizedPrint ? "脱敏版" : "完整版")）")
+        }
+    }
+
+    /// #5 针对本场错题生成 2 道换皮同母题（强标 AI 变式，0 污染 approved 官方题库）。
+    private func generateSkinSwapVariants() {
+        variantBusy = true
+        let sampleEntry = entries.first ?? currentSession?.entries.first
+        let kp = sampleEntry?.knowledgeTag ?? draftKnowledge
+        let stem = sampleEntry?.editedText.isEmpty == false ? (sampleEntry?.editedText ?? "") : draftEdited
+        let reasons = sampleEntry?.reasons.map(\.rawValue) ?? ["审题与边界条件"]
+        Task {
+            let body: [String: Any] = [
+                "subject": subject,
+                "knowledge": kp,
+                "originalStem": stem,
+                "errorReasons": reasons
+            ]
+            if let res = await TodayOSCoreMonitor.postJSON(path: "api/v3/practical/variant-questions", body: body, sync: sync, timeout: 6),
+               (res["ok"] as? Bool) == true,
+               let raw = res["variants"] as? [[String: Any]], !raw.isEmpty {
+                variantQuestions = raw.map {
+                    (
+                        label: ($0["label"] as? String) ?? "换皮变式",
+                        stem: ($0["stem"] as? String) ?? "",
+                        trap: ($0["keyTrap"] as? String) ?? ""
+                    )
+                }
+            } else {
+                variantQuestions = [
+                    (
+                        label: "换皮变式 1（改系数 / 换问法 · 本机离线）",
+                        stem: "【\(subject)·\(kp)】保持原母题核心模型，将参数系数加倍并把“最大值”改为求“最小值”，写出完整定义域与推导步骤。",
+                        trap: "重点避开「\(reasons.first ?? "边界漏讨论")」，3 天后独立完成才算真掌握。"
+                    ),
+                    (
+                        label: "换皮变式 2（已知与结论互换 · 本机离线）",
+                        stem: "【\(subject)·\(kp) 逆向变式】若给定最终结论成立，反求参数的完整取值范围并单独检验临界等号。",
+                        trap: "彻底检验是否真懂模型而非背诵选项。"
+                    )
+                ]
+            }
+            variantBusy = false
+            GlobalToastCenter.shared.show("已生成 2 道换皮同母题（标注 AI 变式，绝不混入官方库）")
         }
     }
 }

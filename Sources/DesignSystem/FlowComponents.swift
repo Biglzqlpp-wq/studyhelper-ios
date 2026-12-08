@@ -32,7 +32,7 @@ final class TodayOSAppearanceStore: ObservableObject {
         let d = UserDefaults.standard
         oledManual = d.bool(forKey: Keys.oledManual)
         oledAutoNight = d.object(forKey: Keys.oledAutoNight) == nil ? true : d.bool(forKey: Keys.oledAutoNight)
-        showThumbDock = d.object(forKey: Keys.thumbDock) == nil ? true : d.bool(forKey: Keys.thumbDock)
+        showThumbDock = d.object(forKey: Keys.thumbDock) == nil ? false : d.bool(forKey: Keys.thumbDock)
         shakeToInboxEnabled = d.object(forKey: Keys.shakeInbox) == nil ? true : d.bool(forKey: Keys.shakeInbox)
     }
 
