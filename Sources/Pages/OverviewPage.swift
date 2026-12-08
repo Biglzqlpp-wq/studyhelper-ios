@@ -1,12 +1,53 @@
 import SwiftUI
 
-/// 首页：一卡一事 · 丰富有料但不迷路的黄金 5 层「今天」主页
-/// - 顶栏：极简人话连接态 + 搜索 / 记一笔 + 3 格全局数字仪表条
-/// - 独立卡 1（全屏唯一高亮主卡）：现在先做这一件事（晚自习防烂尾耗时器 / 5 分钟轻量起步）
-/// - 独立区 2：常用提分 6 宫格（旧卷洗白与黑板 / 拍书挖空 / 3 阶点拨与查错 / 极速对答案 / 真题生词 / 考后出短卷）
-/// - 独立卡 3：今晚作业清单（纯粹只管今晚任务，绝不混塞其他栏）
-/// - 独立卡 4：今日 2 分钟速记（每次只推 1 项明确速记，不让选择困难发作）
-/// - 独立卡 5：8 视图可切换学情坐标大卡（提分四象限 / 成绩 / 位次 / 作业耗时 / 正确率 / 掌握 / 精力效率 / 失因）
+// MARK: - 主页 4 态场景切换模式（不同模式拥有完全不同的布局骨架、显示位置与侧重点）
+
+enum HomeLayoutMode: String, CaseIterable, Identifiable {
+    case nightStudy = "night"   // 🌙 晚自习：超大居中作业计时盘 + 纯净单列任务轴（隐藏坐标图与杂项）
+    case drillReview = "drill"  // 🎯 刷题复盘：顶部直接 2×3 提分工具矩阵 + 横滑复盘行动带 + 底部倒数
+    case dataBoard = "data"     // 📊 数据看板：首屏超大 8 视图可切换坐标大卡 + 滑坡提醒 + 战略 3 联卡
+    case lightCalm = "calm"     // 🌿 轻量早读：居中极简高留白 2 张卡（无倒计时无红字零焦虑）
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .nightStudy: return "晚自习"
+        case .drillReview: return "刷题"
+        case .dataBoard: return "数据盘"
+        case .lightCalm: return "轻量"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .nightStudy: return "moon.stars.fill"
+        case .drillReview: return "target"
+        case .dataBoard: return "chart.xyaxis.line"
+        case .lightCalm: return "leaf.fill"
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .nightStudy: return DS.Palette.accent
+        case .drillReview: return DS.Palette.brass
+        case .dataBoard: return Color(hex: 0x5BA4E6)
+        case .lightCalm: return DS.Palette.success
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .nightStudy: return "沉浸写作业 · 超大防烂尾计时与纯净清单"
+        case .drillReview: return "提分工具直放首屏 · 拍卷/挖空/点拨/对答案零滚动"
+        case .dataBoard: return "8 视图学情坐标置顶 · 滑坡预警与全局排期"
+        case .lightCalm: return "极简温和模式 · 隐藏倒计时与作业压力，轻松起步"
+        }
+    }
+}
+
+/// 首页：支持 4 态不同布局骨架原地切换的「今天」主页
 struct OverviewPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -15,16 +56,19 @@ struct OverviewPage: View {
     @ObservedObject private var core = TodayOSCoreMonitor.shared
     @ObservedObject private var pacer = HomeworkPacerStore.shared
     @ObservedObject private var countdown = ExamCountdownStore.shared
+    @ObservedObject private var slipStore = ScoreSlipStore.shared
+
+    @AppStorage("todayos.ios.homeLayoutMode.v1") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
     @State private var showStatusSheet: Bool = false
     @State private var showLightenSheet: Bool = false
     @State private var showRescheduleSheet: Bool = false
+    @State private var showWeeklyPoster: Bool = false
     @State private var reschedulePreview: ReschedulePreviewV3?
     @State private var previewBusy: Bool = false
 
-    // 今日 2 分钟速记单推轮换（0: 古诗高危易错字  1: 理化生一字之差）
     @State private var quickDrillChoice: Int = Calendar.current.component(.hour, from: Date()) < 14 ? 0 : 1
 
     // 5 分钟轻量启动计时
@@ -33,6 +77,10 @@ struct OverviewPage: View {
     @State private var start5DoneSheet: Bool = false
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    private var mode: HomeLayoutMode {
+        HomeLayoutMode(rawValue: homeModeRaw) ?? .drillReview
+    }
 
     private var tasks: [PlanTask] { store.todayTasks() }
     private var doneTasks: [PlanTask] { tasks.filter { store.status(for: $0.id) == "done" } }
@@ -64,68 +112,27 @@ struct OverviewPage: View {
             ? plannerV3.totalPendingMinutes(tasks: tasks, store: store)
             : pacer.remainingMinutes
 
-        LSPage(no: "01", en: "TODAY", title: greeting,
-               subtitle: core.status.isNodeV3 ? "已连接电脑端，双机数据实时同步" : "本机离线全功能可用，随时安心学习",
+        LSPage(no: "01", en: mode.rawValue.uppercased(), title: greeting,
+               subtitle: mode.subtitle,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
-            // =================================================================
-            // 第 1 层：极简人话顶栏 + 3 格全局数字仪表条
-            // =================================================================
+            // 顶部极简人话状态 + 4 态主页模式切换条（点击原地变成完全不同布局）
             topStatusAndActionsBar
+            modeSwitcherBar
 
-            globalMetricsStrip(pendingCount: max(pendingTasks.count, pacer.pendingItems.count), pendingMinutes: pendingMinutes)
-
-            // =================================================================
-            // 独立卡 1：现在先做这一件事（全屏唯一高亮主卡，彻底治手足无措）
-            // =================================================================
-            heroActionCard(heroTask: heroTask, activePendingCount: activePending.count)
-
-            // =================================================================
-            // 独立区 2：常用提分 6 宫格（纯净 2×3，一眼看懂直接用）
-            // =================================================================
-            VStack(alignment: .leading, spacing: 10) {
-                Text("常用提分工具")
-                    .font(DS.Typography.sectionTitle)
-                    .foregroundStyle(DS.Palette.text2)
-                    .padding(.top, 4)
-
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    toolTile(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", subtitle: "去手写与黑板变白纸", tint: DS.Palette.accent) {
-                        PaperWashCleanPage()
-                    }
-                    toolTile(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书自动挖空", subtitle: "提纲秒变默写纸", tint: DS.Palette.brass) {
-                        ClozeRecitePage()
-                    }
-                    toolTile(icon: "lightbulb.fill", title: "3 阶点拨/查错", subtitle: "不剧透与找算错行", tint: DS.Palette.warning) {
-                        SocraticTutorPage()
-                    }
-                    toolTile(icon: "checkmark.square.fill", title: "10 秒对答案", subtitle: "极速涂卡判分复盘", tint: DS.Palette.success) {
-                        QuickAnswerSheetGraderPage()
-                    }
-                    toolTile(icon: "character.book.closed", title: "真题生词本", subtitle: "熟词生义入复习", tint: Color(hex: 0x5BA4E6)) {
-                        RealExamVocabPage()
-                    }
-                    toolTile(icon: "doc.text.magnifyingglass", title: "考后 18 分短卷", subtitle: "靶向巩固与换皮题", tint: Color(hex: 0xC878E8)) {
-                        ExamReviewV3Page()
-                    }
-                }
+            // 根据不同模式渲染完全不同骨架、显示位置与侧重点的专属 UI
+            switch mode {
+            case .nightStudy:
+                nightStudyLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
+            case .drillReview:
+                drillReviewLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
+            case .dataBoard:
+                dataBoardLayout(pendingCount: max(pendingTasks.count, pacer.pendingItems.count), pendingMinutes: pendingMinutes)
+            case .lightCalm:
+                lightCalmLayout(heroTask: heroTask)
             }
-
-            // =================================================================
-            // 独立卡 3：今晚作业清单（纯粹只管今晚任务，绝不混塞其他功能）
-            // =================================================================
-            tonightTasksCard
-
-            // =================================================================
-            // 独立卡 4：今日 2 分钟速记（单推 1 项，彻底告别选择困难）
-            // =================================================================
-            singleDailyQuickDrillCard
-
-            // =================================================================
-            // 独立卡 5：全维度 8 视图可切换学情坐标大卡
-            // =================================================================
-            StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 195)
         }
+        .animation(.easeInOut(duration: 0.22), value: homeModeRaw)
         .refreshable {
             await sync.syncNow(reason: "refresh")
             await core.refreshCoreStatus(sync: sync)
@@ -164,6 +171,9 @@ struct OverviewPage: View {
         .sheet(isPresented: $showLightenSheet) {
             lightenWorkloadSheet
         }
+        .sheet(isPresented: $showWeeklyPoster) {
+            WeeklyEvidencePosterSheet()
+        }
         .sheet(isPresented: $showRescheduleSheet) {
             if let preview = reschedulePreview {
                 ReschedulePreviewSheet(preview: preview) {
@@ -176,7 +186,7 @@ struct OverviewPage: View {
         }
     }
 
-    // MARK: - 第 1 层：顶栏人话行 & 3 格数字条
+    // MARK: - 顶部极简人话栏 + 4 态主页模式切换条
 
     private var topStatusAndActionsBar: some View {
         HStack(spacing: 8) {
@@ -192,8 +202,8 @@ struct OverviewPage: View {
                         .font(DS.Typography.caption.weight(.semibold))
                         .foregroundStyle(DS.Palette.text1)
                 }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 40)
+                .padding(.horizontal, 11)
+                .frame(minHeight: 38)
                 .background(DS.Palette.card)
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
@@ -208,8 +218,8 @@ struct OverviewPage: View {
                 Label("搜公式", systemImage: "magnifyingglass")
                     .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 40)
+                    .padding(.horizontal, 11)
+                    .frame(minHeight: 38)
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
@@ -222,8 +232,8 @@ struct OverviewPage: View {
                 Label("记一笔", systemImage: "bolt.fill")
                     .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.brass)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 40)
+                    .padding(.horizontal, 11)
+                    .frame(minHeight: 38)
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
@@ -231,45 +241,337 @@ struct OverviewPage: View {
         }
     }
 
-    private func globalMetricsStrip(pendingCount: Int, pendingMinutes: Int) -> some View {
-        HStack(spacing: 8) {
-            NavigationLink {
-                HomeworkPacerPage()
-            } label: {
-                metricStripTile(
-                    title: "今晚作业",
-                    value: pendingCount == 0 ? "已清零" : "剩 \(pendingCount) 项",
-                    sub: pendingCount == 0 ? "轻松收工" : "约 \(pendingMinutes)m",
-                    tint: pendingCount == 0 ? DS.Palette.success : DS.Palette.brass
-                )
+    private var modeSwitcherBar: some View {
+        HStack(spacing: 6) {
+            ForEach(HomeLayoutMode.allCases) { item in
+                let active = mode == item
+                Button {
+                    DSHaptics.tap()
+                    homeModeRaw = item.rawValue
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(item.title)
+                            .font(.system(size: 12, weight: active ? .bold : .medium))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(active ? Color.black : DS.Palette.text2)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(active ? item.accent : DS.Palette.card)
+                    .overlay(Rectangle().stroke(active ? item.accent : DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+        }
+    }
 
-            NavigationLink {
-                ReviewPage()
-            } label: {
-                metricStripTile(
-                    title: "今天该复习",
-                    value: "到期点",
-                    sub: "点击直达",
-                    tint: DS.Palette.text1
-                )
+    // =========================================================================
+    // 模式 1：🌙 晚自习（超大居中作业计时盘 + 纯净单列任务时间轴，无坐标图无杂项）
+    // =========================================================================
+
+    private func nightStudyLayout(heroTask: PlanTask?, pendingMinutes: Int) -> some View {
+        let activeHW = pacer.activeItem
+        return VStack(spacing: 14) {
+            // 居中超大晚自习防烂尾计时仪表盘
+            DSHeroCard(accent: DS.Palette.accent) {
+                VStack(spacing: 12) {
+                    Text(activeHW != nil ? "晚自习防烂尾 · \(activeHW!.subject)" : "晚自习专注计时")
+                        .font(DS.Typography.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.brass)
+
+                    Text(activeHW != nil
+                         ? String(format: "%02d:%02d", activeHW!.elapsedSeconds / 60, activeHW!.elapsedSeconds % 60)
+                         : "\(pendingMinutes)m")
+                        .font(.system(size: 46, weight: .bold, design: .monospaced))
+                        .foregroundStyle(DS.Palette.text1)
+
+                    Text(activeHW != nil
+                         ? "\(activeHW!.title) · 今晚预计 \(pacer.predictedFinishTimeString) 全部写完"
+                         : (heroTask?.name ?? "先花 15 秒录一下今晚各科作业"))
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text2)
+                        .multilineTextAlignment(.center)
+
+                    if let hw = activeHW {
+                        HStack(spacing: 8) {
+                            Button {
+                                DSHaptics.tap()
+                                pacer.startOrToggleTimer(for: hw.id)
+                            } label: {
+                                Label(pacer.isRunning ? "暂停计时" : "开始写这一科", systemImage: pacer.isRunning ? "pause.fill" : "play.fill")
+                                    .frame(maxWidth: .infinity, minHeight: 46)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .primary))
+
+                            Button("标星跳过") {
+                                DSHaptics.tap()
+                                pacer.starAndSkipToNext(hw.id)
+                            }
+                            .frame(minHeight: 46)
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                            Button("写完了") {
+                                pacer.completeItem(hw.id)
+                            }
+                            .frame(minHeight: 46)
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+                        }
+                    } else {
+                        NavigationLink {
+                            HomeworkPacerPage()
+                        } label: {
+                            Label("15 秒录入今晚作业（自动算几点写完）", systemImage: "plus.circle.fill")
+                                .font(DS.Typography.bodyStrong)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .primary))
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
 
+            // 纯净单列今晚任务轴
+            tonightTasksCard
+
+            // 底部温和双辅助：扣桌专注 + 写不完顺延
+            HStack(spacing: 8) {
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .faceDownFocus
+                } label: {
+                    Label("扣桌自动计时", systemImage: "iphone.gen3")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                Button {
+                    DSHaptics.tap()
+                    showLightenSheet = true
+                } label: {
+                    Label("写不完了？帮我顺延", systemImage: "slider.horizontal.3")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost))
+            }
+        }
+    }
+
+    // =========================================================================
+    // 模式 2：🎯 刷题复盘（首屏顶部直接 2×3 提分工具矩阵 + 横滑复盘带 + 底部倒数）
+    // =========================================================================
+
+    private func drillReviewLayout(heroTask: PlanTask?, pendingMinutes: Int) -> some View {
+        VStack(spacing: 14) {
+            // 首屏最上方就是高频实用 6 宫格（零滚动直接用）
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                toolTile(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", subtitle: "去手写与黑板变白纸", tint: DS.Palette.accent) {
+                    PaperWashCleanPage()
+                }
+                toolTile(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书自动挖空", subtitle: "提纲秒变默写纸", tint: DS.Palette.brass) {
+                    ClozeRecitePage()
+                }
+                toolTile(icon: "lightbulb.fill", title: "3 阶点拨/查错", subtitle: "不剧透与找算错行", tint: DS.Palette.warning) {
+                    SocraticTutorPage()
+                }
+                toolTile(icon: "checkmark.square.fill", title: "10 秒对答案", subtitle: "极速涂卡判分复盘", tint: DS.Palette.success) {
+                    QuickAnswerSheetGraderPage()
+                }
+                toolTile(icon: "character.book.closed", title: "真题生词本", subtitle: "熟词生义入复习", tint: Color(hex: 0x5BA4E6)) {
+                    RealExamVocabPage()
+                }
+                toolTile(icon: "doc.text.magnifyingglass", title: "考后 18 分短卷", subtitle: "靶向巩固与换皮题", tint: Color(hex: 0xC878E8)) {
+                    ExamReviewV3Page()
+                }
+            }
+
+            // 中段横滑深度提分专列（与晚自习纵向完全不同的横滑布局）
+            VStack(alignment: .leading, spacing: 8) {
+                Text("考后与作文专项")
+                    .font(DS.Typography.sectionTitle)
+                    .foregroundStyle(DS.Palette.text2)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        horizontalFocusPill(title: "作文外科手术", sub: "改 3 句 + 换冷门事例", icon: "wand.and.stars", tint: Color(hex: 0x5BA4E6)) {
+                            EssayUpgradeSheet()
+                        }
+                        horizontalFocusPill(title: "纸笔静默考场", sub: "无声双震分段提醒", icon: "stopwatch", tint: DS.Palette.brass) {
+                            PaperExamSimPage()
+                        }
+                        horizontalFocusPill(title: "薄弱知识点", sub: "四态诊断不误染红", icon: "waveform.path.ecg", tint: DS.Palette.success) {
+                            LiveKnowledgeStatusPage()
+                        }
+                    }
+                }
+            }
+
+            // 独立单推 2 分钟速记卡
+            singleDailyQuickDrillCard
+
+            // 底部精简倒数与作业提醒条
             NavigationLink {
                 ExamCountdownPlannerPage()
             } label: {
-                metricStripTile(
-                    title: countdown.examName,
-                    value: "倒数 \(countdown.daysRemaining) 天",
-                    sub: "倒推排期 ›",
-                    tint: countdown.daysRemaining <= 7 ? DS.Palette.warning : DS.Palette.success
-                )
+                HStack {
+                    Image(systemName: "calendar.badge.clock")
+                        .foregroundStyle(DS.Palette.warning)
+                    Text("\(countdown.examName) 倒数 \(countdown.daysRemaining) 天 · 今晚待办约 \(pendingMinutes)m")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .foregroundStyle(DS.Palette.text1)
+                    Spacer()
+                    Text("排期 ›")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.brass)
+                }
+                .padding(12)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
     }
+
+    // =========================================================================
+    // 模式 3：📊 数据看板（首屏超大 8 视图可切换坐标图 + 滑坡提醒 + 战略 3 联卡）
+    // =========================================================================
+
+    private func dataBoardLayout(pendingCount: Int, pendingMinutes: Int) -> some View {
+        let slides = slipStore.hiddenSlideSubjects()
+        return VStack(spacing: 14) {
+            // 首屏直接放大 8 视图可切换学情坐标大卡（核心视觉焦点）
+            StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 245)
+
+            // 3 格紧凑全局态势条（放在坐标图下方，与晚自习/刷题完全不同位置）
+            HStack(spacing: 8) {
+                metricStripTile(title: "今晚作业", value: pendingCount == 0 ? "已清零" : "剩 \(pendingCount) 项", sub: "约 \(pendingMinutes)m", tint: DS.Palette.brass)
+                metricStripTile(title: "已录考试", value: "\(slipStore.records.count) 次", sub: "加密存档", tint: Color(hex: 0x5BA4E6))
+                metricStripTile(title: countdown.examName, value: "倒数 \(countdown.daysRemaining) 天", sub: "冲刺节点", tint: DS.Palette.success)
+            }
+
+            // 隐性滑坡温和预警（有数据时自动高亮）
+            if !slides.isEmpty {
+                DSCard(padding: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("学科隐性滑坡提醒")
+                            .font(DS.Typography.caption.weight(.bold))
+                            .foregroundStyle(DS.Palette.warning)
+                        ForEach(slides.prefix(2), id: \.subject) { s in
+                            Text("• \(s.subject) 近 3 次得分率回落 \(Int(s.drop))%，建议本周优先安排 18 分钟短卷巩固。")
+                                .font(DS.Typography.caption)
+                                .foregroundStyle(DS.Palette.text2)
+                        }
+                    }
+                }
+            }
+
+            // 战略 3 联操作卡
+            HStack(spacing: 8) {
+                NavigationLink {
+                    ScoreSlipScanPage()
+                } label: {
+                    compactActionTile(icon: "camera.viewfinder", title: "拍成绩条", tint: DS.Palette.brass)
+                }
+                .buttonStyle(.plain)
+
+                NavigationLink {
+                    ExamCountdownPlannerPage()
+                } label: {
+                    compactActionTile(icon: "calendar.badge.clock", title: "倒推排期", tint: Color(hex: 0x5BA4E6))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    DSHaptics.tap()
+                    showWeeklyPoster = true
+                } label: {
+                    compactActionTile(icon: "photo.badge.arrow.down", title: "隐分周报图", tint: DS.Palette.success)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // =========================================================================
+    // 模式 4：🌿 轻量早读（高留白居中双卡 · 彻底隐藏倒计时与作业压力）
+    // =========================================================================
+
+    private func lightCalmLayout(heroTask: PlanTask?) -> some View {
+        VStack(spacing: 16) {
+            // 卡 1：居中高留白「今日 2 分钟速记」大卡
+            singleDailyQuickDrillCard
+
+            // 卡 2：柔和 5 分钟起步 + 60 秒 4-6 触觉呼吸
+            DSHeroCard(accent: DS.Palette.success) {
+                VStack(spacing: 12) {
+                    Text("今天不赶进度，只稳稳走好一小步")
+                        .font(DS.Typography.cardTitle)
+                        .foregroundStyle(DS.Palette.success)
+
+                    if start5Active {
+                        Text(String(format: "%02d:%02d", start5SecLeft / 60, start5SecLeft % 60))
+                            .font(DS.Typography.numericLarge)
+                            .foregroundStyle(DS.Palette.text1)
+                        HStack(spacing: 8) {
+                            Button("完成这 5 分钟") {
+                                DSHaptics.success()
+                                start5Active = false
+                                start5DoneSheet = true
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .buttonStyle(LSButtonStyle(kind: .primary))
+
+                            Button("暂停") { start5Active = false }
+                                .frame(minHeight: 46)
+                                .buttonStyle(LSButtonStyle(kind: .ghost))
+                        }
+                    } else {
+                        Text(heroTask?.name ?? "翻开错题本看 1 道旧错题，或背 3 个真题生词就够了")
+                            .font(DS.Typography.body)
+                            .foregroundStyle(DS.Palette.text2)
+                            .multilineTextAlignment(.center)
+
+                        Button {
+                            DSHaptics.tap()
+                            begin5MinStart(taskName: heroTask?.name ?? "5 分钟轻量起步")
+                        } label: {
+                            Label("轻轻开始 5 分钟", systemImage: "play.fill")
+                                .font(DS.Typography.bodyStrong)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                        }
+                        .buttonStyle(LSButtonStyle(kind: .primary))
+
+                        HStack(spacing: 8) {
+                            Button {
+                                DSHaptics.tap()
+                                AppFlowCoordinator.shared.activeSheet = .breathCalm
+                            } label: {
+                                Label("60 秒 4-6 呼吸减压", systemImage: "wind")
+                                    .font(DS.Typography.caption.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 42)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+
+                            Button {
+                                DSHaptics.tap()
+                                AppFlowCoordinator.shared.activeSheet = .audioReview
+                            } label: {
+                                Label("闭眼听 3 分钟口播", systemImage: "headphones")
+                                    .font(DS.Typography.caption.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 42)
+                            }
+                            .buttonStyle(LSButtonStyle(kind: .ghost))
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    // MARK: - 复用基础组件
 
     private func metricStripTile(title: String, value: String, sub: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -292,133 +594,45 @@ struct OverviewPage: View {
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
-    // MARK: - 独立卡 1：现在先做这一件事（唯一高亮主卡）
-
-    private func heroActionCard(heroTask: PlanTask?, activePendingCount: Int) -> some View {
-        let activeHW = pacer.activeItem
-        return DSHeroCard(accent: DS.Palette.accent) {
-            VStack(alignment: .leading, spacing: 11) {
-                HStack {
-                    Text(activeHW != nil ? "★ 现在先做这一件事 · 晚自习防烂尾" : "★ 现在先做这一件事")
-                        .font(DS.Typography.caption.weight(.bold))
-                        .foregroundStyle(DS.Palette.brass)
-                    Spacer()
-                    if activeHW != nil {
-                        Text("预计 \(pacer.predictedFinishTimeString) 写完")
-                            .font(DS.Typography.small.weight(.semibold))
-                            .foregroundStyle(DS.Palette.success)
-                    } else if let m = heroTask?.plannedMinutes {
-                        Text("约 \(m) 分钟")
-                            .font(DS.Typography.small)
-                            .foregroundStyle(DS.Palette.text3)
-                    }
-                }
-
-                if start5Active {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(String(format: "%02d:%02d", start5SecLeft / 60, start5SecLeft % 60))
-                            .font(DS.Typography.numericLarge)
-                            .foregroundStyle(DS.Palette.brass)
-                        Text(heroTask?.name ?? "5 分钟轻量启动")
-                            .font(DS.Typography.bodyStrong)
-                            .foregroundStyle(DS.Palette.text1)
-                            .lineLimit(2)
-                        Spacer()
-                    }
-                    HStack(spacing: 8) {
-                        Button("这一步完成了") {
-                            DSHaptics.success()
-                            start5Active = false
-                            os.logAction(mode: "5min", task: heroTask?.name ?? "5 分钟启动", durationMin: 5, outcome: "done")
-                            if let t = heroTask { store.toggleTaskDone(t) }
-                            start5DoneSheet = true
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .buttonStyle(LSButtonStyle(kind: .primary))
-
-                        Button("先暂停") { start5Active = false }
-                            .frame(minHeight: 46)
-                            .buttonStyle(LSButtonStyle(kind: .ghost))
-                    }
-                } else if let hw = activeHW {
-                    Text("\(hw.subject) · \(hw.title)")
-                        .font(DS.Typography.heroTitle)
-                        .foregroundStyle(DS.Palette.text1)
-                    Text("预估 \(hw.estimatedMinutes) 分钟 · 已计时 \(hw.elapsedSeconds / 60) 分钟（超时 10 分钟提醒标星跳过）")
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(DS.Palette.text3)
-
-                    NavigationLink {
-                        HomeworkPacerPage()
-                    } label: {
-                        Label(pacer.isRunning ? "回到晚自习计时中…" : "立即开始计时（防熬夜烂尾）", systemImage: "play.fill")
-                            .font(DS.Typography.bodyStrong)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .primary))
-                } else {
-                    Text(heroTask?.name ?? "今晚还没有排入作业，先花 15 秒录一下今晚各科作业吧")
-                        .font(DS.Typography.heroTitle)
-                        .foregroundStyle(DS.Palette.text1)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if let t = heroTask {
-                        Button {
-                            DSHaptics.tap()
-                            begin5MinStart(taskName: t.name)
-                        } label: {
-                            Label("立即 5 分钟起步（写起来就不累了）", systemImage: "play.fill")
-                                .font(DS.Typography.bodyStrong)
-                                .frame(maxWidth: .infinity, minHeight: 48)
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .primary))
-                    } else {
-                        NavigationLink {
-                            HomeworkPacerPage()
-                        } label: {
-                            Label("15 秒录入今晚作业（算几点写完）", systemImage: "plus.circle.fill")
-                                .font(DS.Typography.bodyStrong)
-                                .frame(maxWidth: .infinity, minHeight: 48)
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .primary))
-                    }
-                }
-
-                // 主卡底部只留 2 个清清爽爽的小辅助链
-                HStack {
-                    if activePendingCount > 1 {
-                        Button("换一项 ›") {
-                            DSHaptics.tap()
-                            swapIndex += 1
-                        }
-                        .font(DS.Typography.small.weight(.semibold))
-                        .foregroundStyle(DS.Palette.text2)
-                        .buttonStyle(.plain)
-                    } else {
-                        Button("扣桌专注 ›") {
-                            DSHaptics.tap()
-                            AppFlowCoordinator.shared.activeSheet = .faceDownFocus
-                        }
-                        .font(DS.Typography.small.weight(.semibold))
-                        .foregroundStyle(DS.Palette.text2)
-                        .buttonStyle(.plain)
-                    }
-
-                    Spacer()
-
-                    Button("写不完了？帮我顺延 ›") {
-                        DSHaptics.tap()
-                        showLightenSheet = true
-                    }
-                    .font(DS.Typography.small.weight(.semibold))
-                    .foregroundStyle(DS.Palette.brass)
-                    .buttonStyle(.plain)
-                }
-            }
+    private func compactActionTile(icon: String, title: String, tint: Color) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(title)
+                .font(DS.Typography.caption.weight(.semibold))
+                .foregroundStyle(DS.Palette.text1)
+                .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
-    // MARK: - 独立区 2：常用提分 6 宫格单元格
+    private func horizontalFocusPill<Dest: View>(title: String, sub: String, icon: String, tint: Color, @ViewBuilder dest: () -> Dest) -> some View {
+        NavigationLink(destination: dest()) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 34, height: 34)
+                    .background(tint.opacity(0.14))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(DS.Typography.bodyStrong)
+                        .foregroundStyle(DS.Palette.text1)
+                    Text(sub)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(DS.Palette.card)
+            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
 
     private func toolTile<Dest: View>(icon: String,
                                       title: String,
@@ -453,8 +667,6 @@ struct OverviewPage: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 独立卡 3：今晚作业清单（只管任务，绝不混杂其他功能）
-
     private var tonightTasksCard: some View {
         DSCard(padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
@@ -478,7 +690,7 @@ struct OverviewPage: View {
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
                 } else {
-                    let limit = showAllTasks ? tasks.count : 3
+                    let limit = showAllTasks ? tasks.count : 4
                     ForEach(Array(tasks.prefix(limit))) { task in
                         let st = store.status(for: task.id)
                         let locked = plannerV3.isLocked(task.id)
@@ -513,8 +725,8 @@ struct OverviewPage: View {
                         }
                     }
 
-                    if tasks.count > 3 {
-                        Button(showAllTasks ? "收起多余任务" : "展开其余 \(tasks.count - 3) 项任务") {
+                    if tasks.count > 4 {
+                        Button(showAllTasks ? "收起多余任务" : "展开其余 \(tasks.count - 4) 项任务") {
                             DSHaptics.tap()
                             showAllTasks.toggle()
                         }
@@ -527,8 +739,6 @@ struct OverviewPage: View {
             }
         }
     }
-
-    // MARK: - 独立卡 4：今日 2 分钟速记（只推 1 项明确选项，绝不让人选择困难）
 
     private var singleDailyQuickDrillCard: some View {
         let isPoetry = quickDrillChoice % 2 == 0
@@ -571,8 +781,6 @@ struct OverviewPage: View {
             }
         }
     }
-
-    // MARK: - 「写不完了？帮我顺延」精简减负弹窗（平时不吵主页视线）
 
     private var lightenWorkloadSheet: some View {
         NavigationStack {
