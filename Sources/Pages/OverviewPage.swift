@@ -347,7 +347,7 @@ struct OverviewPage: View {
 
     private func workspaceReloadVeil(target: HomeLayoutMode) -> some View {
         ZStack {
-            DS.Palette.bg.opacity(0.95).ignoresSafeArea()
+            DS.Palette.canvas.opacity(0.95).ignoresSafeArea()
             VStack(spacing: 12) {
                 Text("WORKSPACE // \(target.code)")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
@@ -911,7 +911,7 @@ struct OverviewPage: View {
                                             .foregroundStyle(active ? Color.black : DS.Palette.text2)
                                             .padding(.horizontal, 9)
                                             .frame(height: 28)
-                                            .background(active ? DS.Palette.success : DS.Palette.bg)
+                                            .background(active ? DS.Palette.success : DS.Palette.canvas)
                                             .overlay(Rectangle().stroke(active ? DS.Palette.success : DS.Palette.separator, lineWidth: 1))
                                     }
                                     .buttonStyle(.plain)
@@ -922,7 +922,7 @@ struct OverviewPage: View {
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text1)
                             .padding(9)
-                            .background(DS.Palette.bg)
+                            .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         TextField("网址（如：https://...）", text: $newRelaxUrl)
                             .font(DS.Typography.caption)
@@ -930,13 +930,13 @@ struct OverviewPage: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .padding(9)
-                            .background(DS.Palette.bg)
+                            .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         TextField("备注（可选）", text: $newRelaxDesc)
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text1)
                             .padding(9)
-                            .background(DS.Palette.bg)
+                            .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                         HStack(spacing: 8) {

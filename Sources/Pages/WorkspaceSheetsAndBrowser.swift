@@ -86,7 +86,7 @@ struct RelaxAdBlockBrowserSheet: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(DS.Palette.bg)
+                .background(DS.Palette.canvas)
                 .overlay(Rectangle().frame(height: 1).foregroundStyle(DS.Palette.separator), alignment: .bottom)
 
                 RelaxAdBlockWebViewRepresentable(
@@ -100,7 +100,7 @@ struct RelaxAdBlockBrowserSheet: View {
                     blockedPopups: $blockedPopups
                 )
             }
-            .background(DS.Palette.bg)
+            .background(DS.Palette.canvas)
             .navigationTitle(pageTitle.isEmpty ? site.name : pageTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -158,7 +158,7 @@ private struct RelaxAdBlockWebViewRepresentable: UIViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = true
-        web.backgroundColor = UIColor(DS.Palette.bg)
+        web.backgroundColor = UIColor(DS.Palette.canvas)
         web.isOpaque = false
         context.coordinator.webView = web
         context.coordinator.applyAdBlock(enabled: adBlockEnabled, thenLoad: initialUrl)
@@ -283,7 +283,7 @@ struct IdeaSparkSheet: View {
                                                 .foregroundStyle(active ? Color.black : DS.Palette.text2)
                                                 .padding(.horizontal, 10)
                                                 .frame(height: 30)
-                                                .background(active ? DS.Palette.brass : DS.Palette.bg)
+                                                .background(active ? DS.Palette.brass : DS.Palette.canvas)
                                                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                                         }
                                         .buttonStyle(.plain)
@@ -296,7 +296,7 @@ struct IdeaSparkSheet: View {
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text1)
                                 .padding(10)
-                                .background(DS.Palette.bg)
+                                .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                             Button {
@@ -410,7 +410,7 @@ struct IdeaSparkSheet: View {
                 }
                 .padding(16)
             }
-            .background(DS.Palette.bg)
+            .background(DS.Palette.canvas)
             .navigationTitle("灵感速记本")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -479,7 +479,7 @@ struct KnowledgeRaidManagerSheet: View {
                                                 .foregroundStyle(active ? Color.black : DS.Palette.text2)
                                                 .padding(.horizontal, 10)
                                                 .frame(height: 30)
-                                                .background(active ? DS.Palette.brass : DS.Palette.bg)
+                                                .background(active ? DS.Palette.brass : DS.Palette.canvas)
                                                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                                         }
                                         .buttonStyle(.plain)
@@ -491,14 +491,14 @@ struct KnowledgeRaidManagerSheet: View {
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text1)
                                 .padding(10)
-                                .background(DS.Palette.bg)
+                                .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                             TextField("核心卡壳点 / 破题口诀（可选）", text: $note)
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text1)
                                 .padding(10)
-                                .background(DS.Palette.bg)
+                                .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                             Stepper("目标攻关轮次：\(targetRounds) 轮", value: $targetRounds, in: 1...30)
@@ -592,7 +592,7 @@ struct KnowledgeRaidManagerSheet: View {
                 }
                 .padding(16)
             }
-            .background(DS.Palette.bg)
+            .background(DS.Palette.canvas)
             .navigationTitle("固定攻关知识点")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
