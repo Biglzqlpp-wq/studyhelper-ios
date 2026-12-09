@@ -73,25 +73,25 @@ struct LearningHub: View {
                 }
 
                 HStack(spacing: 8) {
-                    quickPill(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", tint: DS.Palette.accent) {
+                    quickPill(icon: "play.rectangle.on.rectangle.fill", title: "互动微课 4.0", tint: DS.Palette.accent) {
+                        TodayNextLessonView()
+                    }
+                    quickPill(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", tint: DS.Palette.brass) {
                         PaperWashCleanPage()
                     }
-                    quickPill(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书挖空", tint: DS.Palette.brass) {
+                    quickPill(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书挖空", tint: DS.Palette.success) {
                         ClozeRecitePage()
-                    }
-                    quickPill(icon: "character.book.closed", title: "真题生词", tint: DS.Palette.success) {
-                        RealExamVocabPage()
                     }
                 }
 
                 HStack(spacing: 8) {
+                    quickPill(icon: "character.book.closed", title: "真题生词", tint: DS.Palette.success) {
+                        RealExamVocabPage()
+                    }
                     quickPill(icon: "text.quote", title: "古诗易错字", tint: DS.Palette.warning) {
                         PoetryTrapDrillPage()
                     }
-                    quickPill(icon: "checkmark.seal", title: "一字之差", tint: DS.Palette.cold) {
-                        TrapJudgeFlashPage()
-                    }
-                    quickPill(icon: "waveform.path.ecg", title: "薄弱知识点", tint: DS.Palette.success) {
+                    quickPill(icon: "waveform.path.ecg", title: "薄弱知识点", tint: DS.Palette.cold) {
                         LiveKnowledgeStatusPage()
                     }
                 }
