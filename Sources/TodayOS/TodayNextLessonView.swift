@@ -213,7 +213,7 @@ struct TodayNextLessonView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(scene == s ? DS.Palette.accent : DS.Palette.bg2)
+                                .background(scene == s ? DS.Palette.accent : DS.Palette.card3)
                                 .foregroundStyle(scene == s ? Color.white : DS.Palette.text2)
                                 .clipShape(Capsule())
                         }
@@ -271,7 +271,7 @@ struct TodayNextLessonView: View {
                                 Text(item.subject)
                                     .font(.system(size: 12, weight: .bold))
                                     .frame(maxWidth: .infinity, minHeight: 34)
-                                    .background(lessonIdx == idx ? DS.Palette.brass.opacity(0.22) : DS.Palette.bg2)
+                                    .background(lessonIdx == idx ? DS.Palette.brass.opacity(0.22) : DS.Palette.card3)
                                     .foregroundStyle(lessonIdx == idx ? DS.Palette.brass : DS.Palette.text2)
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                             }
@@ -293,7 +293,7 @@ struct TodayNextLessonView: View {
                         }
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(DS.Palette.bg2)
+                        .background(DS.Palette.card3)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                     } else {
                         Text("纯音频模式已开启：屏幕零干扰，系统语音将朗读公式口语化讲稿。")
@@ -301,7 +301,7 @@ struct TodayNextLessonView: View {
                             .foregroundStyle(DS.Palette.success)
                             .padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(DS.Palette.bg2)
+                            .background(DS.Palette.card3)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
 
@@ -359,7 +359,7 @@ struct TodayNextLessonView: View {
                         }
                         .padding(12)
                         .frame(minHeight: 46)
-                        .background(selectedOpt == idx ? DS.Palette.accent.opacity(0.16) : DS.Palette.bg2)
+                        .background(selectedOpt == idx ? DS.Palette.accent.opacity(0.16) : DS.Palette.card3)
                         .clipShape(RoundedRectangle(cornerRadius: 9))
                     }
                     .buttonStyle(.plain)
@@ -377,7 +377,7 @@ struct TodayNextLessonView: View {
                     Text("提交并本地判分")
                         .font(.system(size: 15, weight: .bold))
                         .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(selectedOpt == nil ? DS.Palette.bg2 : DS.Palette.accent)
+                        .background(selectedOpt == nil ? DS.Palette.card3 : DS.Palette.accent)
                         .foregroundStyle(selectedOpt == nil ? DS.Palette.text2 : Color.white)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
@@ -396,7 +396,7 @@ struct TodayNextLessonView: View {
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DS.Palette.bg2)
+                    .background(DS.Palette.card3)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
@@ -437,7 +437,7 @@ struct TodayNextLessonView: View {
                     }
                 }
                 .padding(12)
-                .background(DS.Palette.bg2)
+                .background(DS.Palette.card3)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
                 HStack(spacing: 8) {
@@ -449,7 +449,7 @@ struct TodayNextLessonView: View {
                             Text(label)
                                 .font(.system(size: 12, weight: .semibold))
                                 .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(DS.Palette.bg2)
+                                .background(DS.Palette.card3)
                                 .foregroundStyle(DS.Palette.text1)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                         }
