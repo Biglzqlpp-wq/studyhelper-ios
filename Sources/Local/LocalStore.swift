@@ -36,7 +36,9 @@ final class LocalStore: ObservableObject {
 
     /// 未登录空间沿用历史命名（Fxerly），老数据、老文件名零迁移。
     static let anonymousSpace = "Fxerly"
-    static func accountSpace(_ account: String) -> String { "account-" + account }
+    static func accountSpace(_ account: String) -> String {
+        "account-" + account.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
 
     /// 当前本地存档分区：未登录 = `Fxerly`，登录后 = `account-<用户名>`。
     @Published private(set) var spaceID: String = LocalStore.anonymousSpace

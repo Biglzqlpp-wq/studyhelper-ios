@@ -166,12 +166,12 @@ struct GeminiPetOverlay: View {
             if !pet.bubbleText.isEmpty {
                 Text(pet.bubbleText)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color(red: 0.94, green: 0.96, blue: 0.99))
+                    .foregroundStyle(DS.Palette.text1)
                     .multilineTextAlignment(.leading)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
                     .frame(maxWidth: 196, alignment: .leading)
-                    .background(Color(red: 0.06, green: 0.08, blue: 0.12).opacity(0.95))
+                    .background(DS.Palette.card.opacity(0.96))
                     .overlay(Rectangle().stroke(DS.Palette.brass, lineWidth: 1))
                     .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -212,13 +212,16 @@ struct GeminiPetOverlay: View {
             .onLongPressGesture(minimumDuration: 0.35) { DSHaptics.tap(); pet.showSheet = true }
 
             HStack(spacing: 3) {
-                miniActionButton("变身", tint: Color(red: 0.78, green: 0.70, blue: 1.0)) { pet.cycleForm() }
-                miniActionButton("档案", tint: DS.Palette.text2) { pet.showSheet = true }
+                miniActionButton("学习助手", tint: DS.Palette.brass) {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .pocketAdvisor
+                }
+                miniActionButton("变身", tint: DS.Palette.text2) { pet.cycleForm() }
                 miniActionButton("喂鱼", tint: DS.Palette.text2) { pet.feed(sync: sync, auth: auth) }
                 miniActionButton("收起", tint: DS.Palette.text3) { pet.collapsed = true }
             }
             .padding(3)
-            .background(Color(red: 0.06, green: 0.08, blue: 0.12).opacity(0.92))
+            .background(DS.Palette.card.opacity(0.95))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
     }
@@ -231,23 +234,26 @@ struct GeminiPetOverlay: View {
     }
 
     private var collapsedPill: some View {
-        Button {
+        HStack(spacing: 6) {
+            Image(systemName: "location.north.circle.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(DS.Palette.brass)
+            Text("学习助手").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.Palette.text1)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(DS.Palette.card.opacity(0.96))
+        .overlay(Rectangle().stroke(DS.Palette.brass, lineWidth: 1))
+        .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            DSHaptics.tap()
+            AppFlowCoordinator.shared.activeSheet = .pocketAdvisor
+        }
+        .onLongPressGesture(minimumDuration: 0.4) {
             DSHaptics.tap()
             pet.collapsed = false
             pet.say("喵呜~ 我回来陪你学习啦！", seconds: 3.0)
-        } label: {
-            HStack(spacing: 6) {
-                if let av = pet.spriteImage(for: "avatar") {
-                    Image(uiImage: av).resizable().scaledToFit().frame(width: 24, height: 24)
-                }
-                Text("星轨猫娘").font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.Palette.text1)
-            }
-            .padding(.horizontal, 9).padding(.vertical, 6)
-            .background(Color(red: 0.06, green: 0.08, blue: 0.12).opacity(0.95))
-            .overlay(Rectangle().stroke(DS.Palette.brass, lineWidth: 1))
-            .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
         }
-        .buttonStyle(.plain)
     }
 }
 

@@ -17,6 +17,10 @@ enum PRTS {
     static let red  = Color(red: 0xC8 / 255, green: 0x10 / 255, blue: 0x2E / 255)
     static let ink  = Color(red: 0x07 / 255, green: 0x07 / 255, blue: 0x08 / 255)
     static let warm = Color(red: 1.0, green: 0.975, blue: 0.93)
+    static let dayPaper = Color(red: 0xF4 / 255, green: 0xF6 / 255, blue: 0xF7 / 255)
+    static let dayPaperEdge = Color(red: 0xE7 / 255, green: 0xEC / 255, blue: 0xF0 / 255)
+    static let dayInk = Color(red: 0x13 / 255, green: 0x1E / 255, blue: 0x28 / 255)
+    static let dayGold = Color(red: 0x9A / 255, green: 0x6B / 255, blue: 0x12 / 255)
 
     static let canvasW: CGFloat = 393
     static let canvasH: CGFloat = 852
@@ -31,30 +35,45 @@ enum PRTS {
 struct PRTSLaunchView: View {
     var onFinish: () -> Void
 
+    @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
+    @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
+    private var isDay: Bool {
+        switch tone {
+        case .day: return true
+        case .night: return false
+        case .system: return systemScheme == .light
+        }
+    }
+
     var body: some View {
         ZStack {
-            RadialGradient(colors: [Color(red: 0x0D / 255, green: 0x0D / 255, blue: 0x0F / 255),
-                                    PRTS.ink],
-                           center: .init(x: 0.5, y: 0.36),
-                           startRadius: 0, endRadius: 420)
-                .ignoresSafeArea()
+            RadialGradient(
+                colors: isDay
+                    ? [Color.white, PRTS.dayPaper, PRTS.dayPaperEdge]
+                    : [Color(red: 0x0D / 255, green: 0x0D / 255, blue: 0x0F / 255), PRTS.ink],
+                center: .init(x: 0.5, y: 0.36),
+                startRadius: 0, endRadius: 420
+            )
+            .ignoresSafeArea()
 
             TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion)) { ctx in
                 let t = reduceMotion ? 2.56
                                     : min(PRTS.duration, ctx.date.timeIntervalSince(start))
-                PRTSCanvas(t: t)
+                PRTSCanvas(t: t, isDay: isDay)
             }
             .ignoresSafeArea()
 
-            PRTSGrain().opacity(0.05).blendMode(.overlay).allowsHitTesting(false)
-            RadialGradient(colors: [.clear, .black.opacity(0.55)],
-                           center: .center, startRadius: 150, endRadius: 560)
-                .allowsHitTesting(false)
+            PRTSGrain(isDay: isDay).opacity(isDay ? 0.035 : 0.05).blendMode(isDay ? .multiply : .overlay).allowsHitTesting(false)
+            RadialGradient(
+                colors: [.clear, isDay ? PRTS.dayInk.opacity(0.08) : .black.opacity(0.55)],
+                center: .center, startRadius: 150, endRadius: 560
+            )
+            .allowsHitTesting(false)
         }
-        .background(PRTS.ink)
+        .background(isDay ? PRTS.dayPaper : PRTS.ink)
         .contentShape(Rectangle())
         .onTapGesture { finish() }
         .task {
@@ -75,6 +94,10 @@ struct PRTSLaunchView: View {
 
 struct PRTSCanvas: View {
     let t: Double
+    var isDay: Bool = false
+
+    private var fg: Color { isDay ? PRTS.dayInk : PRTS.bone }
+    private var accent: Color { isDay ? PRTS.dayGold : PRTS.red }
 
     var body: some View {
         GeometryReader { geo in
@@ -97,24 +120,24 @@ struct PRTSCanvas: View {
 
     // 扫描光带
     private var scanBand: some View {
-        LinearGradient(colors: [.clear, PRTS.bone.opacity(0.02),
-                                PRTS.bone.opacity(0.055), PRTS.bone.opacity(0.02), .clear],
+        LinearGradient(colors: [.clear, fg.opacity(isDay ? 0.025 : 0.02),
+                                fg.opacity(isDay ? 0.065 : 0.055), fg.opacity(isDay ? 0.025 : 0.02), .clear],
                        startPoint: .top, endPoint: .bottom)
             .frame(height: 173)
             .frame(width: PRTS.canvasW)
             .offset(y: -62 + CGFloat(easeOutCubic(min(max(t / PRTS.duration, 0), 1))) * 380)
-            .blendMode(.plusLighter)
+            .blendMode(isDay ? .multiply : .plusLighter)
     }
 
     private var metaTop: some View {
         HStack {
             Text("RHODES ISLAND")
             Spacer()
-            Text("PRTS · TERMINAL 04").opacity(0.72)
+            Text("PRTS · TERMINAL 04").opacity(0.76)
         }
         .font(.system(size: 8, weight: .regular))
         .tracking(3.2)
-        .foregroundStyle(PRTS.bone.opacity(0.42))
+        .foregroundStyle(fg.opacity(isDay ? 0.56 : 0.42))
         .frame(width: PRTS.canvasW - PRTS.margin * 2)
         .position(x: PRTS.canvasW / 2, y: 95.3)
         .opacity(0.18 + 0.30 * smoothstep(seg(t, 0.30, 1.10)))
@@ -125,8 +148,8 @@ struct PRTSCanvas: View {
         let p = easeOutCubic(seg(t, 0.04, 0.98))
         let ign = smoothstep(seg(t, 2.34, 2.52))
         return ZStack {
-            // 收尾红晕
-            RadialGradient(colors: [PRTS.red.opacity(0.42), PRTS.red.opacity(0.10), .clear],
+            // 收尾晕染
+            RadialGradient(colors: [accent.opacity(isDay ? 0.24 : 0.42), accent.opacity(0.08), .clear],
                            center: .center, startRadius: 0, endRadius: 217)
                 .frame(width: 433, height: 433)
                 .blur(radius: 10)
@@ -143,13 +166,13 @@ struct PRTSCanvas: View {
 
             // 点亮层
             markImage
-                .brightness(0.32)
-                .opacity(0.34 * ign)
+                .brightness(isDay ? -0.08 : 0.32)
+                .opacity((isDay ? 0.22 : 0.34) * ign)
 
             // 推进亮边
             Rectangle()
-                .fill(LinearGradient(colors: [.clear, PRTS.bone.opacity(0.85),
-                                              .white.opacity(0.95), PRTS.bone.opacity(0.85), .clear],
+                .fill(LinearGradient(colors: [.clear, fg.opacity(0.75),
+                                              (isDay ? PRTS.dayGold : Color.white).opacity(0.92), fg.opacity(0.75), .clear],
                                      startPoint: .leading, endPoint: .trailing))
                 .frame(width: PRTS.markSize, height: 0.67)
                 .offset(y: -PRTS.markSize / 2 + p * PRTS.markSize)
@@ -159,13 +182,22 @@ struct PRTSCanvas: View {
         .position(x: PRTS.canvasW / 2, y: PRTS.markCenterY)
     }
 
+    @ViewBuilder
     private var markImage: some View {
-        Image("PRTSMark")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .frame(width: PRTS.markSize, height: PRTS.markSize)
-            .colorMultiply(PRTS.warm)
+        if isDay {
+            Image("PRTSMarkDay")
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: PRTS.markSize, height: PRTS.markSize)
+        } else {
+            Image("PRTSMark")
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: PRTS.markSize, height: PRTS.markSize)
+                .colorMultiply(PRTS.warm)
+        }
     }
 
     private func revealMask(_ p: Double) -> LinearGradient {
@@ -186,14 +218,14 @@ struct PRTSCanvas: View {
         let tracking = size * CGFloat(em)
         return VStack(spacing: 7.33) {
             Text("TODAY OS")
-                .font(.system(size: size, weight: .light))
+                .font(.system(size: size, weight: isDay ? .medium : .light))
                 .tracking(tracking)
                 .offset(x: tracking / 2)
-                .foregroundStyle(PRTS.bone.opacity(0.80))
+                .foregroundStyle(fg.opacity(isDay ? 0.88 : 0.80))
                 .offset(y: (1 - p) * 13)
                 .opacity(p)
             Rectangle()
-                .fill(PRTS.red.opacity(0.85))
+                .fill(accent.opacity(0.88))
                 .frame(width: 8 * easeOutCubic(seg(t, 0.94, 1.38)), height: 0.67)
         }
         .frame(width: PRTS.canvasW)
@@ -216,17 +248,17 @@ struct PRTSCanvas: View {
         let active = Int(floor(max(0, t - 1.14) / 0.34))
         let dim = (i < active && t > s0 + 0.34 + 0.24) ? 0.32 : 1.0
         return HStack(spacing: 0) {
-            Rectangle().fill(i == active && p > 0.6 ? PRTS.red : PRTS.bone.opacity(0.34))
+            Rectangle().fill(i == active && p > 0.6 ? accent : fg.opacity(0.36))
                 .frame(width: 2.3, height: 2.3).rotationEffect(.degrees(45))
                 .frame(width: 11)
             Text(key).font(.system(size: 6.7, weight: .regular)).tracking(1.3)
-                .foregroundStyle(PRTS.bone.opacity(0.56))
+                .foregroundStyle(fg.opacity(isDay ? 0.66 : 0.56))
                 .frame(width: 50, alignment: .leading)
             Text(value).font(.system(size: 7.3, weight: .regular))
-                .foregroundStyle(PRTS.bone.opacity(0.78))
+                .foregroundStyle(fg.opacity(isDay ? 0.86 : 0.78))
             Spacer()
             Text(ms).font(.system(size: 6.3, weight: .regular))
-                .foregroundStyle(PRTS.bone.opacity(0.32))
+                .foregroundStyle(fg.opacity(isDay ? 0.44 : 0.32))
         }
         .frame(height: 18.7)
         .opacity(p * dim)
@@ -241,27 +273,27 @@ struct PRTSCanvas: View {
             HStack(alignment: .lastTextBaseline) {
                 HStack(spacing: 6) {
                     if phase == "READY" {
-                        Rectangle().fill(PRTS.red).frame(width: 3, height: 3)
+                        Rectangle().fill(accent).frame(width: 3, height: 3)
                             .rotationEffect(.degrees(45))
                     }
                     Text(phase)
                         .font(.system(size: 8, weight: .regular)).tracking(2.9)
-                        .foregroundStyle(PRTS.bone.opacity(phase == "READY" ? 1 : 0.55))
+                        .foregroundStyle(fg.opacity(phase == "READY" ? 1 : (isDay ? 0.66 : 0.55)))
                 }
                 Spacer()
                 HStack(alignment: .lastTextBaseline, spacing: 2) {
                     Text(String(format: "%03d", Int((p * 100).rounded())))
-                        .font(.system(size: 11.3, weight: .light).monospacedDigit())
-                        .foregroundStyle(PRTS.bone.opacity(0.86))
-                    Text("%").font(.system(size: 6.7)).foregroundStyle(PRTS.red.opacity(0.85))
+                        .font(.system(size: 11.3, weight: isDay ? .regular : .light).monospacedDigit())
+                        .foregroundStyle(fg.opacity(0.90))
+                    Text("%").font(.system(size: 6.7)).foregroundStyle(accent.opacity(0.90))
                 }
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(PRTS.bone.opacity(0.13)).frame(height: 0.67)
-                    Rectangle().fill(PRTS.bone.opacity(0.82))
+                    Rectangle().fill(fg.opacity(0.15)).frame(height: 0.67)
+                    Rectangle().fill(fg.opacity(0.84))
                         .frame(width: geo.size.width * p, height: 0.67)
-                    Rectangle().fill(PRTS.red)
+                    Rectangle().fill(accent)
                         .frame(width: 5.3, height: 3.3)
                         .offset(x: max(0, geo.size.width * p - 5.3))
                         .opacity(p > 0.012 ? 1 : 0)
@@ -274,7 +306,7 @@ struct PRTSCanvas: View {
                 Text("SECURE CHANNEL")
             }
             .font(.system(size: 6, weight: .regular)).tracking(1.6)
-            .foregroundStyle(PRTS.bone.opacity(0.30))
+            .foregroundStyle(fg.opacity(isDay ? 0.44 : 0.30))
             .padding(.top, 4)
         }
         .frame(width: PRTS.canvasW - PRTS.margin * 2)
@@ -288,7 +320,7 @@ struct PRTSCanvas: View {
             Text("BUILD 2026.11")
         }
         .font(.system(size: 6.3, weight: .regular)).tracking(1.6)
-        .foregroundStyle(PRTS.bone.opacity(0.26))
+        .foregroundStyle(fg.opacity(isDay ? 0.42 : 0.26))
         .frame(width: PRTS.canvasW - PRTS.margin * 2)
         .position(x: PRTS.canvasW / 2, y: 800.7)
         .opacity(smoothstep(seg(t, 1.20, 1.60)))
@@ -297,9 +329,9 @@ struct PRTSCanvas: View {
     // 启封切线
     private var cutLine: some View {
         let p = easeOutCubic(seg(t, 2.38, 2.56))
-        return LinearGradient(colors: [PRTS.bone.opacity(0), PRTS.bone.opacity(0.75),
-                                       PRTS.bone.opacity(0.95), PRTS.bone.opacity(0.75),
-                                       PRTS.bone.opacity(0)],
+        return LinearGradient(colors: [fg.opacity(0), fg.opacity(0.75),
+                                       accent.opacity(0.95), fg.opacity(0.75),
+                                       fg.opacity(0)],
                               startPoint: .leading, endPoint: .trailing)
             .frame(width: PRTS.canvasW * p, height: 0.5)
             .position(x: PRTS.canvasW / 2, y: PRTS.markCenterY)
@@ -310,6 +342,7 @@ struct PRTSCanvas: View {
 // MARK: - 噪点
 
 struct PRTSGrain: View {
+    var isDay: Bool = false
     var body: some View {
         Canvas { ctx, size in
             var rng = SystemRandomNumberGenerator()
@@ -318,7 +351,7 @@ struct PRTSGrain: View {
                 let y = CGFloat.random(in: 0..<size.height, using: &rng)
                 let a = Double.random(in: 0.04...0.16, using: &rng)
                 ctx.fill(Path(CGRect(x: x, y: y, width: 1, height: 1)),
-                         with: .color(.white.opacity(a)))
+                         with: .color((isDay ? PRTS.dayInk : Color.white).opacity(a)))
             }
         }
         .allowsHitTesting(false)

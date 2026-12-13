@@ -93,7 +93,7 @@ final class AuthStore: ObservableObject {
     private func authenticate(registering: Bool, username: String, password: String, inviteCode: String) async {
         guard !busy else { return }
         let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name != session?.user && store.allTasks().contains(where: { store.timer(for:$0.id).isRunning }) {
+        if name.lowercased() != session?.user.lowercased() && store.allTasks().contains(where: { store.timer(for:$0.id).isRunning }) {
             lastError = "请先暂停当前任务再切换账号。"; return
         }
         let invite = inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -123,7 +123,7 @@ final class AuthStore: ObservableObject {
             apply(session: Session(user: user, token: token))
             let defaults = UserDefaults.standard
             let recent = defaults.stringArray(forKey:"study.login.recent") ?? []
-            defaults.set([user] + Array(recent.filter { $0 != user }.prefix(3)), forKey:"study.login.recent")
+            defaults.set([user] + Array(recent.filter { $0.lowercased() != user.lowercased() }.prefix(3)), forKey:"study.login.recent")
             await refreshAdminStatus()
             await sync?.syncNow(reason: registering ? "register" : "login")
             await refreshAvatar(force: true)
