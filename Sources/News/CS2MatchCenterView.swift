@@ -379,11 +379,21 @@ struct CS2MatchCenterView: View {
     }
 
     private func kpiStrip(live: Int, upcoming: Int, finished: Int) -> some View {
-        HStack(spacing: 8) {
-            statCell(label: "LIVE 进行中", value: "\(live)", accent: live > 0 ? DS.Palette.accentBright : DS.Palette.text3)
-            statCell(label: "即将开赛", value: "\(upcoming)", accent: DS.Palette.brass)
-            statCell(label: "近期赛果", value: "\(finished)", accent: DS.Palette.text2)
+        ZStack {
+            Image("StarWolfHeroBanner")
+                .resizable()
+                .scaledToFill()
+                .opacity(0.16)
+                .clipped()
+            HStack(spacing: 8) {
+                statCell(label: "LIVE 进行中", value: "\(live)", accent: live > 0 ? DS.Palette.accentBright : DS.Palette.text3)
+                statCell(label: "即将开赛", value: "\(upcoming)", accent: DS.Palette.brass)
+                statCell(label: "近期赛果", value: "\(finished)", accent: DS.Palette.text2)
+            }
+            .padding(6)
         }
+        .clipShape(CutCornerShape(cut: 10))
+        .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1) }
     }
 
     private func statCell(label: String, value: String, accent: Color) -> some View {

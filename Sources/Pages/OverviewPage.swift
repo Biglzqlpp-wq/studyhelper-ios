@@ -168,6 +168,7 @@ struct OverviewPage: View {
         LSPage(no: "01", en: mode.code, title: greeting,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
+            starWolfHeroBannerCard
             NewsShelf()
             topStatusAndActionsBar
 
@@ -276,6 +277,53 @@ struct OverviewPage: View {
                 }
             }
         }
+    }
+
+    // MARK: - 白狼星轨氛围头卡（结合定制插画，不遮挡核心信息）
+
+    private var starWolfHeroBannerCard: some View {
+        ZStack(alignment: .leading) {
+            Image("StarWolfHeroBanner")
+                .resizable()
+                .scaledToFill()
+                .frame(height: 92)
+                .clipped()
+            LinearGradient(
+                colors: [
+                    Color(hex: 0x0A0F18, opacity: 0.92),
+                    Color(hex: 0x0A0F18, opacity: 0.62),
+                    Color(hex: 0x0A0F18, opacity: 0.10)
+                ],
+                startPoint: .leading, endPoint: .trailing
+            )
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    FourPointStarShape()
+                        .fill(DS.Palette.accent)
+                        .frame(width: 8, height: 8)
+                    Text("TODAY OS · \(mode.code)")
+                        .font(DS.Typography.label)
+                        .tracking(2.0)
+                        .foregroundStyle(Color(hex: 0xDFC286))
+                }
+                Text(mode.title)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Color.white)
+                Text(mode.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(Color(hex: 0xC9D4E3))
+            }
+            .padding(.horizontal, 14)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 92)
+        .clipShape(CutCornerShape(cut: DS.Radius.cut))
+        .overlay {
+            CutCornerShape(cut: DS.Radius.cut)
+                .stroke(DS.Palette.cold.opacity(0.32), lineWidth: 1)
+        }
+        .overlay(alignment: .topLeading) { CornerTick() }
+        .shadow(color: Color.black.opacity(0.28), radius: 10, x: 0, y: 4)
     }
 
     // MARK: - 顶部极简人话栏 + 4 态主页模式切换条

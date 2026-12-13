@@ -161,7 +161,66 @@ struct FourPointStarShape: Shape {
 
 // MARK: - 背景
 
-/// 白狼星轨联名背景：深冷石板蓝灰 / 霜白纸底 + 26pt 网格 + 冰晶星轨弧线与呼吸星芒 + 绯红丝带氛围光。
+/// 轻量星尘、呼吸四芒星与偶发流星尾迹（单 Canvas GPU 渲染，自动尊重减弱动态效果）。
+private struct StarWolfAmbientFX: View {
+    let isDark: Bool
+    let paused: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: paused)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            Canvas { g, size in
+                let w = size.width, h = size.height
+                // 1. 10 颗极细缓飘星尘
+                let seeds: [(Double, Double, Double, Double)] = [
+                    (0.14, 0.16, 0.23, 1.4), (0.31, 0.28, 0.19, 1.1),
+                    (0.78, 0.12, 0.27, 1.6), (0.86, 0.24, 0.17, 1.2),
+                    (0.22, 0.48, 0.15, 1.0), (0.68, 0.42, 0.21, 1.3),
+                    (0.10, 0.72, 0.18, 1.2), (0.55, 0.65, 0.25, 1.1),
+                    (0.84, 0.56, 0.20, 1.5), (0.42, 0.82, 0.16, 1.2)
+                ]
+                for (i, s) in seeds.enumerated() {
+                    let driftY = ((s.1 - t * 0.004 * s.2).truncatingRemainder(dividingBy: 1.0) + 1.0).truncatingRemainder(dividingBy: 1.0)
+                    let driftX = s.0 + sin(t * 0.35 + Double(i)) * 0.012
+                    let pulse = 0.28 + 0.52 * (0.5 + 0.5 * sin(t * (1.1 + s.2) + Double(i) * 1.7))
+                    let col = (i % 4 == 0 ? DS.Palette.accent : DS.Palette.cold).opacity(pulse * (isDark ? 0.55 : 0.36))
+                    let r = s.3
+                    let rect = CGRect(x: driftX * w - r, y: driftY * h - r, width: r * 2, height: r * 2)
+                    g.fill(Path(ellipseIn: rect), with: .color(col))
+                }
+
+                // 2. 每 6.5 秒一道极克制的斜掠流星（冰银拖尾 + 绯红尖端微光）
+                let period = 6.5
+                let phase = t.truncatingRemainder(dividingBy: period)
+                if phase < 1.05 {
+                    let p = phase / 1.05
+                    let ease = 1.0 - pow(1.0 - p, 2.2)
+                    let sx = w * (0.94 - 0.58 * ease)
+                    let sy = h * (0.06 + 0.24 * ease)
+                    let tailLen = 78.0 * sin(Double.pi * p)
+                    let ex = sx + tailLen * 0.88
+                    let ey = sy - tailLen * 0.38
+                    var trail = Path()
+                    trail.move(to: CGPoint(x: ex, y: ey))
+                    trail.addLine(to: CGPoint(x: sx, y: sy))
+                    let alpha = sin(Double.pi * p) * (isDark ? 0.55 : 0.35)
+                    g.stroke(
+                        trail,
+                        with: .linearGradient(
+                            Gradient(colors: [.clear, DS.Palette.cold.opacity(alpha), DS.Palette.accent.opacity(alpha * 0.85)]),
+                            startPoint: CGPoint(x: ex, y: ey),
+                            endPoint: CGPoint(x: sx, y: sy)
+                        ),
+                        lineWidth: 1.3
+                    )
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// 白狼星轨联名背景：Nano Banana 日夜对称霜狼星轨底图 + 呼吸四芒星与流星特效。
 struct LSBackground: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -179,72 +238,39 @@ struct LSBackground: View {
                     .ignoresSafeArea()
                 (scheme == .light ? Color.white.opacity(max(0.78,wp.dimOpacity)) : Color.black.opacity(wp.dimOpacity))
                     .ignoresSafeArea()
+            } else if scheme == .light || !appearance.isOLEDNightActive {
+                Image(scheme == .dark ? "StarWolfBgNight" : "StarWolfBgDay")
+                    .resizable()
+                    .scaledToFill()
+                    .ignoresSafeArea()
+                    .opacity(scheme == .dark ? 0.90 : 0.94)
+                    .animation(.easeInOut(duration: 0.35), value: scheme)
             }
-            Canvas { ctx, size in
-                var p = Path()
-                var x: CGFloat = 0
-                while x <= size.width {
-                    p.move(to: CGPoint(x: x, y: 0))
-                    p.addLine(to: CGPoint(x: x, y: size.height))
-                    x += 26
-                }
-                var y: CGFloat = 0
-                while y <= size.height {
-                    p.move(to: CGPoint(x: 0, y: y))
-                    p.addLine(to: CGPoint(x: size.width, y: y))
-                    y += 26
-                }
-                ctx.stroke(p, with: .color(DS.Palette.grid), lineWidth: 1)
 
-                // 图标联名元素：左上冰晶星轨弧线
-                let arcRect = CGRect(x: -size.width * 0.28, y: -size.width * 0.22,
-                                     width: size.width * 0.92, height: size.width * 0.92)
-                var arc = Path()
-                arc.addArc(center: CGPoint(x: arcRect.midX, y: arcRect.midY),
-                           radius: arcRect.width * 0.5,
-                           startAngle: .degrees(-18), endAngle: .degrees(88), clockwise: false)
-                ctx.stroke(arc,
-                           with: .color(DS.Palette.cold.opacity(scheme == .dark ? 0.14 : 0.18)),
-                           lineWidth: 1.0)
-
-                // 图标联名元素：右下微透绯红斜掠丝带光痕
-                var ribbon = Path()
-                ribbon.move(to: CGPoint(x: size.width * 0.62, y: size.height * 0.92))
-                ribbon.addQuadCurve(
-                    to: CGPoint(x: size.width * 1.04, y: size.height * 0.64),
-                    control: CGPoint(x: size.width * 0.84, y: size.height * 0.78)
-                )
-                ctx.stroke(ribbon,
-                           with: .color(DS.Palette.accent.opacity(scheme == .dark ? 0.16 : 0.10)),
-                           lineWidth: 1.4)
+            if !reduceMotion && (scheme == .light || !appearance.isOLEDNightActive) {
+                StarWolfAmbientFX(isDark: scheme == .dark, paused: reduceMotion)
+                    .ignoresSafeArea()
             }
+
             // 星轨呼吸四芒星（右上与左上极克制星芒点缀）
             GeometryReader { geo in
                 FourPointStarShape()
-                    .fill(DS.Palette.cold.opacity(scheme == .dark ? 0.45 : 0.35))
+                    .fill(DS.Palette.cold.opacity(scheme == .dark ? 0.52 : 0.42))
                     .frame(width: 14, height: 14)
-                    .scaleEffect(starPulse ? 1.16 : 0.86)
-                    .opacity(starPulse ? 0.85 : 0.35)
+                    .scaleEffect(starPulse ? 1.18 : 0.84)
+                    .opacity(starPulse ? 0.88 : 0.32)
                     .position(x: geo.size.width * 0.84, y: 66)
                 FourPointStarShape()
-                    .fill(DS.Palette.brass.opacity(scheme == .dark ? 0.38 : 0.32))
+                    .fill(DS.Palette.brass.opacity(scheme == .dark ? 0.42 : 0.36))
                     .frame(width: 9, height: 9)
-                    .scaleEffect(starPulse ? 0.84 : 1.15)
-                    .opacity(starPulse ? 0.35 : 0.75)
-                    .position(x: geo.size.width * 0.12, y: 124)
+                    .scaleEffect(starPulse ? 0.84 : 1.18)
+                    .opacity(starPulse ? 0.32 : 0.78)
+                    .position(x: geo.size.width * 0.14, y: 122)
             }
             .allowsHitTesting(false)
 
-            RadialGradient(colors: [DS.Palette.cold.opacity(scheme == .dark ? 0.14 : 0.10), .clear],
-                           center: .topLeading,
-                           startRadius: 6,
-                           endRadius: 360)
-            RadialGradient(colors: [DS.Palette.accent.opacity(scheme == .dark ? 0.12 : 0.05), .clear],
-                           center: .topTrailing,
-                           startRadius: 8,
-                           endRadius: 430)
-            if scheme == .dark {
-                LinearGradient(colors: [Color.black.opacity(0.20), .clear, Color.black.opacity(0.34)],
+            if scheme == .dark && !appearance.isOLEDNightActive {
+                LinearGradient(colors: [Color.black.opacity(0.14), .clear, Color.black.opacity(0.28)],
                                startPoint: .top, endPoint: .bottom)
             }
         }
