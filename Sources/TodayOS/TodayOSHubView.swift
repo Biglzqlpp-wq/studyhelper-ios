@@ -15,6 +15,7 @@ struct TodayOSInlineBanner: View {
     @State private var assistPrompt: String = ""
     @State private var assistFeedback: String = ""
     @State private var assistBusy: Bool = false
+    @State private var assistRequest = UUID()
     @State private var showFullCenter: Bool = false
     @State private var start5Active: Bool = false
     @State private var start5SecLeft: Int = 300
@@ -96,8 +97,12 @@ struct TodayOSInlineBanner: View {
                                 assistPrompt = ""
                                 assistBusy = true
                                 let hint = "本地规则保底：先做「\(nextPick?.name ?? "5 分钟基础题")」（预算 \(dec.budget) 分钟，23:00 前收笔）。"
+                                let owner = store.spaceID, request = UUID()
+                                assistRequest = request
                                 Task {
-                                    let res = await os.askDeepSeekDirect(role: .planner, question: q, fallbackHint: hint)
+                                    guard owner == store.spaceID, request == assistRequest else { return }
+                                    let res = await os.askDeepSeekDirect(space: owner, role: .planner, question: q, fallbackHint: hint)
+                                    guard owner == store.spaceID, request == assistRequest else { return }
                                     assistFeedback = res.text
                                     assistBusy = false
                                 }
@@ -165,6 +170,9 @@ struct TodayOSInlineBanner: View {
                 }
             }
         }
+        .onChange(of: store.spaceID) { _, _ in
+            assistPrompt = ""; assistFeedback = ""; assistBusy = false; assistRequest = UUID()
+        }
         .onReceive(timer) { _ in
             guard start5Active else { return }
             if start5SecLeft > 0 { start5SecLeft -= 1 }
@@ -227,12 +235,12 @@ struct TodayOSFullCenterView: View {
 
     // AI 五角色 & 生成参数配置
     @State private var aiRole: AIRoleKind = .tutor
-    @State private var aiKeyDraft: String = ""
     @State private var aiPromptDraft: String = ""
     @State private var aiConfigMsg: String = ""
     @State private var aiQuestion: String = ""
     @State private var aiReply: String = ""
     @State private var aiBusy: Bool = false
+    @State private var aiRequest = UUID()
 
     private let subjects = ["语文", "数学", "英语", "物理", "化学", "地理"]
 
@@ -261,11 +269,13 @@ struct TodayOSFullCenterView: View {
             default: integrityAndLifeSection
             }
         }
+        .onChange(of: store.spaceID) { _, _ in
+            aiQuestion = ""; aiReply = ""; aiBusy = false; aiRequest = UUID()
+        }
         .onAppear {
             os.recordPageVisit("today_os_center")
             manualSleep = os.stateSnap.sleepHours.map { String($0) } ?? ""
             manualAvail = os.stateSnap.availMin.map { String($0) } ?? ""
-            aiKeyDraft = os.deepSeekApiKey
             lcDraft = (lcTab == "private") ? os.lifePrivate : (os.lifePublic[lcTab] ?? "")
         }
     }
@@ -582,12 +592,7 @@ struct TodayOSFullCenterView: View {
                             .foregroundStyle(m.route == rt ? Color.black : DS.Palette.text2)
                     }
                 }
-                HStack(spacing: 6) {
-                    SecureField("本机 DeepSeek API Key（仅存本机，支持脱离电脑直连）", text: $aiKeyDraft)
-                        .font(.system(size: 11)).padding(6).background(DS.Palette.canvas)
-                    Button("保存Key") { os.saveDeepSeekKey(aiKeyDraft) }
-                        .buttonStyle(LSButtonStyle(kind: .ghost))
-                }
+                DeepSeekKeySettings(space: store.spaceID).id(store.spaceID)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("生成参数 & 自定义规则（预设：\(os.aiGenConfig.presetName)）")
                         .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.Palette.brass)
@@ -681,8 +686,12 @@ struct TodayOSFullCenterView: View {
                         let q = aiQuestion
                         aiQuestion = ""
                         aiBusy = true
+                        let owner = store.spaceID, request = UUID()
+                        aiRequest = request
                         Task {
-                            let res = await os.askDeepSeekDirect(role: aiRole, question: q)
+                            guard owner == store.spaceID, request == aiRequest else { return }
+                            let res = await os.askDeepSeekDirect(space: owner, role: aiRole, question: q)
+                            guard owner == store.spaceID, request == aiRequest else { return }
                             aiReply = (res.isOnline ? "[DeepSeek 独立直连 · \(os.aiGenConfig.model)]\n" : "[本机离线回退]\n") + res.text
                             aiBusy = false
                         }

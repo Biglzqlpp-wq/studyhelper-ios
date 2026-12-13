@@ -215,7 +215,6 @@ final class TodayOSStore: ObservableObject {
     @Published var healthSnap: HealthBridgeSnapshot? = nil
     @Published var aiMetrics: AIMetricsDaily
     @Published var aiGenConfig: AIGenConfig = AIGenConfig()
-    @Published var deepSeekApiKey: String = "" // 仅本机保存，绝不硬编码进仓库
     @Published var pageUsage: [String: Int] = [:]
     @Published var daysSinceLastVisit: Int = 0
     @Published var showReturnBanner: Bool = false
@@ -235,7 +234,6 @@ final class TodayOSStore: ObservableObject {
     private let kHealth = "fx.ios.health_bridge.v1"
     private let kAIMetrics = "fx.ios.ai_metrics.v1"
     private let kAIGenConfig = "fx.ios.ai_gen_config.v1"
-    private let kDeepSeekKey = "fx.ios.deepseek_key.v1"
     private let kTaskIdMap = "fx.ios.task_id_map.v1"
     private let kUsage = "fx.ios.page_usage.v1"
     private let kLastVisit = "fx.ios.last_visit.v1"
@@ -287,7 +285,7 @@ final class TodayOSStore: ObservableObject {
         healthSnap = decode(HealthBridgeSnapshot.self, key: kHealth)
         if let am = decode(AIMetricsDaily.self, key: kAIMetrics), am.date == today { aiMetrics = am }
         if let cfg = decode(AIGenConfig.self, key: kAIGenConfig) { aiGenConfig = cfg }
-        deepSeekApiKey = ud.string(forKey: kDeepSeekKey) ?? ""
+        try? DeepSeekKeychain.migrateLegacy()
         pageUsage = decode([String: Int].self, key: kUsage) ?? [:]
     }
 
@@ -603,12 +601,6 @@ final class TodayOSStore: ObservableObject {
         encode(aiMetrics, key: kAIMetrics)
     }
 
-    func saveDeepSeekKey(_ key: String) {
-        let clean = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        deepSeekApiKey = clean
-        ud.set(clean, forKey: kDeepSeekKey)
-    }
-
     func updateAIGenConfig(_ mutate: (inout AIGenConfig) -> Void) {
         var cfg = aiGenConfig
         mutate(&cfg)
@@ -653,10 +645,14 @@ final class TodayOSStore: ObservableObject {
     }
 
     /// iOS 独立直连 DeepSeek 官方 API（不依赖电脑 8000 服务；无 Key 或 local_only 时优雅回退本机 ¥0 模式）
-    func askDeepSeekDirect(role: AIRoleKind, question: String, fallbackHint: String = "") async -> (text: String, isOnline: Bool) {
+    func askDeepSeekDirect(space: String, role: AIRoleKind, question: String, fallbackHint: String = "") async -> (text: String, isOnline: Bool) {
         let cleanQ = Self.redactSensitive(question).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanQ.isEmpty else { return ("请先输入问题。", false) }
-        if aiMetrics.route == "local_only" || deepSeekApiKey.isEmpty {
+        let directKey: String
+        do {
+            directKey = try DeepSeekKeychain.key(for: space) ?? ""
+        } catch { return (error.localizedDescription, false) }
+        if aiMetrics.route == "local_only" || directKey.isEmpty {
             recordAICall(tokens: max(20, cleanQ.count), isLocalFallback: true)
             let reason = aiMetrics.route == "local_only" ? "当前为 ¥0 离线模式" : "尚未在本机填写 DeepSeek API Key（可在「05 AI/成本」填入后独立直连）"
             let extra = fallbackHint.isEmpty ? "" : "\n\(fallbackHint)"
@@ -692,10 +688,12 @@ final class TodayOSStore: ObservableObject {
         req.httpMethod = "POST"
         req.timeoutInterval = 90
         req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        req.setValue("Bearer \(deepSeekApiKey)", forHTTPHeaderField: "Authorization")
+        req.setValue("Bearer \(directKey)", forHTTPHeaderField: "Authorization")
         req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
         do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
+            let session = URLSession(configuration: .ephemeral, delegate: PocketNoRedirect(), delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            let (data, resp) = try await session.data(for: req)
             if let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let choices = obj["choices"] as? [[String: Any]],

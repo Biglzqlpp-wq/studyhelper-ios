@@ -21,7 +21,6 @@ struct PocketStudySheet: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @ObservedObject private var planner = LocalPlannerV3Store.shared
-    @ObservedObject private var todayOS = TodayOSStore.shared
     @State private var paths: [Route] = []
     @State private var height: PresentationDetent = .medium
     @State private var query = ""
@@ -34,7 +33,6 @@ struct PocketStudySheet: View {
     @State private var model: PocketAdvisor.Model = .flash
     @State private var share = false
     @State private var limit = 15
-    @State private var apiKeyDraft = ""
     @State private var pending: Task<Void, Never>?
     @State private var requestID = UUID()
     @State private var confirmDone = false
@@ -115,7 +113,6 @@ struct PocketStudySheet: View {
             owner = store.spaceID
             planner.activate(store: store)
             limit = advisor.limit(owner)
-            apiKeyDraft = todayOS.deepSeekApiKey
             analyse()
         }
         .fullScreenCover(isPresented:$lessonOpen) { OfflineStudyView() }
@@ -224,31 +221,7 @@ struct PocketStudySheet: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("手机独立直连 DeepSeek（无需连电脑）").font(.headline)
-            Text(advisor.hasDirectKey
-                 ? "当前已配置本机 Key：发送分析时将直接连接 api.deepseek.com，不依赖电脑端服务。"
-                 : "填入 DeepSeek API Key 后，iOS 可脱离电脑独立发消息；Key 仅存本机，不上传代码库。")
-                .font(.footnote).foregroundStyle(DS.Palette.text2)
-            SecureField("粘贴 sk-... API Key", text: $apiKeyDraft)
-                .textFieldStyle(.plain)
-                .padding(10)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            HStack(spacing: 12) {
-                Button("保存 Key") {
-                    todayOS.saveDeepSeekKey(apiKeyDraft)
-                    message = todayOS.deepSeekApiKey.isEmpty ? "已清除本机 DeepSeek Key。" : "已保存本机 Key，现在可不连电脑直连 DeepSeek。"
-                }.buttonStyle(PocketActionStyle())
-                if !todayOS.deepSeekApiKey.isEmpty {
-                    Button("清除 Key") {
-                        apiKeyDraft = ""
-                        todayOS.saveDeepSeekKey("")
-                        message = "已清除本机 DeepSeek Key。"
-                    }.font(.subheadline).foregroundStyle(DS.Palette.text2)
-                }
-            }
+            DeepSeekKeySettings(space: store.spaceID).id(store.spaceID)
             Divider()
             Text("本机本账号 · 每月额度").font(.headline)
             Picker("月额度", selection: $limit) {
@@ -268,7 +241,8 @@ struct PocketStudySheet: View {
                 Text("Pro · 深度").tag(PocketAdvisor.Model.pro)
             }.pickerStyle(.segmented).disabled(pending != nil)
             Toggle("附科目和预计时长，最多 6 项", isOn: $share).font(.subheadline).disabled(pending != nil)
-            Text(advisor.hasDirectKey
+            let direct = (try? DeepSeekKeychain.key(for: store.spaceID)) != nil
+            Text(direct
                  ? "将由本机直接发送至 DeepSeek 官方接口（无需连接电脑）。请先检查隐私信息。"
                  : "未填本机 Key，将经已连接的电脑发送。也可点击右上角设置填入 Key 实现手机独立直连。")
                 .font(.footnote).foregroundStyle(DS.Palette.text2)
@@ -278,7 +252,7 @@ struct PocketStudySheet: View {
                 ProgressView("正在分析，停止等待仍可能计费")
                 Button("停止等待") { cancel(); mode = .advice; analyse(); message = "已停止等待，可能已产生费用。" }
             } else {
-                let needLogin = !advisor.hasDirectKey && owner == LocalStore.anonymousSpace
+                let needLogin = !direct && owner == LocalStore.anonymousSpace
                 Text(PocketAdvisor.blocked(preview) ? "含敏感内容或过长，已阻止发送" :
                         limit == 0 ? "本机云端已关闭" : needLogin ? "请先登录账号，或在右上角设置填入本机 DeepSeek Key" :
                         "\(model.label) · 预扣不超过 \(model == .flash ? "¥0.02" : "¥0.08")")
@@ -410,23 +384,32 @@ struct PocketStudySheet: View {
         if QuickWeekEngine.isRest() {
             return Choice(tag: "休整模式", title: "留出休息时间", note: "今天不主动追加练习。", button: "收起助手")
         }
-        let p = QuickWeekEngine.run(store: store, minutes: budget, light: light, options: .read(store.spaceFileToken))
-        if let p, let day = p.week.days.first, let block = day.plan.first, let task = p.task(block) {
+        guard let p = QuickWeekEngine.run(store: store, minutes: budget, light: light, options: .read(store.spaceFileToken)),
+              let day = p.week.days.first else {
+            return Choice(tag: "今日安排", title: "请先核对可用时间和作息", note: "暂时无法计算今天的空档。",
+                          button: "预览七天", route: .week)
+        }
+        if let block = day.plan.first, let task = p.task(block) {
             let note = "\(QuickWeekEngine.clock(block.start)) 开始　·　\(block.minutes) 分钟　·　净可用 \(day.capacity) 分钟"
             if matches("安排|重排|多久|分钟|计划|轻量|预算|剩下|只剩") || (!names.isEmpty && !names.contains(task)) {
                 return Choice(tag: "建议安排", title: task.name, note: note, button: "预览七天", route: .week)
             }
             return Choice(tag: "下一步", title: task.name, note: note, button: "开始专注", task: task, minutes: block.minutes)
         }
-        // 本机兜底安排：即使不连 DeepSeek、空档不足或今日待办为空，也能给出具体可执行 3 步安排
-        let runMin = max(15, min(45, budget > 0 ? budget : 25))
-        if let fallbackTask = list.first {
-            let warm = min(5, runMin / 4), main = max(5, runMin - warm - 3)
-            let planNote = "① 前 \(warm) 分审题列框架 · ② 中间 \(main) 分主攻核心 · ③ 最后 3 分记错题卡点（本机直接可跑）"
-            return Choice(tag: "本机可执行安排（\(runMin) 分钟）", title: fallbackTask.name, note: planNote, button: "查看计划", route: .plan)
+        let available = min(budget, day.capacity)
+        guard available >= 3 else {
+            return Choice(tag: "今日安排", title: "今天可以收工了", note: "空档不足 3 分钟，待办保留在计划里。",
+                          button: "查看计划", route: .plan)
         }
-        return Choice(tag: "本机兜底安排（\(runMin) 分钟）", title: "先复做 2 道旧错题，再看 1 节微课",
-                      note: "今日暂无待办：① \(runMin / 2) 分错题独立复做 · ② \(runMin - runMin / 2) 分学科微课公式推导。",
+        let runMin = min(45, available)
+        let warm = min(5, max(1, runMin / 4)), end = min(3, max(1, runMin / 5))
+        let main = runMin - warm - end
+        if let fallbackTask = list.first {
+            let planNote = "① \(warm) 分钟审题列框架 · ② \(main) 分钟做核心题 · ③ \(end) 分钟记下卡点"
+            return Choice(tag: "本机安排 · \(runMin) 分钟", title: fallbackTask.name, note: planNote, button: "查看计划", route: .plan)
+        }
+        return Choice(tag: "本机安排 · \(runMin) 分钟", title: "选一道旧错题复做",
+                      note: "① \(warm) 分钟回忆思路 · ② \(main) 分钟独立复做 · ③ \(end) 分钟核对并记录错因",
                       button: "打开错题本", route: .mistakes)
     }
 

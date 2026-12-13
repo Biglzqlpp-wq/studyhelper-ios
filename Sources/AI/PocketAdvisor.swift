@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-private final class PocketNoRedirect: NSObject, URLSessionTaskDelegate {
+final class PocketNoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
@@ -76,9 +76,6 @@ final class PocketAdvisor {
         return bytes[0] == 10 || bytes[0] == 127 || (bytes[0] == 192 && bytes[1] == 168) ||
             (bytes[0] == 172 && (16...31).contains(bytes[1]))
     }
-    var hasDirectKey: Bool {
-        !TodayOSStore.shared.deepSeekApiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
 
     private func parseReply(from raw: String) -> Reply? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -93,22 +90,22 @@ final class PocketAdvisor {
         }
         let plain = trimmed.replacingOccurrences(of: "\n", with: " ").prefix(180)
         guard !plain.isEmpty else { return nil }
-        return Reply(action: "plan", task: 0, summary: String(plain))
+        return Reply(summary: String(plain), action: "plan", task: 0)
     }
 
     func ask(_ prompt: String, model: Model, sync: SyncEngine, store: LocalStore,
              space: String, version: Int, signature: String, confirmed: Bool) async throws -> Result {
         guard confirmed, !Self.blocked(prompt), !prompt.isEmpty else { throw Failure("请检查发送内容与隐私信息。") }
         guard !busy else { throw Failure("上一条请求仍在处理中。") }
-        let directKey = TodayOSStore.shared.deepSeekApiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard store.spaceID == space, version == store.dataVersion else {
             throw Failure("先核对当前计划后再发送。")
         }
+        let directKey = try DeepSeekKeychain.key(for: space) ?? ""
         if directKey.isEmpty && space == LocalStore.anonymousSpace {
             throw Failure("请先登录账号，或在助手设置中填写本机 DeepSeek API Key 即可独立直连。")
         }
         guard limit(space) > 0 else { throw Failure("本机助手的云端额度已关闭。") }
-        let id = digest([space, String(version), signature, model.rawValue, prompt].joined(separator: "\n"))
+        let id = digest([space, String(version), signature, model.rawValue, digest(directKey), prompt].joined(separator: "\n"))
         if let item = cached, item.key == id, item.until > ProcessInfo.processInfo.systemUptime {
             return Result(reply: item.value, fee: 0, cache: true)
         }
@@ -138,8 +135,9 @@ final class PocketAdvisor {
                     ["role": "user", "content": prompt]
                 ]
             ]
+            body["response_format"] = ["type": "json_object"]
             if model == .flash {
-                body["response_format"] = ["type": "json_object"]
+                body["thinking"] = ["type": "disabled"]
                 body["temperature"] = 0.4
             }
             let data = try JSONSerialization.data(withJSONObject: body)
@@ -169,10 +167,13 @@ final class PocketAdvisor {
                   let content = msg["content"] as? String else {
                 throw Failure("DeepSeek 返回异常（HTTP \(http.statusCode)），暂留预扣。")
             }
-            let usage = obj["usage"] as? [String: Any]
-            let inputTok = max(1, (usage?["prompt_tokens"] as? Int) ?? (data.count / 3))
-            let outputTok = max(1, (usage?["completion_tokens"] as? Int) ?? (content.count / 2))
-            let fee = min(deposit, model.price(inputTok, outputTok))
+            guard let usage = obj["usage"] as? [String: Any],
+                  let inputTok = usage["prompt_tokens"] as? Int, (1...1_000_000).contains(inputTok),
+                  let outputTok = usage["completion_tokens"] as? Int, (1...model.cap).contains(outputTok),
+                  model.price(inputTok, outputTok) <= deposit else {
+                throw Failure("未收到完整用量，暂留预扣。")
+            }
+            let fee = model.price(inputTok, outputTok)
             defaults.set(total + fee, forKey: monthKey)
             try Task.checkCancellation()
             guard space == store.spaceID, version == store.dataVersion else { throw Failure("计划已更新，已舍弃旧建议。") }
