@@ -1,5 +1,65 @@
 import SwiftUI
 
+// MARK: - 东八区（北京时间）格式化工具
+
+enum CS2ChinaTime {
+    static let timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600)!
+
+    private static let dateTimeFmt: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.timeZone = timeZone
+        f.dateFormat = "M月d日 HH:mm"
+        return f
+    }()
+
+    private static let timeOnlyFmt: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.timeZone = timeZone
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    private static let weekdayFmt: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.timeZone = timeZone
+        f.dateFormat = "EEE"
+        return f
+    }()
+
+    private static var calendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        return cal
+    }
+
+    /// 例如：`12月14日(今天) 02:30 东八区` 或 `12月15日(周二) 19:00 东八区`
+    static func fullLabel(for date: Date, now: Date = Date()) -> String {
+        let cal = calendar
+        let dayTag: String
+        if cal.isDate(date, inSameDayAs: now) {
+            dayTag = "今天"
+        } else if let tomorrow = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(date, inSameDayAs: tomorrow) {
+            dayTag = "明天"
+        } else if let yesterday = cal.date(byAdding: .day, value: -1, to: now), cal.isDate(date, inSameDayAs: yesterday) {
+            dayTag = "昨天"
+        } else {
+            dayTag = weekdayFmt.string(from: date)
+        }
+        let comps = cal.dateComponents([.month, .day], from: date)
+        let md = "\(comps.month ?? 1)月\(comps.day ?? 1)日"
+        let hm = timeOnlyFmt.string(from: date)
+        return "\(md)(\(dayTag)) \(hm) 东八区"
+    }
+
+    /// 紧凑展示：`12月14日 02:30 UTC+8`
+    static func shortLabel(for date: Date) -> String {
+        "\(dateTimeFmt.string(from: date)) UTC+8"
+    }
+}
+
 // MARK: - CS2 赛程与完整选手战绩数据模型（主源：bo3.gg 公开 JSON API，兜底：Liquipedia）
 
 enum CS2MatchStatus: String, Codable, CaseIterable, Sendable {
@@ -805,15 +865,18 @@ struct CS2MatchCenterView: View {
                 Text(m.stage)
                     .font(.caption2)
                     .foregroundStyle(DS.Palette.text3)
+                    .lineLimit(1)
                 if !m.games.isEmpty {
-                    Text("· 含 Rating/KD 数据")
+                    Text("· Rating/KD")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(DS.Palette.cold)
+                        .lineLimit(1)
                 }
-                Spacer()
-                Text(m.timestamp.formatted(.dateTime.month().day().hour().minute()))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(DS.Palette.text3)
+                Spacer(minLength: 4)
+                Text(CS2ChinaTime.fullLabel(for: m.timestamp, now: now))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
+                    .foregroundStyle(DS.Palette.text2)
+                    .lineLimit(1)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(DS.Palette.text4)
@@ -1136,9 +1199,10 @@ private struct CS2MatchDetailSheet: View {
                             .font(.system(size: 20, weight: .bold, design: .monospaced))
                             .foregroundStyle(DS.Palette.brass)
                     }
-                    Text(match.timestamp.formatted(.dateTime.month().day().hour().minute()))
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(DS.Palette.text3)
+                    Text(CS2ChinaTime.fullLabel(for: match.timestamp))
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(DS.Palette.cold)
+                        .multilineTextAlignment(.center)
                 }
                 detailTeam(match.right)
             }

@@ -287,8 +287,8 @@ struct NewsShelf: View {
                                         .font(.caption.bold().monospacedDigit())
                                         .foregroundStyle(DS.Palette.brass)
                                 } else {
-                                    Text(m.timestamp.formatted(.dateTime.hour().minute()))
-                                        .font(.caption.monospacedDigit())
+                                    Text(CS2ChinaTime.shortLabel(for: m.timestamp))
+                                        .font(.system(size: 10, design: .monospaced).monospacedDigit())
                                         .foregroundStyle(DS.Palette.text3)
                                 }
                             }
