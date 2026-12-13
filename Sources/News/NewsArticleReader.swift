@@ -3,9 +3,10 @@ import AVKit
 import WebKit
 import SafariServices
 
-// MARK: - 原生快讯图文视频块模型
+// MARK: - 原生快讯图文视频块模型（还原 HLTV / 各站原版排版）
 
 enum ArticleBlock: Identifiable {
+    case lead(id: String, text: String)       // 导语加粗（如 HLTV p.headertext）
     case heading(id: String, text: String)
     case paragraph(id: String, text: String)
     case quote(id: String, text: String)
@@ -14,12 +15,24 @@ enum ArticleBlock: Identifiable {
 
     var id: String {
         switch self {
-        case .heading(let id, _),
+        case .lead(let id, _),
+             .heading(let id, _),
              .paragraph(let id, _),
              .quote(let id, _),
              .image(let id, _, _),
              .video(let id, _, _):
             return id
+        }
+    }
+
+    var translatableText: String? {
+        switch self {
+        case .lead(_, let t), .heading(_, let t), .paragraph(_, let t), .quote(_, let t):
+            return t
+        case .image(_, _, let cap):
+            return cap
+        case .video:
+            return nil
         }
     }
 }
@@ -30,7 +43,46 @@ struct ParsedArticleContent {
     let hasFullBody: Bool
 }
 
-// MARK: - HTML 正文 / 图片 / 视频提取器
+// MARK: - 轻量免配置全文翻译器（Google Translate 公开接口，零 Cookie、按段缓存）
+
+enum ArticleTranslator {
+    private static let session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.httpCookieStorage = nil
+        cfg.urlCache = nil
+        cfg.timeoutIntervalForRequest = 10
+        cfg.timeoutIntervalForResource = 20
+        return URLSession(configuration: cfg)
+    }()
+
+    static func translate(_ text: String) async -> String {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return text }
+        var comps = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
+        comps.queryItems = [
+            URLQueryItem(name: "client", value: "gtx"),
+            URLQueryItem(name: "sl", value: "auto"),
+            URLQueryItem(name: "tl", value: "zh-CN"),
+            URLQueryItem(name: "dt", value: "t"),
+            URLQueryItem(name: "q", value: String(clean.prefix(1800)))
+        ]
+        guard let url = comps.url else { return text }
+        var req = URLRequest(url: url)
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [Any],
+                  let sentences = root.first as? [Any] else { return text }
+            let merged = sentences.compactMap { ($0 as? [Any])?.first as? String }.joined()
+            return merged.isEmpty ? text : merged
+        } catch {
+            return text
+        }
+    }
+}
+
+// MARK: - 精准正文 / 去广告图 / 视频提取器
 
 enum NewsArticleExtractor {
     private static let session: URLSession = {
@@ -42,20 +94,28 @@ enum NewsArticleExtractor {
         return URLSession(configuration: cfg)
     }()
 
-    static func parseFragment(_ html: String, baseURL: URL) -> ParsedArticleContent {
+    // 严格拦截广告、赞助商、国旗、队标、头像、分享图标等不相干图片
+    private static let blockedImgKeywords = [
+        "sponsor", "advert", "ads/", "/ad/", "banner", "betting", "ggbet", "1xbet", "skin",
+        "casino", "promo", "partner", "affiliate", "doubleclick", "googlesyndication",
+        "flag", "country", "avatar", "gravatar", "author", "logo", "icon", "badge",
+        "emoji", "smiley", "spacer.gif", "pixel", "tracking", "share", "social",
+        "teamlogo", "/team/", "/player/", "bodyshot", "hltv-logo", "static/img/static"
+    ]
+
+    static func parseFragment(_ html: String, baseURL: URL, isHLTV: Bool = false) -> ParsedArticleContent {
         var blocks: [ArticleBlock] = []
         var seenText = Set<String>()
         var seenMedia = Set<String>()
         var leadImage: URL?
 
         let cleaned = stripNoise(html)
-        // 按原文顺序扫描 h2/h3/h4、p、blockquote、img、video、iframe
-        let pattern = #"(?is)<(h[2-4]|p|blockquote|li)\b[^>]*>([\s\S]*?)</\1>|<img\b([^>]+)>|<video\b([^>]*)>([\s\S]*?)</video>|<iframe\b([^>]+)>[\s\S]*?</iframe>"#
+        // 按原文顺序匹配：HLTV image-con（图+图注）、headertext 导语、标题、段落、引用、img、video、iframe
+        let pattern = #"(?is)<div\b[^>]*class="[^"]*image-con[^"]*"[^>]*>([\s\S]*?)</div>(?:\s*<div\b[^>]*class="[^"]*image-desc[^"]*"[^>]*>([\s\S]*?)</div>)?|<p\b[^>]*class="[^"]*headertext[^"]*"[^>]*>([\s\S]*?)</p>|<(h[2-4]|p|blockquote)\b[^>]*>([\s\S]*?)</\4>|<img\b([^>]+)>|<video\b([^>]*)>([\s\S]*?)</video>|<iframe\b([^>]+)>[\s\S]*?</iframe>"#
+
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             let plain = decodeEntities(stripTags(cleaned))
-            if !plain.isEmpty {
-                blocks.append(.paragraph(id: "p-0", text: plain))
-            }
+            if !plain.isEmpty { blocks.append(.paragraph(id: "p-0", text: plain)) }
             return ParsedArticleContent(blocks: blocks, leadImage: nil, hasFullBody: plain.count > 120)
         }
 
@@ -64,20 +124,38 @@ enum NewsArticleExtractor {
         var idx = 0
 
         for m in matches {
-            // 1. 文本块（内部可能夹杂 img/video/iframe，优先提取其中媒体再提文本）
+            // 1. HLTV 原版图文块 (<div class="image-con"> + 可选 <div class="image-desc">)
             if m.range(at: 1).location != NSNotFound {
-                let tag = ns.substring(with: m.range(at: 1)).lowercased()
-                let inner = ns.substring(with: m.range(at: 2))
+                let imgBox = ns.substring(with: m.range(at: 1))
+                let descRaw = m.range(at: 2).location != NSNotFound ? ns.substring(with: m.range(at: 2)) : nil
+                let caption = descRaw.map { normalizeWhitespace(decodeEntities(stripTags($0))) }
+                if let url = extractBestImage(from: imgBox, baseURL: baseURL, strictHLTV: isHLTV),
+                   seenMedia.insert(canonicalMediaKey(url)).inserted {
+                    if leadImage == nil { leadImage = url }
+                    idx += 1
+                    blocks.append(.image(id: "img-\(idx)", url: url, caption: caption?.isEmpty == false ? caption : nil))
+                }
+            }
+            // 2. HLTV 导语加粗 (<p class="headertext">)
+            else if m.range(at: 3).location != NSNotFound {
+                let text = normalizeWhitespace(decodeEntities(stripTags(ns.substring(with: m.range(at: 3)))))
+                if text.count >= 4, seenText.insert(text).inserted {
+                    idx += 1
+                    blocks.append(.lead(id: "lead-\(idx)", text: text))
+                }
+            }
+            // 3. 标准段落 / 小标题 / 引用
+            else if m.range(at: 4).location != NSNotFound {
+                let tag = ns.substring(with: m.range(at: 4)).lowercased()
+                let inner = ns.substring(with: m.range(at: 5))
 
-                // 提取块内嵌图片
-                for imgURL in extractImages(from: inner, baseURL: baseURL) {
-                    if seenMedia.insert(imgURL.absoluteString).inserted {
+                for imgURL in extractImages(from: inner, baseURL: baseURL, strictHLTV: isHLTV) {
+                    if seenMedia.insert(canonicalMediaKey(imgURL)).inserted {
                         if leadImage == nil { leadImage = imgURL }
                         idx += 1
                         blocks.append(.image(id: "img-\(idx)", url: imgURL, caption: nil))
                     }
                 }
-                // 提取块内嵌视频
                 for (vidURL, direct) in extractVideos(from: inner, baseURL: baseURL) {
                     if seenMedia.insert(vidURL.absoluteString).inserted {
                         idx += 1
@@ -86,7 +164,7 @@ enum NewsArticleExtractor {
                 }
 
                 let text = normalizeWhitespace(decodeEntities(stripTags(inner)))
-                guard text.count >= 2, seenText.insert(text).inserted else { continue }
+                guard text.count >= 3, !isNoiseParagraph(text), seenText.insert(text).inserted else { continue }
                 idx += 1
                 if tag.hasPrefix("h") {
                     blocks.append(.heading(id: "h-\(idx)", text: text))
@@ -96,21 +174,21 @@ enum NewsArticleExtractor {
                     blocks.append(.paragraph(id: "p-\(idx)", text: text))
                 }
             }
-            // 2. 独立 <img>
-            else if m.range(at: 3).location != NSNotFound {
-                let attrs = ns.substring(with: m.range(at: 3))
-                if let url = extractImgURL(attrs: attrs, baseURL: baseURL),
-                   seenMedia.insert(url.absoluteString).inserted {
+            // 4. 独立 <img>
+            else if m.range(at: 6).location != NSNotFound {
+                let attrs = ns.substring(with: m.range(at: 6))
+                if let url = extractImgURL(attrs: attrs, baseURL: baseURL, strictHLTV: isHLTV),
+                   seenMedia.insert(canonicalMediaKey(url)).inserted {
                     if leadImage == nil { leadImage = url }
                     let alt = extractAttr("alt", from: attrs)
                     idx += 1
                     blocks.append(.image(id: "img-\(idx)", url: url, caption: alt?.isEmpty == false ? alt : nil))
                 }
             }
-            // 3. 独立 <video>
-            else if m.range(at: 4).location != NSNotFound {
-                let attrs = ns.substring(with: m.range(at: 4))
-                let inner = m.range(at: 5).location != NSNotFound ? ns.substring(with: m.range(at: 5)) : ""
+            // 5. 独立 <video>
+            else if m.range(at: 7).location != NSNotFound {
+                let attrs = ns.substring(with: m.range(at: 7))
+                let inner = m.range(at: 8).location != NSNotFound ? ns.substring(with: m.range(at: 8)) : ""
                 let rawSrc = extractAttr("src", from: attrs) ?? extractAttr("src", from: inner)
                 if let rawSrc, let u = resolveURL(rawSrc, baseURL: baseURL),
                    seenMedia.insert(u.absoluteString).inserted {
@@ -118,9 +196,9 @@ enum NewsArticleExtractor {
                     blocks.append(.video(id: "vid-\(idx)", url: u, isDirectMedia: true))
                 }
             }
-            // 4. 独立 <iframe>
-            else if m.range(at: 6).location != NSNotFound {
-                let attrs = ns.substring(with: m.range(at: 6))
+            // 6. 独立 <iframe> 视频
+            else if m.range(at: 9).location != NSNotFound {
+                let attrs = ns.substring(with: m.range(at: 9))
                 if let rawSrc = extractAttr("src", from: attrs) ?? extractAttr("data-src", from: attrs),
                    let u = resolveURL(rawSrc, baseURL: baseURL),
                    isVideoEmbed(u),
@@ -131,18 +209,13 @@ enum NewsArticleExtractor {
             }
         }
 
-        let charCount = blocks.reduce(0) { acc, b in
-            switch b {
-            case .paragraph(_, let t), .quote(_, let t), .heading(_, let t): return acc + t.count
-            default: return acc
-            }
-        }
-        return ParsedArticleContent(blocks: blocks, leadImage: leadImage, hasFullBody: charCount >= 180)
+        let charCount = blocks.reduce(0) { acc, b in acc + (b.translatableText?.count ?? 0) }
+        return ParsedArticleContent(blocks: blocks, leadImage: leadImage, hasFullBody: charCount >= 160)
     }
 
-    /// 抓取原网页并提取完整图文视频
     static func fetchFullArticle(url: URL, fallbackHTML: String?) async -> ParsedArticleContent {
-        let initial = fallbackHTML.map { parseFragment($0, baseURL: url) }
+        let isHLTV = (url.host ?? "").lowercased().contains("hltv.org")
+        let initial = fallbackHTML.map { parseFragment($0, baseURL: url, isHLTV: isHLTV) }
         var req = URLRequest(url: url)
         req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
         req.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
@@ -155,54 +228,65 @@ enum NewsArticleExtractor {
                 return initial ?? ParsedArticleContent(blocks: [], leadImage: nil, hasFullBody: false)
             }
             let html = decodeHTML(data)
-            let ogImg = extractMeta("og:image", from: html).flatMap { resolveURL($0, baseURL: url) }
-            let ogVid = extractMeta("og:video", from: html).flatMap { resolveURL($0, baseURL: url) }
-            let mainRegion = extractMainContainer(from: html)
-            var parsed = parseFragment(mainRegion, baseURL: url)
+            let mainRegion = isHLTV ? extractHLTVArticleBody(from: html) : extractMainContainer(from: html)
+            let parsed = parseFragment(mainRegion, baseURL: url, isHLTV: isHLTV)
 
-            var finalBlocks = parsed.blocks
-            if let ogVid, !finalBlocks.contains(where: {
-                if case .video(_, let u, _) = $0 { return u == ogVid }
-                return false
-            }) {
-                let isDirect = ogVid.pathExtension.lowercased() == "mp4" || ogVid.pathExtension.lowercased() == "m3u8"
-                finalBlocks.insert(.video(id: "og-vid", url: ogVid, isDirectMedia: isDirect), at: 0)
+            if !parsed.blocks.isEmpty {
+                return parsed
             }
-
-            let mergedLead = parsed.leadImage ?? ogImg ?? initial?.leadImage
-            if finalBlocks.count >= (initial?.blocks.count ?? 0), !finalBlocks.isEmpty {
-                return ParsedArticleContent(blocks: finalBlocks, leadImage: mergedLead, hasFullBody: true)
-            }
-            if let initial, !initial.blocks.isEmpty {
-                return ParsedArticleContent(blocks: initial.blocks, leadImage: mergedLead, hasFullBody: initial.hasFullBody)
-            }
-            return ParsedArticleContent(blocks: finalBlocks, leadImage: mergedLead, hasFullBody: parsed.hasFullBody)
+            return initial ?? ParsedArticleContent(blocks: [], leadImage: nil, hasFullBody: false)
         } catch {
             return initial ?? ParsedArticleContent(blocks: [], leadImage: nil, hasFullBody: false)
         }
     }
 
-    // MARK: - 内部解析辅助
+    // MARK: - HLTV 专属纯净正文提取（彻底隔绝广告、侧栏、评论区与战队图标）
 
-    private static func decodeHTML(_ data: Data) -> String {
-        if let s = String(data: data, encoding: .utf8) { return s }
-        let gb = CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue))
-        return String(data: data, encoding: String.Encoding(rawValue: gb)) ?? String(decoding: data, as: UTF8.self)
+    private static func extractHLTVArticleBody(from html: String) -> String {
+        guard let startRange = html.range(of: #"class="[^"]*newsdsl[^"]*""#, options: .regularExpression) else {
+            return extractMainContainer(from: html)
+        }
+        let tail = String(html[startRange.lowerBound...])
+        // 在评论区 / 相关新闻 / 底部作者卡处精准截断
+        let stopMarkers = [
+            "class=\"news-forum",
+            "class=\"forum-bottom",
+            "id=\"news-comments",
+            "class=\"related-news",
+            "class=\"news-author",
+            "class=\"news-footer",
+            "class=\"social-media-buttons"
+        ]
+        var cut = tail.endIndex
+        for marker in stopMarkers {
+            if let r = tail.range(of: marker), r.lowerBound < cut {
+                cut = r.lowerBound
+            }
+        }
+        var body = String(tail[..<cut])
+        // 剔除 HLTV 文中可能穿插的广告位与赛事小组件
+        let hltvJunkPatterns = [
+            #"(?is)<div\b[^>]*class="[^"]*(?:ad-|advert|sponsor|betting|widget|match-box|promo|banner)[^"]*"[^>]*>[\s\S]*?</div>"#,
+            #"(?is)<a\b[^>]*class="[^"]*(?:sponsor|bet|promo)[^"]*"[^>]*>[\s\S]*?</a>"#
+        ]
+        for p in hltvJunkPatterns {
+            body = body.replacingOccurrences(of: p, with: "", options: .regularExpression)
+        }
+        return body
     }
 
     private static func extractMainContainer(from html: String) -> String {
         let patterns = [
+            #"(?is)<div\b[^>]*(?:id|class)="[^"]*(?:post_content|paragraph|news-content|article-content|article_content|left_zw|newstext|entry-content|detail-content)[^"]*"[^>]*>([\s\S]*?)</div>\s*(?:<div\b[^>]*(?:comment|footer|related|share|ad)|</section>|</main>)"#,
             #"(?is)<article\b[^>]*>([\s\S]*?)</article>"#,
-            #"(?is)<div\b[^>]*(?:id|class)="[^"]*(?:post_content|news-content|article-content|article_content|left_zw|newstext|entry-content|news-detail|detail-content|main-content)[^"]*"[^>]*>([\s\S]*?)</div>\s*(?:<div\b[^>]*(?:comment|footer|related|share)|</section>|</main>)"#,
-            #"(?is)<main\b[^>]*>([\s\S]*?)</main>"#,
-            #"(?is)<body\b[^>]*>([\s\S]*?)</body>"#
+            #"(?is)<main\b[^>]*>([\s\S]*?)</main>"#
         ]
         for p in patterns {
             if let re = try? NSRegularExpression(pattern: p),
                let m = re.firstMatch(in: html, range: NSRange(location: 0, length: (html as NSString).length)),
                m.range(at: 1).location != NSNotFound {
                 let candidate = (html as NSString).substring(with: m.range(at: 1))
-                if candidate.count > 260 { return candidate }
+                if candidate.count > 240 { return candidate }
             }
         }
         return html
@@ -210,18 +294,75 @@ enum NewsArticleExtractor {
 
     private static func stripNoise(_ html: String) -> String {
         var s = html
-        for tag in ["script", "style", "noscript", "svg", "nav", "footer", "aside", "form"] {
+        for tag in ["script", "style", "noscript", "svg", "nav", "footer", "aside", "form", "header"] {
             s = s.replacingOccurrences(of: #"(?is)<\#(tag)\b[^>]*>[\s\S]*?</\#(tag)>"#, with: "", options: .regularExpression)
         }
         return s
     }
 
-    private static func extractImages(from html: String, baseURL: URL) -> [URL] {
+    private static func extractBestImage(from box: String, baseURL: URL, strictHLTV: Bool) -> URL? {
+        if let re = try? NSRegularExpression(pattern: #"(?is)<img\b([^>]+)>"#),
+           let m = re.firstMatch(in: box, range: NSRange(location: 0, length: (box as NSString).length)) {
+            let attrs = (box as NSString).substring(with: m.range(at: 1))
+            if let u = extractImgURL(attrs: attrs, baseURL: baseURL, strictHLTV: strictHLTV) { return u }
+        }
+        // 兼容 <picture><source srcset="https://... 1x, ...">
+        if let re = try? NSRegularExpression(pattern: #"(?is)srcset=["']([^"']+)["']"#),
+           let m = re.firstMatch(in: box, range: NSRange(location: 0, length: (box as NSString).length)) {
+            let raw = (box as NSString).substring(with: m.range(at: 1))
+            let first = raw.split(separator: ",").first?.split(separator: " ").first.map(String.init) ?? ""
+            if let u = resolveURL(first, baseURL: baseURL), !isBlockedImage(url: u, attrs: "", strictHLTV: strictHLTV) {
+                return u
+            }
+        }
+        return nil
+    }
+
+    private static func extractImages(from html: String, baseURL: URL, strictHLTV: Bool) -> [URL] {
         guard let re = try? NSRegularExpression(pattern: #"(?is)<img\b([^>]+)>"#) else { return [] }
         let ns = html as NSString
         return re.matches(in: html, range: NSRange(location: 0, length: ns.length)).compactMap { m in
-            extractImgURL(attrs: ns.substring(with: m.range(at: 1)), baseURL: baseURL)
+            extractImgURL(attrs: ns.substring(with: m.range(at: 1)), baseURL: baseURL, strictHLTV: strictHLTV)
         }
+    }
+
+    private static func extractImgURL(attrs: String, baseURL: URL, strictHLTV: Bool) -> URL? {
+        // 过滤明显的小图标（声明 width/height < 120）
+        if let wStr = extractAttr("width", from: attrs), let w = Int(wStr.filter(\.isNumber)), w > 0 && w < 120 { return nil }
+        if let hStr = extractAttr("height", from: attrs), let h = Int(hStr.filter(\.isNumber)), h > 0 && h < 80 { return nil }
+
+        let raw = extractAttr("data-original", from: attrs)
+            ?? extractAttr("data-src", from: attrs)
+            ?? extractAttr("data-lazy-src", from: attrs)
+            ?? extractAttr("src", from: attrs)
+        guard let raw, !raw.hasPrefix("data:"), let u = resolveURL(raw, baseURL: baseURL) else { return nil }
+        guard !isBlockedImage(url: u, attrs: attrs, strictHLTV: strictHLTV) else { return nil }
+        return u
+    }
+
+    private static func isBlockedImage(url: URL, attrs: String, strictHLTV: Bool) -> Bool {
+        let lowURL = url.absoluteString.lowercased()
+        let lowAttrs = attrs.lowercased()
+        if strictHLTV {
+            // HLTV 正文图片几乎全部来自 img-cdn.hltv.org/gallerypicture 或 img-cdn.hltv.org/image
+            let host = (url.host ?? "").lowercased()
+            if host.contains("hltv.org") && !lowURL.contains("gallerypicture") && !lowURL.contains("/image/") && !lowURL.contains("img-cdn") {
+                return true
+            }
+        }
+        for kw in blockedImgKeywords {
+            if lowURL.contains(kw) || lowAttrs.contains(kw) { return true }
+        }
+        return false
+    }
+
+    private static func canonicalMediaKey(_ url: URL) -> String {
+        (url.host ?? "") + url.path
+    }
+
+    private static func isNoiseParagraph(_ text: String) -> Bool {
+        let low = text.lowercased()
+        return low == "advertisement" || low == "sponsored" || low.hasPrefix("read more:") || low.count < 3
     }
 
     private static func extractVideos(from html: String, baseURL: URL) -> [(URL, Bool)] {
@@ -248,24 +389,10 @@ enum NewsArticleExtractor {
         return res
     }
 
-    private static func extractImgURL(attrs: String, baseURL: URL) -> URL? {
-        let raw = extractAttr("data-original", from: attrs)
-            ?? extractAttr("data-src", from: attrs)
-            ?? extractAttr("data-lazy-src", from: attrs)
-            ?? extractAttr("src", from: attrs)
-        guard let raw, !raw.hasPrefix("data:"), !raw.lowercased().contains("spacer.gif"),
-              !raw.lowercased().contains("emoji"), !raw.lowercased().contains("avatar") else { return nil }
-        return resolveURL(raw, baseURL: baseURL)
-    }
-
-    private static func extractMeta(_ property: String, from html: String) -> String? {
-        let p = #"(?is)<meta\b[^>]*(?:property|name)=["']\#(NSRegularExpression.escapedPattern(for: property))["'][^>]*content=["']([^"']+)["']"#
-        if let re = try? NSRegularExpression(pattern: p),
-           let m = re.firstMatch(in: html, range: NSRange(location: 0, length: (html as NSString).length)),
-           m.range(at: 1).location != NSNotFound {
-            return decodeEntities((html as NSString).substring(with: m.range(at: 1)))
-        }
-        return nil
+    private static func decodeHTML(_ data: Data) -> String {
+        if let s = String(data: data, encoding: .utf8) { return s }
+        let gb = CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue))
+        return String(data: data, encoding: String.Encoding(rawValue: gb)) ?? String(decoding: data, as: UTF8.self)
     }
 
     private static func extractAttr(_ name: String, from attrs: String) -> String? {
@@ -296,8 +423,7 @@ enum NewsArticleExtractor {
         let h = (url.host ?? "").lowercased()
         let p = url.absoluteString.lowercased()
         return h.contains("bilibili.com") || h.contains("youtube.com") || h.contains("youtu.be")
-            || h.contains("vimeo.com") || h.contains("twitch.tv") || h.contains("iqiyi.com")
-            || h.contains("qq.com") || p.contains("player") || p.contains("video")
+            || h.contains("vimeo.com") || h.contains("twitch.tv") || p.contains("player") || p.contains("video")
     }
 
     private static func stripTags(_ html: String) -> String {
@@ -326,7 +452,7 @@ enum NewsArticleExtractor {
     }
 }
 
-// MARK: - 轻量内嵌视频播放器（支持 iframe 视频）
+// MARK: - 轻量视频播放器
 
 private struct EmbeddedVideoFrame: UIViewRepresentable {
     let url: URL
@@ -350,8 +476,7 @@ private struct DirectVideoBox: View {
     var body: some View {
         Group {
             if let player {
-                VideoPlayer(player: player)
-                    .frame(height: 220)
+                VideoPlayer(player: player).frame(height: 220)
             } else {
                 ZStack {
                     DS.Palette.card3
@@ -376,13 +501,11 @@ private struct DirectVideoBox: View {
 
 private struct SafariFallbackSheet: UIViewControllerRepresentable {
     let url: URL
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
-    }
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
-// MARK: - 原生快讯阅读页
+// MARK: - 原生快讯阅读页（原版排版 + 去广告 + 一键翻译全文）
 
 struct NewsArticleReaderView: View {
     let article: NewsArticle
@@ -395,97 +518,105 @@ struct NewsArticleReaderView: View {
     @State private var previewImageURL: URL?
     @State private var showOriginalWeb = false
 
+    // 全文翻译状态
+    @State private var showTranslated = false
+    @State private var translating = false
+    @State private var translatedTitle: String?
+    @State private var translatedMap: [String: String] = [:]
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    // 来源与时间
+                VStack(alignment: .leading, spacing: 15) {
+                    // 来源、时间与一键翻译按钮
                     HStack(spacing: 8) {
                         Text(article.source.publisher)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(DS.Palette.brass.opacity(0.14))
                         Text(article.published.formatted(.dateTime.month().day().hour().minute()))
                             .font(.caption)
                             .foregroundStyle(DS.Palette.text3)
                         Spacer()
-                        if loading {
-                            ProgressView().controlSize(.small)
+                        Button {
+                            Task { await toggleTranslation() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if translating {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Image(systemName: "character.book.closed")
+                                        .font(.caption)
+                                }
+                                Text(translating ? "翻译中…" : (showTranslated ? "查看原文" : "翻译全文"))
+                                    .font(.caption.weight(.bold))
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(showTranslated ? DS.Palette.accent.opacity(0.16) : DS.Palette.cold.opacity(0.16))
+                            .foregroundStyle(showTranslated ? DS.Palette.accentBright : DS.Palette.cold)
+                            .overlay(Rectangle().stroke(showTranslated ? DS.Palette.accent : DS.Palette.cold.opacity(0.5), lineWidth: 1))
                         }
+                        .buttonStyle(.plain)
+                        .disabled(translating)
                     }
 
-                    // 标题
-                    Text(article.title)
-                        .font(.system(size: 20 * fontScale, weight: .bold))
+                    // 原版标题（翻译后显示中文）
+                    Text(showTranslated ? (translatedTitle ?? article.title) : article.title)
+                        .font(.system(size: 21 * fontScale, weight: .bold))
                         .foregroundStyle(DS.Palette.text1)
+                        .lineSpacing(4)
                         .fixedSize(horizontal: false, vertical: true)
-
-                    // 封面头图（若正文第一块不是同一张图）
-                    if let lead = content?.leadImage ?? article.coverURL,
-                       !blocksContainImage(lead) {
-                        articleImageView(url: lead, caption: nil)
-                    }
 
                     Divider()
 
-                    // 原生图文视频正文流
+                    // 原版图文视频流
                     if let blocks = content?.blocks, !blocks.isEmpty {
                         ForEach(blocks) { block in
                             blockView(block)
                         }
                     } else if loading {
                         VStack(spacing: 10) {
-                            ProgressView("正在提取正文、图片与视频…")
+                            ProgressView("正在纯净提取原文排版与媒体…")
                                 .font(.subheadline)
                                 .foregroundStyle(DS.Palette.text2)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 36)
                     } else {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("该站点暂未开放静态正文抓取，可直接用下方原网页查看完整图文。")
-                                .font(.subheadline)
-                                .foregroundStyle(DS.Palette.text2)
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        Text("该站点暂未开放静态正文提取，可点下方查看原网页。")
+                            .font(.subheadline)
+                            .foregroundStyle(DS.Palette.text2)
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DS.Palette.card)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
 
                     Divider().padding(.top, 8)
 
-                    // 底部原网页兜底入口
                     HStack(spacing: 12) {
-                        Button {
-                            showOriginalWeb = true
-                        } label: {
+                        Button { showOriginalWeb = true } label: {
                             Label("查看原网页", systemImage: "safari")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(DS.Palette.text2)
                                 .frame(maxWidth: .infinity, minHeight: 42)
                                 .background(DS.Palette.card)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
+                        }.buttonStyle(.plain)
 
-                        Button {
-                            Task { await loadArticle() }
-                        } label: {
+                        Button { Task { await loadArticle() } } label: {
                             Label("重新提取", systemImage: "arrow.clockwise")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(DS.Palette.brass)
-                                .padding(.horizontal, 14)
-                                .frame(minHeight: 42)
+                                .padding(.horizontal, 14).frame(minHeight: 42)
                                 .background(DS.Palette.card)
                                 .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
+                        }.buttonStyle(.plain)
                     }
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 26)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
                 .padding(.top, 14)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
@@ -497,9 +628,7 @@ struct NewsArticleReaderView: View {
                         Button("标准字号") { fontScale = 1.0 }
                         Button("较大字号") { fontScale = 1.12 }
                         Button("护眼大字") { fontScale = 1.24 }
-                    } label: {
-                        Image(systemName: "textformat.size")
-                    }
+                    } label: { Image(systemName: "textformat.size") }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
@@ -507,12 +636,8 @@ struct NewsArticleReaderView: View {
             }
         }
         .studyToneColorScheme()
-        .task(id: article.id) {
-            await loadArticle()
-        }
-        .sheet(isPresented: $showOriginalWeb) {
-            SafariFallbackSheet(url: article.url).ignoresSafeArea()
-        }
+        .task(id: article.id) { await loadArticle() }
+        .sheet(isPresented: $showOriginalWeb) { SafariFallbackSheet(url: article.url).ignoresSafeArea() }
         .fullScreenCover(item: Binding(
             get: { previewImageURL.map { IdentifiableURL(url: $0) } },
             set: { previewImageURL = $0?.url }
@@ -520,18 +645,14 @@ struct NewsArticleReaderView: View {
             ZStack(alignment: .topTrailing) {
                 Color.black.ignoresSafeArea()
                 AsyncImage(url: item.url) { phase in
-                    switch phase {
-                    case .success(let img):
+                    if case .success(let img) = phase {
                         img.resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    default:
+                    } else {
                         ProgressView().tint(.white)
                     }
                 }
                 Button { previewImageURL = nil } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title)
-                        .foregroundStyle(.white)
-                        .padding(18)
+                    Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white).padding(18)
                 }
             }
         }
@@ -539,106 +660,125 @@ struct NewsArticleReaderView: View {
 
     private func loadArticle() async {
         loading = true
+        let isHLTV = (article.url.host ?? "").lowercased().contains("hltv.org")
         if let raw = article.summaryHTML, !raw.isEmpty {
-            let quick = NewsArticleExtractor.parseFragment(raw, baseURL: article.url)
-            if !quick.blocks.isEmpty {
-                content = quick
-            }
+            let quick = NewsArticleExtractor.parseFragment(raw, baseURL: article.url, isHLTV: isHLTV)
+            if !quick.blocks.isEmpty { content = quick }
         }
-        let full = await NewsArticleExtractor.fetchFullArticle(url: article.url, fallbackHTML: article.summaryHTML)
-        content = full
+        content = await NewsArticleExtractor.fetchFullArticle(url: article.url, fallbackHTML: article.summaryHTML)
         loading = false
     }
 
-    private func blocksContainImage(_ url: URL) -> Bool {
-        (content?.blocks ?? []).contains {
-            if case .image(_, let u, _) = $0 { return u == url }
-            return false
+    private func toggleTranslation() async {
+        if showTranslated {
+            showTranslated = false
+            return
         }
+        if translatedTitle != nil && !translatedMap.isEmpty {
+            showTranslated = true
+            return
+        }
+        translating = true
+        defer { translating = false }
+
+        let blocks = content?.blocks ?? []
+        let titleRes = await ArticleTranslator.translate(article.title)
+        translatedTitle = titleRes
+
+        var map: [String: String] = [:]
+        await withTaskGroup(of: (String, String).self) { group in
+            for b in blocks {
+                guard let txt = b.translatableText, !txt.isEmpty else { continue }
+                let bid = b.id
+                group.addTask {
+                    (bid, await ArticleTranslator.translate(txt))
+                }
+            }
+            for await (bid, translated) in group {
+                map[bid] = translated
+            }
+        }
+        translatedMap = map
+        showTranslated = true
+    }
+
+    private func displayText(for id: String, original: String) -> String {
+        showTranslated ? (translatedMap[id] ?? original) : original
     }
 
     @ViewBuilder
     private func blockView(_ block: ArticleBlock) -> some View {
         switch block {
-        case .heading(_, let text):
-            HStack(spacing: 8) {
-                Rectangle().fill(DS.Palette.brass).frame(width: 3, height: 16)
-                Text(text)
-                    .font(.system(size: 16.5 * fontScale, weight: .bold))
-                    .foregroundStyle(DS.Palette.text1)
-            }
-            .padding(.top, 6)
-
-        case .paragraph(_, let text):
-            Text(text)
-                .font(.system(size: 15.5 * fontScale))
+        case .lead(let id, let text):
+            Text(displayText(for: id, original: text))
+                .font(.system(size: 16.5 * fontScale, weight: .semibold))
                 .foregroundStyle(DS.Palette.text1)
                 .lineSpacing(6)
+                .padding(.vertical, 4)
+
+        case .heading(let id, let text):
+            HStack(spacing: 8) {
+                Rectangle().fill(DS.Palette.accent).frame(width: 3, height: 16)
+                Text(displayText(for: id, original: text))
+                    .font(.system(size: 17 * fontScale, weight: .bold))
+                    .foregroundStyle(DS.Palette.text1)
+            }
+            .padding(.top, 8)
+
+        case .paragraph(let id, let text):
+            Text(displayText(for: id, original: text))
+                .font(.system(size: 15.5 * fontScale))
+                .foregroundStyle(DS.Palette.text1)
+                .lineSpacing(7)
                 .textSelection(.enabled)
 
-        case .quote(_, let text):
-            Text(text)
+        case .quote(let id, let text):
+            Text(displayText(for: id, original: text))
                 .font(.system(size: 14.5 * fontScale))
                 .foregroundStyle(DS.Palette.text2)
-                .lineSpacing(5)
+                .lineSpacing(5.5)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(DS.Palette.card)
                 .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
 
-        case .image(_, let url, let caption):
-            articleImageView(url: url, caption: caption)
+        case .image(let id, let url, let caption):
+            VStack(alignment: .center, spacing: 6) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit().frame(maxWidth: .infinity)
+                            .onTapGesture { previewImageURL = url }
+                    case .failure:
+                        EmptyView()
+                    default:
+                        ZStack { DS.Palette.card3; ProgressView().controlSize(.small) }.frame(height: 170)
+                    }
+                }
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                if let caption, !caption.isEmpty {
+                    Text(displayText(for: id, original: caption))
+                        .font(.caption)
+                        .foregroundStyle(DS.Palette.text3)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
 
         case .video(_, let url, let direct):
             VStack(alignment: .leading, spacing: 6) {
                 if direct {
                     DirectVideoBox(url: url)
                 } else {
-                    EmbeddedVideoFrame(url: url)
-                        .frame(height: 220)
+                    EmbeddedVideoFrame(url: url).frame(height: 220)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
                 if BiliLink.allows(url), let onOpenBiliURL {
-                    Button {
-                        dismiss()
-                        onOpenBiliURL(url)
-                    } label: {
+                    Button { dismiss(); onOpenBiliURL(url) } label: {
                         Label("在内置 B 站播放器打开此视频", systemImage: "play.rectangle.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(DS.Palette.brass)
-                    }
-                    .buttonStyle(.plain)
+                            .font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.brass)
+                    }.buttonStyle(.plain)
                 }
-            }
-        }
-    }
-
-    private func articleImageView(url: URL, caption: String?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity)
-                        .onTapGesture { previewImageURL = url }
-                case .failure:
-                    EmptyView()
-                default:
-                    ZStack {
-                        DS.Palette.card3
-                        ProgressView().controlSize(.small)
-                    }
-                    .frame(height: 160)
-                }
-            }
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-
-            if let caption, !caption.isEmpty {
-                Text(caption)
-                    .font(.caption)
-                    .foregroundStyle(DS.Palette.text3)
             }
         }
     }

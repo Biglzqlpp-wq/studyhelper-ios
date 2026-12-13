@@ -377,7 +377,7 @@ struct NewsHubSheet: View {
                         tab = .bilibili
                     })
                 case .bilibili:
-                    BiliPlayer(space: store.spaceID, start: biliURL)
+                    BiliNativePage(initialURL: biliURL, showCloseButton: false)
                         .id(biliURL)
                 }
             }

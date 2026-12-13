@@ -64,6 +64,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
 /// 首页：支持 5 种布局原地切换的「今天」主页
 struct OverviewPage: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @ObservedObject private var os = TodayOSStore.shared
@@ -75,9 +76,14 @@ struct OverviewPage: View {
     @ObservedObject private var raidStore = KnowledgeRaidStore.shared
     @ObservedObject private var ideaStore = IdeaSparkStore.shared
     @ObservedObject private var relaxStore = RelaxSanctuaryStore.shared
+    @StateObject private var ledgerSummary = PersonalLedgerSummaryStore()
 
     @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
     @AppStorage(AppSettingKey.studyTone) private var studyTone = StudyTone.night
+    @AppStorage("todayos.ios.hideHomeBalance") private var hideHomeBalance = false
+
+    @State private var showStandaloneBili: Bool = false
+    @State private var showStandaloneLedger: Bool = false
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
@@ -169,6 +175,7 @@ struct OverviewPage: View {
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
             starWolfHeroBannerCard
+            homeBalanceAndQuickAppsBar
             NewsShelf()
             topStatusAndActionsBar
 
@@ -206,6 +213,27 @@ struct OverviewPage: View {
         .onAppear {
             if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
             Task { await core.refreshCoreStatus(sync: sync) }
+            ledgerSummary.reload(spaceID: store.spaceID)
+        }
+        .onChange(of: store.spaceID) { _, newSpace in
+            ledgerSummary.reload(spaceID: newSpace)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .personalLedgerDidUpdate)) { _ in
+            ledgerSummary.reload(spaceID: store.spaceID)
+        }
+        .fullScreenCover(isPresented: $showStandaloneBili) {
+            BiliNativePage(showCloseButton: true)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+        .sheet(isPresented: $showStandaloneLedger, onDismiss: {
+            ledgerSummary.reload(spaceID: store.spaceID)
+        }) {
+            NavigationStack {
+                PersonalLedgerPage(quick: true)
+                    .environmentObject(store)
+            }
+            .studyToneColorScheme()
         }
         .onReceive(ticker) { date in
             let minute = Int(date.timeIntervalSince1970 / 60)
@@ -282,18 +310,25 @@ struct OverviewPage: View {
     // MARK: - 白狼星轨氛围头卡（结合定制插画，不遮挡核心信息）
 
     private var starWolfHeroBannerCard: some View {
-        ZStack(alignment: .leading) {
-            Image("StarWolfHeroBanner")
+        let isDay = colorScheme == .light
+        return ZStack(alignment: .leading) {
+            Image(isDay ? "StarWolfHeroBannerDay" : "StarWolfHeroBanner")
                 .resizable()
                 .scaledToFill()
                 .frame(height: 92)
                 .clipped()
             LinearGradient(
-                colors: [
-                    Color(hex: 0x0A0F18, opacity: 0.92),
-                    Color(hex: 0x0A0F18, opacity: 0.62),
-                    Color(hex: 0x0A0F18, opacity: 0.10)
-                ],
+                colors: isDay
+                    ? [
+                        Color(hex: 0xF7FAFD, opacity: 0.96),
+                        Color(hex: 0xF7FAFD, opacity: 0.72),
+                        Color(hex: 0xF7FAFD, opacity: 0.08)
+                    ]
+                    : [
+                        Color(hex: 0x0A0F18, opacity: 0.92),
+                        Color(hex: 0x0A0F18, opacity: 0.62),
+                        Color(hex: 0x0A0F18, opacity: 0.10)
+                    ],
                 startPoint: .leading, endPoint: .trailing
             )
             VStack(alignment: .leading, spacing: 4) {
@@ -304,14 +339,14 @@ struct OverviewPage: View {
                     Text("TODAY OS · \(mode.code)")
                         .font(DS.Typography.label)
                         .tracking(2.0)
-                        .foregroundStyle(Color(hex: 0xDFC286))
+                        .foregroundStyle(isDay ? DS.Palette.brass : Color(hex: 0xDFC286))
                 }
                 Text(mode.title)
                     .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(isDay ? DS.Palette.text1 : Color.white)
                 Text(mode.subtitle)
                     .font(.caption)
-                    .foregroundStyle(Color(hex: 0xC9D4E3))
+                    .foregroundStyle(isDay ? DS.Palette.text2 : Color(hex: 0xC9D4E3))
             }
             .padding(.horizontal, 14)
         }
@@ -320,13 +355,118 @@ struct OverviewPage: View {
         .clipShape(CutCornerShape(cut: DS.Radius.cut))
         .overlay {
             CutCornerShape(cut: DS.Radius.cut)
-                .stroke(DS.Palette.cold.opacity(0.32), lineWidth: 1)
+                .stroke(DS.Palette.cold.opacity(isDay ? 0.28 : 0.32), lineWidth: 1)
         }
         .overlay(alignment: .topLeading) { CornerTick() }
-        .shadow(color: Color.black.opacity(0.28), radius: 10, x: 0, y: 4)
+        .shadow(color: isDay ? Color(hex: 0x0F1C2E, opacity: 0.08) : Color.black.opacity(0.28), radius: 10, x: 0, y: 4)
     }
 
     // MARK: - 顶部极简人话栏 + 4 态主页模式切换条
+
+    /// 主页总余额 + 独立记账本 / 原生 B 站双入口条
+    private var homeBalanceAndQuickAppsBar: some View {
+        HStack(spacing: 10) {
+            // 左侧：我的总余额卡片（点击主区域直达独立记账本，右上角独立眼睛按钮防手势冲突）
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Image(systemName: "yensign.circle.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.brass)
+                    Text("我的总余额")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(DS.Palette.text2)
+                    Spacer(minLength: 4)
+                    Button {
+                        DSHaptics.tap()
+                        hideHomeBalance.toggle()
+                    } label: {
+                        Image(systemName: hideHomeBalance ? "eye.slash" : "eye")
+                            .font(.caption2)
+                            .foregroundStyle(DS.Palette.text3)
+                            .frame(width: 26, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    DSHaptics.tap()
+                    showStandaloneLedger = true
+                } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(hideHomeBalance ? "¥ ****" : PersonalLedgerSummaryStore.formatYuan(ledgerSummary.totalCents))
+                            .font(.system(size: 20, weight: .bold, design: .monospaced).monospacedDigit())
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+
+                        HStack(spacing: 6) {
+                            if ledgerSummary.platforms.isEmpty {
+                                Text("点击记账本记下第一笔")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(DS.Palette.text3)
+                            } else {
+                                let topTwo = ledgerSummary.platforms.prefix(2)
+                                Text(topTwo.map { p in
+                                    hideHomeBalance ? "\(p.name) ***" : "\(p.name) \(PersonalLedgerSummaryStore.formatYuan(p.cents))"
+                                }.joined(separator: " · "))
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(DS.Palette.text3)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                            Text("记账本 ›")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DS.Palette.card)
+            .overlay(Rectangle().stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1))
+            .overlay(alignment: .leading) {
+                Rectangle().fill(DS.Palette.brass).frame(width: 3)
+            }
+
+            // 右侧：独立原生 B 站入口卡
+            Button {
+                DSHaptics.tap()
+                showStandaloneBili = true
+            } label: {
+                VStack(spacing: 6) {
+                    ZStack {
+                        FourPointStarShape()
+                            .fill(DS.Palette.accent.opacity(0.18))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "play.rectangle.fill")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(DS.Palette.accent)
+                    }
+                    Text("B 站")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.text1)
+                    Text("原生排行")
+                        .font(.system(size: 9))
+                        .foregroundStyle(DS.Palette.text3)
+                }
+                .frame(width: 82)
+                .frame(maxHeight: .infinity)
+                .padding(.vertical, 10)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.32), lineWidth: 1))
+                .overlay(alignment: .top) {
+                    Rectangle().fill(DS.Palette.accent).frame(height: 2)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
 
     private var topStatusAndActionsBar: some View {
         HStack(spacing: 4) {

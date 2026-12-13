@@ -2,6 +2,104 @@ import CryptoKit
 import SwiftUI
 import WebKit
 
+extension Notification.Name {
+    static let personalLedgerDidUpdate = Notification.Name("todayos.personalLedgerDidUpdate")
+}
+
+/// 读取当前账号的本机记账本，实时向主页提供总余额与各平台余额摘要（零云端、零外部依赖）。
+@MainActor
+final class PersonalLedgerSummaryStore: ObservableObject {
+    struct PlatformSummary: Identifiable {
+        let id: String
+        let name: String
+        let cents: Int
+    }
+
+    @Published private(set) var totalCents: Int = 0
+    @Published private(set) var monthOutCents: Int = 0
+    @Published private(set) var platforms: [PlatformSummary] = []
+    @Published private(set) var hasLedgerFile: Bool = false
+
+    func reload(spaceID: String) {
+        let token = SHA256.hash(data: Data(spaceID.utf8)).map { String(format: "%02x", $0) }.joined()
+        let file = URL.applicationSupportDirectory.appendingPathComponent("ledger-v1-\(token).json")
+        guard let data = try? Data(contentsOf: file),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            hasLedgerFile = false
+            totalCents = 0
+            monthOutCents = 0
+            platforms = []
+            return
+        }
+        hasLedgerFile = true
+
+        var balanceMap: [String: Int] = [:]
+        var nameOrder: [(id: String, name: String)] = []
+        if let rawPlatforms = root["platforms"] as? [[String: Any]] {
+            for p in rawPlatforms {
+                guard let pid = p["id"] as? String else { continue }
+                let name = (p["name"] as? String) ?? "默认"
+                let opening = intVal(p["opening"])
+                balanceMap[pid] = opening
+                nameOrder.append((pid, name))
+            }
+        }
+
+        let monthPrefix: String = {
+            let f = DateFormatter()
+            f.dateFormat = "yyyy-MM"
+            return f.string(from: Date())
+        }()
+
+        var mOut = 0
+        if let rows = root["rows"] as? [[String: Any]] {
+            for r in rows {
+                let kind = (r["kind"] as? String) ?? ""
+                let amt = intVal(r["amount"])
+                let p = (r["platform"] as? String) ?? ""
+                let to = (r["to"] as? String) ?? ""
+                let day = (r["day"] as? String) ?? ""
+                switch kind {
+                case "in":
+                    balanceMap[p, default: 0] += amt
+                case "out":
+                    balanceMap[p, default: 0] -= amt
+                    if day.hasPrefix(monthPrefix) { mOut += amt }
+                case "move":
+                    balanceMap[p, default: 0] -= amt
+                    if !to.isEmpty { balanceMap[to, default: 0] += amt }
+                default:
+                    break
+                }
+            }
+        }
+
+        var list: [PlatformSummary] = []
+        var total = 0
+        for item in nameOrder {
+            let bal = balanceMap[item.id] ?? 0
+            total += bal
+            list.append(PlatformSummary(id: item.id, name: item.name, cents: bal))
+        }
+        platforms = list
+        totalCents = total
+        monthOutCents = mOut
+    }
+
+    static func formatYuan(_ cents: Int) -> String {
+        let sign = cents < 0 ? "-" : ""
+        let absVal = abs(cents)
+        return String(format: "%@¥%.2f", sign, Double(absVal) / 100.0)
+    }
+
+    private func intVal(_ any: Any?) -> Int {
+        if let v = any as? Int { return v }
+        if let v = any as? Double { return Int(v.rounded()) }
+        if let s = any as? String, let v = Int(s) { return v }
+        return 0
+    }
+}
+
 struct PersonalLedgerPage: View {
     @EnvironmentObject private var store: LocalStore
     @Environment(\.dismiss) private var dismiss
@@ -115,6 +213,7 @@ private struct LedgerSurface: UIViewRepresentable {
                     try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try data.write(to: file, options: [.atomic, .completeFileProtection])
                     original = data
+                    NotificationCenter.default.post(name: .personalLedgerDidUpdate, object: nil)
                     replyHandler(true, nil)
                 default:
                     replyHandler(nil, "请更新记账本。")

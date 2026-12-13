@@ -9,18 +9,20 @@ import UIKit
 
 enum DS {
     enum Palette {
-        private static func pair(_ night: UInt32, _ day: UInt32) -> Color {
+        private static func pair(_ night: UInt32, _ day: UInt32, nightAlpha: CGFloat = 1, dayAlpha: CGFloat = 1) -> Color {
             Color(uiColor: UIColor { trait in
-                let hex = trait.userInterfaceStyle == .light ? day : night
-                return UIColor(red:CGFloat(hex >> 16) / 255,green:CGFloat((hex >> 8) & 255) / 255,
-                               blue:CGFloat(hex & 255) / 255,alpha:1)
+                let isLight = trait.userInterfaceStyle == .light
+                let hex = isLight ? day : night
+                let a = isLight ? dayAlpha : nightAlpha
+                return UIColor(red: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
+                               blue: CGFloat(hex & 255) / 255, alpha: a)
             })
         }
         static let void = pair(0x05080E,0xDDE5EE)
         static let canvas = pair(0x0A0F18,0xE7EEF5)
-        static let card = pair(0x131B28,0xFFFFFF)
-        static let card3 = pair(0x1B2536,0xF1F5FA)
-        static let raised = pair(0x243146,0xE2EAF2)
+        static let card = pair(0x131B28,0xFFFFFF, nightAlpha: 0.86)
+        static let card3 = pair(0x1B2536,0xF1F5FA, nightAlpha: 0.88)
+        static let raised = pair(0x243146,0xE2EAF2, nightAlpha: 0.90)
 
         static let accent = Color(hex: 0xC8102E)
         static let accentDeep = Color(hex: 0x7C0A1C)
@@ -67,7 +69,7 @@ enum DS {
         static let md: CGFloat = 12
         static let lg: CGFloat = 16
         static let xl: CGFloat = 24
-        static let page: CGFloat = 18
+        static let page: CGFloat = 20
     }
 
     enum Radius {
@@ -243,7 +245,7 @@ struct LSBackground: View {
                     .resizable()
                     .scaledToFill()
                     .ignoresSafeArea()
-                    .opacity(scheme == .dark ? 0.90 : 0.94)
+                    .opacity(scheme == .dark ? 0.98 : 0.94)
                     .animation(.easeInOut(duration: 0.35), value: scheme)
             }
 
@@ -270,7 +272,7 @@ struct LSBackground: View {
             .allowsHitTesting(false)
 
             if scheme == .dark && !appearance.isOLEDNightActive {
-                LinearGradient(colors: [Color.black.opacity(0.14), .clear, Color.black.opacity(0.28)],
+                LinearGradient(colors: [Color.black.opacity(0.06), .clear, Color.black.opacity(0.18)],
                                startPoint: .top, endPoint: .bottom)
             }
         }
