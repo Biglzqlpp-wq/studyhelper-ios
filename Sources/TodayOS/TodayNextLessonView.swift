@@ -167,24 +167,18 @@ struct TodayNextLessonView: View {
     @AppStorage("todayos.ios.next.rewardPoints") private var rewardPoints: Int = 15
     @AppStorage("todayos.ios.next.gradedIds") private var gradedIdsRaw: String = ""
 
-    // 独立法币快速记账（与学习积分彻底隔离）
-    @AppStorage("todayos.ios.next.expenseCents") private var expenseCents: Int = 3850
-    @State private var expenseYuanText: String = "12.50"
-    @State private var expenseNote: String = "A4 错题卷打印"
-    @State private var financeToast: String = ""
-
     private var lesson: MicroLessonItem { NEXT_LESSONS[lessonIdx] }
 
     var body: some View {
         LSPage(no: "4.0", en: "NEXT-GEN", title: "行动与微课",
-               subtitle: "单手直达：现在做什么、为什么做、离线纯听与法币隔离记账。",
+               subtitle: "离线听课与随堂训练",
                sideTop: "积分 \(rewardPoints)", sideBottom: "OFFLINE", back: true) {
 
             // 顶部分段切换（零拥挤，单手易点）
             Picker("功能区", selection: $activeTab) {
                 Text("行动与微课").tag(0)
                 Text("随堂训练").tag(1)
-                Text("法币记账").tag(2)
+                Text("记账本").tag(2)
             }
             .pickerStyle(.segmented)
             .padding(.bottom, 4)
@@ -403,91 +397,11 @@ struct TodayNextLessonView: View {
         }
     }
 
-    // MARK: - 3. 快速记账（CNY 法币，与学习积分彻底隔离）
+    // 旧版含默认示例金额且缺少逐笔信息，不写入新账本，也不清理原有键值。
     private var financeSection: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("个人快速记账（CNY）")
-                        .font(DS.Typography.cardTitle)
-                        .foregroundStyle(DS.Palette.text1)
-                    Spacer()
-                    Text("与学习积分独立隔离")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(DS.Palette.brass)
-                }
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("本月累计支出（精确到分）")
-                            .font(.system(size: 12))
-                            .foregroundStyle(DS.Palette.text2)
-                        Text(String(format: "￥%.2f", Double(expenseCents) / 100.0))
-                            .font(.system(size: 24, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DS.Palette.text1)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 3) {
-                        Text("学习积分（独立账本）")
-                            .font(.system(size: 11))
-                            .foregroundStyle(DS.Palette.text2)
-                        Text("\(rewardPoints) 分")
-                            .font(.system(size: 15, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DS.Palette.success)
-                    }
-                }
-                .padding(12)
-                .background(DS.Palette.card3)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-
-                HStack(spacing: 8) {
-                    ForEach([("打印 ￥5", 500), ("交通 ￥4", 400), ("文具 ￥12", 1200)], id: \.0) { label, cents in
-                        Button {
-                            expenseCents += cents
-                            financeToast = "已记录 \(label)（离线暂存）"
-                        } label: {
-                            Text(label)
-                                .font(.system(size: 12, weight: .semibold))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(DS.Palette.card3)
-                                .foregroundStyle(DS.Palette.text1)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    TextField("金额（元）", text: $expenseYuanText)
-                        .keyboardType(.decimalPad)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 105)
-                    TextField("备注", text: $expenseNote)
-                        .textFieldStyle(.roundedBorder)
-                }
-
-                Button {
-                    if let val = Double(expenseYuanText), val > 0 {
-                        expenseCents += Int((val * 100).rounded())
-                        financeToast = String(format: "已入账 ￥%.2f · %@", val, expenseNote)
-                    } else {
-                        financeToast = "请输入大于 0 的金额"
-                    }
-                } label: {
-                    Text("记一笔支出（CNY）")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .background(DS.Palette.accent)
-                        .foregroundStyle(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
-
-                if !financeToast.isEmpty {
-                    Text(financeToast)
-                        .font(.system(size: 12))
-                        .foregroundStyle(DS.Palette.success)
-                }
+        DSCard {
+            LSNavRow(icon: "wallet.pass.fill", title: "我的记账本") {
+                PersonalLedgerPage()
             }
         }
     }

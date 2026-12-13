@@ -313,7 +313,8 @@ struct OverviewPage: View {
             Menu {
                 Button { quickFlow.openSearch() } label: { Label("搜公式", systemImage: "magnifyingglass") }
                 Button { showIdeaSheet = true } label: { Label("灵感 · \(ideaStore.items.count)", systemImage: "sparkles") }
-                Button { quickFlow.activeSheet = .quickInbox } label: { Label("记一笔", systemImage: "bolt.fill") }
+                Button { quickFlow.activeSheet = .quickLedger } label: { Label("快速记账", systemImage: "wallet.pass") }
+                Button { quickFlow.activeSheet = .quickInbox } label: { Label("闪电入箱", systemImage: "bolt.fill") }
                 Divider()
                 Button { quickFlow.activeSheet = .qrPair } label: {
                     Label(core.status.isNodeV3 ? "电脑已连接" : "扫码连电脑", systemImage: "qrcode.viewfinder")

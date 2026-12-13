@@ -7,6 +7,7 @@ enum GlobalQuickSheet: String, Identifiable {
     case pocketAdvisor
     case schoolCheckIn
     case quickInbox
+    case quickLedger
     case wirelessScanner
     case unifiedSearch
     case faceDownFocus

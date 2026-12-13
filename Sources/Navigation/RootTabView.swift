@@ -140,6 +140,9 @@ struct RootTabView: View {
             PocketStudySheet()
         case .schoolCheckIn:
             SchoolCheckInView()
+        case .quickLedger:
+            NavigationStack { PersonalLedgerPage(quick: true) }
+                .presentationDetents([.large])
         case .quickInbox:
             LightningInboxV3Sheet()
         case .wirelessScanner:

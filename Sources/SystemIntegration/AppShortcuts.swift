@@ -117,6 +117,20 @@ struct OpenExamEmergencyAppIntent: AppIntent {
     }
 }
 
+// 保留原有十个 App Shortcuts。此操作可在系统「快捷指令」里搜索并绑定操作按钮。
+struct OpenPersonalLedgerIntent: AppIntent {
+    static var title: LocalizedStringResource = "快速记账"
+    static var description = IntentDescription("打开 Today OS 金额键盘，选择平台后记录收入、支出或转账。")
+    static var openAppWhenRun: Bool { true }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
+    static var isDiscoverable: Bool { true }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        AppFlowCoordinator.shared.activeSheet = .quickLedger
+        return .result()
+    }
+}
+
 /// 在「快捷指令」App 与 Siri 里可用的口令。
 struct StudyHelperShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {

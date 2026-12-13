@@ -525,6 +525,12 @@ struct MePage: View {
 
             identityCard
 
+            DSCard(padding: 12) {
+                LSRouteRow(title: "我的记账本", icon: "wallet.pass.fill") {
+                    PersonalLedgerPage()
+                }
+            }
+
             // 明确可验证的离线能力与双机互联卡片
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -594,7 +600,7 @@ struct MePage: View {
                 }
             }
 
-            LSSection(index: "01", title: "我的工作台", trailing: "04")
+            LSSection(index: "01", title: "我的工作台", trailing: "05")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
