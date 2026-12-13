@@ -1,5 +1,11 @@
 import SwiftUI
-import SafariServices
+
+enum NewsHubTab: String, CaseIterable, Identifiable {
+    case news = "快讯"
+    case cs2 = "CS2 赛程"
+    case bilibili = "B 站"
+    var id: String { rawValue }
+}
 
 @MainActor
 final class NewsStore: ObservableObject {
@@ -64,14 +70,6 @@ final class NewsStore: ObservableObject {
     }
 }
 
-private struct NewsArticleBrowser: UIViewControllerRepresentable {
-    let url: URL
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
-    }
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
-}
-
 private struct Headline: View {
     let article: NewsArticle
     let cached: Bool
@@ -85,88 +83,214 @@ private struct Headline: View {
         return article.published.formatted(.dateTime.month().day().hour().minute())
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(compact ? article.source.title : article.source.publisher)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(article.source == .hltv ? DS.Palette.brass : DS.Palette.text2)
-                if cached { Text("缓存").font(.caption2).foregroundStyle(DS.Palette.text3) }
-                Spacer(minLength: 4)
-                Text(publishedTime)
-                    .font(.caption).foregroundStyle(DS.Palette.text3)
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(compact ? article.source.title : article.source.publisher)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(article.source == .hltv ? DS.Palette.brass : DS.Palette.text2)
+                    if cached { Text("缓存").font(.caption2).foregroundStyle(DS.Palette.text3) }
+                    Spacer(minLength: 4)
+                    Text(publishedTime)
+                        .font(.caption).foregroundStyle(DS.Palette.text3)
+                }
+                Text(article.title)
+                    .font(.subheadline.weight(.medium)).foregroundStyle(DS.Palette.text1)
+                    .multilineTextAlignment(.leading).lineLimit(compact ? 2 : 3)
             }
-            Text(article.title)
-                .font(.subheadline.weight(.medium)).foregroundStyle(DS.Palette.text1)
-                .multilineTextAlignment(.leading).lineLimit(compact ? 2 : nil)
+            if !compact, let cover = article.coverURL {
+                AsyncImage(url: cover) { phase in
+                    if case .success(let img) = phase {
+                        img.resizable().scaledToFill()
+                    } else {
+                        DS.Palette.card3
+                    }
+                }
+                .frame(width: 72, height: 52)
+                .clipped()
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
 
+// MARK: - 首页首屏三合一快讯 / CS2 赛程 / B 站卡片
+
 struct NewsShelf: View {
     @ObservedObject private var news = NewsStore.shared
+    @ObservedObject private var cs2 = CS2MatchStore.shared
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var store: LocalStore
+
+    @State private var previewTab: NewsHubTab = .news
     @State private var reader: NewsArticle?
-    @State private var listOpen = false
-    @State private var videoOpen = false
+    @State private var hubOpen = false
+    @State private var hubTab: NewsHubTab = .news
+    @State private var biliStartURL: URL = BiliLink.home
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                Button { listOpen = true } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "newspaper")
-                        Text("快讯").font(.headline)
-                        Image(systemName: "chevron.right").font(.caption2.bold())
-                    }.frame(minHeight: 44)
-                }.foregroundStyle(DS.Palette.text1).accessibilityLabel("全部快讯与频道")
+            // 顶部并排：快讯 | CS2 赛程 | B 站 + 展开全屏
+            HStack(spacing: 6) {
+                shelfTabButton(.news, icon: "newspaper")
+                shelfTabButton(.cs2, icon: "trophy.fill")
+                shelfTabButton(.bilibili, icon: "play.rectangle.fill")
                 Spacer(minLength: 0)
-                if !news.loading.isEmpty { ProgressView().controlSize(.small) }
-                Button { videoOpen = true } label: {
-                    Label("B 站", systemImage: "play.rectangle.fill")
-                        .font(.subheadline.bold())
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(DS.Palette.brass.opacity(0.14))
-                        .foregroundStyle(DS.Palette.brass)
-                        .frame(minHeight: 44)
-                }.accessibilityLabel("打开 B 站，登录或播放视频")
+                if !news.loading.isEmpty || cs2.loading {
+                    ProgressView().controlSize(.small)
+                }
+                Button {
+                    DSHaptics.tap()
+                    hubTab = previewTab
+                    hubOpen = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.text2)
+                        .frame(width: 34, height: 34)
+                        .background(DS.Palette.card3)
+                }
+                .accessibilityLabel("展开快讯、CS2 赛程与 B 站全屏")
             }
-            TimelineView(.periodic(from: .now, by: 60)) { tick in
-                let cs = news.articles([.hltv], now: tick.date).first
-                let other = news.articles([.world, .tech, .dev], now: tick.date).first
-                if let cs {
-                    headline(cs, tick.date)
-                } else if news.failed.contains(.hltv) {
-                    Link("HLTV 暂未更新，查看官网", destination: URL(string: "https://www.hltv.org/news")!)
-                        .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let other {
-                    if cs != nil { Divider() }
-                    headline(other, tick.date)
-                } else if cs == nil && !news.failed.contains(.hltv) {
-                    Button(news.loading.isEmpty ? "查看最近快讯" : "正在读取快讯…") { listOpen = true }
-                        .font(.subheadline).foregroundStyle(DS.Palette.text2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            .padding(.top, 6)
+
+            if previewTab == .news {
+                newsPreviewBody
+            } else {
+                cs2PreviewBody
             }
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
         .background(DS.Palette.card)
-        .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 2) }
-        .sheet(item: $reader) { NewsArticleBrowser(url: $0.url).ignoresSafeArea() }
-        .sheet(isPresented: $listOpen) { NewsList().studyToneColorScheme() }
-        .fullScreenCover(isPresented: $videoOpen) {
-            BiliPlayer(space: store.spaceID).studyToneColorScheme()
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
+        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+        .sheet(item: $reader) { article in
+            NewsArticleReaderView(article: article, onOpenBiliURL: { url in
+                biliStartURL = url
+                hubTab = .bilibili
+                hubOpen = true
+            })
         }
-        .onChange(of: store.spaceID) { _, _ in videoOpen = false }
+        .fullScreenCover(isPresented: $hubOpen) {
+            NewsHubSheet(initialTab: hubTab, initialBiliURL: biliStartURL)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+        .onChange(of: store.spaceID) { _, _ in hubOpen = false }
         .task(id: phase) {
             guard phase == .active else { return }
+            async let n: Void = news.refresh(NewsStore.front)
+            async let c: Void = cs2.refresh()
+            _ = await (n, c)
             while !Task.isCancelled {
-                await news.refresh(NewsStore.front)
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                await news.refresh(NewsStore.front)
+            }
+        }
+    }
+
+    private func shelfTabButton(_ tab: NewsHubTab, icon: String) -> some View {
+        let active = previewTab == tab && tab != .bilibili
+        return Button {
+            DSHaptics.tap()
+            if tab == .bilibili {
+                biliStartURL = BiliLink.home
+                hubTab = .bilibili
+                hubOpen = true
+            } else if previewTab == tab {
+                hubTab = tab
+                hubOpen = true
+            } else {
+                previewTab = tab
+                if tab == .cs2 { Task { await cs2.refresh() } }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.caption)
+                Text(tab.rawValue).font(.subheadline.weight(.bold))
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(active || tab == .bilibili ? DS.Palette.brass.opacity(active ? 0.20 : 0.12) : DS.Palette.card3)
+            .foregroundStyle(active || tab == .bilibili ? DS.Palette.brass : DS.Palette.text2)
+            .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+        }
+    }
+
+    private var newsPreviewBody: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { tick in
+            let cs = news.articles([.hltv], now: tick.date).first
+            let other = news.articles([.world, .tech, .dev], now: tick.date).first
+            if let cs {
+                headline(cs, tick.date)
+            } else if news.failed.contains(.hltv) {
+                Button("HLTV 暂未更新，点此展开全部快讯") { hubTab = .news; hubOpen = true }
+                    .font(.subheadline).foregroundStyle(DS.Palette.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let other {
+                if cs != nil { Divider() }
+                headline(other, tick.date)
+            } else if cs == nil && !news.failed.contains(.hltv) {
+                Button(news.loading.isEmpty ? "查看最近快讯" : "正在读取快讯…") { hubTab = .news; hubOpen = true }
+                    .font(.subheadline).foregroundStyle(DS.Palette.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var cs2PreviewBody: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { tick in
+            let now = tick.date
+            let topTwo = Array(cs2.matches.sorted { a, b in
+                let sa = a.status(at: now), sb = b.status(at: now)
+                let ord: [CS2MatchStatus: Int] = [.live: 0, .upcoming: 1, .finished: 2]
+                if sa != sb { return (ord[sa] ?? 9) < (ord[sb] ?? 9) }
+                return a.timestamp < b.timestamp
+            }.prefix(2))
+
+            if topTwo.isEmpty {
+                Button(cs2.loading ? "正在读取 CS2 实时赛程…" : "打开 CS2 赛程数据中心") {
+                    hubTab = .cs2; hubOpen = true
+                }
+                .font(.subheadline).foregroundStyle(DS.Palette.text2)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(topTwo) { m in
+                        Button {
+                            hubTab = .cs2
+                            hubOpen = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(m.status(at: now) == .live ? "LIVE" : m.format)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(m.status(at: now) == .live ? .white : DS.Palette.brass)
+                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .background(m.status(at: now) == .live ? DS.Palette.accent : DS.Palette.brass.opacity(0.14))
+                                Text("\(m.left.shortName) vs \(m.right.shortName)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(DS.Palette.text1)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                if !m.left.score.isEmpty || !m.right.score.isEmpty {
+                                    Text("\(m.left.score.isEmpty ? "0" : m.left.score):\(m.right.score.isEmpty ? "0" : m.right.score)")
+                                        .font(.caption.bold().monospacedDigit())
+                                        .foregroundStyle(DS.Palette.brass)
+                                } else {
+                                    Text(m.timestamp.formatted(.dateTime.hour().minute()))
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(DS.Palette.text3)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        if m.id != topTwo.last?.id { Divider() }
+                    }
+                }
             }
         }
     }
@@ -178,13 +302,93 @@ struct NewsShelf: View {
     }
 }
 
-private struct NewsList: View {
+// MARK: - 全屏三合一中心：快讯 | CS2 赛程 | B 站（无缝并排切换）
+
+struct NewsHubSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: LocalStore
+
+    @State private var tab: NewsHubTab
+    @State private var biliURL: URL
+
+    init(initialTab: NewsHubTab = .news, initialBiliURL: URL = BiliLink.home) {
+        _tab = State(initialValue: initialTab)
+        _biliURL = State(initialValue: initialBiliURL)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // 顶部并排 3 Tab 栏（快讯 · CS2 赛程 · B 站）
+            HStack(spacing: 6) {
+                ForEach(NewsHubTab.allCases) { item in
+                    Button {
+                        DSHaptics.tap()
+                        tab = item
+                    } label: {
+                        Text(item.rawValue)
+                            .font(.subheadline.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background(tab == item ? DS.Palette.brass.opacity(0.20) : DS.Palette.card3)
+                            .foregroundStyle(tab == item ? DS.Palette.brass : DS.Palette.text2)
+                            .overlay(Rectangle().stroke(tab == item ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(DS.Palette.text1)
+                        .frame(width: 38, height: 38)
+                        .background(DS.Palette.card3)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭资讯中心")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(DS.Palette.card)
+            .overlay(alignment: .bottom) { Rectangle().fill(DS.Palette.separator).frame(height: 1) }
+
+            // 内容区：快讯 / CS2 赛程 / B 站
+            Group {
+                switch tab {
+                case .news:
+                    NewsListContent(
+                        onOpenCS2: { tab = .cs2 },
+                        onOpenBiliURL: { url in
+                            biliURL = url
+                            tab = .bilibili
+                        }
+                    )
+                case .cs2:
+                    CS2MatchCenterView(onOpenBiliSearch: { kw in
+                        if let u = BiliLink.destination(for: kw) {
+                            biliURL = u
+                        }
+                        tab = .bilibili
+                    })
+                case .bilibili:
+                    BiliPlayer(space: store.spaceID, start: biliURL)
+                        .id(biliURL)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(DS.Palette.canvas.ignoresSafeArea())
+    }
+}
+
+private struct NewsListContent: View {
+    var onOpenCS2: () -> Void
+    var onOpenBiliURL: (URL) -> Void
+
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var news = NewsStore.shared
     @State private var channel: NewsSource?
     @State private var reader: NewsArticle?
-
     @State private var aiOnly = false
 
     private var sources: [NewsSource] {
@@ -201,85 +405,90 @@ private struct NewsList: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        tab(nil)
-                        tab(.hltv)
-                        tab(nil, ai: true)
-                        ForEach(NewsSource.allCases.filter { $0 != .hltv }) { source in tab(source) }
-                    }.padding(.horizontal, 16)
-                }
-                TimelineView(.periodic(from: .now, by: 60)) { tick in
-                    let rows = articles(at: tick.date)
-                    let errors = sources.filter { news.failed.contains($0) }
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 12) {
-                            if channel == .hltv {
-                                HStack(spacing: 18) {
-                                    Link("HLTV 新闻", destination: URL(string: "https://www.hltv.org/news")!)
-                                    Link("赛程 ↗", destination: URL(string: "https://www.hltv.org/matches")!)
-                                    Link("赛果 ↗", destination: URL(string: "https://www.hltv.org/results")!)
-                                }.font(.subheadline.weight(.semibold))
-                            }
-                            if !errors.isEmpty {
-                                Text(errors.map(\.title).joined(separator: "、") + " 暂未更新，下拉重试。")
-                                    .font(.footnote).foregroundStyle(DS.Palette.text2)
-                            }
-                            if rows.isEmpty {
-                                if news.loading.isDisjoint(with: sources) {
-                                    Text("近 7 天暂无可用内容").foregroundStyle(DS.Palette.text2)
-                                } else { ProgressView() }
-                            }
-                            ForEach(rows) { article in
-                                Button { reader = article } label: {
-                                    Headline(article: article, cached: news.isCached(article.source, at: tick.date),
-                                             compact: false, now: tick.date)
-                                }.buttonStyle(.plain)
-                                Divider()
-                            }
-                        }.padding(16)
-                    }
-                    .id(aiOnly ? "ai" : channel?.rawValue ?? "all")
-                    .refreshable { await news.refresh(sources, manual: true) }
-                }
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    tabChip(nil)
+                    tabChip(.hltv)
+                    tabChip(nil, ai: true)
+                    ForEach(NewsSource.allCases.filter { $0 != .hltv }) { source in tabChip(source) }
+                }.padding(.horizontal, 16)
             }
-            .background(DS.Palette.canvas)
-            .navigationTitle("快讯").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if !news.loading.isDisjoint(with: sources) { ProgressView() }
-                    else {
-                        Button { Task { await news.refresh(sources, manual: true) } } label: {
-                            Label("刷新", systemImage: "arrow.clockwise")
+            .padding(.vertical, 6)
+
+            TimelineView(.periodic(from: .now, by: 60)) { tick in
+                let rows = articles(at: tick.date)
+                let errors = sources.filter { news.failed.contains($0) }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        if channel == .hltv {
+                            Button {
+                                onOpenCS2()
+                            } label: {
+                                HStack {
+                                    Label("查看 CS2 实时赛程与比分数据", systemImage: "trophy.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(DS.Palette.brass)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(DS.Palette.brass)
+                                }
+                                .padding(12)
+                                .background(DS.Palette.card)
+                                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
                         }
-                    }
+                        if !errors.isEmpty {
+                            HStack {
+                                Text("\(errors.map(\.title).joined(separator: "、")) 暂未更新")
+                                    .font(.caption).foregroundStyle(DS.Palette.text2)
+                                Spacer()
+                                Button("重试") { Task { await news.refresh(errors, manual: true) } }
+                                    .font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.brass)
+                            }
+                        }
+                        ForEach(rows) { article in
+                            Button { reader = article } label: {
+                                Headline(article: article, cached: news.isCached(article.source, at: tick.date),
+                                         compact: false, now: tick.date)
+                            }
+                            .buttonStyle(.plain)
+                            Divider()
+                        }
+                        if rows.isEmpty {
+                            Text(news.loading.isEmpty ? "最近 7 天暂无可展示条目。" : "正在读取快讯…")
+                                .font(.subheadline).foregroundStyle(DS.Palette.text2)
+                                .padding(.vertical, 24)
+                        }
+                    }.padding(16)
                 }
+                .refreshable { await news.refresh(sources, manual: true) }
             }
-            .sheet(item: $reader) { NewsArticleBrowser(url: $0.url).ignoresSafeArea() }
-            .task(id: phase) {
-                guard phase == .active else { return }
-                while !Task.isCancelled {
-                    await news.refresh(NewsSource.allCases)
-                    do { try await Task.sleep(for: .seconds(60)) } catch { return }
-                }
-            }
+        }
+        .background(DS.Palette.canvas.ignoresSafeArea())
+        .sheet(item: $reader) { article in
+            NewsArticleReaderView(article: article, onOpenBiliURL: onOpenBiliURL)
+        }
+        .task(id: "\(channel?.rawValue ?? "all")-\(aiOnly)-\(phase)") {
+            guard phase == .active else { return }
+            await news.refresh(sources)
         }
     }
 
-    private func tab(_ source: NewsSource?, ai: Bool = false) -> some View {
-        let active = aiOnly == ai && channel == source
-        return Button { aiOnly = ai; channel = source } label: {
-            Text(ai ? "AI" : (source?.title ?? "全部")).font(.subheadline.weight(.medium))
+    private func tabChip(_ source: NewsSource?, ai: Bool = false) -> some View {
+        let active = ai ? aiOnly : (!aiOnly && channel == source)
+        let title = ai ? "AI" : (source?.title ?? "全部")
+        return Button {
+            aiOnly = ai
+            channel = source
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(active ? .semibold : .regular))
                 .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
-                .padding(.horizontal, 12).frame(minHeight: 44)
+                .padding(.horizontal, 10).frame(minHeight: 38)
                 .overlay(alignment: .bottom) {
                     if active { Rectangle().fill(DS.Palette.brass).frame(height: 2) }
                 }
-        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+        }.buttonStyle(.plain)
     }
 }

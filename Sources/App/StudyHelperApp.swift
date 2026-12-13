@@ -142,6 +142,7 @@ struct StudyHelperApp: App {
                         .zIndex(4)
                 }
             }
+            .preferredColorScheme(tone.scheme)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

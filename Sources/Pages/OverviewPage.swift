@@ -77,6 +77,7 @@ struct OverviewPage: View {
     @ObservedObject private var relaxStore = RelaxSanctuaryStore.shared
 
     @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
+    @AppStorage(AppSettingKey.studyTone) private var studyTone = StudyTone.night
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
@@ -310,7 +311,20 @@ struct OverviewPage: View {
                 .frame(minWidth: 48, minHeight: 44)
             }
             .accessibilityLabel("切换工作区，当前\(mode.title)")
+            Button {
+                DSHaptics.tap()
+                studyTone = studyTone == .day ? .night : .day
+            } label: {
+                Image(systemName: studyTone == .day ? "sun.max.fill" : "moon.stars.fill")
+                    .foregroundStyle(studyTone == .day ? DS.Palette.brass : DS.Palette.text2)
+                    .frame(minWidth: 40, minHeight: 44)
+            }
+            .accessibilityLabel(studyTone == .day ? "当前日间模式，点按切换夜间" : "当前夜间模式，点按切换日间")
             Menu {
+                Button { studyTone = .day } label: { Label("日间模式", systemImage: studyTone == .day ? "checkmark" : "sun.max") }
+                Button { studyTone = .night } label: { Label("夜间模式", systemImage: studyTone == .night ? "checkmark" : "moon.stars") }
+                Button { studyTone = .system } label: { Label("跟随系统", systemImage: studyTone == .system ? "checkmark" : "circle.lefthalf.filled") }
+                Divider()
                 Button { quickFlow.openSearch() } label: { Label("搜公式", systemImage: "magnifyingglass") }
                 Button { showIdeaSheet = true } label: { Label("灵感 · \(ideaStore.items.count)", systemImage: "sparkles") }
                 Button { quickFlow.activeSheet = .quickLedger } label: { Label("快速记账", systemImage: "wallet.pass") }
@@ -333,6 +347,8 @@ struct OverviewPage: View {
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(DS.Palette.text1)
         .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.10), radius: 6, x: 0, y: 2)
     }
 
     private func triggerWorkspaceSwitch(_ target: HomeLayoutMode) {

@@ -54,6 +54,8 @@ struct NewsArticle: Identifiable, Codable, Sendable {
     let title: String
     let url: URL
     let published: Date
+    var summaryHTML: String? = nil
+    var coverURL: URL? = nil
     var id: URL { url }
 
     func isCurrent(at now: Date) -> Bool {
@@ -103,12 +105,30 @@ final class NewsXML: NSObject, XMLParserDelegate {
         if stack.count > 48 { parser.abortParsing(); return }
         stack.append(elementName)
         if elementName == "item" { fields = [:] }
+        if stack.count >= 2, stack[stack.count - 2] == "item" {
+            let lower = elementName.lowercased()
+            if (lower == "media:content" || lower == "media:thumbnail" || lower == "enclosure"),
+               let rawURL = attributeDict["url"],
+               let u = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+               u.scheme?.lowercased() == "https",
+               fields["cover"] == nil {
+                fields["cover"] = u.absoluteString
+            }
+        }
     }
 
     private func append(_ string: String) {
         guard stack.count >= 2, stack[stack.count - 2] == "item",
-              let key = stack.last, ["title", "link", "pubDate"].contains(key),
-              (fields[key]?.utf8.count ?? 0) + string.utf8.count <= 4096 else { return }
+              let key = stack.last else { return }
+        let limit: Int
+        if ["title", "link", "pubDate"].contains(key) {
+            limit = 4096
+        } else if ["description", "content:encoded"].contains(key) {
+            limit = 65_536
+        } else {
+            return
+        }
+        guard (fields[key]?.utf8.count ?? 0) + string.utf8.count <= limit else { return }
         fields[key, default: ""] += string
     }
 
@@ -136,7 +156,10 @@ final class NewsXML: NSObject, XMLParserDelegate {
             .replacingOccurrences(of: "&amp;", with: "&")
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         guard !title.isEmpty else { return }
-        articles.append(NewsArticle(source: source, title: String(title.prefix(240)), url: url, published: date))
+        let bodyHTML = fields["content:encoded"] ?? fields["description"]
+        let cover = fields["cover"].flatMap(URL.init(string:))
+        articles.append(NewsArticle(source: source, title: String(title.prefix(240)), url: url, published: date,
+                                    summaryHTML: bodyHTML, coverURL: cover))
     }
 }
 
