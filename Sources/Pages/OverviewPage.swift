@@ -53,16 +53,16 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .nightStudy:        return "暗绯专注 · 防烂尾大计时盘与纯净作业轴，零娱乐干扰"
-        case .drillReview:       return "战损金工坊 · 固定攻关靶点与 6 大提分工具零滚动直达"
-        case .dataBoard:         return "星穹仪表 · 首屏 8 视图高清坐标与学科隐性滑坡雷达"
-        case .morningRecite:     return "暖纸护眼 · 放大阅读层级，专攻拍书挖空与真题高频词"
-        case .recoverySanctuary: return "柔绿静谧 · 零倒计时压力，内置去广告观影仓与灵感墙"
+        case .nightStudy:        return "专注计时 · 今晚计划"
+        case .drillReview:       return "主攻考点 · 练习工具"
+        case .dataBoard:         return "学科趋势 · 成绩变化"
+        case .morningRecite:     return "拍书挖空 · 真题生词"
+        case .recoverySanctuary: return "影音 · 阅读 · 灵感"
         }
     }
 }
 
-/// 首页：支持 4 态不同布局骨架原地切换的「今天」主页
+/// 首页：支持 5 种布局原地切换的「今天」主页
 struct OverviewPage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -165,12 +165,10 @@ struct OverviewPage: View {
             : pacer.remainingMinutes
 
         LSPage(no: "01", en: mode.code, title: greeting,
-               subtitle: mode.subtitle,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
-            // 顶部极简状态与快捷入口 + 5 大 PRTS 工作空间横滑切换条
+            NewsShelf()
             topStatusAndActionsBar
-            modeSwitcherBar
 
             // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
             switch mode {
@@ -198,7 +196,9 @@ struct OverviewPage: View {
         }
         .animation(.easeInOut(duration: 0.2), value: homeModeRaw)
         .refreshable {
+            async let headlines: Void = NewsStore.shared.refresh(NewsStore.front, manual: true)
             await sync.syncNow(reason: "refresh")
+            await headlines
             await core.refreshCoreStatus(sync: sync)
         }
         .onAppear {
@@ -259,7 +259,11 @@ struct OverviewPage: View {
             KnowledgeRaidManagerSheet()
         }
         .fullScreenCover(item: $activeRelaxSite) { site in
-            RelaxAdBlockBrowserSheet(site: site)
+            if let url = URL(string: site.url), BiliLink.allows(url) {
+                BiliPlayer(space: store.spaceID, start: url).studyToneColorScheme()
+            } else {
+                RelaxAdBlockBrowserSheet(site: site)
+            }
         }
         .sheet(isPresented: $showRescheduleSheet) {
             if let preview = reschedulePreview {
@@ -276,104 +280,58 @@ struct OverviewPage: View {
     // MARK: - 顶部极简人话栏 + 4 态主页模式切换条
 
     private var topStatusAndActionsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Button {
-                    DSHaptics.tap()
-                    AppFlowCoordinator.shared.activeSheet = .pocketAdvisor
-                } label: {
-                    Label("学习助手", systemImage: "location.north.circle")
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Palette.brass)
-                        .padding(.horizontal, 12).frame(minHeight: 42)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45)))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    DSHaptics.tap()
-                    AppFlowCoordinator.shared.activeSheet = .schoolCheckIn
-                } label: {
-                    Label("在校完成", systemImage: "checklist")
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .padding(.horizontal, 11).frame(minHeight: 42)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    DSHaptics.tap()
-                    AppFlowCoordinator.shared.activeSheet = .qrPair
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.text3)
-                            .frame(width: 8, height: 8)
-                        Text(core.status.isNodeV3 ? "已连电脑" : "离线可用")
-                            .font(DS.Typography.caption.weight(.semibold))
-                            .foregroundStyle(DS.Palette.text1)
-                    }
-                    .padding(.horizontal, 11)
-                    .frame(minHeight: 38)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-
-                Button {
-                    DSHaptics.tap()
-                    AppFlowCoordinator.shared.openSearch()
-                } label: {
-                    Label("搜公式", systemImage: "magnifyingglass")
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Palette.text1)
-                        .padding(.horizontal, 11)
-                        .frame(minHeight: 38)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    DSHaptics.tap()
-                    showIdeaSheet = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("灵感")
-                            .font(DS.Typography.caption.weight(.semibold))
-                        if !ideaStore.items.isEmpty {
-                            Text("\(ideaStore.items.count)")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .padding(.horizontal, 4)
-                                .background(DS.Palette.brass.opacity(0.22))
-                        }
-                    }
+        HStack(spacing: 4) {
+            Button {
+                DSHaptics.tap()
+                quickFlow.activeSheet = .pocketAdvisor
+            } label: {
+                Label("学习助手", systemImage: "location.north.circle")
                     .foregroundStyle(DS.Palette.brass)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 38)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.42), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    DSHaptics.tap()
-                    AppFlowCoordinator.shared.activeSheet = .quickInbox
-                } label: {
-                    Label("记一笔", systemImage: "bolt.fill")
-                        .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Palette.text1)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 38)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
+            Button {
+                DSHaptics.tap()
+                quickFlow.activeSheet = .schoolCheckIn
+            } label: {
+                Label("在校完成", systemImage: "checklist")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            Menu {
+                ForEach(HomeLayoutMode.allCases) { item in
+                    Button { triggerWorkspaceSwitch(item) } label: {
+                        Label(item.title, systemImage: mode == item ? "checkmark" : item.icon)
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: mode.icon)
+                    Image(systemName: "chevron.down").font(.caption2)
+                }
+                .frame(minWidth: 48, minHeight: 44)
+            }
+            .accessibilityLabel("切换工作区，当前\(mode.title)")
+            Menu {
+                Button { quickFlow.openSearch() } label: { Label("搜公式", systemImage: "magnifyingglass") }
+                Button { showIdeaSheet = true } label: { Label("灵感 · \(ideaStore.items.count)", systemImage: "sparkles") }
+                Button { quickFlow.activeSheet = .quickInbox } label: { Label("记一笔", systemImage: "bolt.fill") }
+                Divider()
+                Button { quickFlow.activeSheet = .qrPair } label: {
+                    Label(core.status.isNodeV3 ? "电脑已连接" : "扫码连电脑", systemImage: "qrcode.viewfinder")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .overlay(alignment: .topTrailing) {
+                        Circle().fill(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.text3)
+                            .frame(width: 6, height: 6).padding(7)
+                    }
+            }
+            .accessibilityLabel("更多快捷操作")
         }
+        .buttonStyle(.plain)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(DS.Palette.text1)
+        .background(DS.Palette.card)
     }
 
     private func triggerWorkspaceSwitch(_ target: HomeLayoutMode) {
@@ -419,46 +377,6 @@ struct OverviewPage: View {
                     .foregroundStyle(DS.Palette.text3)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 28)
-            }
-        }
-    }
-
-    private var modeSwitcherBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(HomeLayoutMode.allCases) { item in
-                    let active = mode == item
-                    Button {
-                        triggerWorkspaceSwitch(item)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 4) {
-                                Image(systemName: item.icon)
-                                    .font(.system(size: 9.5, weight: .bold))
-                                Text(item.code)
-                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .tracking(0.8)
-                            }
-                            .foregroundStyle(active ? item.accent : DS.Palette.text3)
-
-                            Text(item.title)
-                                .font(.system(size: 12.5, weight: active ? .bold : .medium))
-                                .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(active ? item.accent.opacity(0.12) : DS.Palette.card)
-                        .overlay(Rectangle().stroke(active ? item.accent.opacity(0.65) : DS.Palette.separator, lineWidth: 1))
-                        .overlay(
-                            Rectangle()
-                                .frame(height: active ? 2.5 : 0)
-                                .foregroundStyle(item.accent),
-                            alignment: .bottom
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
             }
         }
     }
@@ -1238,7 +1156,7 @@ struct OverviewPage: View {
                 }
 
                 if tasks.isEmpty {
-                    Text("今天暂无排入任务，点右上角「+ 录作业」15 秒录入今晚作业。")
+                    Text("今天还没安排任务，点「录作业」添加。")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
                 } else {

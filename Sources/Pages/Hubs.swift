@@ -30,20 +30,20 @@ struct LearningHub: View {
 
     var body: some View {
         LSPage(no: "02", en: "STUDY", title: "学习",
-               subtitle: "学科直达、知识建构与资料采集，减少层级一步开学。",
+
                sideTop: todayList.isEmpty ? "READY" : "\(doneCount)/\(todayList.count)",
                sideBottom: "STUDY", back: false) {
 
             todayHeroCard
             subjectQuickRail
 
-            LSSection(index: "01", title: "知识建构与专题", trailing: "05")
+            LSSection(index: "01", title: "知识与专题", trailing: "05")
             knowledgeSection
 
-            LSSection(index: "02", title: "语言与输入", trailing: "02")
+            LSSection(index: "02", title: "语言学习", trailing: "02")
             languageSection
 
-            LSSection(index: "03", title: "资料采集与工具", trailing: "ALL")
+            LSSection(index: "03", title: "资料与工具", trailing: "ALL")
             materialsSection
         }
     }
@@ -53,10 +53,10 @@ struct LearningHub: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("TODAY STUDY · 今日学习快启")
+                        Text("今日学习")
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.brass)
-                        Text(todayList.isEmpty ? "今日暂无排程，随时任选一科开始" : "今日学习进度 \(doneCount) / \(todayList.count) 项")
+                        Text(todayList.isEmpty ? "选一科开始" : "已完成 \(doneCount) / \(todayList.count) 项")
                             .font(DS.Typography.cardTitle)
                             .foregroundStyle(DS.Palette.text1)
                     }
@@ -118,28 +118,23 @@ struct LearningHub: View {
     private var knowledgeSection: some View {
         VStack(spacing: DS.Spacing.sm) {
             HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                LSEntryTile(icon: "point.3.connected.trianglepath.dotted", title: "知识图谱台",
-                            subtitle: "星图 · 覆盖热力 · 公式卡", trailing: "GRAPH") {
+                LSEntryTile(icon: "point.3.connected.trianglepath.dotted", title: "知识图谱台") {
                     KnowledgeWorkbench()
                 }
-                LSEntryTile(icon: "books.vertical", title: "提高与讲评",
-                            subtitle: "六科提高 · 单元讲评 · 讲义", trailing: "BOOST") {
+                LSEntryTile(icon: "books.vertical", title: "提高与讲评") {
                     BoostAndUnitWorkbench()
                 }
             }
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "function", title: "数学模块化工作台",
-                             subtitle: "高频压轴专题 · 错因拆解 · 变式训练", trailing: "MATH") {
+                    LSNavRow(icon: "function", title: "数学专题") {
                         MathModuleView(serverBaseURL: mathServerURL, user: auth.effectiveUser, token: auth.effectiveToken ?? "")
                     }
-                    LSNavRow(icon: "globe.asia.australia", title: "地理 3D 地图",
-                             subtitle: "3D 地球 · 六图层 · 区域详情", trailing: "3D") {
+                    LSNavRow(icon: "globe.asia.australia", title: "地理 3D 地图") {
                         GeoMapPage()
                     }
-                    LSNavRow(icon: "arrow.triangle.branch", title: "学习流程合集",
-                             subtitle: "空档 · 书包 · 观察 · 讲解 · 古诗", trailing: "FLOW") {
+                    LSNavRow(icon: "arrow.triangle.branch", title: "学习流程合集") {
                         LearningFlowHub()
                     }
                 }
@@ -149,12 +144,10 @@ struct LearningHub: View {
 
     private var languageSection: some View {
         HStack(alignment: .top, spacing: DS.Spacing.sm) {
-            LSEntryTile(icon: "character.book.closed", title: "词汇与背诵",
-                        subtitle: "3500 词 · 古诗文 · 范文", trailing: "DAILY") {
+            LSEntryTile(icon: "character.book.closed", title: "词汇与背诵") {
                 VocabPage()
             }
-            LSEntryTile(icon: "headphones", title: "英语精听",
-                        subtitle: "逐句播放 · 点词入库 · 离线", trailing: "AUDIO") {
+            LSEntryTile(icon: "headphones", title: "英语精听") {
                 ListeningPage()
             }
         }
@@ -170,8 +163,7 @@ struct LearningHub: View {
             }
 
             DSCard(padding: 12) {
-                LSNavRow(icon: "folder.badge.plus", title: "全部资料工作台",
-                         subtitle: "收集箱 · 手写批注 · 云盘资料 · A4 打印导出", trailing: "ALL 8") {
+                LSNavRow(icon: "folder.badge.plus", title: "资料、云盘与打印") {
                     StudyMaterialsWorkbench()
                 }
             }
@@ -252,50 +244,43 @@ struct LearningHub: View {
 struct PracticeHub: View {
     var body: some View {
         LSPage(no: "03", en: "DRILL", title: "训练",
-               subtitle: "刷题判分、错题重做、默写检索与作文升格一步直达。",
+
                sideTop: "DRILL", sideBottom: "LOOP", back: false) {
 
             drillHeroCard
 
-            LSSection(index: "01", title: "核心训练工作台", trailing: "04")
+            LSSection(index: "01", title: "专项训练", trailing: "04")
 
             VStack(spacing: DS.Spacing.sm) {
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺",
-                                subtitle: "组卷 · 离线包 · 考前冲刺", trailing: "EXAM") {
+                    LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺") {
                         ExamAndSprintWorkbench()
                     }
-                    LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习",
-                                subtitle: "错题本 · SM-2 · 错因周报", trailing: "LOOP") {
+                    LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习") {
                         MistakeAndReviewWorkbench()
                     }
                 }
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "pencil.and.outline", title: "作文工坊",
-                                subtitle: "离线快评 · 深评 · 修改稿 Diff", trailing: "ESSAY") {
+                    LSEntryTile(icon: "pencil.and.outline", title: "作文工坊") {
                         EssayPage()
                     }
-                    LSEntryTile(icon: "square.stack.3d.up.fill", title: "默写与记忆",
-                                subtitle: "英语默写 · 碎片快闪 · 小老师", trailing: "MEM") {
+                    LSEntryTile(icon: "square.stack.3d.up.fill", title: "默写与记忆") {
                         DictationAndFragmentWorkbench()
                     }
                 }
             }
 
-            LSSection(index: "02", title: "高频检索直达", trailing: "03")
+            LSSection(index: "02", title: "复习工具", trailing: "03")
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "chart.bar.doc.horizontal", title: "错因周报",
-                             subtitle: "五类错因 Top3 · 针对性变式二刷", trailing: "WEEK") {
+                    LSNavRow(icon: "chart.bar.doc.horizontal", title: "错因周报") {
                         MistakeWeeklyPage()
                     }
-                    LSNavRow(icon: "sparkles.rectangle.stack", title: "碎片复习大厅",
-                             subtitle: "通勤快闪 · 离线音频 · 周末看板", trailing: "FR") {
+                    LSNavRow(icon: "sparkles.rectangle.stack", title: "碎片复习大厅") {
                         FragmentReviewHub()
                     }
-                    LSNavRow(icon: "person.wave.2", title: "三分钟小老师",
-                             subtitle: "随机抽考点 · 录音讲解自评", trailing: "TEACH") {
+                    LSNavRow(icon: "person.wave.2", title: "三分钟小老师") {
                         MiniTeacherPage()
                     }
                 }
@@ -308,14 +293,14 @@ struct PracticeHub: View {
             // Today OS 实用提分四大核心闭环（全人话、一步直达）
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    LSCardHeader(kicker: "实用提分主流程", tag: "4 项核心")
+                    LSCardHeader(kicker: "常用训练", tag: "04")
                     NavigationLink {
                         SocraticTutorPage()
                     } label: {
                         flowBannerRow(
                             icon: "lightbulb.fill",
-                            title: "3 阶分步点拨 & 草稿 5 秒查算错行",
-                            subtitle: "绝不剧透答案：点思路 → 拆卡点 → 高考采分点 / 逐行找算错",
+                            title: "分步提示",
+                            subtitle: "看思路或检查草稿",
                             tint: DS.Palette.brass
                         )
                     }
@@ -326,8 +311,8 @@ struct PracticeHub: View {
                     } label: {
                         flowBannerRow(
                             icon: "checkmark.square.fill",
-                            title: "10 秒极速对答案（刷真题神速判卡）",
-                            subtitle: "一屏快涂卡 + 粘贴标答串 1 秒出分，错题号直通复盘",
+                            title: "对答案",
+                            subtitle: "涂卡判分，复盘错题",
                             tint: DS.Palette.success
                         )
                     }
@@ -338,8 +323,8 @@ struct PracticeHub: View {
                     } label: {
                         flowBannerRow(
                             icon: "doc.text.magnifyingglass",
-                            title: "考后四步复盘 · 18 分钟短卷 & 换皮同母题",
-                            subtitle: "拍卷留档 → 标失因 → 生成 18 分钟巩固卷与 2 道换皮变式",
+                            title: "考后复盘",
+                            subtitle: "拍卷生成 18 分钟巩固练习",
                             tint: DS.Palette.accent
                         )
                     }
@@ -350,8 +335,8 @@ struct PracticeHub: View {
                     } label: {
                         flowBannerRow(
                             icon: "wand.and.stars",
-                            title: "作文外科手术 · 改 3 句大白话 + 换冷门事例",
-                            subtitle: "直接给 52+ 升格对比句与可背诵 80 字高分人物微段",
+                            title: "作文修改",
+                            subtitle: "对照改句，积累事例",
                             tint: Color(hex: 0x5BA4E6)
                         )
                     }
@@ -450,21 +435,18 @@ struct GrowthHub: View {
 
     var body: some View {
         LSPage(no: "04", en: "GROW", title: "成长与坐标",
-               subtitle: "8 视图真实学情坐标、成绩建档、考前倒推排期与每周隐分周报。",
-               sideTop: "8 CHARTS", sideBottom: "GROW", back: false) {
 
+               sideTop: "8 CHARTS", sideBottom: "GROW", back: false) {
             StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 220)
 
-            LSSection(index: "01", title: "成绩与考前战略", trailing: "03")
+            LSSection(index: "01", title: "成绩与备考", trailing: "03")
 
             VStack(spacing: DS.Spacing.sm) {
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "camera.viewfinder", title: "拍成绩条建档",
-                                subtitle: "OCR 抽分 · 加密 · 滑坡预警", trailing: "SCORE") {
+                    LSEntryTile(icon: "camera.viewfinder", title: "拍成绩条建档") {
                         ScoreSlipScanPage()
                     }
-                    LSEntryTile(icon: "calendar.badge.clock", title: "考前倒推排期",
-                                subtitle: "按考试日反推三阶段日程", trailing: "PLAN") {
+                    LSEntryTile(icon: "calendar.badge.clock", title: "考前倒推排期") {
                         ExamCountdownPlannerPage()
                     }
                 }
@@ -477,10 +459,10 @@ struct GrowthHub: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(DS.Palette.success)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("生成本周学习证据周报长图（默认隐分）")
+                            Text("生成本周学习报告")
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
-                            Text("只晒真实投入与攻克的漏洞，体面留档或发给家长")
+                            Text("保存长图，默认隐藏分数")
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text3)
                         }
@@ -500,22 +482,18 @@ struct GrowthHub: View {
 
             VStack(spacing: DS.Spacing.sm) {
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "chart.bar.doc.horizontal", title: "成绩与诊断",
-                                subtitle: "成绩档案 · 时长统计 · 考后策略", trailing: "DATA") {
+                    LSEntryTile(icon: "chart.bar.doc.horizontal", title: "成绩与诊断") {
                         ScoreAndDataWorkbench()
                     }
-                    LSEntryTile(icon: "bubble.left.and.bubble.right", title: "学习助手",
-                                subtitle: "问答 · 对接交接 · 参数与规则", trailing: "AI") {
+                    LSEntryTile(icon: "bubble.left.and.bubble.right", title: "学习助手") {
                         UnifiedAIWorkbench()
                     }
                 }
                 HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "calendar", title: "计划与日历",
-                                subtitle: "月历 · 计划清单 · 提醒排程", trailing: "CAL") {
+                    LSEntryTile(icon: "calendar", title: "计划与日历") {
                         PlanAndCalendarWorkbench()
                     }
-                    LSEntryTile(icon: "sparkles.rectangle.stack", title: "体验与生活",
-                                subtitle: "朋友圈图文流 · 打卡 · 加密同步", trailing: "LIFE") {
+                    LSEntryTile(icon: "sparkles.rectangle.stack", title: "体验与生活") {
                         MomentsFeedPage()
                     }
                 }
@@ -542,7 +520,7 @@ struct MePage: View {
 
     var body: some View {
         LSPage(no: "05", en: "ME", title: "我的",
-               subtitle: "专注工作台、健康协同与本机设备状态。",
+
                sideTop: "v\(appVersion)", sideBottom: "LOCAL", back: false) {
 
             identityCard
@@ -550,10 +528,10 @@ struct MePage: View {
             // 明确可验证的离线能力与双机互联卡片
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 8) {
-                    LSCardHeader(kicker: "DUAL-LINK · 双机互联与离线能力", tag: core.status.badgeText)
+                    LSCardHeader(kicker: "设备与同步", tag: core.status.badgeText)
                     kv("当前通道", sync.channelText)
                     kv("本机存档版本", "rev \(store.rev)")
-                    kv("离线可用能力", "计划 / 拍卷短卷 / 扣桌专注 / 考前急救 100% 离线可用")
+
                     kv("待同步变更", store.isDirty ? "有未同步改动" : "已对齐",
                        tint: store.isDirty ? DS.Palette.warning : DS.Palette.success, last: true)
                     HStack(spacing: 8) {
@@ -620,23 +598,23 @@ struct MePage: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSRouteRow(title: "伴学桌宠", subtitle: "显示、静音与互动",
+                    LSRouteRow(title: "伴学桌宠",
                                value: "PET", icon: "sparkles") {
                         GeminiPetHubPage()
                     }
-                    LSRouteRow(title: "账号与加密同步", subtitle: "端到端同步密钥 · 同账号互通 iPhone 与 Win",
+                    LSRouteRow(title: "账号与加密同步",
                                value: "E2EE", icon: "key.fill") {
                         E2EEKeySettingsPage()
                     }
-                    LSRouteRow(title: "专注与健康", subtitle: "专注锁灵动岛 · 计时器 · 睡眠与状态问卷",
+                    LSRouteRow(title: "专注与健康",
                                value: "FOCUS", icon: "lock.shield") {
                         FocusAndHealthWorkbench()
                     }
-                    LSRouteRow(title: "外观与背景图", subtitle: "自定义全局背景图 · 暗度遮罩 · 朋友圈封面",
+                    LSRouteRow(title: "外观与背景图",
                                value: "BG", icon: "photo.on.rectangle.angled") {
                         WallpaperSettingsPage()
                     }
-                    LSRouteRow(title: "设置与系统", subtitle: "服务端地址 · 本地版本备份 · 系统集成",
+                    LSRouteRow(title: "设置与系统",
                                value: "v\(appVersion)", icon: "gearshape") {
                         SettingsAndSystemWorkbench()
                     }
@@ -690,7 +668,7 @@ private struct KnowledgeWorkbench: View {
         LSPage(no: "02A", en: "KNOWLEDGE", title: "知识图谱台", subtitle: "节点星图、覆盖热力与数理化公式卡。") {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "知识网格（原生）", subtitle: "科目 → 单元 → 考点详情", trailing: "GRID") { KnowledgeGridPage() }
+                    LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "知识网格", subtitle: "科目 → 单元 → 考点详情", trailing: "GRID") { KnowledgeGridPage() }
                     LSNavRow(icon: "square.grid.3x3", title: "知识覆盖率热力图", subtitle: "学过 / 练过 / 掌握，突出未覆盖章节", trailing: "HEAT") { CoverageHeatmapPage() }
                     LSNavRow(icon: "function", title: "公式卡与单位校验", subtitle: "物理化学公式，本地数值计算", trailing: "SI") { FormulaCardPage() }
                 }

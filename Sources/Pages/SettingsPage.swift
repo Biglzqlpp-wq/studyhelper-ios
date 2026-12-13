@@ -18,7 +18,6 @@ struct SettingsPage: View {
 
     var body: some View {
         LSPage(no: "15", en: "SETTINGS", title: "设置",
-               subtitle: "连接、同步与这台设备。",
                sideTop: "LOCAL", sideBottom: "v\(appVersion)") {
 
             LSSection(index: "00", title: "账号", trailing: "ACCOUNT")
@@ -32,7 +31,7 @@ struct SettingsPage: View {
                                 Text(auth.accountName)
                                     .font(.system(size: 14, weight: .bold))
                                     .foregroundStyle(DS.Palette.text1)
-                                Text("已登录 · 头像与进度跟随账号")
+                                Text("已登录")
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text4)
                             }
@@ -61,12 +60,12 @@ struct SettingsPage: View {
                             .buttonStyle(LSButtonStyle(kind: .danger))
                         }
 
-                        Text("退出只清这台手机的登录态，电脑和其他设备不受影响；本机数据与头像保留。")
+                        Text("只退出这台手机，本机数据和头像保留。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
                             .lineSpacing(2)
                     } else {
-                        Text("登录后头像会上传到电脑端，各端显示同一张；不登录则头像只存本机，继续走下面的手填 token。")
+                        Text("登录后头像会同步到电脑。未登录时仅本机保存，可手填 token。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
                             .lineSpacing(2)
@@ -79,7 +78,7 @@ struct SettingsPage: View {
                         .buttonStyle(LSButtonStyle())
                     }
 
-                    Text("本机存档：\(auth.isSignedIn ? auth.accountName : "匿名") · 换账号会加载各自的计划、任务、词汇与健康记录")
+                    Text("本机存档：\(auth.isSignedIn ? auth.accountName : "匿名") · 切换账号会切换本机存档")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(2)

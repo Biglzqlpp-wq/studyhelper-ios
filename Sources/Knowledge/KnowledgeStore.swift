@@ -1,7 +1,6 @@
 import Combine
 import Foundation
 import SwiftUI
-import UIKit
 
 // MARK: - 考点数据层
 // 只读复用服务端现有考点数据与 /api/kb/mastery，不在客户端另算掌握度公式。
@@ -39,31 +38,12 @@ final class KnowledgeStore: ObservableObject {
     @Published private(set) var lastReturnNote: String?
     @Published private(set) var dataVersion = 0
 
-    private weak var localStore: LocalStore?
     private var prepared = false
     private var lastFetchAt: Date?
-    private var observer: NSObjectProtocol?
-    private var pendingBV: String?
-    private var leftAt: Date?
-
-    init() {
-        observer = NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.handleReturn() }
-        }
-    }
-
-    deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-    }
 
     // MARK: - 入口
 
     func prepare(store: LocalStore, sync: SyncEngine) async {
-        localStore = store
         started = true
         if !prepared {
             prepared = true
@@ -227,33 +207,16 @@ final class KnowledgeStore: ObservableObject {
         saveBV(store)
     }
 
-    /// 点开视频时调用：App 进入后台后开始等回来，回来时把这段停留计给这个 BV。
-    func markOpened(bv: String) {
-        pendingBV = bv
-        leftAt = Date()
-        lastReturnNote = nil
-    }
-
-    func cancelPending() {
-        pendingBV = nil
-        leftAt = nil
-    }
-
     func clearReturnNote() { lastReturnNote = nil }
 
-    private func handleReturn() {
-        guard let bv = pendingBV, let left = leftAt else { return }
-        let seconds = min(max(0, Date().timeIntervalSince(left)), 4 * 3600)
-        pendingBV = nil
-        leftAt = nil
-        guard seconds >= 2, let store = localStore else { return }
-
+    func recordPageTime(bv: String, seconds: TimeInterval, owner: String, store: LocalStore) {
+        guard owner == store.spaceID, seconds >= 2, seconds <= 4 * 3600 else { return }
         var rec = watch[bv] ?? KnowledgeBVRecord(bv: bv, seconds: 0, watched: false, lastAt: Self.stamp())
         rec.seconds += seconds
         rec.lastAt = Self.stamp()
         watch[bv] = rec
         saveBV(store)
-        lastReturnNote = "已记入本机观看时长 \(KnowledgeBV.durationText(seconds))"
+        lastReturnNote = "本次停留 \(KnowledgeBV.durationText(seconds))"
         dataVersion &+= 1
     }
 

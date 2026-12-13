@@ -17,7 +17,11 @@ struct KnowledgePointPage: View {
     @State private var reviewAdded = false
     @State private var bvInput = ""
     @State private var bindMessage: String?
-    @State private var openError: String?
+    private struct SelectedVideo: Identifiable {
+        let id: String
+        let space: String
+    }
+    @State private var video: SelectedVideo?
 
     init(subject: String, pointID: String,
          knowledge: KnowledgeStore, fallback: KnowledgePoint) {
@@ -53,11 +57,14 @@ struct KnowledgePointPage: View {
             lessonCard
             bvCard
             actionsCard
-
-            if let openError {
-                ErrorBanner(message: openError)
-            }
         }
+        .fullScreenCover(item: $video) { selection in
+            BiliPlayer(space: selection.space, start: BiliLink.player(selection.id), lessonBV: selection.id) { duration in
+                knowledge.recordPageTime(bv: selection.id, seconds: duration, owner: selection.space, store: store)
+            }
+            .studyToneColorScheme()
+        }
+        .onChange(of: store.spaceID) { _, _ in video = nil }
     }
 
     // MARK: - 概览
@@ -221,7 +228,7 @@ struct KnowledgePointPage: View {
                 }
 
                 if bvList.isEmpty {
-                    Text("这个考点还没有绑定 BV 号。粘贴 BV 号或视频链接后，点「打开」会优先唤起 B 站 App。")
+                    Text("粘贴 BV 号或视频链接，绑定后在这里播放。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
@@ -241,7 +248,7 @@ struct KnowledgePointPage: View {
                         .foregroundStyle(DS.Palette.success)
                 }
 
-                Text("说明：B 站未向第三方开放用户观看时长接口。这里显示的是本机统计——从点开视频到回到 App 的停留时长（单次上限 4 小时），外加手动「看完」标记，不是站方数据。")
+                Text("只统计该视频页在前台的停留时间，单次最多 4 小时。看完后手动标记。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
@@ -272,9 +279,10 @@ struct KnowledgePointPage: View {
                 }
                 Spacer(minLength: 4)
                 Button {
-                    openVideo(bv)
+                    knowledge.clearReturnNote()
+                video = SelectedVideo(id: bv, space: store.spaceID)
                 } label: {
-                    Text("打开")
+                    Text("播放")
                 }
                 .buttonStyle(LSButtonStyle(compact: true))
             }
@@ -399,17 +407,5 @@ struct KnowledgePointPage: View {
         }
         bindMessage = "已绑定 \(bv)"
         bvInput = ""
-    }
-
-    private func openVideo(_ bv: String) {
-        openError = nil
-        knowledge.markOpened(bv: bv)
-        KnowledgeBV.open(bv) { opened in
-            guard !opened else { return }
-            Task { @MainActor in
-                knowledge.cancelPending()
-                openError = "打不开视频：B 站 App 与网页都没能拉起，检查网络后再试。"
-            }
-        }
     }
 }
