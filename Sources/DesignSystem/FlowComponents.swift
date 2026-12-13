@@ -106,6 +106,7 @@ struct FlowStepHeader: View {
 // MARK: - 底部单手拇指主操作栏（高度 >= 48pt，减少够顶部的疲劳）
 
 struct StickyBottomActionBar: View {
+    @Environment(\.colorScheme) private var scheme
     let primaryTitle: String
     var primaryIcon: String? = nil
     var primaryDisabled: Bool = false
@@ -152,7 +153,7 @@ struct StickyBottomActionBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(
-            (TodayOSAppearanceStore.shared.isOLEDNightActive ? Color.black : DS.Palette.card)
+            (scheme == .dark && TodayOSAppearanceStore.shared.isOLEDNightActive ? Color.black : DS.Palette.card)
                 .opacity(0.96)
         )
         .overlay(alignment: .top) {

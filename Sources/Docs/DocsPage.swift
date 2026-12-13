@@ -501,7 +501,7 @@ private struct DocsComposeSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func fieldLabel(_ text: String) -> some View {
@@ -551,7 +551,7 @@ struct DocsPreviewView: View {
         .sheet(item: $shareFile) { item in
             DriveActivityView(url: item.url)
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private var topBar: some View {

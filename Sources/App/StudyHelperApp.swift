@@ -3,6 +3,7 @@ import SwiftUI
 @main
 @MainActor
 struct StudyHelperApp: App {
+    @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @UIApplicationDelegateAdaptor(StudyHelperAppDelegate.self) private var appDelegate
     @StateObject private var store: LocalStore
     @StateObject private var sync: SyncEngine
@@ -67,7 +68,7 @@ struct StudyHelperApp: App {
                             .environmentObject(review)
                             .environmentObject(placement)
                             .privacySensitive(privacy.enabled)
-                            .preferredColorScheme(.dark)
+                            .preferredColorScheme(tone.scheme)
                     }
                     .onChange(of: store.dataVersion) { _, _ in
                         WidgetSnapshotPublisher.publish(store: store)

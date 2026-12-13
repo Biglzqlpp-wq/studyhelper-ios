@@ -105,16 +105,7 @@ final class LocalStore: ObservableObject {
             throw StoreError.invalidJSON
         }
         guard !object.isEmpty else { throw StoreError.noData }
-        backupCurrentSnapshot()
-        root = object
-        rev = 0
-        isDirty = true
-        hasData = true
-        lastSavedAt = Date()
-        lastError = nil
-        dataVersion &+= 1
-        try persist()
-        try? writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
+        try replaceDocument(object,revision:0,dirty:true)
     }
 
     /// 当前存档的轻量统计，版本列表用。
@@ -267,22 +258,28 @@ final class LocalStore: ObservableObject {
         }
         // `/api/load` 在用户不存在或文件丢失时返回 `{}`。宁可报错，也不要用空档案覆盖本地。
         guard !object.isEmpty else { throw StoreError.noData }
-        backupCurrentSnapshot()
-        root = object
-        self.rev = rev
-        isDirty = false
-        hasData = !object.isEmpty
-        lastSavedAt = Date()
-        lastError = nil
+        try replaceDocument(object,revision:rev,dirty:false)
+    }
+
+    private func replaceDocument(_ object: [String: Any], revision: Int, dirty: Bool) throws {
+        let previous = root, previousRev = rev, previousDirty = isDirty
+        if hasData { try backupCurrentSnapshot() }
+        root = object; rev = revision; isDirty = dirty
+        do { try persist() }
+        catch {
+            root = previous; rev = previousRev; isDirty = previousDirty
+            lastError = error.localizedDescription
+            throw error
+        }
+        hasData = true; lastSavedAt = Date(); lastError = nil
         dataVersion &+= 1
-        try persist()
         try? writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
     }
 
     /// 推送成功：记录新 rev，清除 dirty。
-    func markSynced(rev: Int) {
+    func markSynced(rev: Int, submittedVersion: Int? = nil) {
         self.rev = rev
-        isDirty = false
+        isDirty = submittedVersion.map { $0 != dataVersion } ?? false
         lastSavedAt = Date()
         try? persist()
     }
@@ -300,6 +297,53 @@ final class LocalStore: ObservableObject {
         }
     }
 
+    struct StudyEditReceipt {
+        let owner: String
+        let version: Int
+        fileprivate let values: [String: Any]
+        fileprivate let keys: Set<String>
+    }
+    enum StudyChangeError: LocalizedError {
+        case stale, invalid, storage
+        var errorDescription: String? {
+            switch self {
+            case .stale: return "账号或计划已更新，请重新核对。"
+            case .invalid: return "任务有重复、冲突或已开始，请在计划中核对。"
+            case .storage: return "本机存储未能确认写入，请检查可用空间。"
+            }
+        }
+    }
+
+    /// Commit selected top-level objects together. The in-memory receipt is invalidated by any newer edit.
+    @discardableResult
+    func commitStudyEdit(owner: String, version: Int, keys: Set<String>,
+                         _ edit: (inout [String: Any]) throws -> Void) throws -> StudyEditReceipt {
+        guard owner == spaceID, version == dataVersion else { throw StudyChangeError.stale }
+        let before = root, dirty = isDirty
+        var next = root.filter { keys.contains($0.key) }
+        try edit(&next)
+        guard Set(next.keys).isSubset(of: keys), JSONSerialization.isValidJSONObject(next) else { throw StudyChangeError.invalid }
+        let previous = before.filter { keys.contains($0.key) }
+        for key in keys { root[key] = next[key] }
+        isDirty = true
+        do { try persist() }
+        catch {
+            root = before
+            isDirty = dirty
+            lastError = error.localizedDescription
+            throw StudyChangeError.storage
+        }
+        hasData = true
+        dataVersion &+= 1
+        return StudyEditReceipt(owner: owner, version: dataVersion, values: previous, keys: keys)
+    }
+
+    func undoStudyEdit(_ receipt: StudyEditReceipt) throws {
+        try commitStudyEdit(owner: receipt.owner, version: receipt.version, keys: receipt.keys) { data in
+            data = receipt.values
+        }
+    }
+
     // MARK: - 计划任务
 
     func allTasks() -> [PlanTask] {
@@ -309,11 +353,12 @@ final class LocalStore: ObservableObject {
     }
 
     func tasks(onTaskDate date: String) -> [PlanTask] {
-        allTasks().filter { $0.date == date }
+        allTasks().compactMap { $0.date == date ? $0 : $0.onSegmentDay(date) }
     }
 
     func todayTasks(on date: Date = Date()) -> [PlanTask] {
-        tasks(onTaskDate: TaskDate.taskKey(for: date))
+        let iso = TaskDate.dayKey(for: date)
+        return allTasks().compactMap { $0.matchesDay(date) ? $0 : $0.onSegmentDay(iso) }
     }
 
     /// 计划里出现过的日期，倒序（最近的在最前）。
@@ -432,14 +477,21 @@ final class LocalStore: ObservableObject {
     // MARK: - 任务计时 / 状态
 
     func timer(for id: String) -> TaskTimer {
-        guard let timers = root["任务计时"] as? [String: Any],
-              let dict = timers[id] as? [String: Any] else { return .idle }
+        let timers = root["任务计时"] as? [String: Any] ?? [:]
+        let dict = timers[id] as? [String: Any] ?? [:]
+        let statusMap = root["任务状态"] as? [String: Any] ?? [:]
+        let saved = statusMap[id] as? String ?? "todo"
+        let base = dict["status"] as? String ?? saved
+        let status = ["done","已完成"].contains(saved) || ["done","已完成"].contains(base) ? "done" : base
         return TaskTimer(
-            status: dict["status"] as? String ?? "todo",
+            status: status,
             elapsedMs: Self.intValue(dict["elapsedMs"]) ?? 0,
             lastStart: Self.intValue(dict["lastStart"]),
             note: dict["note"] as? String ?? "",
-            teachRewarded: (dict["teachRewarded"] as? Bool) ?? false
+            teachRewarded: (dict["teachRewarded"] as? Bool) ?? false,
+            roundTargetMs: Self.intValue(dict["roundTargetMs"]),
+            roundMinutes: Self.intValue(dict["roundMinutes"]),
+            timerDevice: dict["timerDevice"] as? String
         )
     }
 
@@ -448,7 +500,8 @@ final class LocalStore: ObservableObject {
     }
 
     /// 写入计时快照。`lastStart` 用 epoch 毫秒，与主站 `Date.now()` 完全一致。
-    func writeTimer(id: String, status: String, elapsedMs: Int, lastStart: Int?, note: String? = nil) {
+    func writeTimer(id: String, status: String, elapsedMs: Int, lastStart: Int?, note: String? = nil,
+                    roundMinutes: Int? = nil) {
         mutate { root in
             var states = root["任务状态"] as? [String: Any] ?? [:]
             states[id] = status
@@ -463,6 +516,34 @@ final class LocalStore: ObservableObject {
             } else {
                 entry["lastStart"] = NSNull()
             }
+            if status == "running" {
+                entry["timerDevice"] = "ios"
+                if elapsedMs == 0 || entry["studyHour"] == nil { entry["studyHour"] = Calendar.current.component(.hour, from: Date()) }
+                if let roundMinutes {
+                    let minutes = max(0,min(480,roundMinutes))
+                    entry["roundMinutes"] = minutes
+                    if minutes > 0 {
+                        entry["roundTargetMs"] = min(Int.max - 28_800_000, max(0,elapsedMs)) + minutes * 60_000
+                    } else { entry.removeValue(forKey: "roundTargetMs") }
+                }
+                entry.removeValue(forKey: "roundFinishedAt")
+            } else if status == "paused" {
+                if let target = entry["roundTargetMs"] as? Int, elapsedMs >= target {
+                    entry.removeValue(forKey: "roundTargetMs")
+                    entry["roundFinishedAt"] = Int(Date().timeIntervalSince1970 * 1000)
+                }
+            } else {
+                for k in ["roundTargetMs","roundFinishedAt","roundMinutes"] { entry.removeValue(forKey: k) }
+                if status == "todo" {
+                    entry.removeValue(forKey: "studyHour")
+                    if elapsedMs == 0, var plan = root["计划"] as? [String: Any],
+                       var rows = plan["任务"] as? [[String: Any]], let i = rows.firstIndex(where: { Self.taskID($0) == id }),
+                       rows[i]["studyMaterialV1"] != nil {
+                        for k in ["studyMaterialV1","remainingAtMs","remainingMin"] { rows[i].removeValue(forKey: k) }
+                        plan["任务"] = rows; root["计划"] = plan
+                    }
+                }
+            }
             if entry["note"] == nil { entry["note"] = "" }
             if let note { entry["note"] = note }
             if entry["teach"] == nil { entry["teach"] = NSNull() }
@@ -474,11 +555,14 @@ final class LocalStore: ObservableObject {
 
     /// 完成/终止：先结算这一段，补写或继承任务持久 UUID，再记入完成记录与 P0 学习事件总线。
     func finishTask(_ task: PlanTask, status: String, elapsedMs: Int, from: String = "ios") {
+        let current = timer(for:task.id)
+        guard !(current.isRunning && current.timerDevice == "windows"),
+              status != "done" || current.status != "done" else { return }
         let resolvedTaskUUID = ensureTaskUUID(for: task)
         writeTimer(id: task.id, status: status, elapsedMs: elapsedMs, lastStart: nil)
         mutate { root in
             var records = root["完成记录"] as? [[String: Any]] ?? []
-            records.append([
+            var record: [String: Any] = [
                 "taskId": resolvedTaskUUID,
                 "task": task.name,
                 "date": task.date,
@@ -488,8 +572,11 @@ final class LocalStore: ObservableObject {
                 "completedAt": TaskDate.stampFormatter.string(from: Date()),
                 "minutes": (Double(elapsedMs) / 60_000 * 10).rounded() / 10,
                 "from": from
-            ])
-            if records.count > 500 { records.removeFirst(records.count - 500) }
+            ]
+            if status == "done", let sample = Self.completedSample(task: task, root: root, elapsedMs: elapsedMs) {
+                record["studySampleV1"] = sample
+            }
+            records.append(record)
             root["完成记录"] = records
         }
         let actionResult: LearningActionResult = status == "done" ? .completed : .endedEarly
@@ -688,25 +775,28 @@ final class LocalStore: ObservableObject {
     }
 
     /// 覆盖远端前保留最近 10 份本地快照，供设置页「恢复上一份」。
-    private func backupCurrentSnapshot() {
-        guard fileManager.fileExists(atPath: snapshotURL.path) else { return }
-        do {
-            try fileManager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
-            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-            let target = backupsDir.appendingPathComponent("\(Self.fileToken(spaceID))-\(stamp).json")
-            try fileManager.copyItem(at: snapshotURL, to: target)
+    private func backupCurrentSnapshot() throws {
+        try fileManager.createDirectory(at: backupsDir, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let prefix = Self.fileToken(spaceID) + "-"
+        let suffix = stamp + "-" + UUID().uuidString + ".json"
+        let target = backupsDir.appendingPathComponent(prefix + suffix)
+        let bytes = try snapshotData()
+        try bytes.write(to: target, options: .atomic)
+        guard try Data(contentsOf: target) == bytes else { throw StudyChangeError.storage }
 
-            let files = try fileManager.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: nil)
-                .filter { $0.pathExtension == "json" }
-                .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            if files.count > 10 {
-                for old in files.prefix(files.count - 10) {
-                    try? fileManager.removeItem(at: old)
-                }
+        // Exact ownership, including when one account name is a prefix of another.
+        let files = try fileManager.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: [.creationDateKey])
+            .filter { url in
+                let name = url.lastPathComponent
+                return name.hasPrefix(prefix) && name.hasSuffix(".json") && name.count == prefix.count + suffix.count &&
+                    UUID(uuidString:String(name.dropLast(5).suffix(36))) != nil
+            }.sorted {
+                let a = try? $0.resourceValues(forKeys:[.creationDateKey]).creationDate
+                let b = try? $1.resourceValues(forKeys:[.creationDateKey]).creationDate
+                return (a ?? Date.distantPast) > (b ?? Date.distantPast)
             }
-        } catch {
-            lastError = "本地备份失败：\(error.localizedDescription)"
-        }
+        for old in files.dropFirst(10) where old != target { try? fileManager.removeItem(at: old) }
     }
 
     // MARK: - 解析辅助
@@ -714,7 +804,7 @@ final class LocalStore: ObservableObject {
     private static func parseTask(_ dict: [String: Any]) -> PlanTask? {
         guard let date = dict["日期"] as? String,
               let name = dict["名称"] as? String else { return nil }
-        let taskUUID = TaskIdentityHelper.normalizedUUID(dict["id"] as? String)
+        let taskUUID = TaskIdentityHelper.normalizedUUID(dict["id"] as? String ?? dict["taskId"] as? String)
         let legacyRefs = (dict["legacyRefs"] as? [String]) ?? []
         return PlanTask(
             date: date,
@@ -727,7 +817,13 @@ final class LocalStore: ObservableObject {
             reminderEnabled: Self.boolValue(dict["提醒"]) ?? true,
             reminderTime: dict["提醒时间"] as? String,
             taskUUID: taskUUID,
-            legacyRefs: legacyRefs
+            legacyRefs: legacyRefs,
+            fullDate: dict["fullDate"] as? String ?? dict["dateKey"] as? String,
+            studySegments: ((dict["weekSegments"] as? [[String: Any]]) ?? []).prefix(144).compactMap { part in
+                guard let iso = part["date"] as? String, iso.count == 10, let begin = part["start"] as? Int,
+                      let end = part["end"] as? Int, begin >= 0, end > begin, end <= 1440 else { return nil }
+                return PlanTask.StudySegment(date: iso, start: begin, end: end)
+            }
         )
     }
 

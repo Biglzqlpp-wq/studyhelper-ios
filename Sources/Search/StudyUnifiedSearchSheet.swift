@@ -178,7 +178,7 @@ struct StudyUnifiedSearchSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
         .onAppear {
             if !initialQuery.isEmpty && query.isEmpty {
                 query = initialQuery

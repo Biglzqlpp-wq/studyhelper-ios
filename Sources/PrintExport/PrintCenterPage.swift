@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct PrintCenterPage: View {
+    @State private var showSchool = false
     @EnvironmentObject private var store: LocalStore
 
     @State private var kind: StudyPrintKind = .mistakes
@@ -55,6 +56,7 @@ struct PrintCenterPage: View {
             pdfURL = nil
             message = nil
         }
+        .sheet(isPresented:$showSchool) { SchoolCheckInView() }
         .sheet(item: $shareFile) { file in
             PrintActivityView(url: file.url)
         }
@@ -157,7 +159,10 @@ struct PrintCenterPage: View {
                     }
                     toggleRow("默写题附参考答案", isOn: $reciteAnswers)
                 case .weekly:
-                    Text("范围固定为本周（周一到周日），按日期与上午 / 下午 / 晚上排序。")
+                    Button { showSchool = true } label: {
+                        Label("在校补录与编号清单 · A4 / A5",systemImage:"checklist").frame(minHeight:44)
+                    }
+                    Text("普通周表按周一至周日排序。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(2)

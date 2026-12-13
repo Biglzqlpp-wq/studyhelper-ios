@@ -703,7 +703,7 @@ private struct DriveTOCSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func isCurrent(_ chapter: DriveChapter) -> Bool {

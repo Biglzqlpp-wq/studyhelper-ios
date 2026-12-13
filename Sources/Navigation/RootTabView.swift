@@ -18,18 +18,44 @@ enum TabBarAppearance: String, CaseIterable, Identifiable {
     var caption: String {
         switch self {
         case .glass: return "iOS 26/27 的 Liquid Glass 材质，能透出下方内容并做模糊"
-        case .solid: return "不透明深色底，最稳，低电量或看不清时用"
+        case .solid: return "不透明底色，最稳，低电量或看不清时用"
+        }
+    }
+}
+
+enum StudyTone: String {
+    case night, day, system
+    var scheme: ColorScheme? {
+        switch self {
+        case .night: return .dark
+        case .day: return .light
+        case .system: return nil
         }
     }
 }
 
 enum AppSettingKey {
+    static let studyTone = "study.appearance"
     static let tabBarAppearance = "fx.ui.tabbar.appearance"
+}
+
+private struct StudyToneSchemeModifier: ViewModifier {
+    @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(tone.scheme)
+    }
+}
+
+extension View {
+    func studyToneColorScheme() -> some View {
+        modifier(StudyToneSchemeModifier())
+    }
 }
 
 /// 5 个 Tab + 自定义底部导航。
 /// 主站是 6 组导航，这里收敛为：概览 / 学习 / 练习 / 提高 / 我的。
 struct RootTabView: View {
+    @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @EnvironmentObject private var placement: PlacementStore
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -71,17 +97,24 @@ struct RootTabView: View {
         .overlay {
             GlobalToastOverlay()
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(tone.scheme)
         .tint(DS.Palette.accent)
         .sheet(isPresented: $placement.showOnboarding) {
             PlacementOnboardingView()
                 .environmentObject(placement)
         }
+        .onChange(of: store.spaceID, initial: true) { old, new in
+            if old != new {
+                flow.activeSheet = nil
+                PocketAdvisor.shared.clear()
+            }
+            LocalPlannerV3Store.shared.activate(store: store)
+        }
         .sheet(item: $flow.activeSheet) { sheet in
             globalSheetView(sheet)
                 .environmentObject(store)
                 .environmentObject(sync)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(tone.scheme)
         }
         .onReceive(NotificationCenter.default.publisher(for: .todayOSDeviceDidShake)) { _ in
             guard appearance.shakeToInboxEnabled, flow.activeSheet == nil else { return }
@@ -103,6 +136,10 @@ struct RootTabView: View {
     @ViewBuilder
     private func globalSheetView(_ sheet: GlobalQuickSheet) -> some View {
         switch sheet {
+        case .pocketAdvisor:
+            PocketStudySheet()
+        case .schoolCheckIn:
+            SchoolCheckInView()
         case .quickInbox:
             LightningInboxV3Sheet()
         case .wirelessScanner:
@@ -205,9 +242,9 @@ private struct TabBarBackground: View {
         if #available(iOS 26.0, *) {
             ZStack {
                 // 先压一层很淡的深色，保证玻璃后面是亮色内容时文字仍然清楚。
-                Color(hex: 0x07090C).opacity(0.30)
+                DS.Palette.canvas.opacity(0.30)
                 Color.clear
-                    .glassEffect(.regular.tint(Color(hex: 0x07090C).opacity(0.38)), in: Rectangle())
+                    .glassEffect(.regular.tint(DS.Palette.canvas.opacity(0.38)), in: Rectangle())
                 LinearGradient(colors: [.clear, Color.black.opacity(0.16)],
                                startPoint: .top, endPoint: .bottom)
             }
@@ -219,7 +256,7 @@ private struct TabBarBackground: View {
 
     private var solid: some View {
         ZStack {
-            Color(hex: 0x07090C)
+            DS.Palette.canvas
             LinearGradient(colors: [.clear, Color.black.opacity(0.45)],
                            startPoint: .top, endPoint: .bottom)
         }

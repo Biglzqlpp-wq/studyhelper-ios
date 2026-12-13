@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // =========================================================
 // 设计令牌 · 拉普兰德 / PRTS
@@ -8,34 +9,41 @@ import SwiftUI
 
 enum DS {
     enum Palette {
-        static let void = Color(hex: 0x05060A)
-        static let canvas = Color(hex: 0x080A0D)
-        static let card = Color(hex: 0x0C0E12)
-        static let card3 = Color(hex: 0x151920)
-        static let raised = Color(hex: 0x1A1F26)
+        private static func pair(_ night: UInt32, _ day: UInt32) -> Color {
+            Color(uiColor: UIColor { trait in
+                let hex = trait.userInterfaceStyle == .light ? day : night
+                return UIColor(red:CGFloat(hex >> 16) / 255,green:CGFloat((hex >> 8) & 255) / 255,
+                               blue:CGFloat(hex & 255) / 255,alpha:1)
+            })
+        }
+        static let void = pair(0x05060A,0xEFF2F3)
+        static let canvas = pair(0x080A0D,0xF5F6F4)
+        static let card = pair(0x0C0E12,0xFFFFFF)
+        static let card3 = pair(0x151920,0xEBF0F2)
+        static let raised = pair(0x1A1F26,0xE3E9ED)
 
         static let accent = Color(hex: 0xC8102E)
         static let accentDeep = Color(hex: 0x7C0A1C)
-        static let accentBright = Color(hex: 0xFF3B52)
+        static let accentBright = pair(0xFF3B52,0xA61030)
         static let accentSoft = Color(hex: 0xC8102E, opacity: 0.10)
         static let rust = Color(hex: 0xA8492F)
         static let rustSoft = Color(hex: 0xA8492F, opacity: 0.14)
-        static let brass = Color(hex: 0xE2C078)
+        static let brass = pair(0xE2C078,0x815600)
 
-        static let success = Color(hex: 0x56D492)
-        static let warning = Color(hex: 0xE0A33E)
-        static let danger = Color(hex: 0xE2504B)
-        static let cold = Color(hex: 0x8FA3AD)
+        static let success = pair(0x56D492,0x136648)
+        static let warning = pair(0xE0A33E,0x894E00)
+        static let danger = pair(0xE2504B,0xAD2131)
+        static let cold = pair(0x8FA3AD,0x3E606D)
 
-        static let text1 = Color(hex: 0xF5F6F8)
-        static let text2 = Color(hex: 0xCFD4DC)
-        static let text3 = Color(hex: 0x9BA3AF)
-        static let text4 = Color(hex: 0x747D8A)
-        static let text5 = Color(hex: 0x525A66)
+        static let text1 = pair(0xF5F6F8,0x17232C)
+        static let text2 = pair(0xCFD4DC,0x31404D)
+        static let text3 = pair(0x9BA3AF,0x435563)
+        static let text4 = pair(0x747D8A,0x536471)
+        static let text5 = pair(0x525A66,0x596A77)
 
-        static let separator = Color.white.opacity(0.07)
-        static let hairline = Color.white.opacity(0.14)
-        static let grid = Color.white.opacity(0.022)
+        static let separator = Color.primary.opacity(0.08)
+        static let hairline = Color.primary.opacity(0.16)
+        static let grid = Color.primary.opacity(0.025)
 
         /// 六科配色（低饱和，标签专用）。
         static func subject(_ name: String) -> Color {
@@ -138,18 +146,19 @@ struct ParallelogramShape: Shape {
 
 /// 近黑底 + 自定义全局背景图（可选）+ 26pt 细网格 + 顶部红晕 + 极淡扫描线。
 struct LSBackground: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var wp = TodayOSWallpaperStore.shared
     @ObservedObject private var appearance = TodayOSAppearanceStore.shared
 
     var body: some View {
         ZStack {
-            (appearance.isOLEDNightActive ? Color.black : DS.Palette.canvas)
-            if let img = wp.wallpaperImage, !appearance.isOLEDNightActive {
+            (scheme == .dark && appearance.isOLEDNightActive ? Color.black : DS.Palette.canvas)
+            if let img = wp.wallpaperImage, scheme == .light || !appearance.isOLEDNightActive {
                 Image(uiImage: img)
                     .resizable()
                     .scaledToFill()
                     .ignoresSafeArea()
-                Color.black.opacity(wp.dimOpacity)
+                (scheme == .light ? Color.white.opacity(max(0.78,wp.dimOpacity)) : Color.black.opacity(wp.dimOpacity))
                     .ignoresSafeArea()
             }
             Canvas { ctx, size in
@@ -172,8 +181,10 @@ struct LSBackground: View {
                            center: .topTrailing,
                            startRadius: 8,
                            endRadius: 430)
-            LinearGradient(colors: [Color.black.opacity(0.18), .clear, Color.black.opacity(0.28)],
-                           startPoint: .top, endPoint: .bottom)
+            if scheme == .dark {
+                LinearGradient(colors: [Color.black.opacity(0.18), .clear, Color.black.opacity(0.28)],
+                               startPoint: .top, endPoint: .bottom)
+            }
         }
         .ignoresSafeArea()
     }
@@ -561,7 +572,7 @@ struct LSToolbar<Info: View, Actions: View>: View {
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
-                Color(hex: 0x07090C)
+                DS.Palette.canvas
                 LinearGradient(colors: [Color.white.opacity(0.02), .clear],
                                startPoint: .top, endPoint: .bottom)
             }
@@ -736,7 +747,7 @@ struct LSKPI: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
                     .font(DS.Typography.numeric)
-                    .foregroundStyle(hot ? .white : DS.Palette.text1)
+                    .foregroundStyle(hot ? DS.Palette.accentBright : DS.Palette.text1)
                 if !unit.isEmpty {
                     Text(unit)
                         .font(DS.Typography.label)

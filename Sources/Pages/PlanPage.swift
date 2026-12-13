@@ -7,6 +7,8 @@ struct PlanPage: View {
     @State private var selectedTaskID: String?
     @State private var showAddSheet = false
     @State private var showAutoPlanSheet = false
+    @State private var schoolOpen = false
+    @State private var weekOpen = false
     @State private var selectedDate: String = TaskDate.taskKey(for: Date())
     @State private var hideDone = false
     @State private var pendingDelete: PlanTask?
@@ -26,7 +28,7 @@ struct PlanPage: View {
     }
 
     private var items: [PlanTask] {
-        store.tasks(onTaskDate: selectedDate)
+        isToday ? store.todayTasks() : store.tasks(onTaskDate: selectedDate)
     }
 
     /// 工具条「筛选」打开后只保留未完成任务。
@@ -114,15 +116,22 @@ struct PlanPage: View {
         } message: {
             Text(pendingDelete?.name ?? "")
         }
+        .sheet(isPresented: $schoolOpen) { SchoolCheckInView() }
+        .sheet(isPresented: $weekOpen) {
+            NavigationStack {
+                PocketWeekView(minutes: LocalPlannerV3Store.shared.budgetMinutes, light: false)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("关闭") { weekOpen = false } } }
+            }
+        }
         .sheet(isPresented: $showAddSheet) {
             AddTaskSheet(defaultDate: selectedDate)
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .studyToneColorScheme()
         }
         .sheet(isPresented: $showAutoPlanSheet) {
             AutoPlanSheet(onSaved: { date in selectedDate = date })
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
+                .studyToneColorScheme()
         }
         .onAppear {
             scheduleActivity.restore(store: store)
@@ -153,6 +162,18 @@ struct PlanPage: View {
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
 
+            HStack(spacing: 10) {
+                Button { schoolOpen = true } label: {
+                    Label("在校完成与打印", systemImage: "checklist").frame(minHeight: 40)
+                }
+                Spacer()
+                Button { weekOpen = true } label: {
+                    Label("七天排程", systemImage: "calendar").frame(minHeight: 40)
+                }
+            }.font(.subheadline).foregroundStyle(DS.Palette.brass)
+            if !store.schoolSummary().rows.isEmpty {
+                Text(store.schoolSummary().label).font(.footnote).foregroundStyle(DS.Palette.text3)
+            }
             HStack {
                 LSToolbarInfo(
                     text: "\(dateLabel) · \(pendingCount) 项待办",

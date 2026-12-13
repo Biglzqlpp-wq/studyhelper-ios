@@ -527,6 +527,6 @@ struct SubjectTimeSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }

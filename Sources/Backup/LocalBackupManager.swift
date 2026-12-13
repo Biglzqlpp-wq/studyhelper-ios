@@ -134,12 +134,17 @@ final class LocalBackupManager: ObservableObject {
     // MARK: - 恢复 / 删除 / 导出
 
     func restore(_ meta: LocalBackupMeta, store: LocalStore) -> Bool {
+        guard spaceID == store.spaceID, entries.contains(where: { $0.id == meta.id }) else {
+            lastError = "账号或备份列表已变化，请重新打开备份。"; return false
+        }
         guard let url = payloadURL(meta), let data = try? Data(contentsOf: url) else {
             lastError = "快照文件已不存在。"
             return false
         }
         // 恢复前把当前状态留一份，恢复错了还能退回。
-        capture(store: store, note: "恢复「\(meta.dateText)」之前", kind: .beforeRestore)
+        if store.hasData && capture(store: store, note: "恢复「\(meta.dateText)」之前", kind: .beforeRestore) == nil {
+            lastError = "当前资料未能备份，已停止恢复。"; return false
+        }
         do {
             try store.restoreSnapshotData(data)
             lastError = nil

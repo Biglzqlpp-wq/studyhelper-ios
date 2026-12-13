@@ -254,6 +254,8 @@ final class VariantPracticeStore: ObservableObject {
     @Published private(set) var correctRounds = 0
 
     private weak var store: LocalStore?
+    private var sourceSpace = ""
+    private var sourceVersion = -1
     private var client: APIClient?
     private var usedIDs: Set<String> = []
 
@@ -265,6 +267,8 @@ final class VariantPracticeStore: ObservableObject {
     init(record: ExamMistakeRecord, store: LocalStore?, client: APIClient?) {
         self.record = record
         self.store = store
+        self.sourceSpace = store?.spaceID ?? ""
+        self.sourceVersion = store?.dataVersion ?? -1
         self.client = client
     }
 
@@ -293,11 +297,12 @@ final class VariantPracticeStore: ObservableObject {
         }
 
         let filtered = pool.filter { row in
-            row.id != record.questionId && !row.answer.isEmpty && !row.stem.isEmpty
+            row.id != record.questionId && !row.answer.isEmpty && !row.stem.isEmpty &&
+            row.stem.trimmingCharacters(in: .whitespacesAndNewlines) != record.stem.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let samePoint = filtered.filter { $0.point == point || $0.point.isEmpty }
-        let sameSubject = filtered.filter { $0.subject == subject }
-        let ordered = (samePoint.isEmpty ? sameSubject : samePoint)
+        guard store?.spaceID == sourceSpace else { return }
+        let samePoint = filtered.filter { !$0.point.isEmpty && $0.point == point && $0.subject == subject }
+        let ordered = samePoint
             .sorted { left, right in
                 if left.type == record.type && right.type != record.type { return true }
                 if right.type == record.type && left.type != record.type { return false }
@@ -322,7 +327,20 @@ final class VariantPracticeStore: ObservableObject {
                                 analysis: current.analysis)
         if correct { correctRounds += 1 }
         if let store {
-            ExamMistakeStore.recordReview(id: record.id, correct: correct, in: store)
+            guard sourceSpace == store.spaceID, sourceVersion == store.dataVersion else {
+                errorText = "计划已变化，请重新打开练习。"; return
+            }
+            let key = "ios:" + record.id
+            guard store.recall(key).stage >= 1 else {
+                GlobalToastCenter.shared.show("本轮作为练习。先独立通过原题再记录变式证据。")
+                return
+            }
+            do {
+                try store.saveRecall(key, kind: .variant, result: correct ? .correct : .wrong,
+                                     cause: correct ? "" : "变式迁移", owner: sourceSpace, version: sourceVersion,
+                                     id: UUID().uuidString)
+                sourceVersion = store.dataVersion
+            } catch { errorText = error.localizedDescription }
         }
     }
 

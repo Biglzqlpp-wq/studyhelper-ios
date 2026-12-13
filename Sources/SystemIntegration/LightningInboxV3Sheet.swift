@@ -150,7 +150,7 @@ struct LightningInboxV3Sheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
         .task {
             await refreshRemoteInbox()
         }

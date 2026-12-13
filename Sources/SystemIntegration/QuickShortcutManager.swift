@@ -4,6 +4,8 @@ import UIKit
 // MARK: - 全局流调度器 + 长按 App 图标四键 + 拇指单手快捷坞
 
 enum GlobalQuickSheet: String, Identifiable {
+    case pocketAdvisor
+    case schoolCheckIn
     case quickInbox
     case wirelessScanner
     case unifiedSearch
@@ -168,6 +170,10 @@ struct ThumbQuickDockOverlay: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 8) {
                         if flow.showThumbMenu {
+                            dockButton(icon: "location.north.circle", title: "学习助手", tint: DS.Palette.brass) {
+                                flow.showThumbMenu = false
+                                flow.activeSheet = .pocketAdvisor
+                            }
                             dockButton(icon: "bolt.fill", title: "闪电入箱", tint: DS.Palette.brass) {
                                 flow.showThumbMenu = false
                                 flow.activeSheet = .quickInbox

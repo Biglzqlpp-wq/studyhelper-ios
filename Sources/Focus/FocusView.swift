@@ -77,13 +77,7 @@ struct FocusView: View {
             if engine.hasSession {
                 engine.reconcile(store: store)
             }
-            // 会话结束后把对应任务的计时一并收尾，避免任务一直停在 running。
-            if let id = runningID, engine.snapshot == nil,
-               let task = tasks.first(where: { $0.id == id }) {
-                let elapsed = store.timer(for: id).elapsedMs(now: now)
-                store.finishTask(task, status: "done", elapsedMs: elapsed, from: "focuslock-ios")
-                runningID = nil
-            }
+            if runningID != nil, engine.snapshot == nil { runningID = nil }
         }
     }
 
@@ -200,12 +194,16 @@ struct FocusView: View {
     // MARK: - 动作
 
     private func start(_ task: PlanTask) {
-        guard runningID == nil else { return }
+        guard runningID == nil, !engine.hasSession, !tasks.contains(where: { store.timer(for: $0.id).isRunning }),
+              store.status(for: task.id) != "done" else {
+            GlobalToastCenter.shared.show("请先核对已有计时或已完成任务")
+            return
+        }
         let timer = store.timer(for: task.id)
         store.writeTimer(id: task.id,
                          status: "running",
                          elapsedMs: timer.elapsedMs,
-                         lastStart: Int(Date().timeIntervalSince1970 * 1000))
+                         lastStart: Int(Date().timeIntervalSince1970 * 1000), roundMinutes: durationMinutes)
         runningID = task.id
         engine.start(title: task.name,
                      subject: subjectName(task),
@@ -229,7 +227,8 @@ struct FocusView: View {
 
     private func restoreRunning() {
         guard runningID == nil else { return }
-        runningID = tasks.first { store.timer(for: $0.id).isRunning }?.id
+        guard let id = engine.snapshot?.taskID else { return }
+        runningID = tasks.first { $0.id == id && store.status(for: id) != "done" }?.id
     }
 
     /// 任务名一般是「数学 · 导数专项」，取第一段当科目；否则退回类型或“专注”。

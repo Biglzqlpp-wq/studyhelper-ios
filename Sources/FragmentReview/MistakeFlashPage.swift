@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 2 错题思路快闪
 //
 // 手机端只给题干，逼自己先想「第一步」：
-// 想出来点「已掌握」，卡壳就写进 `ios.mistake.flash.v1`，
+// 想出来点「手动归档」，卡壳就写进 `ios.mistake.flash.v1`，
 // 标好下一个周末，电脑端读到同一份主存档后集中重做。
 // 不复述答案、不看解析，避免把「看懂了」当成「会做了」。
 
@@ -119,7 +119,7 @@ struct MistakeFlashPage: View {
             } else {
                 EmptyStateView(icon: "bolt.badge.clock",
                                title: "没有待闪的错题",
-                               message: "错题本里的未掌握题会自动出现在这里；已掌握的题不会再来打扰。")
+                               message: "错题本里的未掌握题会自动出现在这里；手动归档不计入独立复做证据。")
             }
 
             if !backflow.isEmpty {
@@ -133,7 +133,7 @@ struct MistakeFlashPage: View {
         DSCard {
             VStack(alignment: .leading, spacing: 7) {
                 LSCardHeader(kicker: "RULE / 只看题干", tag: "NO ANSWER")
-                Text("每题只显示题干与科目。先在心里过一遍：数学先想辅助线怎么作，物理先想动量还是能量守恒，文科先定设问角度。想出来点「已掌握」；卡住点「卡壳」，题会标到下一个周末，电脑端重做。")
+                Text("每题只显示题干与科目。先在心里过一遍：数学先想辅助线怎么作，物理先想动量还是能量守恒，文科先定设问角度。想出来点「手动归档」；卡住点「卡壳」，题会标到下一个周末，电脑端重做。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
                     .lineSpacing(3)
@@ -237,7 +237,7 @@ struct MistakeFlashPage: View {
                 Button {
                     markMastered(record)
                 } label: {
-                    Label("已掌握", systemImage: "checkmark.circle")
+                    Label("手动归档", systemImage: "checkmark.circle")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle(kind: .primary))

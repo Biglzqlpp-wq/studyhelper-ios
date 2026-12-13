@@ -146,6 +146,6 @@ struct QuoteDetailSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }

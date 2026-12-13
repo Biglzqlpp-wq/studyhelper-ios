@@ -164,7 +164,7 @@ struct VariantPracticeSheet: View {
                 }
                 .buttonStyle(LSButtonStyle())
                 .disabled((question.isObjective ? choice : textAnswer).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Text("作答会立即判分，并同步写入这道错题的复习记录。")
+                Text("先独立通过原题。本轮同考点变式答对后，至少隔 24 小时再复测。")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
             }

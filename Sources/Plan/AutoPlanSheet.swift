@@ -43,7 +43,7 @@ struct AutoPlanSheet: View {
             }
             .scrollIndicators(.hidden)
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
         .onChange(of: input) { _, _ in
             preview = nil
             parseError = nil

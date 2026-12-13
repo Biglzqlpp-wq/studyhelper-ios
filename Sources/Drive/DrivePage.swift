@@ -226,6 +226,10 @@ final class DriveStore: ObservableObject {
 
 struct DrivePage: View {
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var archive: LocalStore
+    @State private var readerInputs: [StudyReaderInput] = []
+    @State private var showReader = false
+    @State private var baseline: DriveFile?
     @StateObject private var store = DriveStore()
     @StateObject private var uploader = DriveUploader()
 
@@ -254,6 +258,7 @@ struct DrivePage: View {
                subtitle: "学习资料上传、在线阅读与链接分享。",
                sideTop: "\(store.files.count) FILES",
                sideBottom: DriveFormat.bytes(store.usedBytes)) {
+            readerActions
             storageCard
             folderNavCard
             uploadCard
@@ -264,6 +269,14 @@ struct DrivePage: View {
             foldersSection
             filesSection
             shareSection
+        }
+        .fullScreenCover(isPresented:$showReader,onDismiss:{ readerInputs = [] }) {
+            OfflineStudyView(reader:true,inputs:readerInputs)
+        }
+        .onChange(of:archive.spaceID) { _, _ in
+            baseline = nil
+            readerInputs = []
+            showReader = false
         }
         .task {
             await setup()
@@ -352,6 +365,19 @@ struct DrivePage: View {
     }
 
     // MARK: - 空间与上传
+
+    private var readerActions: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Button { readerInputs = []; showReader = true } label: {
+                Label("本地与对照阅读", systemImage:"book.pages")
+            }.disabled(loadingFileID != nil)
+            if let baseline {
+                Button { self.baseline = nil } label: {
+                    Label("取消对照 · " + baseline.name,systemImage:"xmark.circle").lineLimit(1)
+                }
+            }
+        }
+    }
 
     private var storageCard: some View {
         DSCard {
@@ -806,6 +832,15 @@ struct DrivePage: View {
                         Label(file.kind == .text ? "阅读" : "预览",
                               systemImage: file.kind == .text ? "book" : "eye")
                     }
+                    if ["txt","md","log","epub","cbz","zip","png","jpeg","jpg","gif","webp","pdf"].contains((file.name as NSString).pathExtension.lowercased()) {
+                        if baseline == nil {
+                            Button("选为对照资料",systemImage:"rectangle.split.2x1") { baseline = file }
+                        }
+                        Button(baseline == nil || baseline?.id == file.id ? "在阅读窗打开" : "与已选资料对照",
+                               systemImage:"book.pages") {
+                            Task { await readTogether(file) }
+                        }.disabled(loadingFileID != nil)
+                    }
                     Button {
                         Task { await download(file) }
                     } label: {
@@ -931,6 +966,35 @@ struct DrivePage: View {
                                           storageKey: "share:\(share.id)",
                                           fileID: share.fileId,
                                           service: service)
+    }
+
+    @MainActor
+    private func readTogether(_ file: DriveFile) async {
+        guard let service = store.service, loadingFileID == nil else { return }
+        let space = archive.spaceID
+        var documents = [file]
+        if let baseline, baseline.id != file.id { documents.insert(baseline,at:0) }
+        guard documents.allSatisfy({ $0.size <= 12 * 1024 * 1024 }) else {
+            store.setError("单份超过 12 MB，请先下载，再从本地打开。")
+            return
+        }
+        loadingFileID = file.id
+        defer { loadingFileID = nil }
+        do {
+            var inputs: [StudyReaderInput] = []
+            for document in documents {
+                let input = try await service.readingInput(document)
+                guard !Task.isCancelled, archive.spaceID == space,
+                      store.service?.user == service.user, store.service?.token == service.token,
+                      store.service?.baseURL == service.baseURL else { return }
+                inputs.append(input)
+            }
+            readerInputs = inputs
+            baseline = nil
+            showReader = true
+        } catch {
+            if archive.spaceID == space { store.setError("读取失败，请刷新云盘或下载后从本地打开。") }
+        }
     }
 
     @MainActor

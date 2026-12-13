@@ -88,22 +88,22 @@ final class LocalPlannerV3Store: ObservableObject {
 
     @Published var energy: EnergyLevelV3 {
         didSet {
-            UserDefaults.standard.set(energy.rawValue, forKey: Keys.energy)
+            UserDefaults.standard.set(energy.rawValue, forKey: scoped(Keys.energy))
         }
     }
     @Published var budgetMinutes: Int {
         didSet {
-            UserDefaults.standard.set(budgetMinutes, forKey: Keys.budget)
+            UserDefaults.standard.set(budgetMinutes, forKey: scoped(Keys.budget))
         }
     }
     @Published var lockedTaskIDs: Set<String> {
         didSet {
-            UserDefaults.standard.set(Array(lockedTaskIDs), forKey: Keys.locks)
+            UserDefaults.standard.set(Array(lockedTaskIDs), forKey: scoped(Keys.locks))
         }
     }
     @Published var syncCalendarOnReschedule: Bool {
         didSet {
-            UserDefaults.standard.set(syncCalendarOnReschedule, forKey: Keys.syncCalendar)
+            UserDefaults.standard.set(syncCalendarOnReschedule, forKey: scoped(Keys.syncCalendar))
         }
     }
     @Published private(set) var canUndo: Bool = false
@@ -111,19 +111,40 @@ final class LocalPlannerV3Store: ObservableObject {
 
     private var undoStack: [PlannerUndoRecord] = []
 
+    private var scope = ""
+    private func scoped(_ key: String) -> String { key + "." + scope }
     private init() {
+        energy = .medium
+        budgetMinutes = 120
+        lockedTaskIDs = []
+        syncCalendarOnReschedule = false
+    }
+
+    func activate(store: LocalStore) {
+        let next = store.spaceFileToken
+        guard next != scope else { return }
+        scope = next
         let d = UserDefaults.standard
-        let savedEnergy = EnergyLevelV3(rawValue: d.string(forKey: Keys.energy) ?? "") ?? .medium
-        energy = savedEnergy
-        let savedBudget = d.integer(forKey: Keys.budget)
-        budgetMinutes = savedBudget > 0 ? savedBudget : savedEnergy.defaultBudget
-        lockedTaskIDs = Set(d.stringArray(forKey: Keys.locks) ?? [])
-        syncCalendarOnReschedule = d.object(forKey: Keys.syncCalendar) == nil ? true : d.bool(forKey: Keys.syncCalendar)
+        let same = d.string(forKey: "sh.planner.v3.original") ?? next
+        if d.string(forKey: "sh.planner.v3.original") == nil && store.spaceID != LocalStore.anonymousSpace {
+            d.set(next, forKey: "sh.planner.v3.original")
+        }
+        func key(_ k: String) -> String {
+            let current = scoped(k)
+            if d.object(forKey: current) == nil && same == next && store.spaceID != LocalStore.anonymousSpace { return k }
+            return current
+        }
+        energy = EnergyLevelV3(rawValue: d.string(forKey: key(Keys.energy)) ?? "") ?? .medium
+        budgetMinutes = max(0, min(600, d.object(forKey: key(Keys.budget)) as? Int ?? 120))
+        lockedTaskIDs = Set(d.stringArray(forKey: key(Keys.locks)) ?? [])
+        syncCalendarOnReschedule = d.bool(forKey: key(Keys.syncCalendar))
+        undoStack.removeAll()
+        lastUndoSummary = ""
+        canUndo = false
     }
 
     func selectEnergy(_ level: EnergyLevelV3) {
         energy = level
-        budgetMinutes = level.defaultBudget
     }
 
     func toggleLock(_ taskID: String) {
@@ -507,6 +528,6 @@ struct ReschedulePreviewSheet: View {
                 )
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }

@@ -330,7 +330,7 @@ struct LiveKnowledgeStatusPage: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func recordDiagnosticAnswer(q: ExamQuestion, node: LiveKnowledgeNodeItem, correct: Bool) {

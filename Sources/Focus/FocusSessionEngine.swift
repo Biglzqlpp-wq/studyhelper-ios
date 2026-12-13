@@ -20,6 +20,7 @@ struct FocusSessionSnapshot: Codable, Equatable {
     /// 暂停时剩余秒数。
     var pausedRemaining: Int?
     var taskID: String?
+    var allocatedSeconds: Int? = nil
 
     var isPaused: Bool { pausedRemaining != nil }
 
@@ -83,28 +84,30 @@ final class FocusSessionEngine: ObservableObject {
 
     // MARK: - 开始 / 暂停 / 继续
 
-    func start(title: String, subject: String, minutes: Int, taskID: String?) {
+    func start(title: String, subject: String, minutes: Int, taskID: String?, remainingMs: Int? = nil) {
         let now = Date()
         let clamped = max(1, min(minutes, Self.maxSessionSeconds / 60))
+        let duration = min(Double(Self.maxSessionSeconds),max(0.001, Double(remainingMs ?? clamped * 60_000) / 1000))
         let snap = FocusSessionSnapshot(
             id: UUID().uuidString,
             title: title,
             subject: subject,
             totalMinutes: clamped,
             startedAt: now,
-            endAt: now.addingTimeInterval(TimeInterval(clamped * 60)),
+            endAt: now.addingTimeInterval(duration),
             pausedRemaining: nil,
-            taskID: taskID
+            taskID: taskID, allocatedSeconds: Int(ceil(duration))
         )
         snapshot = snap
         save()
         startActivity(for: snap)
-        scheduleEndNotifications(seconds: clamped * 60, title: title)
+        scheduleEndNotifications(seconds: Int(ceil(duration)), title: title)
     }
 
     func pause(store: LocalStore? = nil) {
-        guard var snap = snapshot, !snap.isPaused else { return }
+        guard var snap = snapshot, !snap.isPaused, store == nil || store?.spaceID == space else { return }
         let now = Date()
+        if let end = snap.endAt, now >= end { finish(store: store, reason: "到点自动结算"); return }
         snap.pausedRemaining = snap.remaining(at: now)
         snap.endAt = nil
         snapshot = snap
@@ -123,7 +126,11 @@ final class FocusSessionEngine: ObservableObject {
     }
 
     func resume(store: LocalStore? = nil) {
-        guard var snap = snapshot, let remaining = snap.pausedRemaining else { return }
+        guard var snap = snapshot, let remaining = snap.pausedRemaining, store == nil || store?.spaceID == space else { return }
+        if let id = snap.taskID, let store {
+            let current = store.timer(for:id)
+            guard current.status == "paused", current.timerDevice != "windows" else { reconcile(store:store); return }
+        }
         let now = Date()
         snap.endAt = now.addingTimeInterval(TimeInterval(max(1, remaining)))
         snap.pausedRemaining = nil
@@ -143,6 +150,7 @@ final class FocusSessionEngine: ObservableObject {
 
     /// 结束并结算。`completed == false` 表示提前放弃。
     func finish(store: LocalStore?, completed: Bool = true, reason: String = "") {
+        if let store, store.spaceID != space { return }
         guard let snap = snapshot else {
             endActivity()
             cancelEndNotifications()
@@ -150,7 +158,15 @@ final class FocusSessionEngine: ObservableObject {
         }
         let now = Date()
         let remaining = snap.remaining(at: now)
-        let elapsedSeconds = max(0, snap.totalMinutes * 60 - remaining)
+        // Reaching a time target only settles elapsed time. Completing the task needs a separate tap.
+        if let taskID = snap.taskID, let store {
+            let timer = store.timer(for: taskID)
+            if timer.isRunning && timer.timerDevice != "windows" {
+                let until = min(snap.endAt ?? now, now)
+                store.writeTimer(id: taskID, status: "paused", elapsedMs: max(timer.elapsedMs, timer.elapsedMs(now: until)), lastStart: nil)
+            }
+        }
+        let elapsedSeconds = max(0, (snap.allocatedSeconds ?? snap.totalMinutes * 60) - remaining)
         let minutes = Int((Double(elapsedSeconds) / 60).rounded())
         if minutes > 0 {
             store?.addSubjectTime(subject: snap.subject,
@@ -180,8 +196,15 @@ final class FocusSessionEngine: ObservableObject {
 
     /// 回到前台 / 冷启动时调用：按时间戳补齐，超过 8 小时或已到点则自动收尾。
     func reconcile(store: LocalStore) {
-        guard let snap = snapshot else { return }
+        guard let snap = snapshot, store.spaceID == space else { return }
 
+        if let id = snap.taskID {
+            let current = store.timer(for:id)
+            if current.timerDevice == "windows" || ["done","stopped"].contains(current.status) {
+                snapshot = nil; save(); endActivity(); cancelEndNotifications()
+                return
+            }
+        }
         if snap.isPaused {
             // 暂停状态可以无限期保留，但超过 8 小时视为失效。
             if Date().timeIntervalSince(snap.startedAt) > TimeInterval(Self.maxSessionSeconds) {

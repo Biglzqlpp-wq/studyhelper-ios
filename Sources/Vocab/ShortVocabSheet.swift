@@ -99,7 +99,7 @@ struct ShortVocabSheet: View {
             .buttonStyle(LSButtonStyle())
         }
         .presentationDetents([.large])
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func importWords() {

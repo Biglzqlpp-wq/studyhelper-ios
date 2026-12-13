@@ -284,7 +284,7 @@ struct AudioMistakeBriefSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
         .onAppear {
             if player.tracks.isEmpty {
                 player.buildPlaylist(store: store)

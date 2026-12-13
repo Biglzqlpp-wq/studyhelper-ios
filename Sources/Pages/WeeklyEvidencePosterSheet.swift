@@ -74,7 +74,7 @@ struct WeeklyEvidencePosterSheet: View {
                 )
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private var posterCardView: some View {

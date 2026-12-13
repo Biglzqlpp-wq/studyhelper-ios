@@ -9,6 +9,7 @@ struct BackupPage: View {
     @State private var pendingRestore: LocalBackupMeta?
     @State private var shareFile: BackupShareFile?
     @State private var legacy: [LegacyBackupFile] = []
+    @State private var pendingLegacy: LegacyBackupFile?
     @State private var message: String?
 
     var body: some View {
@@ -51,6 +52,27 @@ struct BackupPage: View {
         .onAppear {
             backup.prepare(spaceID: store.spaceID)
             reloadLegacy()
+        }
+        .onChange(of:store.spaceID) { _, _ in
+            pendingRestore = nil; pendingLegacy = nil; shareFile = nil; note = ""; message = nil
+            backup.prepare(spaceID:store.spaceID)
+            reloadLegacy()
+        }
+        .confirmationDialog("恢复当前账号的同步前快照？", isPresented: Binding(
+            get: { pendingLegacy != nil }, set: { if !$0 { pendingLegacy = nil } }
+        ), titleVisibility:.visible) {
+            Button("备份当前版本后恢复", role:.destructive) {
+                guard let file = pendingLegacy, owned(file.name), let data = try? Data(contentsOf:file.url) else {
+                    message = "账号或快照已变化，请重新核对。"; return
+                }
+                do {
+                    try store.restoreSnapshotData(data)
+                    message = "已恢复，当前版本已备份。"
+                } catch { message = error.localizedDescription }
+                pendingLegacy = nil
+                reloadLegacy()
+            }
+            Button("取消",role:.cancel) { pendingLegacy = nil }
         }
         .sheet(item: $shareFile) { file in
             BackupActivityView(url: file.url)
@@ -192,32 +214,28 @@ struct BackupPage: View {
                         .foregroundStyle(DS.Palette.text4)
                 }
                 Spacer(minLength: 4)
-                Button("恢复") {
-                    guard let data = try? Data(contentsOf: file.url) else {
-                        message = "读取旧档失败。"
-                        return
-                    }
-                    do {
-                        try store.restoreSnapshotData(data)
-                        message = "已恢复旧版同步前存档。"
-                    } catch {
-                        message = "恢复失败：\(error.localizedDescription)"
-                    }
-                }
+                Button("恢复") { if owned(file.name) { pendingLegacy = file } }
                 .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                 Button("导出") {
-                    shareFile = BackupShareFile(url: file.url)
+                    if owned(file.name) { shareFile = BackupShareFile(url: file.url) }
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
             }
         }
     }
 
+    private func owned(_ name: String) -> Bool {
+        let prefix = store.spaceFileToken + "-"
+        guard name.hasPrefix(prefix) else { return false }
+        let suffix = String(name.dropFirst(prefix.count))
+        return suffix.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-[a-fA-F0-9-]{36})?\.json$"#, options:.regularExpression) != nil
+    }
+
     private func reloadLegacy() {
         let dir = store.legacyBackupsDirectory
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
         legacy = names
-            .filter { $0.hasSuffix(".json") }
+            .filter { owned($0) }
             .sorted(by: >)
             .prefix(20)
             .map { name in

@@ -73,8 +73,8 @@ struct LearningHub: View {
                 }
 
                 HStack(spacing: 8) {
-                    quickPill(icon: "play.rectangle.on.rectangle.fill", title: "互动微课 4.0", tint: DS.Palette.accent) {
-                        TodayNextLessonView()
+                    quickPill(icon: "play.rectangle.on.rectangle.fill", title: "微课与公式", tint: DS.Palette.accent) {
+                        LessonDirectory()
                     }
                     quickPill(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", tint: DS.Palette.brass) {
                         PaperWashCleanPage()
@@ -504,7 +504,7 @@ struct GrowthHub: View {
                                 subtitle: "成绩档案 · 时长统计 · 考后策略", trailing: "DATA") {
                         ScoreAndDataWorkbench()
                     }
-                    LSEntryTile(icon: "bubble.left.and.bubble.right", title: "统一 AI 助手",
+                    LSEntryTile(icon: "bubble.left.and.bubble.right", title: "学习助手",
                                 subtitle: "问答 · 对接交接 · 参数与规则", trailing: "AI") {
                         UnifiedAIWorkbench()
                     }
@@ -597,7 +597,7 @@ struct MePage: View {
             // Today OS 3.0 单手护眼与桌宠温和护栏总控
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 10) {
-                    LSCardHeader(kicker: "IOS 3.0 · 护眼、单手与桌宠护栏", tag: appearance.isOLEDNightActive ? "OLED" : "STD")
+                    LSCardHeader(kicker: "IOS 3.0 · 护眼与单手操作", tag: appearance.isOLEDNightActive ? "OLED" : "STD")
                     Toggle("深夜 OLED 纯黑低蓝光（22:00 自动）", isOn: $appearance.oledAutoNight)
                         .font(DS.Typography.caption)
                         .tint(DS.Palette.brass)
@@ -620,7 +620,7 @@ struct MePage: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSRouteRow(title: "星轨 Gemini 猫娘", subtitle: "悬浮伴学桌宠 · 小鱼干喂食 · 三端好感度同步",
+                    LSRouteRow(title: "伴学桌宠", subtitle: "显示、静音与互动",
                                value: "PET", icon: "sparkles") {
                         GeminiPetHubPage()
                     }
@@ -808,7 +808,10 @@ private struct UnifiedAIWorkbench: View {
         LSPage(no: "04B", en: "UNIFIED AI", title: "统一 AI 助手", subtitle: "问答、交接包与本机 DeepSeek 直连参数。") {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "bubble.left.and.bubble.right", title: "问 AI", subtitle: "学习提问与历史记录", trailing: "ASK") { AskAIPage() }
+                    Button { AppFlowCoordinator.shared.activeSheet = .pocketAdvisor } label: {
+                        Label("安排学习",systemImage:"sparkles").frame(minHeight:44)
+                    }
+                    LSNavRow(icon: "bubble.left.and.bubble.right", title: "学科问答", subtitle: "学习提问与历史记录", trailing: "ASK") { AskAIPage() }
                     LSNavRow(icon: "wand.and.stars", title: "对接 AI 交接包", subtitle: "脱敏汇总与任务结果队列", trailing: "BRIEF") { BriefAIPage() }
                     LSNavRow(icon: "slider.horizontal.3", title: "独立 DeepSeek 直连与生成参数", subtitle: "模型 / max_tokens / 温度 / 自定义规则", trailing: "DIRECT") { TodayOSFullCenterView() }
                 }
@@ -832,6 +835,15 @@ private struct PlanAndCalendarWorkbench: View {
 }
 
 private struct FocusAndHealthWorkbench: View {
+    @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
+    @State private var showStatus = false
+
+    private var emotionServerURL: String {
+        let addr = sync.activeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        return addr.isEmpty ? (sync.candidates.first ?? "http://127.0.0.1:8000") : addr
+    }
+
     var body: some View {
         LSPage(no: "05A", en: "FOCUS & HEALTH", title: "专注与健康", subtitle: "灵动岛专注锁、任务计时与客观健康/每日自评。") {
             DSCard(padding: 12) {
@@ -839,7 +851,17 @@ private struct FocusAndHealthWorkbench: View {
                     LSCardGroupLabel(text: "专注与计时")
                     LSNavRow(icon: "lock.shield", title: "专注锁 + 灵动岛", subtitle: "专注计时 + 锁屏实时活动", trailing: "LIVE") { FocusView() }
                     LSNavRow(icon: "timer", title: "任务计时器", subtitle: "一个任务一段专注记录", trailing: "TIMER") { TimerPage() }
-                    LSCardGroupLabel(text: "健康与自评")
+                    LSCardGroupLabel(text: "状态与生活")
+                    Button { showStatus = true } label: {
+                        Label("今日状态与学习模式",systemImage:"slider.horizontal.3").frame(minHeight:44)
+                    }.sheet(isPresented:$showStatus) { TodayStatusSheet() }
+                    if EmotionCenterStore.isOwnerAccount(auth.effectiveUser) {
+                        LSNavRow(icon: "heart.circle", title: "情绪与认知成长中心", subtitle: "仅 fxerly 专属 · 隐私锁保护 · 与学习数据隔离", trailing: "LIFE") {
+                            PrivacyGate {
+                                EmotionCenterView(serverBase: emotionServerURL, user: auth.effectiveUser, token: auth.effectiveToken ?? "")
+                            }
+                        }
+                    }
                     LSNavRow(icon: "heart.text.square", title: "HealthKit 睡眠与健康", subtitle: "读取本机睡眠与心率（只读参考）", trailing: "APPLE") { HealthView() }
                     LSNavRow(icon: "list.bullet.clipboard", title: "每日 1 分钟问卷", subtitle: "主观状态与精力回顾", trailing: "1 MIN") { PrivacyGate { SurveyPage() } }
                 }

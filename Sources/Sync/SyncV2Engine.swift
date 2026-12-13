@@ -387,6 +387,8 @@ final class SyncV2Engine: ObservableObject {
             pages += 1
         }
 
+        try checkEpoch(epoch)
+        guard !more else { throw APIError.server("同步页数超限，已暂停写回。") }
         let stamp = SyncTime.stamp()
 
         // 记录本地改动时间（首次观察到差异时盖章），LWW 只信这个时间。
@@ -416,6 +418,7 @@ final class SyncV2Engine: ObservableObject {
             }
         }
 
+        try checkEpoch(epoch)
         for key in remoteChanges.keys.sorted() {
             guard let remote = remoteChanges[key] else { continue }
             let local = localEntities[key]
@@ -587,11 +590,10 @@ final class SyncV2Engine: ObservableObject {
                         if copy.detectedAt == nil { copy.detectedAt = stamp }
                         newConflicts.append(copy)
                     }
-                    if let next = response.cursor {
-                        cursors[endpoint.id] = max(cursors[endpoint.id] ?? 0, next)
-                    }
+                    // Advance the pull cursor only after reading changes. A push cursor can include concurrent remote edits.
                 } catch {
                     // 空间已切换：不要把旧账号的待发队列写进新空间。
+                    try checkEpoch(epoch)
                     if error is SyncAbort { throw error }
                     enqueue(ops: ops, endpointID: endpoint.id)
                     throw error
@@ -740,7 +742,8 @@ final class SyncV2Engine: ObservableObject {
 
     func resolveConflict(id: String, winner: ConflictWinner, note: String) async {
         guard !isWorking, !isSwitching else { return }
-        guard let index = conflicts.firstIndex(where: { $0.id == id || $0.key == id }) else { return }
+        guard let index = conflicts.firstIndex(where: { $0.id == id }) else { return }
+        let version = store.dataVersion
         let conflict = conflicts[index]
         let epoch = spaceEpoch
 
@@ -758,8 +761,10 @@ final class SyncV2Engine: ObservableObject {
             guard available else { throw APIError.server("同步协议不可用，稍后重试") }
             let reachable = await probeReachable()
             try checkEpoch(epoch)
-            let targets = selectEndpoints(from: reachable, mode: mode)
-            guard !targets.isEmpty else { throw APIError.server("没有可达端点，稍后重试") }
+            let targets = selectEndpoints(from: reachable, mode: mode).filter { $0.id == conflict.source && $0.writable }
+            guard targets.count == 1, store.dataVersion == version, conflicts.contains(conflict) else {
+                throw APIError.server("冲突来源不可用或本机已更新，请先重新同步。")
+            }
 
             var root = try currentRoot()
             let stamp = SyncTime.stamp()
@@ -784,7 +789,6 @@ final class SyncV2Engine: ObservableObject {
                                         updatedAt: stamp,
                                         device: "cloud")
                 root = SyncEntityCodec.apply(entities: [entity], to: root)
-                try applyRemoteRoot(root)
             }
 
             for endpoint in targets {
@@ -798,7 +802,13 @@ final class SyncV2Engine: ObservableObject {
                 let response = try await makeClient(endpoint.url).push(ops: [op])
                 try checkEpoch(epoch)
                 if !response.ok { throw APIError.server(response.error ?? "冲突处理推送失败") }
-                if let result = response.applied.first(where: { $0.key == conflict.key }) {
+                guard store.dataVersion == version, !response.conflicts.contains(where: { $0.key == conflict.key }),
+                      let result = response.applied.first(where: { $0.key == conflict.key }),
+                      result.status != "conflict", result.error?.isEmpty != false, result.ver != nil else {
+                    throw APIError.server("这条记录尚未确认，已保留冲突。")
+                }
+                if winner == .cloud { try applyRemoteRoot(root) }
+                do {
                     baseline[endpoint.id, default: [:]][conflict.key] =
                         BaselineEntry(hash: deleted ? "" : (data?.stableHash ?? ""),
                                       ver: result.ver ?? (baseVer + 1),
@@ -806,7 +816,7 @@ final class SyncV2Engine: ObservableObject {
                 }
             }
 
-            conflicts.removeAll { $0.key == conflict.key }
+            conflicts.removeAll { $0.id == conflict.id }
             localChangedAt.removeValue(forKey: conflict.key)
             auditEntries.insert(makeAudit(key: conflict.key,
                                           rule: "manual-\(winner.rawValue)",
@@ -1008,28 +1018,38 @@ final class SyncV2Engine: ObservableObject {
     private func flushQueue(for endpoints: [Endpoint], epoch: Int) async throws {
         guard !queue.isEmpty else { return }
         for endpoint in endpoints where endpoint.writable {
-            let items = queue.filter { $0.endpointID == endpoint.id }
+            // A receipt carries a key, not a mutation ID. Send only the oldest pending change per key.
+            var seen = Set<String>()
+            let items = queue.filter { $0.endpointID == endpoint.id && seen.insert($0.op.key).inserted }
             guard !items.isEmpty else { continue }
             let response = try await makeClient(endpoint.url).push(ops: items.map { $0.op })
             try checkEpoch(epoch)
             if !response.ok { throw APIError.server(response.error ?? "待发队列推送失败") }
-            // 队列里的 op 已经生效，基线要同步前移，否则下一轮会用旧 baseVer 造出假冲突。
+            var acknowledged = Set<String>()
+            let blocked = Set(response.conflicts.map(\.key))
             for result in response.applied {
-                guard result.status != "conflict" else { continue }
+                guard result.error?.isEmpty != false, result.status != "conflict",
+                      !blocked.contains(result.key), result.ver != nil else { continue }
                 guard let item = items.first(where: { $0.op.key == result.key }) else { continue }
+                acknowledged.insert(item.op.mutationId)
                 let hash = item.op.deleted ? "" : (item.op.data?.stableHash ?? "")
                 baseline[endpoint.id, default: [:]][item.op.key] =
                     BaselineEntry(hash: hash,
                                   ver: result.ver ?? (item.op.baseVer + 1),
                                   updatedAt: item.op.updatedAt)
             }
-            if let next = response.cursor {
-                cursors[endpoint.id] = max(cursors[endpoint.id] ?? 0, next)
+            for var conflict in response.conflicts {
+                guard let item = items.first(where: { $0.op.key == conflict.key }) else { continue }
+                conflict.source = endpoint.id
+                if conflict.localData == nil { conflict.localData = item.op.data }
+                conflicts.removeAll { $0.source == endpoint.id && $0.key == conflict.key }
+                conflicts.append(conflict)
+                acknowledged.insert(item.op.mutationId)
             }
-            let ids = Set(items.map { $0.op.mutationId })
-            queue.removeAll { ids.contains($0.op.mutationId) }
+            queue.removeAll { $0.endpointID == endpoint.id && acknowledged.contains($0.op.mutationId) }
             pendingCount = queue.count
             saveState()
+            guard acknowledged.count == items.count else { throw APIError.server("部分待发记录缺少确认，已保留供重试。") }
         }
     }
 

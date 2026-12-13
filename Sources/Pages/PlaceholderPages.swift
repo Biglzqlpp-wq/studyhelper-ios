@@ -1047,6 +1047,11 @@ struct UnitReviewPage: View {
 // MARK: - 11 问 AI
 
 struct AskAIPage: View {
+    private let fromAssistant: Bool
+    init(initialQuestion: String? = nil) {
+        fromAssistant = initialQuestion != nil
+        _draft = State(initialValue:initialQuestion ?? "")
+    }
     @EnvironmentObject private var sync: SyncEngine
     @State private var draft = ""
     @State private var messages: [AIChatMessage] = []
@@ -1099,7 +1104,7 @@ struct AskAIPage: View {
 
     var body: some View {
         LSPage(no: "11", en: "ASK", title: "问 AI",
-               subtitle: "问具体的问题，拿可执行的答案。",
+               subtitle: "发送前请核对问答通道，费用与学习助手分开。",
                sideTop: "DEEPSEEK", sideBottom: messages.isEmpty ? "新对话" : "\(userTurns) 轮") {
 
             HStack(spacing: 6) {
@@ -1228,7 +1233,7 @@ struct AskAIPage: View {
         }
         .task {
             await loadPromptConfig()
-            await restoreLastConversation()
+            if !fromAssistant { await restoreLastConversation() }
             await refreshChannelState()
         }
         .sheet(item: $shareItem) { item in

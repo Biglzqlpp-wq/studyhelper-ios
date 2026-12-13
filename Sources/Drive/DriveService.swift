@@ -193,6 +193,34 @@ struct DriveService {
         return url(path: "api/drive/file", query: query)
     }
 
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    func readingInput(_ file: DriveFile) async throws -> StudyReaderInput {
+        let limit = 12 * 1024 * 1024
+        guard file.size > 0, file.size <= Int64(limit) else { throw APIError.badPayload }
+        var request = try makeRequest(path:"api/drive/file", query:[
+            URLQueryItem(name:"id",value:file.id),URLQueryItem(name:"download",value:"1")])
+        request.setValue("*/*", forHTTPHeaderField:"Accept")
+        let client = URLSession(configuration:.ephemeral)
+        defer { client.invalidateAndCancel() }
+        let (bytes, response) = try await client.bytes(for:request, delegate:NoRedirect())
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              response.expectedContentLength <= Int64(limit) else { throw APIError.badPayload }
+        var data = Data(capacity:Int(file.size))
+        for try await byte in bytes {
+            guard data.count < limit else { throw APIError.badPayload }
+            data.append(byte)
+        }
+        guard Int64(data.count) == file.size else { throw APIError.badPayload }
+        return StudyReaderInput(name:file.name,content:data.base64EncodedString())
+    }
+
     /// 下载到临时目录，返回本地文件地址，交给系统分享面板。
     func download(id: String, name: String) async throws -> URL {
         guard let url = fileURL(id: id, download: true) else { throw APIError.badURL }

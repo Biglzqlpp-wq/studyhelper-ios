@@ -6,19 +6,23 @@ import UIKit
 enum StudyPrintService {
     static let a4 = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
 
+    static let a5 = CGRect(x: 0, y: 0, width: 419.53, height: 595.28)
+
     final class A4PrintRenderer: UIPrintPageRenderer {
-        override var paperRect: CGRect { StudyPrintService.a4 }
-        override var printableRect: CGRect { StudyPrintService.a4.insetBy(dx: 28, dy: 28) }
+        var sheetSize = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
+        override var paperRect: CGRect { sheetSize }
+        override var printableRect: CGRect { sheetSize.insetBy(dx: sheetSize.width < 500 ? 16 : 28, dy: sheetSize.width < 500 ? 16 : 28) }
     }
 
-    static func pdfData(from document: StudyPrintDocument) -> Data? {
+    static func pdfData(from document: StudyPrintDocument, compact: Bool = false) -> Data? {
         let formatter = UIMarkupTextPrintFormatter(markupText: document.html)
         formatter.perPageContentInsets = UIEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)
         let renderer = A4PrintRenderer()
+        renderer.sheetSize = compact ? a5 : a4
         renderer.addPrintFormatter(formatter, startingAtPageAt: 0)
 
         let data = NSMutableData()
-        UIGraphicsBeginPDFContextToData(data, a4, nil)
+        UIGraphicsBeginPDFContextToData(data, renderer.sheetSize, nil)
         defer { UIGraphicsEndPDFContext() }
 
         renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))

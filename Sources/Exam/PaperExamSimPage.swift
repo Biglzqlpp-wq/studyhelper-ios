@@ -553,6 +553,6 @@ struct ExamEmergencyKitSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }

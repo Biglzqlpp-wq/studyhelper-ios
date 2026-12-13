@@ -399,3 +399,46 @@ enum StudyPrintBuilder {
         """
     }
 }
+
+extension StudyPrintBuilder {
+    static func schoolChecklist(_ tasks: [PlanTask], on date: Date, weekly: Bool, compact: Bool,
+                                title original: String, blanks: Int) -> StudyPrintDocument {
+        let name = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = name.isEmpty ? (weekly ? "一周学习清单" : "在校学习清单") : String(name.prefix(32))
+        let calendar = Calendar.current
+        let offset = weekly ? -((calendar.component(.weekday, from: date) + 5) % 7) : 0
+        var content = ""
+        var count = 0
+        var dates = [String]()
+        func line(_ checkbox: String, _ code: String, _ name: String) -> String {
+            "<tr><td>\(checkbox)</td><td>\(code)</td><td>\(escape(name))</td><td></td><td></td></tr>"
+        }
+        for i in 0..<(weekly ? 7 : 1) {
+            guard let day = calendar.date(byAdding: .day, value: i + offset, to: date) else { continue }
+            let iso = TaskDate.dayKey(for: day)
+            dates.append(iso)
+            let dayTasks = tasks.filter { $0.matchesDay(day) }
+            let mark = weekly ? String(Array("一二三四五六日")[i]) + " □" : "□"
+            if dayTasks.isEmpty && weekly { content += line(mark, "", "") }
+            for task in dayTasks {
+                count += 1
+                content += line(mark, SchoolCode.make(iso, task), [task.slot, task.name].filter { !$0.isEmpty }.joined(separator: " · "))
+            }
+        }
+        for _ in 0..<max(0, min(20, blanks)) { content += line("□","","") }
+        let caption = weekly ? (dates.first ?? "") + " 至 " + (dates.last ?? "") : TaskDate.dayKey(for: date)
+        let html = """
+        <!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+        body{font-family:-apple-system,"PingFang SC",sans-serif;font-size:\(compact ? 9 : 11)pt;color:#17191c}
+        h1{font-size:\(compact ? 15 : 18)pt;margin:5pt 0}table{table-layout:fixed;width:100%;border-collapse:collapse}
+        thead{display:table-header-group}th,td{padding:3pt;border:0.6pt solid #444;word-break:break-all;height:\(compact ? 17 : 21)pt}
+        tr{page-break-inside:avoid}p{margin:6pt 0}header{border-top:1.5pt solid #111;padding-top:4pt;letter-spacing:1pt;font-size:8pt}
+        </style></head><body><header>STUDY HELPER　/　TODAY OS</header>
+        <h1>\(escape(title))</h1><p>\(caption)　·　只填未计时部分。</p>
+        <table><thead><tr><th width="14%">\(weekly ? "周 / 勾" : "完成")</th><th width="13%">编号</th><th>任务 / 时段</th><th width="25%">教辅 / 卷号</th><th width="12%">分钟</th></tr></thead><tbody>\(content)</tbody></table>
+        <p>回家后打开「在校完成」，选学习日期，输入四位编号，核对后记入。</p></body></html>
+        """
+        return StudyPrintDocument(kind: .weekly, title: title, subtitle: caption,
+                                  html: html, itemCount: count, estimatedPages: max(1, (count + blanks + 19) / 20))
+    }
+}

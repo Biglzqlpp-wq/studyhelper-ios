@@ -49,6 +49,9 @@ targets:
     sources:
       - path: Sources
       # 只有两块独立 HTML 走 Bundle 资源；其余 13 页为纯 SwiftUI。
+      - path: Resources/StudyFlow
+        type: folder
+        buildPhase: resources
       - path: Resources/Boost
         type: folder
         buildPhase: resources

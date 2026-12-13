@@ -66,7 +66,7 @@ struct ConflictCenterPage: View {
                 }
             }
         }
-        .confirmationDialog("手动选择胜者", isPresented: manualBinding, titleVisibility: .visible) {
+        .confirmationDialog("确认保留哪个版本？", isPresented: manualBinding, titleVisibility: .visible) {
             Button("以本机为准") {
                 applyManual(.local)
             }
@@ -77,7 +77,7 @@ struct ConflictCenterPage: View {
                 manualConflict = nil
             }
         } message: {
-            Text("只对这一条生效，选择结果会写入审计日志。")
+            Text("只处理当前来源的这一条，确认后会写入同步记录。")
         }
     }
 
@@ -116,20 +116,6 @@ struct ConflictCenterPage: View {
                 }
 
                 HStack(spacing: 8) {
-                    Button {
-                        Task { await syncV2.resolveConflict(id: conflict.key, winner: .local, note: "冲突中心：以本机为准") }
-                    } label: {
-                        Text("以本机为准").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-
-                    Button {
-                        Task { await syncV2.resolveConflict(id: conflict.key, winner: .cloud, note: "冲突中心：以云端为准") }
-                    } label: {
-                        Text("以云端为准").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-
                     Button {
                         manualConflict = conflict
                     } label: {
@@ -223,10 +209,9 @@ struct ConflictCenterPage: View {
         guard let conflict = manualConflict else { return }
         manualConflict = nil
         Task {
-            await syncV2.resolveConflict(id: conflict.key,
+            await syncV2.resolveConflict(id: conflict.id,
                                          winner: winner,
                                          note: "冲突中心：手动选择\(winner == .local ? "本机" : "云端")")
         }
     }
 }
-

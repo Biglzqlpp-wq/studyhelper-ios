@@ -486,6 +486,7 @@ struct MistakeBookPage: View {
     @State private var subject = ""
     @State private var point = ""
     @State private var detail: ExamMistakeRecord?
+    @State private var offlineRedo: ExamMistakeRecord?
     @State private var showImport = false
 
     private enum StatusFilter: String, CaseIterable {
@@ -496,7 +497,7 @@ struct MistakeBookPage: View {
             case .all: return "全部"
             case .open: return "未掌握"
             case .due: return "今日到期"
-            case .mastered: return "已掌握"
+            case .mastered: return "已归档"
             case .repeated: return "重错多次"
             }
         }
@@ -541,10 +542,11 @@ struct MistakeBookPage: View {
 
     var body: some View {
         LSPage(no: "05", en: "MISTAKE", title: "错题本",
-               subtitle: "判错的题自动入库，按考点筛选、重做、标记掌握。",
+               subtitle: "先独立复做，再核对答案和错因。",
                sideTop: "TO REVIEW", sideBottom: "\(rows.filter { !$0.mastered }.count)") {
 
             statsCard
+            recallLane
             weeklyCard
 
             LSSection(index: "01", title: "筛选", trailing: "\(visibleRows.count)/\(rows.count)")
@@ -574,6 +576,9 @@ struct MistakeBookPage: View {
                 importCard
             }
         }
+        .sheet(item: $offlineRedo) { record in
+            MistakeRedoSheet(record: record)
+        }
         .sheet(item: $detail) { record in
             MistakeDetailSheet(record: record)
         }
@@ -585,6 +590,35 @@ struct MistakeBookPage: View {
     // MARK: 统计
 
     /// 最近 7 天错因 Top3 的紧凑入口；详细周报在单独页面。
+    private var recallLane: some View {
+        let desktop = store.desktopRecallItems()
+        let due = rows.filter { store.recall("ios:" + $0.id).ready }
+        return DSCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("独立作答 · 变式 · 延迟复测").font(DS.Typography.bodyStrong)
+                Text("原题独立答对后做同考点变式，至少隔 24 小时再验证。手动归档不提供独立证据。")
+                    .font(DS.Typography.caption).foregroundStyle(DS.Palette.text3)
+                if let first = due.first {
+                    Button("到期复测 \(due.count) 道 · \(first.pointText)") { offlineRedo = first }
+                }
+                if !desktop.isEmpty {
+                    DisclosureGroup("来自电脑 · \(desktop.count) 道") {
+                        ForEach(desktop) { task in
+                            Button {
+                                offlineRedo = task
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(task.subjectText + " · " + task.pointText).font(.subheadline)
+                                    Text(store.recall("win:" + task.id).summary).font(.caption).foregroundStyle(DS.Palette.text3)
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 7)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var weeklyCard: some View {
         let summary = MistakeWeeklySummary.build(records: rows)
         return NavigationLink {
@@ -805,7 +839,7 @@ struct MistakeBookPage: View {
                     Chip(text: record.sourceText)
                     Spacer(minLength: 0)
                     if record.mastered {
-                        Text("已掌握")
+                        Text("已归档")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.success)
                     } else if record.repeatCount >= 2 {
@@ -869,6 +903,8 @@ struct MistakeDetailSheet: View {
     @State private var reason: String
     @State private var tag: MistakeReasonTag
     @State private var showRedo = false
+    @State private var showSolution = false
+    @State private var sawSolution = false
     @State private var showVariant = false
     @State private var inkDocument: InkDocumentMeta?
     @State private var confirmDelete = false
@@ -885,9 +921,13 @@ struct MistakeDetailSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     metaCard
                     stemCard
-                    answerCard
-                    reasonCard
+                    Text(store.recall("ios:" + record.id).summary)
+                        .font(.footnote).foregroundStyle(DS.Palette.brass)
                     actions
+                    DisclosureGroup("核对原答案、解析与错因", isExpanded: $showSolution) {
+                        answerCard
+                        reasonCard
+                    }.onChange(of: showSolution) { _, visible in if visible { sawSolution = true } }
                 }
                 .padding(16)
             }
@@ -902,7 +942,7 @@ struct MistakeDetailSheet: View {
             }
         }
         .sheet(isPresented: $showRedo) {
-            MistakeRedoSheet(record: record)
+            MistakeRedoSheet(record: record, previouslySeen: sawSolution)
         }
         .sheet(isPresented: $showVariant) {
             VariantPracticeSheet(record: record)
@@ -950,14 +990,14 @@ struct MistakeDetailSheet: View {
                     Chip(text: record.sourceText)
                     Spacer(minLength: 0)
                     if record.mastered {
-                        Chip(text: "已掌握", tint: DS.Palette.success)
+                        Chip(text: "已归档", tint: DS.Palette.success)
                     }
                 }
                 Text("首次错 \(MistakeDate.short(record.firstWrongAt)) · 最近 \(MistakeDate.short(record.lastWrongAt)) · 重错 \(record.repeatCount) 次")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
                 Text(record.mastered
-                     ? "已掌握，不再计入到期复习"
+                     ? "已归档，独立证据另行记录"
                      : "下次复习 \(record.nextReview.isEmpty ? "待安排" : record.nextReview) · 已复习 \(record.reviewCount) 次")
                     .font(DS.Typography.label)
                     .foregroundStyle(record.isDue() ? DS.Palette.warning : DS.Palette.text5)
@@ -1124,31 +1164,13 @@ struct MistakeDetailSheet: View {
             }
             .buttonStyle(LSButtonStyle(kind: .ghost))
 
-            if !record.mastered {
-                HStack(spacing: 8) {
-                    Button {
-                        applyReview(correct: true)
-                    } label: {
-                        Text("复习做对了").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .dark))
-
-                    Button {
-                        applyReview(correct: false)
-                    } label: {
-                        Text("又做错了").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .ghost))
-                }
-            }
-
             Button {
                 ExamMistakeStore.setMastered(!record.mastered, id: record.id, in: store)
                 if let latest = ExamMistakeStore.records(from: store).first(where: { $0.id == record.id }) {
                     record = latest
                 }
             } label: {
-                Text(record.mastered ? "取消已掌握" : "标记为已掌握")
+                Text(record.mastered ? "取消归档" : "手动归档（不增加掌握证据）")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(LSButtonStyle(kind: record.mastered ? .ghost : .dark))
@@ -1187,155 +1209,141 @@ struct MistakeRedoSheet: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @Environment(\.dismiss) private var dismiss
-
-    @State private var record: ExamMistakeRecord
+    let record: ExamMistakeRecord
+    let previouslySeen: Bool
     @State private var given = ""
     @State private var revealed = false
     @State private var hadAttemptBeforeReveal = false
     @State private var openedAt = Date()
-    @State private var hint: String?
+    @State private var owner = ""
+    @State private var version = 0
+    @State private var ticket = UUID().uuidString
+    @State private var message = ""
+    @State private var committed = false
+    @State private var paperVariant = false
+    @State private var reference = ""
+    @State private var cause = ""
+    @State private var kind = RecallEvidence.Kind.original
+    private var desktop: Bool { record.source == "windows" }
+    private var key: String { (desktop ? "win:" : "ios:") + record.id }
+    private var progress: RecallEvidence { store.recall(key) }
 
-    init(record: ExamMistakeRecord) {
-        _record = State(initialValue: record)
+    init(record: ExamMistakeRecord, previouslySeen: Bool = false) {
+        self.record = record
+        self.previouslySeen = previouslySeen
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    DSCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 5) {
-                                Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
-                                Chip(text: record.pointText)
-                                Chip(text: record.typeText)
-                                Spacer(minLength: 0)
-                                Text("只看题面，先自己做")
-                                    .font(DS.Typography.label)
-                                    .foregroundStyle(DS.Palette.text5)
-                            }
-                            Text(record.stem)
-                                .font(DS.Typography.body)
-                                .foregroundStyle(DS.Palette.text1)
-                                .lineSpacing(4)
-                            ForEach(record.options, id: \.k) { option in
-                                HStack(alignment: .top, spacing: 7) {
-                                    Text(option.k.uppercased())
-                                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(DS.Palette.text4)
-                                    Text(option.v)
-                                        .font(DS.Typography.small)
-                                        .foregroundStyle(DS.Palette.text3)
-                                }
-                            }
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(record.subjectText + " · " + record.pointText).font(.headline)
+                    Text(progress.summary).font(.footnote).foregroundStyle(DS.Palette.brass)
+                    if progress.stage >= 1 && !revealed {
+                        Toggle("使用纸上另一道同考点题", isOn: $paperVariant)
+                            .font(.subheadline)
+                            .onChange(of: paperVariant) { _, _ in given = ""; reference = "" }
+                    }
+                    if paperVariant {
+                        Text("在原卷或教辅中选一道不同的题，写出关键步骤。")
+                        TextField("教辅、卷号和题号", text: $reference).disabled(revealed)
+                            .padding(11).background(DS.Palette.card)
+                    } else {
+                        Text(record.stem.isEmpty ? "请对照原卷作答，再写一条关键步骤。" : record.stem)
+                            .font(.body).fixedSize(horizontal: false, vertical: true)
+                        ForEach(record.options, id: \.k) { option in
+                            Text(option.k + "　" + option.v).font(.subheadline)
                         }
                     }
-
-                    DSCard {
-                        VStack(alignment: .leading, spacing: 8) {
-                            LSCardHeader(kicker: "ANSWER / 我的作答")
-                            if record.options.isEmpty {
-                                TextField("写出答案", text: $given, axis: .vertical)
-                                    .font(DS.Typography.small)
-                                    .lineLimit(2...6)
-                                    .padding(8)
-                                    .background(DS.Palette.accent.opacity(0.03))
-                                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
-                            } else {
-                                HStack(spacing: 6) {
-                                    ForEach(record.options, id: \.k) { option in
-                                        Button {
-                                            select(option.k)
-                                        } label: {
-                                            Chip(text: option.k.uppercased(),
-                                                 tint: selected(option.k)
-                                                    ? DS.Palette.accent : DS.Palette.text4)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                            if let hint {
-                                Text(hint)
-                                    .font(DS.Typography.label)
-                                    .foregroundStyle(DS.Palette.success)
-                            }
-                            if !revealed {
-                                Button {
-                                    hadAttemptBeforeReveal = !given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    revealed = true
-                                } label: {
-                                    Text("对答案")
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(LSButtonStyle())
-                            }
-                        }
-                    }
-
-                    if revealed {
-                        DSCard {
-                            VStack(alignment: .leading, spacing: 9) {
-                                HStack(alignment: .top, spacing: 8) {
-                                    Text("正确答案")
-                                        .font(DS.Typography.label)
-                                        .foregroundStyle(DS.Palette.text5)
-                                        .frame(width: 64, alignment: .leading)
-                                    Text(record.answer.isEmpty ? "题库暂缺答案" : record.answer)
-                                        .font(DS.Typography.small)
-                                        .foregroundStyle(record.answer.isEmpty ? DS.Palette.warning : DS.Palette.success)
-                                }
-                                if !record.analysis.isEmpty {
-                                    Text(record.analysis)
-                                        .font(DS.Typography.small)
-                                        .foregroundStyle(DS.Palette.text3)
-                                        .lineSpacing(3)
-                                }
-                                Text(hadAttemptBeforeReveal
-                                     ? "这次做对了吗？（已记录独立作答）"
-                                     : "未先作答即对答案：本次仅记为辅助回顾，不计入独立掌握证据")
-                                    .font(DS.Typography.label)
-                                    .foregroundStyle(hadAttemptBeforeReveal ? DS.Palette.text5 : DS.Palette.warning)
-                                HStack(spacing: 8) {
-                                    Button {
-                                        _ = ExamMistakeStore.recordReview(id: record.id, correct: true, in: store)
-                                        recordRedoEvidence(correct: true)
-                                        dismiss()
-                                    } label: {
-                                        Text("答对了，安排下次复习")
-                                            .frame(maxWidth: .infinity)
-                                    }
-                                    .buttonStyle(LSButtonStyle())
-                                    Button {
-                                        guard var latest = ExamMistakeStore.recordReview(id: record.id, correct: false, in: store) else { return }
-                                        latest.repeatCount += 1
-                                        latest.lastWrongAt = TaskDate.stampFormatter.string(from: Date())
-                                        ExamMistakeStore.update(latest, in: store)
-                                        record = latest
-                                        recordRedoEvidence(correct: false)
-                                        hint = "已记为第 \(latest.repeatCount) 次错误，明天再见。"
-                                    } label: {
-                                        Text("还是错了")
-                                            .frame(maxWidth: .infinity)
-                                    }
-                                    .buttonStyle(LSButtonStyle(kind: .ghost))
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(16)
+                    response
+                    if revealed { resultCard }
+                    if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(DS.Palette.brass) }
+                }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(DS.Palette.canvas.ignoresSafeArea())
-            .navigationTitle("重做")
+            .navigationTitle(progress.ready ? "延迟复测" : "独立复做")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("关闭") { dismiss() }
-                        .foregroundStyle(DS.Palette.text3)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("关闭") { dismiss() } } }
+        }
+        .onAppear { owner = store.spaceID; version = store.dataVersion }
+        .onChange(of: store.spaceID) { _, _ in dismiss() }
+    }
+
+    private var response: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if record.options.isEmpty || paperVariant {
+                TextField("写出答案或关键步骤", text: $given, axis: .vertical)
+                    .lineLimit(2...7).disabled(revealed)
+                    .padding(12).background(DS.Palette.card)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(record.options, id: \.k) { option in
+                            Button(option.k) { select(option.k) }
+                                .frame(minWidth: 44, minHeight: 44)
+                                .background(selected(option.k) ? DS.Palette.brass : DS.Palette.card)
+                                .foregroundStyle(selected(option.k) ? Color.black : DS.Palette.text1)
+                                .disabled(revealed)
+                        }
+                    }
                 }
+            }
+            if !revealed {
+                if previouslySeen { Text("已经查看本题答案，本轮只记录辅助回顾。").font(.footnote) }
+                Button(given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "先看答案 · 仅记回顾" : "提交作答并核对") {
+                    hadAttemptBeforeReveal = !previouslySeen && !given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    kind = paperVariant ? .variant : progress.ready ? .delayed : .original
+                    revealed = true
+                }
+                .buttonStyle(PocketActionStyle())
+                .disabled(paperVariant && reference.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
             }
         }
+    }
+    private var choiceMismatch: Bool {
+        guard !paperVariant, !record.options.isEmpty else { return false }
+        let labels = Set(record.options.map { $0.k.uppercased() })
+        let answer = Set(record.answer.uppercased().filter { $0.isLetter }.map { String($0) })
+        let selected = Set(given.uppercased().filter { $0.isLetter }.map { String($0) })
+        return !answer.isEmpty && answer.isSubset(of: labels) && answer != selected
+    }
+
+    private var resultCard: some View {
+        DSCard {
+            VStack(alignment: .leading, spacing: 11) {
+                Text(paperVariant || record.answer.isEmpty ? "请核对纸上的标准答案。" : "参考答案　" + record.answer)
+                    .font(.headline).foregroundStyle(DS.Palette.brass)
+                if !paperVariant && !record.analysis.isEmpty { Text(record.analysis).font(.subheadline) }
+                if !committed {
+                    Picker("主要错因", selection: $cause) {
+                        Text("选一个错因").tag("")
+                        ForEach(MistakeReasonTag.allCases) { item in Text(item.title).tag(item.title) }
+                        Text("其他").tag("其他")
+                    }.pickerStyle(.menu)
+                    if hadAttemptBeforeReveal {
+                        if choiceMismatch {
+                            Text("选项与参考答案不一致，请选错因或记作辅助回顾。").font(.footnote)
+                        } else {
+                            Button("独立做对") { submit(.correct) }.buttonStyle(PocketActionStyle())
+                        }
+                        Button("仍有错误") { submit(.wrong) }.disabled(cause.isEmpty)
+                    }
+                    Button(hadAttemptBeforeReveal ? "用过提示" : "仅记辅助回顾") { submit(.assisted) }
+                } else { Button("完成核对") { dismiss() } }
+            }
+        }
+    }
+    private func submit(_ result: RecallEvidence.Result) {
+        guard revealed, !committed, result != .correct || !choiceMismatch, hadAttemptBeforeReveal || result == .assisted else { return }
+        do {
+            let latest = try store.saveRecall(key, kind: kind, result: result, cause: cause,
+                                              owner: owner, version: version, id: ticket)
+            committed = true
+            if result == .assisted { hadAttemptBeforeReveal = false }
+            message = result == .assisted ? "已记录辅助回顾，独立证据没有增加。" : latest.summary
+            if !desktop { recordRedoEvidence(correct: result == .correct) }
+        } catch { message = error.localizedDescription }
     }
 
     private func selected(_ key: String) -> Bool {
@@ -1361,7 +1369,7 @@ struct MistakeRedoSheet: View {
     private func recordRedoEvidence(correct: Bool) {
         let durationSec = max(0, Int(Date().timeIntervalSince(openedAt)))
         let evidence: LearningEvidenceType = hadAttemptBeforeReveal
-            ? (correct ? .independentCorrect : .independentIncorrect)
+            ? (correct ? (kind == .delayed ? .spacedIndependentCorrect : .independentCorrect) : .independentIncorrect)
             : .afterAnswer
         let targetQuestionId = record.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? record.questionId
@@ -1374,14 +1382,14 @@ struct MistakeRedoSheet: View {
             subject: record.subject,
             knowledgeIds: knowledge,
             evidence: evidence,
-            result: correct ? "correct" : "incorrect",
+            result: hadAttemptBeforeReveal ? (correct ? "correct" : "incorrect") : nil,
             durationSec: durationSec
         ) else { return }
         let shouldEnqueue = hadAttemptBeforeReveal
         LearningEventStore.shared.record(event, enqueueReviewEvidence: shouldEnqueue)
         if shouldEnqueue {
             Task {
-                if let client = await sync.activeClient() {
+                if owner == store.spaceID, let client = await sync.activeClient(), owner == store.spaceID {
                     await LearningEventStore.shared.flushPending(using: client)
                 }
             }

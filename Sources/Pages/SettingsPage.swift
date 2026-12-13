@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct SettingsPage: View {
+    @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var syncV2: SyncV2Engine
@@ -186,6 +187,11 @@ struct SettingsPage: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 9) {
+                    Picker("学习界面",selection:$tone) {
+                        Text("夜间").tag(StudyTone.night)
+                        Text("日间").tag(StudyTone.day)
+                        Text("跟随系统").tag(StudyTone.system)
+                    }.pickerStyle(.segmented)
                     Picker("底部导航栏", selection: $tabBarAppearanceRaw) {
                         ForEach(TabBarAppearance.allCases) { style in
                             Text(style.title).tag(style.rawValue)
@@ -204,21 +210,30 @@ struct SettingsPage: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
-                    kv("状态", sync.statusText)
-                    kv("当前通道", sync.channelText)
-                    kv("本地 rev", "\(store.rev)")
-                    kv("待同步", store.isDirty ? "有改动" : "无",
-                       tint: store.isDirty ? DS.Palette.warning : DS.Palette.success,
-                       last: sync.lastSyncAt == nil && sync.lastError == nil)
-                    if let lastSyncAt = sync.lastSyncAt {
-                        kv("上次成功", Self.stamp.string(from: lastSyncAt),
-                           last: sync.lastError == nil)
-                    }
-                    if let error = sync.lastError {
-                        Text(error)
-                            .font(DS.Typography.small)
-                            .foregroundStyle(DS.Palette.danger)
-                            .padding(.top, 7)
+                    if syncV2.available || SyncEngine.v2Authoritative {
+                        kv("学习数据", entityStatus, tint:entityColor)
+                        kv("当前通道",syncV2.routeText)
+                        kv("待发送","\(syncV2.pendingCount) 条",last:syncV2.lastSyncAt == nil)
+                        if let date = syncV2.lastSyncAt {
+                            kv("上次成功",Self.stamp.string(from:date),last:true)
+                        }
+                    } else {
+                        kv("状态", sync.statusText)
+                        kv("当前通道", sync.channelText)
+                        kv("本地 rev", "\(store.rev)")
+                        kv("待同步", store.isDirty ? "有改动" : "无",
+                           tint: store.isDirty ? DS.Palette.warning : DS.Palette.success,
+                           last: sync.lastSyncAt == nil && sync.lastError == nil)
+                        if let lastSyncAt = sync.lastSyncAt {
+                            kv("上次成功", Self.stamp.string(from: lastSyncAt),
+                               last: sync.lastError == nil)
+                        }
+                        if let error = sync.lastError {
+                            Text(error)
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.danger)
+                                .padding(.top, 7)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
@@ -645,6 +660,18 @@ struct SettingsPage: View {
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 10)
+    }
+
+    private var entityStatus: String {
+        if !syncV2.conflicts.isEmpty { return "有冲突 · 请选择保留版本" }
+        if syncV2.state == .idle && syncV2.pendingCount > 0 { return "本机已保存 · 等待上传" }
+        return syncV2.statusText
+    }
+
+    private var entityColor: Color {
+        if !syncV2.conflicts.isEmpty || syncV2.lastError != nil { return DS.Palette.danger }
+        if syncV2.pendingCount > 0 || syncV2.state != .idle || !syncV2.writable { return DS.Palette.warning }
+        return syncV2.lastSyncAt == nil ? DS.Palette.text2 : DS.Palette.success
     }
 
     private func kv(_ key: String, _ value: String,

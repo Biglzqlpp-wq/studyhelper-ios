@@ -700,7 +700,7 @@ struct VocabPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(DS.Palette.canvas)
         .presentationDetents([.height(430)])
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func counterBlock(title: String, note: String, value: Int, step: Int,

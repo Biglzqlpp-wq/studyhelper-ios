@@ -136,10 +136,10 @@ final class GeminiPetStore: ObservableObject {
     @Published var statusNote: String = ""
     @Published var showSheet: Bool = false
     @Published var visible: Bool {
-        didSet { UserDefaults.standard.set(visible, forKey: visibleKey) }
+        didSet { UserDefaults.standard.set(visible, forKey: visibleKey); startAutonomousLoop() }
     }
     @Published var collapsed: Bool {
-        didSet { UserDefaults.standard.set(collapsed, forKey: collapsedKey) }
+        didSet { UserDefaults.standard.set(collapsed, forKey: collapsedKey); startAutonomousLoop() }
     }
     @Published var autonomousLife: Bool = true
     @Published var touchEventId: Int = 0
@@ -158,7 +158,7 @@ final class GeminiPetStore: ObservableObject {
     private init() {
         let ud = UserDefaults.standard
         self.visible = ud.object(forKey: visibleKey) as? Bool ?? true
-        self.collapsed = ud.bool(forKey: collapsedKey)
+        self.collapsed = ud.object(forKey: collapsedKey) as? Bool ?? true
         self.linkageEnabled = ud.object(forKey: linkageKey) as? Bool ?? true
         self.purrHapticsEnabled = ud.object(forKey: purrKey) as? Bool ?? true
         self.smoothCatRigEnabled = ud.object(forKey: smoothRigKey) as? Bool ?? false
@@ -463,6 +463,7 @@ final class GeminiPetStore: ObservableObject {
 
     private func startAutonomousLoop() {
         lifeTask?.cancel()
+        guard visible, !collapsed else { lifeTask = nil; return }
         lifeTask = Task { [weak self] in
             while !Task.isCancelled {
                 let waitSec = UInt64.random(in: 7...12)

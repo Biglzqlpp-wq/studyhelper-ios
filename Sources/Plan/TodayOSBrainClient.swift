@@ -11,11 +11,11 @@ struct TodayOSTellResult {
 
 /// Today OS 3.0 iOS 原生脑中枢客户端：
 /// 1. `?关键词` / `搜 关键词` 零延迟路由到统一双源秒搜
-/// 2. 电脑端 Node 绞杀者核心在线时，优先调用 /api/v3/ai/gateway/tell 共享同一套意图分流与统计
+/// 2. 仅当用户确认通过电脑端分析时调用 /api/v3/ai/gateway/tell 共享同一套意图分流与统计
 /// 3. 电脑关机或手机离线时，零延迟降级为 iOS 本地确定性规则引擎，确保 100% 离线可用
 @MainActor
 enum TodayOSBrainClient {
-    static func routeTellMe(text: String, sync: SyncEngine, fallbackBudget: Int) async -> TodayOSTellResult {
+    static func routeTellMe(text: String, sync: SyncEngine, fallbackBudget: Int, confirmedRemote: Bool = false) async -> TodayOSTellResult {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else {
             return TodayOSTellResult(
@@ -43,7 +43,7 @@ enum TodayOSBrainClient {
             )
         }
 
-        if let client = await sync.activeClient(),
+        if confirmedRemote, let client = await sync.activeClient(),
            let raw = try? await client.postData(
                path: "api/v3/ai/gateway/tell",
                body: ["text": q, "preferTier": "auto"],

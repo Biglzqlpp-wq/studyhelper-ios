@@ -1,0 +1,64 @@
+.study-pane{--sk-bg:#0f141b;--sk-low:#161e27;--sk-t:#edf1f6;--sk-d:#a9b6c7;--sk-line:#314052;--sk-a:#f6ca6c;--sk-b:#74dbcb;--sk-c:#fd9986;background:var(--sk-bg);color:var(--sk-t);padding:0;font:14px/1.65 var(--sans,"Microsoft YaHei UI",system-ui,sans-serif);color-scheme:dark;box-sizing:border-box;overflow:hidden;letter-spacing:normal}
+:root[data-study-tone=day] .study-pane{--sk-bg:#f8f8f4;--sk-low:#e9eff0;--sk-t:#172431;--sk-d:#485b69;--sk-line:#bdcacf;--sk-a:#86550b;--sk-b:#026e65;--sk-c:#b43825;color-scheme:light}
+.study-pane *{box-sizing:border-box}
+dialog.study-pane{width:min(1000px,96vw);max-width:96vw;height:min(780px,93vh);max-height:93vh;border:1px solid var(--sk-line);border-top:2px solid var(--sk-a);margin:auto;box-shadow:0 16px 76px #0008}
+main.study-pane,dialog.study-pane[open]{display:flex;flex-direction:column}
+main.study-pane{height:100dvh;width:100%}
+dialog.study-pane::backdrop{background:#040912aa}
+.study-pane [hidden]{display:none!important}
+.study-pane :is(button,select,input){background:transparent;color:inherit;border:1px solid var(--sk-line);min-height:36px;font:inherit;padding:6px 12px;cursor:pointer;border-radius:0;box-shadow:none;max-width:100%}
+.study-pane :is(button,input,select):focus-visible{outline:2px solid var(--sk-a);outline-offset:-3px}
+.study-pane button:hover,.study-pane button[aria-current=true]{background:var(--sk-low);color:var(--sk-a);border-color:var(--sk-a)}
+.study-pane .study-go,.study-pane button[aria-pressed=true]{background:var(--sk-a);color:var(--sk-bg);font-weight:600}
+.study-pane>header,.study-pane>#shLabTabs{display:flex;align-items:center;gap:9px;padding:12px 22px;flex:none;border-bottom:1px solid var(--sk-line)}
+.study-pane>header{justify-content:space-between}
+.study-pane>header strong{font-size:19px;font-weight:650}
+.study-pane small,.shLab-kicker{font:600 12px/1.5 Bahnschrift,monospace;color:var(--sk-a);letter-spacing:1.1px;margin-right:16px}
+.study-pane>#shLabTabs{overflow:auto;padding-block:9px}
+.study-pane>#shLabTabs button{flex:none;min-width:70px}
+.shLab-work{flex:1;min-height:0;display:grid;grid-template-columns:210px minmax(0,1fr)}
+.shLab-work aside{padding:16px;border-right:1px solid var(--sk-line);overflow:auto}
+#shLabFind{width:100%;cursor:text}
+#shLabList{display:grid;gap:7px;margin-top:12px;color:var(--sk-d)}
+#shLabList button{text-align:left}
+#shLabView{padding:20px clamp(18px,3vw,40px) 36px;overflow:auto;overscroll-behavior:contain;min-height:0}
+#shLabView :is(h2,h3,h4,p){margin:7px 0 12px;line-height:1.6}
+#shLabView h2{font-size:23px}
+#shLabView p{color:var(--sk-d)}
+#shLabView h3{color:var(--sk-a);font-size:19px;padding:5px 0;letter-spacing:.4px;font-family:Georgia,serif}
+#shLabVisual{background:var(--sk-low);display:grid;grid-template-columns:1.7fr 1fr;gap:8px 18px;padding:14px 18px 10px;border:1px solid var(--sk-line)}
+#shLabSvg{background-image:linear-gradient(var(--sk-line) 1px,transparent 1px),linear-gradient(90deg,var(--sk-line) 1px,transparent 1px);background-size:24px 24px;display:grid;align-items:center}
+#shLabSvg:only-child,#shLabVisual:has(#shLabSliders:empty) #shLabSvg{grid-column:1/-1}
+#shLabSvg svg{width:100%;max-height:218px;display:block}
+#shLabSliders{display:grid;align-content:center;gap:16px}
+#shLabSliders label{color:var(--sk-d);font-size:13px}
+#shLabSliders b{float:right;color:var(--sk-a)}
+#shLabSliders input{width:100%;padding:0;margin:0;display:block;accent-color:var(--sk-a)}
+#shLabValues{grid-column:1/-1;color:var(--sk-b);font-weight:550;font-variant-numeric:tabular-nums}
+#shLabSteps{padding-left:22px;line-height:1.8}
+#shLabSteps li{margin-bottom:8px}
+#shLabTest{margin-top:20px;padding:17px;background:var(--sk-low)}
+#shLabChoices{display:flex;gap:10px;flex-wrap:wrap}
+#shLabChoices [data-state=right]{color:var(--sk-b);border-color:currentColor}
+#shLabChoices [data-state=wrong]{color:var(--sk-c);border-color:currentColor}
+@media(max-width:690px){
+ .study-pane>header,.study-pane>#shLabTabs{padding:8px 12px}
+ main.study-pane>header{display:none}
+ .study-pane>#shLabTabs{gap:4px;padding:8px}
+ .study-pane>#shLabTabs button{flex:1;min-width:0;padding:5px 2px;white-space:nowrap}
+ .study-pane :is(button,select){min-height:42px}
+ .shLab-work{display:flex;flex-direction:column}
+ .shLab-work aside{flex:none;padding:8px 12px 0;border:none}
+ #shLabList{display:flex;margin-top:6px;overflow:auto}
+ #shLabList button{white-space:nowrap}
+ #shLabView{padding:14px 14px 42px}
+ #shLabVisual{grid-template-columns:1fr;gap:8px;padding:10px}
+ #shLabSliders{grid-template-columns:1fr 1fr;gap:10px}
+ #shLabSliders b{display:block;float:none}
+ #shLabView h2{font-size:20px}
+ #shLabValues{font-size:12px}
+}
+#shLabLinks{margin-left:auto;display:flex;gap:6px}
+#shLabRetry:not([hidden]){display:block;width:100%;margin:6px 0;color:var(--sk-c);border-color:currentColor}
+#shLabRetry[hidden]{display:none}
+@media(max-width:620px){#shLabRoot header small{display:none}#shLabLinks button{padding:4px;font-size:12px}#shLabRoot header strong{font-size:14px}}

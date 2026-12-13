@@ -27,6 +27,7 @@ final class SyncEngine: ObservableObject {
         let data: Data
         let rev: Int
         let detectedAt: Date
+        let version: Int
     }
 
     /// v2 实体同步接管后为 true：旧的整份 `/api/save` 必须停下，避免与新协议双写。
@@ -162,6 +163,11 @@ final class SyncEngine: ObservableObject {
 
     // MARK: - 同步主流程
 
+    private var spaceEpoch = 0
+    private func stillHere(_ epoch: Int, _ space: String) -> Bool {
+        spaceEpoch == epoch && space == store.spaceID && !Self.v2Authoritative && !Task.isCancelled
+    }
+
     func syncNow(reason: String = "manual") async {
         // v2 可用后旧引擎只保留地址探测，不再整份推送。
         guard !Self.v2Authoritative else { return }
@@ -172,7 +178,10 @@ final class SyncEngine: ObservableObject {
         state = .syncing
         defer { isWorking = false }
 
-        guard let (resolved, client) = await resolveChannel() else {
+        let epoch = spaceEpoch, space = store.spaceID
+        let pair = await resolveChannel()
+        guard stillHere(epoch,space) else { return }
+        guard let (resolved,client) = pair else {
             channel = .offline
             state = .offline(pending: store.isDirty)
             scheduleRetryIfNeeded()
@@ -182,17 +191,22 @@ final class SyncEngine: ObservableObject {
 
         do {
             let meta = try await client.meta()
+            guard stillHere(epoch,space) else { return }
 
             // 远端更新：本地干净就直接拉，本地有改动就先拉影子副本等确认。
             if meta.rev > store.rev {
-                if store.isDirty {
-                    let remote = try await client.load()
-                    pendingConflict = ConflictBundle(data: remote, rev: meta.rev, detectedAt: Date())
+                let version = store.dataVersion
+                let remote = try await client.load()
+                guard stillHere(epoch,space) else { return }
+                let checked = try await client.meta()
+                guard stillHere(epoch,space) else { return }
+                guard checked.rev == meta.rev else { throw APIError.server("同步期间远端有新版本，将重新核对。") }
+                if store.isDirty || version != store.dataVersion {
+                    pendingConflict = ConflictBundle(data: remote, rev: meta.rev, detectedAt: Date(), version: store.dataVersion)
                     state = .conflict
                     lastError = nil
                     return
                 }
-                let remote = try await client.load()
                 try store.applyRemote(data: remote, rev: meta.rev)
                 // 拉下来的睡眠已在云端，不再回推，避免把网页端手填的记录覆盖掉。
                 rememberPulledSleep()
@@ -201,18 +215,25 @@ final class SyncEngine: ObservableObject {
             }
 
             if store.isDirty {
+                let submitted = store.dataVersion
                 let payload = try store.snapshotData()
                 let mutationId = saveMutationID(forRev: store.rev, dataVersion: store.dataVersion)
                 let result = try await client.save(data: payload, baseRev: store.rev, mutationId: mutationId)
+                guard stillHere(epoch,space) else { return }
                 if result.ok {
                     clearSaveMutationID()
-                    store.markSynced(rev: result.rev)
+                    store.markSynced(rev: result.rev,submittedVersion:submitted)
+                    if store.isDirty { scheduleNextWrite(epoch:epoch,space:space); return }
                     await completeSync(client)
                 } else {
                     clearSaveMutationID()
                     // 推送期间远端又变了：不覆盖，拉影子副本。
-                    let remote = (try? await client.load()) ?? Data()
-                    pendingConflict = ConflictBundle(data: remote, rev: result.rev, detectedAt: Date())
+                    let remote = try await client.load()
+                    guard stillHere(epoch,space) else { return }
+                    let checked = try await client.meta()
+                    guard stillHere(epoch,space) else { return }
+                    guard checked.rev == result.rev else { throw APIError.server("远端版本变化，正在重新核对。") }
+                    pendingConflict = ConflictBundle(data: remote, rev: result.rev, detectedAt: Date(), version:store.dataVersion)
                     state = .conflict
                     lastError = nil
                 }
@@ -220,7 +241,15 @@ final class SyncEngine: ObservableObject {
                 await completeSync(client)
             }
         } catch {
-            handle(error)
+            if stillHere(epoch,space) { handle(error) }
+        }
+    }
+
+    private func scheduleNextWrite(epoch:Int,space:String) {
+        state = .offline(pending:true)
+        Task { @MainActor [weak self] in
+            guard let self, self.stillHere(epoch,space), self.store.isDirty else { return }
+            await self.syncNow(reason:"local-change")
         }
     }
 
@@ -228,16 +257,21 @@ final class SyncEngine: ObservableObject {
     /// 不推过去就会「iOS 本地有、网页端没有」。
     /// 按天做签名去重，只推新增或改过小时数的记录；失败不吞，交给 handle 显示并重试。
     private func completeSync(_ client: APIClient) async {
+        let epoch = spaceEpoch, space = store.spaceID
         do {
             try await pushPendingSleep(client)
+            guard stillHere(epoch,space) else { return }
             await LearningEventStore.shared.flushPending(using: client)
+            guard stillHere(epoch,space) else { return }
+            if store.isDirty { scheduleNextWrite(epoch:epoch,space:space); return }
             finishSuccess()
         } catch {
-            handle(error)
+            if stillHere(epoch,space) { handle(error) }
         }
     }
 
     private func pushPendingSleep(_ client: APIClient) async throws {
+        let epoch = spaceEpoch, space = store.spaceID
         let entries = store.sleepEntries()
         guard !entries.isEmpty else { return }
 
@@ -248,6 +282,7 @@ final class SyncEngine: ObservableObject {
             let signature = String(format: "%.1f|%@", entry.hours, entry.at ?? "")
             if pushed[entry.date] == signature { continue }
             try await client.pushSleep(date: entry.date, hours: entry.hours)
+            guard stillHere(epoch,space) else { return }
             pushed[entry.date] = signature
             dirty = true
         }
@@ -276,7 +311,10 @@ final class SyncEngine: ObservableObject {
     /// 「使用远端」：丢弃本地未推送改动（已保留上一份备份，可恢复）。
     func acceptRemote() {
         guard !Self.v2Authoritative else { return }
-        guard let conflict = pendingConflict else { return }
+        guard let conflict = pendingConflict, !isWorking else { return }
+        guard conflict.version == store.dataVersion else {
+            lastError = "本机已有新内容，先重新同步并核对。"; return
+        }
         do {
             try store.applyRemote(data: conflict.data, rev: conflict.rev)
             clearSaveMutationID()
@@ -292,30 +330,36 @@ final class SyncEngine: ObservableObject {
     /// 「保留本地」：以远端 rev 为 base 再推一次，覆盖远端。用户明确点击才会走这里。
     func keepLocal() async {
         guard !Self.v2Authoritative else { return }
-        guard let conflict = pendingConflict else { return }
-        guard let (_, client) = await resolveChannel() else {
-            state = .offline(pending: true)
-            return
-        }
+        guard let conflict = pendingConflict, !isWorking else { return }
+        let epoch = spaceEpoch, space = store.spaceID, submitted = store.dataVersion
         isWorking = true
         defer { isWorking = false }
+        let pair = await resolveChannel()
+        guard stillHere(epoch,space), pendingConflict?.detectedAt == conflict.detectedAt else { return }
+        guard submitted == store.dataVersion, submitted == conflict.version else {
+            lastError = "本机已有新内容，先重新同步并核对。"; return
+        }
+        guard let (_,client) = pair else { state = .offline(pending:true); return }
         do {
             let payload = try store.snapshotData()
             let mutationId = saveMutationID(forRev: conflict.rev, dataVersion: store.dataVersion)
             let result = try await client.save(data: payload, baseRev: conflict.rev, mutationId: mutationId)
+            guard stillHere(epoch,space) else { return }
             if result.ok {
                 clearSaveMutationID()
-                store.markSynced(rev: result.rev)
+                store.markSynced(rev: result.rev,submittedVersion:submitted)
                 pendingConflict = nil
+                if store.isDirty { scheduleNextWrite(epoch:epoch,space:space); return }
                 lastError = nil
                 await completeSync(client)
             } else {
                 clearSaveMutationID()
-                pendingConflict = ConflictBundle(data: conflict.data, rev: result.rev, detectedAt: Date())
-                state = .conflict
+                pendingConflict = nil
+                lastError = "远端已更新，重新拉取后再选择。"
+                scheduleNextWrite(epoch:epoch,space:space)
             }
         } catch {
-            handle(error)
+            if stillHere(epoch,space) { handle(error) }
         }
     }
 
@@ -331,7 +375,7 @@ final class SyncEngine: ObservableObject {
 
     /// 账号/空间切换：清掉上一个空间的冲突、错误与重试，避免把 A 的远端快照确认到 B。
     func resetAfterSpaceSwitch() {
-        clearSaveMutationID()
+        spaceEpoch &+= 1
         pendingConflict = nil
         lastError = nil
         retryCount = 0

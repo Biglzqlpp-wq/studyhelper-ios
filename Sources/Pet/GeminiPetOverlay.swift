@@ -105,7 +105,7 @@ struct GeminiPetOverlay: View {
             }
             .environmentObject(sync)
             .environmentObject(auth)
-            .preferredColorScheme(.dark)
+            .studyToneColorScheme()
         }
     }
 

@@ -88,6 +88,13 @@ struct LoginPage: View {
                 }
                 .pickerStyle(.segmented)
 
+                if mode != .register, let recent = UserDefaults.standard.stringArray(forKey:"study.login.recent"), !recent.isEmpty {
+                    Menu("切换最近使用的账号") {
+                        ForEach(recent,id: \.self) { account in
+                            Button(account) { username = account; password = ""; confirming = "" }
+                        }
+                    }
+                }
                 field("用户名", text: $username, placeholder: "2-20 位，字母数字下划线或中文")
                 field("密码", text: $password, placeholder: "至少 4 位", secure: true)
                 if mode == .register {

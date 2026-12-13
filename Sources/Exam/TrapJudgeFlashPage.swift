@@ -199,7 +199,7 @@ struct TrapJudgeFlashPage: View {
                     }
                 }
             }
-            .preferredColorScheme(.dark)
+            .studyToneColorScheme()
         }
     }
 

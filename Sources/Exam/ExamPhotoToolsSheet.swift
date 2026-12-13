@@ -146,7 +146,7 @@ struct SketchAnnotationSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func renderTransparentOverlay() -> UIImage {
@@ -433,7 +433,7 @@ struct LiveTextCaptureSheet: View {
             .navigationTitle("Live Text 实况划词")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     /// 端侧 Apple Vision 按行坐标提取，遇到题号（1./2./(1)）自动分块换行，0 Token。

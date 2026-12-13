@@ -12,7 +12,7 @@ struct PlanTask: Identifiable, Hashable {
     let type: String?         // 类型：作业 / 教辅 …
     let plannedMinutes: Int?  // 预计分钟
     let floor: String?        // 保底
-    let time: String?         // 时间：HH:mm
+    var time: String?         // 时间：HH:mm
     /// 是否参与到点提醒。存档缺这个键时按旧行为视为开启。
     var reminderEnabled: Bool = true
     /// 单独的提醒时间（HH:mm）。留空时退回任务时间。
@@ -20,6 +20,22 @@ struct PlanTask: Identifiable, Hashable {
     /// 2.0 P0 持久任务身份（UUID）与旧键别名（日期|时段|名称），向后兼容旧版任务状态/计时。
     var taskUUID: String? = nil
     var legacyRefs: [String] = []
+    var fullDate: String? = nil
+    struct StudySegment: Hashable {
+        let date: String
+        let start: Int
+        let end: Int
+    }
+    var studySegments: [StudySegment] = []
+
+    func onSegmentDay(_ date: String) -> PlanTask? {
+        guard let part = studySegments.first(where: {
+            $0.date == date || String($0.date.suffix(5)).replacingOccurrences(of: "-", with: ".") == date
+        }) else { return nil }
+        var copy = self
+        copy.time = String(format: "%02d:%02d", part.start / 60, part.start % 60)
+        return copy
+    }
 
     /// 与 Windows 端兼容任务键一致：日期|时段|名称
     var id: String { "\(date)|\(slot)|\(name)" }
@@ -46,6 +62,9 @@ struct TaskTimer: Equatable {
     var lastStart: Int?       // epoch 毫秒，与 Date.now() 同构
     var note: String
     var teachRewarded: Bool
+    var roundTargetMs: Int? = nil
+    var roundMinutes: Int? = nil
+    var timerDevice: String? = nil
 
     static let idle = TaskTimer(status: "todo", elapsedMs: 0, lastStart: nil, note: "", teachRewarded: false)
 
@@ -54,7 +73,11 @@ struct TaskTimer: Equatable {
     /// 已累计时长（毫秒）。运行中要把当前这一段算进去。
     func elapsedMs(now: Date) -> Int {
         guard let lastStart, status == "running" else { return elapsedMs }
-        return elapsedMs + Int(now.timeIntervalSince1970 * 1000) - lastStart
+        let started = max(0, lastStart)
+        let delta = max(0, Int(now.timeIntervalSince1970 * 1000) - started)
+        let total = max(0, min(Int.max - delta, elapsedMs)) + delta
+        guard let target = roundTargetMs, target > 0 else { return total }
+        return max(elapsedMs, min(target, total))
     }
 }
 

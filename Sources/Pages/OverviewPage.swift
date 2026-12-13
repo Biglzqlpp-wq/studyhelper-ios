@@ -83,6 +83,21 @@ struct OverviewPage: View {
     @State private var showStatusSheet: Bool = false
     @State private var showLightenSheet: Bool = false
     @State private var showRescheduleSheet: Bool = false
+    @State private var quickFirst: String?
+    @ObservedObject private var quickFlow = AppFlowCoordinator.shared
+    @State private var adviceMinute = -1
+    private var localAdviceKey: String {
+        [store.spaceID, String(store.dataVersion), plannerV3.energy.rawValue, String(plannerV3.budgetMinutes),
+         plannerV3.lockedTaskIDs.sorted().joined(separator: ","), homeModeRaw].joined(separator: "|")
+    }
+    private func refreshQuickFirst() {
+        let result = QuickWeekEngine.run(store: store, minutes: plannerV3.budgetMinutes, light: false,
+                                         options: .read(store.spaceFileToken))
+        quickFirst = pendingTasks.first(where: { store.timer(for: $0.id).isRunning })?.id
+        if quickFirst == nil, let result, let first = result.week.days.first?.plan.first {
+            quickFirst = result.task(first)?.id
+        }
+    }
     @State private var showWeeklyPoster: Bool = false
     @State private var showIdeaSheet: Bool = false
     @State private var showRaidSheet: Bool = false
@@ -142,8 +157,9 @@ struct OverviewPage: View {
     }
 
     var body: some View {
-        let activePending = pendingTasks
-        let heroTask: PlanTask? = activePending.isEmpty ? nil : activePending[swapIndex % activePending.count]
+        let first = pendingTasks.first(where: { $0.id == quickFirst })
+        let activePending = first.map { candidate in [candidate] + pendingTasks.filter { $0.id != candidate.id } } ?? pendingTasks
+        let heroTask: PlanTask? = activePending.isEmpty || (first == nil && swapIndex == 0) ? nil : activePending[swapIndex % activePending.count]
         let pendingMinutes = pacer.pendingItems.isEmpty
             ? plannerV3.totalPendingMinutes(tasks: tasks, store: store)
             : pacer.remainingMinutes
@@ -176,6 +192,10 @@ struct OverviewPage: View {
                     .transition(.opacity)
             }
         }
+        .task(id: localAdviceKey) { swapIndex = 0; refreshQuickFirst() }
+        .onChange(of: quickFlow.activeSheet) { _, sheet in
+            if sheet == nil { refreshQuickFirst() }
+        }
         .animation(.easeInOut(duration: 0.2), value: homeModeRaw)
         .refreshable {
             await sync.syncNow(reason: "refresh")
@@ -185,7 +205,12 @@ struct OverviewPage: View {
             if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
             Task { await core.refreshCoreStatus(sync: sync) }
         }
-        .onReceive(ticker) { _ in
+        .onReceive(ticker) { date in
+            let minute = Int(date.timeIntervalSince1970 / 60)
+            if adviceMinute != minute {
+                adviceMinute = minute
+                if quickFlow.activeSheet == nil { refreshQuickFirst() }
+            }
             if start5Active {
                 if start5SecLeft > 0 { start5SecLeft -= 1 }
                 else {
@@ -251,79 +276,103 @@ struct OverviewPage: View {
     // MARK: - 顶部极简人话栏 + 4 态主页模式切换条
 
     private var topStatusAndActionsBar: some View {
-        HStack(spacing: 8) {
-            Button {
-                DSHaptics.tap()
-                AppFlowCoordinator.shared.activeSheet = .qrPair
-            } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.text3)
-                        .frame(width: 8, height: 8)
-                    Text(core.status.isNodeV3 ? "已连电脑" : "离线可用")
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .pocketAdvisor
+                } label: {
+                    Label("学习助手", systemImage: "location.north.circle")
                         .font(DS.Typography.caption.weight(.semibold))
-                        .foregroundStyle(DS.Palette.text1)
+                        .foregroundStyle(DS.Palette.brass)
+                        .padding(.horizontal, 12).frame(minHeight: 42)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45)))
                 }
-                .padding(.horizontal, 11)
-                .frame(minHeight: 38)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            Button {
-                DSHaptics.tap()
-                AppFlowCoordinator.shared.openSearch()
-            } label: {
-                Label("搜公式", systemImage: "magnifyingglass")
-                    .font(DS.Typography.caption.weight(.semibold))
-                    .foregroundStyle(DS.Palette.text1)
+                .buttonStyle(.plain)
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .schoolCheckIn
+                } label: {
+                    Label("在校完成", systemImage: "checklist")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .padding(.horizontal, 11).frame(minHeight: 42)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.separator))
+                }
+                .buttonStyle(.plain)
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .qrPair
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.text3)
+                            .frame(width: 8, height: 8)
+                        Text(core.status.isNodeV3 ? "已连电脑" : "离线可用")
+                            .font(DS.Typography.caption.weight(.semibold))
+                            .foregroundStyle(DS.Palette.text1)
+                    }
                     .padding(.horizontal, 11)
                     .frame(minHeight: 38)
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                DSHaptics.tap()
-                showIdeaSheet = true
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11, weight: .bold))
-                    Text("灵感")
-                        .font(DS.Typography.caption.weight(.semibold))
-                    if !ideaStore.items.isEmpty {
-                        Text("\(ideaStore.items.count)")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .padding(.horizontal, 4)
-                            .background(DS.Palette.brass.opacity(0.22))
-                    }
                 }
-                .foregroundStyle(DS.Palette.brass)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 38)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.42), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
 
-            Button {
-                DSHaptics.tap()
-                AppFlowCoordinator.shared.activeSheet = .quickInbox
-            } label: {
-                Label("记一笔", systemImage: "bolt.fill")
-                    .font(DS.Typography.caption.weight(.semibold))
-                    .foregroundStyle(DS.Palette.text1)
+
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.openSearch()
+                } label: {
+                    Label("搜公式", systemImage: "magnifyingglass")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .foregroundStyle(DS.Palette.text1)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 38)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    DSHaptics.tap()
+                    showIdeaSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("灵感")
+                            .font(DS.Typography.caption.weight(.semibold))
+                        if !ideaStore.items.isEmpty {
+                            Text("\(ideaStore.items.count)")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 4)
+                                .background(DS.Palette.brass.opacity(0.22))
+                        }
+                    }
+                    .foregroundStyle(DS.Palette.brass)
                     .padding(.horizontal, 10)
                     .frame(minHeight: 38)
                     .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.42), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    DSHaptics.tap()
+                    AppFlowCoordinator.shared.activeSheet = .quickInbox
+                } label: {
+                    Label("记一笔", systemImage: "bolt.fill")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .foregroundStyle(DS.Palette.text1)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 38)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
     }
 
@@ -1357,7 +1406,7 @@ struct OverviewPage: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func begin5MinStart(taskName: String) {
@@ -1369,7 +1418,8 @@ struct OverviewPage: View {
 
 // MARK: - 顶部模式与状态展开面板（主观自评与健康数据明确分界）
 
-private struct TodayStatusSheet: View {
+struct TodayStatusSheet: View {
+    @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -1395,7 +1445,7 @@ private struct TodayStatusSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(tone.scheme)
     }
 
     private var workstyleBlock: some View {

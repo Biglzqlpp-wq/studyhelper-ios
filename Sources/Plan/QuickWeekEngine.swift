@@ -1,0 +1,192 @@
+import Foundation
+import JavaScriptCore
+
+/// Pure bundled code only. No web view, script downloads or credentials.
+@MainActor
+enum QuickWeekEngine {
+    struct Options: Codable, Equatable {
+        var separateSchool = false
+        var start = 1170
+        var end = 1290
+        var schoolStart = 1320
+        var schoolEnd = 1365
+        var reserve = 10
+        var later = 90
+        var split = false
+        var carry: Bool?
+        var pressure = false
+        var valid: Bool {
+            start >= 0 && start < end && end < 1440 &&
+            (!separateSchool || (schoolStart >= 0 && schoolStart < schoolEnd && schoolEnd < 1440)) &&
+            (0...120).contains(reserve) && (0...600).contains(later)
+        }
+        static func read(_ scope: String) -> Self {
+            guard let data = UserDefaults.standard.data(forKey: "sh.week.1." + scope),
+                  let value = try? JSONDecoder().decode(Self.self, from: data), value.valid else { return Self() }
+            return value
+        }
+        func save(_ scope: String) {
+            guard valid, let data = try? JSONEncoder().encode(self) else { return }
+            UserDefaults.standard.set(data, forKey: "sh.week.1." + scope)
+        }
+    }
+    struct Block: Decodable {
+        let id: String
+        let name: String
+        let start: Int
+        let end: Int
+        let minutes: Int
+        let originalDate: String
+        let locked: Bool
+        let segmentCount: Int?
+        let segment: Int?
+    }
+    struct Day: Decodable {
+        let date: String
+        let used: Int
+        let capacity: Int
+        let plan: [Block]
+        let held: [Block]?
+    }
+    struct Pending: Decodable {
+        let id: String
+        let name: String
+        let reason: String
+    }
+    struct Week: Decodable {
+        let days: [Day]
+        let unplaced: [Pending]
+    }
+    struct Preview {
+        let week: Week
+        let tasks: [PlanTask]
+        let version: Int
+        let owner: String
+        let minute: Int
+        func task(_ block: Block) -> PlanTask? {
+            guard let i = Int(block.id), tasks.indices.contains(i) else { return nil }
+            return tasks[i]
+        }
+    }
+
+    private static let context: JSContext? = {
+        guard let url = Bundle.main.url(forResource: "week-engine", withExtension: "js", subdirectory: "StudyFlow"),
+              let source = try? String(contentsOf: url, encoding: .utf8), let context = JSContext() else { return nil }
+        context.evaluateScript("var window = this;\n" + source)
+        return context.exception == nil ? context : nil
+    }()
+
+    static func clock(_ n: Int) -> String { String(format: "%02d:%02d", n / 60, n % 60) }
+    static func subject(_ name: String) -> String {
+        ["语文","数学","英语","物理","化学","地理","历史","政治","生物"].first(where: { name.contains($0) }) ?? "其他"
+    }
+    static func isRest() -> Bool {
+        UserDefaults.standard.string(forKey: "todayos.ios.homeLayoutMode.v2") == "recovery"
+    }
+    static func advice(_ input: [String: Any], samples: [[String: Any]]) -> StudyDurationAdvice {
+        guard let context, let fn = context.objectForKeyedSubscript("SHMaterialAdvice"), !fn.isUndefined else { return .empty }
+        context.exception = nil
+        guard let result = fn.call(withArguments: [input,samples])?.toDictionary(), context.exception == nil,
+              let minutes = result["minutes"] as? Int, let count = result["samples"] as? Int else { return .empty }
+        return StudyDurationAdvice(minutes: minutes, samples: count, period: result["period"] as? String ?? "")
+    }
+
+    static func run(store: LocalStore, minutes: Int, light: Bool, options: Options, now: Date = Date()) -> Preview? {
+        guard options.valid, let context, let fn = context.objectForKeyedSubscript("SHWeekPreview"),
+              !fn.isUndefined else { return nil }
+        let planner = LocalPlannerV3Store.shared
+        let calendar = Calendar.current
+        var days = [[String: Any]]()
+        var tasks = [PlanTask]()
+        var inputs = [[String: Any]]()
+        let raw = (store.rawValue(forKey: "计划") as? [String: Any])?["任务"] as? [[String: Any]] ?? []
+        let byKey = Dictionary(grouping: raw) { row in
+            (row["日期"] as? String ?? "") + "|" + (row["时段"] as? String ?? "") + "|" + (row["名称"] as? String ?? "")
+        }
+        let all = store.allTasks()
+        let prior = (1...7).compactMap { calendar.date(byAdding: .day, value: -$0, to: now) }
+        let today = TaskDate.dayKey(for: now)
+        let last = TaskDate.dayKey(for: calendar.date(byAdding: .day, value: 6, to: now) ?? now)
+        for offset in 0..<7 {
+            guard let date = calendar.date(byAdding: .day, value: offset, to: now) else { return nil }
+            let iso = TaskDate.dayKey(for: date)
+            let weekday = calendar.component(.weekday, from: date)
+            let school = options.separateSchool && (2...6).contains(weekday)
+            let earliest = school ? options.schoolStart : options.start
+            let latest = school ? options.schoolEnd : options.end
+            let current = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+            let start = offset == 0 ? min(latest, max(earliest, current)) : earliest
+            let budget = offset == 0 ? (isRest() ? 0 : min(600, max(0, minutes))) : options.later
+            days.append(["date": iso, "start": start, "end": min(latest, start + budget), "reserve": options.reserve])
+            for task in all {
+                var origin = iso
+                let old = !task.matchesDay(date)
+                if old {
+                    guard offset == 0 else { continue }
+                    if task.studySegments.count > 1, let first = task.studySegments.first, first.date < today,
+                       task.studySegments.contains(where: { $0.date >= today && $0.date <= last }) {
+                        origin = first.date
+                    } else if options.carry == true, task.studySegments.count <= 1, let prev = prior.first(where: { task.matchesDay($0) }) {
+                        origin = TaskDate.dayKey(for: prev)
+                    } else { continue }
+                }
+                guard let rows = byKey[task.id], rows.count == 1, let row = rows.first else { continue }
+                let timer = store.timer(for: task.id)
+                guard !["done", "已完成"].contains(timer.status) else { continue }
+                let elapsed = max(0, timer.elapsedMs(now: now))
+                let started = elapsed > 0 || ["running","paused","doing"].contains(timer.status)
+                let kind = task.type ?? ""
+                let fixed = planner.isLocked(task.id) || row["locked"] as? Bool == true || row["fixed"] as? Bool == true ||
+                    (task.name + kind).range(of: "课表|上课|班会|必交|考试|周测|月考|固定", options: .regularExpression) != nil
+                guard row["completed"] as? Bool != true, !["done","已完成"].contains(store.status(for: task.id)) else { continue }
+                if old && task.studySegments.count <= 1 && (started || fixed) { continue }
+                let expected = max(1, min(1440, row["remainingMin"] as? Int ?? task.plannedMinutes ?? 30))
+                let anchor = max(0, row["remainingAtMs"] as? Int ?? 0)
+                let left = row["remainingMin"] == nil ? max(1,expected - elapsed / 60000)
+                    : max(1,expected - max(0,elapsed - anchor) / 60000)
+                var data: [String: Any] = [
+                    "id": String(tasks.count), "date": origin, "name": task.name, "subject": subject(task.name),
+                    "kind": "practice", "fixed": fixed, "started": started, "minutes": left,
+                    "required": kind.contains("作业") || row["required"] as? Bool == true,
+                    "wholePaper": row["wholePaper"] as? Bool == true || ["考试","试卷","整卷"].contains(where: { kind.contains($0) }),
+                    "splittable": options.split && (row["splittable"] as? Bool ?? (kind == "练习" || (row["questions"] as? Int ?? 0) > 1))
+                ]
+                if task.studySegments.count > 1 {
+                    data["weekSegments"] = task.studySegments.map { part -> [String: Any] in
+                        ["date": part.date, "start": part.start, "end": part.end]
+                    }
+                }
+                if fixed && !started, let t = task.time {
+                    let parts = t.split(separator: ":")
+                    if parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0..<24).contains(h), (0..<60).contains(m) {
+                        data["fixedStart"] = h * 60 + m
+                    }
+                }
+                for key in ["purpose","earliestStart","dueDate"] {
+                    if let v = row[key] as? String, !v.isEmpty { data[key] = v }
+                }
+                tasks.append(task)
+                inputs.append(data)
+            }
+        }
+        let input: [String: Any] = ["days": days, "tasks": inputs, "energy": light ? "low" : planner.energy.rawValue,
+                                   "pressure": options.pressure ? "high" : "normal", "switchMin": 3, "breakMin": 5]
+        context.exception = nil
+        guard let result = fn.call(withArguments: [input])?.toDictionary(), context.exception == nil,
+              let data = try? JSONSerialization.data(withJSONObject: result),
+              let value = try? JSONDecoder().decode(Week.self, from: data), value.days.count == 7 else { return nil }
+        return Preview(week: value, tasks: tasks, version: store.dataVersion, owner: store.spaceID,
+                       minute: Int(now.timeIntervalSince1970 / 60))
+    }
+}
+
+extension PlanTask {
+    func matchesDay(_ value: Date) -> Bool {
+        let full = TaskDate.dayKey(for: value)
+        if let explicit = fullDate, !explicit.isEmpty { return explicit == full }
+        if date.contains("-") { return date == full }
+        let components = date.split(separator: ".")
+        guard components.count == 2, let month = Int(components[0]), let day = Int(components[1]) else { return false }
+        return String(format: "%02d.%02d", month, day) == TaskDate.taskKey(for: value)
+    }
+}

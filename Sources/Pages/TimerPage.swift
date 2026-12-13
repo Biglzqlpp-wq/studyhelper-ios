@@ -7,6 +7,10 @@ struct TimerPage: View {
     @EnvironmentObject private var store: LocalStore
     @State private var now = Date()
     @State private var selectedID: String?
+    @ObservedObject private var focus = FocusSessionEngine.shared
+    @State private var mode = 0
+    @State private var materialTask: PlanTask?
+    @State private var hint = ""
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var tasks: [PlanTask] { store.todayTasks() }
@@ -24,16 +28,22 @@ struct TimerPage: View {
 
             if let task {
                 clockCard(task)
-                controls(task)
+                roundPicker(task)
+                if store.timer(for:task.id).timerDevice == "windows" && store.timer(for:task.id).isRunning {
+                    Text("电脑正在计时。先在电脑暂停并同步，再在这里继续。").font(.footnote)
+                } else { controls(task) }
 
                 LSStatStrip(items: [
                     .init(value: "\(tasks.filter { store.status(for: $0.id) == "done" }.count)",
                           label: "今日完成", hot: true),
-                    .init(value: "\(store.todayTasks().reduce(0) { $0 + store.timer(for: $1.id).elapsedMs / 60_000 })",
-                          label: "累计分钟"),
+                    .init(value: "\(store.todayTasks().reduce(store.schoolSummary().merged) { $0 + store.timer(for: $1.id).elapsedMs / 60_000 })",
+                          label: store.schoolSummary().merged > 0 ? "含在校分钟" : "累计分钟"),
                     .init(value: "\(tasks.count)", label: "计划任务")
                 ])
 
+                if !store.schoolSummary().rows.isEmpty {
+                    Text(store.schoolSummary().label).font(.footnote).foregroundStyle(DS.Palette.text3)
+                }
                 LSSection(index: "01", title: "今日记录",
                           trailing: String(format: "%02d", history.count))
                 DSCard(padding: 12) {
@@ -66,7 +76,17 @@ struct TimerPage: View {
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
         }
-        .onReceive(ticker) { now = $0 }
+        .onReceive(ticker) { date in
+            now = date
+            if let snap = focus.snapshot, !snap.isPaused, let end = snap.endAt, date >= end {
+                focus.reconcile(store:store)
+                hint = "本轮到点，已暂停。休息或继续都可以。"
+            }
+        }
+        .sheet(item:$materialTask) { item in MaterialProgressSheet(task:item) }
+        .onChange(of:store.dataVersion) { _, _ in focus.reconcile(store:store) }
+        .onChange(of:store.spaceID) { _, _ in selectedID = nil; mode = 0; hint = ""; materialTask = nil }
+        .onChange(of:selectedID) { _, _ in hint = "" }
     }
 
     // MARK: - 计时盘
@@ -149,6 +169,45 @@ struct TimerPage: View {
 
     // MARK: - 控制
 
+    private func roundPicker(_ task: PlanTask) -> some View {
+        let timer = store.timer(for: task.id)
+        let profile = store.materialProgress(for:task)
+        return VStack(alignment:.leading,spacing:9) {
+            if let snap = focus.snapshot, snap.taskID == task.id {
+                let remaining = snap.remaining(at:now)
+                HStack {
+                    Text("本轮剩余 " + elapsedText(remaining * 1000)).monospacedDigit()
+                    Spacer()
+                    Button("仅结束本轮") {
+                        focus.finish(store:store,completed:false,reason:"本轮结束，保留进度")
+                        hint = "进度已保留。"
+                    }
+                }
+            } else if timer.status == "paused", let target = timer.roundTargetMs, target > timer.elapsedMs {
+                Text("接续上轮 · 剩余 " + elapsedText(target - timer.elapsedMs)).font(.subheadline)
+            } else if !timer.isRunning && timer.status != "done" {
+                Picker("计时模式",selection:$mode) {
+                    Text("正计时").tag(0)
+                    Text("5 分钟").tag(5)
+                    Text("番茄 25").tag(25)
+                    Text("45 分钟").tag(45)
+                }.pickerStyle(.segmented)
+                Text(mode == 0 ? "按实际用时累计" : "本轮到点暂停，任务保留。").font(.caption)
+            }
+            if task.studySegments.count > 1 {
+                Text("共 \(task.studySegments.count) 段 · 沿用同一个计时器").font(.caption)
+            }
+            if !profile.book.isEmpty {
+                Text("\(profile.book) · 已做 \(profile.done) / \(profile.questions) · 余约 \(profile.remaining) 分钟")
+                    .font(.footnote)
+            }
+            if !timer.isRunning && ["paused","todo"].contains(timer.status) {
+                Button("教辅与进度") { materialTask = task }
+            }
+            if !hint.isEmpty { Text(hint).font(.footnote).foregroundStyle(DS.Palette.brass) }
+        }
+    }
+
     @ViewBuilder
     private func controls(_ task: PlanTask) -> some View {
         let timer = store.timer(for: task.id)
@@ -176,13 +235,14 @@ struct TimerPage: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle())
+                .disabled(["done","stopped"].contains(timer.status))
             }
 
-            if timer.status != "todo" {
+            if timer.status == "running" || timer.status == "paused" {
                 Button {
                     finish(task)
                 } label: {
-                    Text("结束本轮")
+                    Text("完成任务")
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
@@ -219,18 +279,42 @@ struct TimerPage: View {
     // MARK: - 动作
 
     private func startOrResume(_ task: PlanTask) {
-        let ms = store.timer(for: task.id).elapsedMs
-        store.writeTimer(id: task.id, status: "running", elapsedMs: ms, lastStart: Self.epochMs(now))
+        hint = ""
+        guard store.status(for:task.id) != "done",
+              !store.allTasks().contains(where: { $0.id != task.id && store.timer(for:$0.id).isRunning }) else {
+            hint = "已有任务计时中，或当前任务已完成。"; return
+        }
+        if let snap = focus.snapshot {
+            guard snap.taskID == task.id, snap.isPaused else { hint = "请先核对现有专注轮次。"; return }
+            focus.resume(store:store); return
+        }
+        let timer = store.timer(for:task.id)
+        let ms = timer.elapsedMs
+        if timer.status == "paused", let target = timer.roundTargetMs, ms >= 0, target > ms,
+           target - ms <= 28_800_000 {
+            let left = target - ms
+            store.writeTimer(id:task.id,status:"running",elapsedMs:ms,lastStart:Self.epochMs(Date()))
+            focus.start(title:task.name,subject:QuickWeekEngine.subject(task.name),minutes:(left+59_999)/60_000,
+                        taskID:task.id,remainingMs:left)
+            return
+        }
+        store.writeTimer(id:task.id,status:"running",elapsedMs:ms,lastStart:Self.epochMs(Date()),roundMinutes:mode)
+        if mode > 0 {
+            focus.start(title:task.name,subject:QuickWeekEngine.subject(task.name),minutes:mode,taskID:task.id)
+        }
     }
 
     private func pause(_ task: PlanTask) {
-        let ms = store.timer(for: task.id).elapsedMs(now: now)
-        store.writeTimer(id: task.id, status: "paused", elapsedMs: ms, lastStart: nil)
+        if focus.snapshot?.taskID == task.id { focus.pause(store:store); return }
+        let ms = store.timer(for:task.id).elapsedMs(now:Date())
+        store.writeTimer(id:task.id,status:"paused",elapsedMs:ms,lastStart:nil)
     }
 
     private func finish(_ task: PlanTask) {
-        let ms = store.timer(for: task.id).elapsedMs(now: now)
-        store.finishTask(task, status: "done", elapsedMs: ms)
+        if focus.snapshot?.taskID == task.id { focus.finish(store:store,completed:true,reason:"完成任务") }
+        let ms = store.timer(for:task.id).elapsedMs(now:Date())
+        store.finishTask(task,status:"done",elapsedMs:ms)
+        hint = ""
     }
 
     private func reset(_ task: PlanTask) {

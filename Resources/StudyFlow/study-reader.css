@@ -1,0 +1,36 @@
+#bkRoot{width:min(1280px,97vw);height:min(990px,95vh);--bk-size:18px;--paper:var(--sk-low);--ink:var(--sk-t)}
+#bkRoot[data-paper=paper]{--paper:#fafaf9;--ink:#212324}
+#bkRoot[data-paper=warm]{--paper:#eee5cd;--ink:#30271d}
+#bkRoot[data-paper=dark]{--paper:#161c23;--ink:#d9e0e6}
+#bkTools,.bk-strip{display:flex;align-items:center;gap:8px}
+#bkTools{padding:12px 18px 2px;flex-wrap:wrap}
+#bkTools label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sk-d)}
+#bkTools input{accent-color:var(--sk-a);margin:0}
+#bkStatus{padding:8px 18px;color:var(--sk-d);font-size:13px;overflow-wrap:anywhere;max-height:88px;overflow:auto}
+#bkPages{display:grid;min-height:0;flex:1;grid-template-columns:minmax(0,1fr);gap:12px;padding:6px 18px 15px}
+#bkPages.double{grid-template-columns:repeat(2,minmax(0,1fr))}
+#bkPages:not(.double) section+section{display:none}
+#bkPages section{display:flex;min-height:0;flex-direction:column;gap:9px;min-width:0;border-top:1px solid var(--sk-line);padding-top:8px}
+#bkPages select{min-width:0;flex:1;text-overflow:ellipsis}
+#bkRoot select option{background:var(--sk-bg);color:var(--sk-t)}
+.bk-paper{position:relative;min-height:0;overflow:auto;flex:1;background:var(--paper);color:var(--ink);padding:clamp(14px,2.6vw,38px);overscroll-behavior:contain}
+.bk-text{font-family:"Songti SC",STSong,SimSun,Georgia,serif;font-size:var(--bk-size);line-height:1.92;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;letter-spacing:.026em;max-width:40em;margin:auto;user-select:text;-webkit-user-select:text;cursor:text}
+.sans .bk-text{font-family:"PingFang SC","Microsoft YaHei UI",system-ui,sans-serif}
+.bk-paper:has(img,iframe){padding:0}
+.bk-paper img{display:block;max-width:100%;width:auto;margin:auto}
+.bk-paper iframe{display:block;width:100%;height:100%;border:0}
+.bk-paging{justify-content:center;font-variant-numeric:tabular-nums;font-size:13px}
+#bkPages .bk-paging input{width:64px;padding-inline:4px;text-align:center}
+#bkPages button:disabled{opacity:.45;cursor:default}
+#bkRoot button:disabled{pointer-events:none}
+main#bkRoot{width:100%;height:100dvh}
+@media(max-width:740px){
+ #bkPages.double{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}
+ #bkTools{padding:7px 10px;gap:5px}
+ #bkPages{padding:0 10px 8px;gap:4px}
+ #bkRoot :is(button,select){font-size:13px;min-height:34px;padding:4px 8px}
+ #bkStatus{padding:3px 10px 8px;max-height:52px;font-size:12px}
+ #bkPages section{gap:4px;padding-top:4px}
+ .bk-paging{gap:6px}
+ #bkPages .bk-paging input{width:50px}
+}

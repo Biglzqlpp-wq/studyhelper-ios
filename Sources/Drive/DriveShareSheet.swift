@@ -171,7 +171,7 @@ struct DriveShareCreateSheet: View {
                 .lineSpacing(3)
                 .padding(.horizontal, 2)
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     @MainActor

@@ -444,7 +444,7 @@ private struct RecitePickerSheet: View {
             .buttonStyle(LSButtonStyle())
         }
         .presentationDetents([.large])
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }
 
@@ -542,7 +542,7 @@ private struct RecitePassageDetail: View {
             }
         }
         .presentationDetents([.large])
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
         .onAppear {
             for (key, value) in quiz {
                 if let verdict = ReciteVerdict(rawValue: value) { verdicts[key] = verdict }
@@ -670,7 +670,7 @@ private struct EssayEditorSheet: View {
             .disabled(!canSave)
         }
         .presentationDetents([.large])
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }
 
@@ -722,6 +722,6 @@ private struct EssayDetailSheet: View {
             .buttonStyle(LSButtonStyle(kind: .danger))
         }
         .presentationDetents([.large])
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 }

@@ -216,7 +216,7 @@ struct AvatarCropView: View {
                 .padding(.horizontal, 20)
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
     }
 
     private func save(side: CGFloat) {

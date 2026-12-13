@@ -428,7 +428,7 @@ struct ScanPage: View {
                 Spacer(minLength: 0)
             }
         }
-        .preferredColorScheme(.dark)
+        .studyToneColorScheme()
         .task(id: page.id) {
             previewImage = nil
             let snapshot = page
