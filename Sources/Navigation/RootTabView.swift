@@ -167,6 +167,8 @@ struct LSTabBar: View {
     @Binding var selection: Int
     var appearance: TabBarAppearance = .glass
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+    @Namespace private var tabIndicatorNS
 
     private struct Item {
         let name: String
@@ -189,19 +191,23 @@ struct LSTabBar: View {
                 let active = selection == i
                 Button {
                     DSHaptics.tap()
-                    selection = i
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.74)) {
+                        selection = i
+                    }
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: items[i].icon)
                             .font(.system(size: 18, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text4)
+                            .scaleEffect(active ? 1.10 : 1.0)
+                            .offset(y: active ? -1.5 : 0)
                         Text(items[i].name)
                             .font(.system(size: 10, weight: active ? .semibold : .medium))
                             .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
                         Text(items[i].en)
                             .font(.system(size: 7.5, weight: .medium, design: .monospaced))
                             .tracking(1.0)
-                            .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text5)
+                            .foregroundStyle(active ? DS.Palette.cold : DS.Palette.text5)
                     }
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .padding(.top, 8)
@@ -209,9 +215,15 @@ struct LSTabBar: View {
                     .contentShape(Rectangle())
                     .overlay(alignment: .top) {
                         if active {
-                            Rectangle()
-                                .fill(DS.Palette.accent)
-                                .frame(width: 26, height: 2)
+                            HStack(spacing: 2) {
+                                Rectangle()
+                                    .fill(DS.Palette.accent)
+                                    .frame(width: 24, height: 2.2)
+                                FourPointStarShape()
+                                    .fill(DS.Palette.cold)
+                                    .frame(width: 6, height: 6)
+                            }
+                            .matchedGeometryEffect(id: "tabIndicator", in: tabIndicatorNS)
                         }
                     }
                 }
@@ -223,14 +235,19 @@ struct LSTabBar: View {
                 .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) {
-            Rectangle().fill(DS.Palette.separator).frame(height: 1)
+            Rectangle()
+                .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.28), DS.Palette.separator, DS.Palette.accent.opacity(0.22)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 1)
         }
+        .shadow(color: scheme == .dark ? Color.black.opacity(0.38) : Color(hex: 0x0F1C2E, opacity: 0.08), radius: 8, y: -2)
     }
 }
 
 /// 导航栏底色。玻璃模式用 iOS 26+ 的 Liquid Glass，低版本/常规模式退回实底。
 private struct TabBarBackground: View {
     let appearance: TabBarAppearance
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if appearance == .glass {
@@ -244,23 +261,21 @@ private struct TabBarBackground: View {
     private var glass: some View {
         if #available(iOS 26.0, *) {
             ZStack {
-                // 先压一层很淡的深色，保证玻璃后面是亮色内容时文字仍然清楚。
-                DS.Palette.canvas.opacity(0.30)
+                DS.Palette.card.opacity(scheme == .dark ? 0.42 : 0.72)
                 Color.clear
-                    .glassEffect(.regular.tint(DS.Palette.canvas.opacity(0.38)), in: Rectangle())
-                LinearGradient(colors: [.clear, Color.black.opacity(0.16)],
+                    .glassEffect(.regular.tint(DS.Palette.card.opacity(0.36)), in: Rectangle())
+                LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.18 : 0.06)],
                                startPoint: .top, endPoint: .bottom)
             }
         } else {
-            // iOS 26 以下没有 Liquid Glass，退回接近实底的半透明层，避免糊成一片。
             solid
         }
     }
 
     private var solid: some View {
         ZStack {
-            DS.Palette.canvas
-            LinearGradient(colors: [.clear, Color.black.opacity(0.45)],
+            DS.Palette.card
+            LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.35 : 0.06)],
                            startPoint: .top, endPoint: .bottom)
         }
     }

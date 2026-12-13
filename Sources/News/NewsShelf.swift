@@ -165,9 +165,15 @@ struct NewsShelf: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
         .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
-        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
+        .overlay(Rectangle().stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1))
+        .overlay(alignment: .leading) {
+            VStack(spacing: 0) {
+                Rectangle().fill(DS.Palette.accent).frame(width: 3, height: 26)
+                Rectangle().fill(DS.Palette.cold.opacity(0.65)).frame(width: 3)
+            }
+        }
+        .shadow(color: Color.black.opacity(0.14), radius: 9, x: 0, y: 4)
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: previewTab)
         .sheet(item: $reader) { article in
             NewsArticleReaderView(article: article, onOpenBiliURL: { url in
                 biliStartURL = url

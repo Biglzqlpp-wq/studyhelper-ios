@@ -16,34 +16,34 @@ enum DS {
                                blue:CGFloat(hex & 255) / 255,alpha:1)
             })
         }
-        static let void = pair(0x05060A,0xEFF2F3)
-        static let canvas = pair(0x080A0D,0xF5F6F4)
-        static let card = pair(0x0C0E12,0xFFFFFF)
-        static let card3 = pair(0x151920,0xEBF0F2)
-        static let raised = pair(0x1A1F26,0xE3E9ED)
+        static let void = pair(0x05080E,0xDDE5EE)
+        static let canvas = pair(0x0A0F18,0xE7EEF5)
+        static let card = pair(0x131B28,0xFFFFFF)
+        static let card3 = pair(0x1B2536,0xF1F5FA)
+        static let raised = pair(0x243146,0xE2EAF2)
 
         static let accent = Color(hex: 0xC8102E)
         static let accentDeep = Color(hex: 0x7C0A1C)
-        static let accentBright = pair(0xFF3B52,0xA61030)
-        static let accentSoft = Color(hex: 0xC8102E, opacity: 0.10)
+        static let accentBright = pair(0xFF3352,0xB80F2C)
+        static let accentSoft = Color(hex: 0xC8102E, opacity: 0.12)
         static let rust = Color(hex: 0xA8492F)
         static let rustSoft = Color(hex: 0xA8492F, opacity: 0.14)
-        static let brass = pair(0xE2C078,0x815600)
+        static let brass = pair(0xDFC286,0x9A6B12)
 
         static let success = pair(0x56D492,0x136648)
         static let warning = pair(0xE0A33E,0x894E00)
         static let danger = pair(0xE2504B,0xAD2131)
-        static let cold = pair(0x8FA3AD,0x3E606D)
+        static let cold = pair(0x9AB4D0,0x3C5D7A)
 
-        static let text1 = pair(0xF5F6F8,0x17232C)
-        static let text2 = pair(0xCFD4DC,0x31404D)
-        static let text3 = pair(0x9BA3AF,0x435563)
-        static let text4 = pair(0x747D8A,0x536471)
-        static let text5 = pair(0x525A66,0x596A77)
+        static let text1 = pair(0xF2F6FC,0x101926)
+        static let text2 = pair(0xC9D4E3,0x243648)
+        static let text3 = pair(0x93A3B8,0x3B5066)
+        static let text4 = pair(0x6E7F96,0x506478)
+        static let text5 = pair(0x4F5E73,0x5B6E80)
 
-        static let separator = Color.primary.opacity(0.08)
-        static let hairline = Color.primary.opacity(0.16)
-        static let grid = Color.primary.opacity(0.025)
+        static let separator = Color.primary.opacity(0.11)
+        static let hairline = Color.primary.opacity(0.20)
+        static let grid = Color.primary.opacity(0.026)
 
         /// 六科配色（低饱和，标签专用）。
         static func subject(_ name: String) -> Color {
@@ -79,7 +79,7 @@ enum DS {
     }
 
     enum Typography {
-        static let pageTitle = Font.system(size: 20, weight: .bold)
+        static let pageTitle = Font.system(size: 24, weight: .bold)
         static let cardTitle = Font.system(size: 15, weight: .bold)
         static let heroTitle = Font.system(size: 16.5, weight: .bold)
         static let sectionTitle = Font.system(size: 12.5, weight: .bold)
@@ -142,13 +142,32 @@ struct ParallelogramShape: Shape {
     }
 }
 
+/// 图标同款锐利四芒星轮廓。
+struct FourPointStarShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cx = rect.midX, cy = rect.midY
+        let rx = rect.width * 0.5, ry = rect.height * 0.5
+        let irx = rx * 0.22, iry = ry * 0.22
+        var p = Path()
+        p.move(to: CGPoint(x: cx, y: cy - ry))
+        p.addQuadCurve(to: CGPoint(x: cx + rx, y: cy), control: CGPoint(x: cx + irx, y: cy - iry))
+        p.addQuadCurve(to: CGPoint(x: cx, y: cy + ry), control: CGPoint(x: cx + irx, y: cy + iry))
+        p.addQuadCurve(to: CGPoint(x: cx - rx, y: cy), control: CGPoint(x: cx - irx, y: cy + iry))
+        p.addQuadCurve(to: CGPoint(x: cx, y: cy - ry), control: CGPoint(x: cx - irx, y: cy - iry))
+        p.closeSubpath()
+        return p
+    }
+}
+
 // MARK: - 背景
 
-/// 近黑底 + 自定义全局背景图（可选）+ 26pt 细网格 + 顶部红晕 + 极淡扫描线。
+/// 白狼星轨联名背景：深冷石板蓝灰 / 霜白纸底 + 26pt 网格 + 冰晶星轨弧线与呼吸星芒 + 绯红丝带氛围光。
 struct LSBackground: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var wp = TodayOSWallpaperStore.shared
     @ObservedObject private var appearance = TodayOSAppearanceStore.shared
+    @State private var starPulse = false
 
     var body: some View {
         ZStack {
@@ -176,17 +195,66 @@ struct LSBackground: View {
                     y += 26
                 }
                 ctx.stroke(p, with: .color(DS.Palette.grid), lineWidth: 1)
+
+                // 图标联名元素：左上冰晶星轨弧线
+                let arcRect = CGRect(x: -size.width * 0.28, y: -size.width * 0.22,
+                                     width: size.width * 0.92, height: size.width * 0.92)
+                var arc = Path()
+                arc.addArc(center: CGPoint(x: arcRect.midX, y: arcRect.midY),
+                           radius: arcRect.width * 0.5,
+                           startAngle: .degrees(-18), endAngle: .degrees(88), clockwise: false)
+                ctx.stroke(arc,
+                           with: .color(DS.Palette.cold.opacity(scheme == .dark ? 0.14 : 0.18)),
+                           lineWidth: 1.0)
+
+                // 图标联名元素：右下微透绯红斜掠丝带光痕
+                var ribbon = Path()
+                ribbon.move(to: CGPoint(x: size.width * 0.62, y: size.height * 0.92))
+                ribbon.addQuadCurve(
+                    to: CGPoint(x: size.width * 1.04, y: size.height * 0.64),
+                    control: CGPoint(x: size.width * 0.84, y: size.height * 0.78)
+                )
+                ctx.stroke(ribbon,
+                           with: .color(DS.Palette.accent.opacity(scheme == .dark ? 0.16 : 0.10)),
+                           lineWidth: 1.4)
             }
-            RadialGradient(colors: [DS.Palette.accent.opacity(0.10), .clear],
+            // 星轨呼吸四芒星（右上与左上极克制星芒点缀）
+            GeometryReader { geo in
+                FourPointStarShape()
+                    .fill(DS.Palette.cold.opacity(scheme == .dark ? 0.45 : 0.35))
+                    .frame(width: 14, height: 14)
+                    .scaleEffect(starPulse ? 1.16 : 0.86)
+                    .opacity(starPulse ? 0.85 : 0.35)
+                    .position(x: geo.size.width * 0.84, y: 66)
+                FourPointStarShape()
+                    .fill(DS.Palette.brass.opacity(scheme == .dark ? 0.38 : 0.32))
+                    .frame(width: 9, height: 9)
+                    .scaleEffect(starPulse ? 0.84 : 1.15)
+                    .opacity(starPulse ? 0.35 : 0.75)
+                    .position(x: geo.size.width * 0.12, y: 124)
+            }
+            .allowsHitTesting(false)
+
+            RadialGradient(colors: [DS.Palette.cold.opacity(scheme == .dark ? 0.14 : 0.10), .clear],
+                           center: .topLeading,
+                           startRadius: 6,
+                           endRadius: 360)
+            RadialGradient(colors: [DS.Palette.accent.opacity(scheme == .dark ? 0.12 : 0.05), .clear],
                            center: .topTrailing,
                            startRadius: 8,
                            endRadius: 430)
             if scheme == .dark {
-                LinearGradient(colors: [Color.black.opacity(0.18), .clear, Color.black.opacity(0.28)],
+                LinearGradient(colors: [Color.black.opacity(0.20), .clear, Color.black.opacity(0.34)],
                                startPoint: .top, endPoint: .bottom)
             }
         }
         .ignoresSafeArea()
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
+                starPulse = true
+            }
+        }
     }
 }
 
@@ -202,14 +270,13 @@ struct LSPageHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 7) {
-                Rectangle()
+            HStack(spacing: 6) {
+                FourPointStarShape()
                     .fill(DS.Palette.accent)
-                    .frame(width: 4, height: 4)
-                    .rotationEffect(.degrees(45))
+                    .frame(width: 9, height: 9)
                 Text("\(en) / \(no)")
                     .font(DS.Typography.label)
-                    .tracking(2.2)
+                    .tracking(2.4)
                     .foregroundStyle(DS.Palette.accent)
             }
             HStack(alignment: .bottom) {
@@ -232,7 +299,7 @@ struct LSPageHeader: View {
                         Text(sideTop)
                             .font(DS.Typography.label)
                             .tracking(1.2)
-                            .foregroundStyle(DS.Palette.text4)
+                            .foregroundStyle(DS.Palette.cold)
                         if let sideBottom {
                             Text(sideBottom)
                                 .font(DS.Typography.label)
@@ -243,12 +310,18 @@ struct LSPageHeader: View {
                 }
             }
             .padding(.top, 9)
-            Rectangle()
-                .fill(DS.Palette.separator)
-                .frame(height: 1)
-                .padding(.top, 13)
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(DS.Palette.accent)
+                    .frame(width: 32, height: 2)
+                Rectangle()
+                    .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.60), DS.Palette.separator, .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 1)
+            }
+            .padding(.top, 14)
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, 14)
     }
 }
 
@@ -293,7 +366,7 @@ struct LSPage<Content: View>: View {
                     }
                     LSPageHeader(no: no, en: en, title: title, subtitle: subtitle,
                                  sideTop: sideTop, sideBottom: sideBottom)
-                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: 14) {
                         content
                     }
                 }
@@ -326,7 +399,10 @@ struct LSWrapped<Content: View>: View {
 // MARK: - 卡片
 
 struct DSCard<Content: View>: View {
-    var padding: CGFloat = 14
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+    var padding: CGFloat = 15
     var cut: CGFloat = DS.Radius.cut
     @ViewBuilder var content: Content
 
@@ -337,31 +413,67 @@ struct DSCard<Content: View>: View {
             .background {
                 ZStack {
                     CutCornerShape(cut: cut).fill(DS.Palette.card)
+                    // 图标同款 45° 冰银折面微光
                     CutCornerShape(cut: cut).fill(
-                        LinearGradient(colors: [Color.white.opacity(0.025), .clear],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        LinearGradient(
+                            colors: scheme == .dark
+                                ? [DS.Palette.cold.opacity(0.08), Color.white.opacity(0.015), .clear]
+                                : [Color.white.opacity(0.85), DS.Palette.cold.opacity(0.03), .clear],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        )
                     )
                 }
             }
             .overlay {
-                CutCornerShape(cut: cut).stroke(DS.Palette.separator, lineWidth: 1)
+                CutCornerShape(cut: cut)
+                    .stroke(
+                        LinearGradient(
+                            colors: scheme == .dark
+                                ? [DS.Palette.cold.opacity(0.28), DS.Palette.separator, Color.white.opacity(0.05)]
+                                : [DS.Palette.cold.opacity(0.26), DS.Palette.separator, Color.black.opacity(0.06)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
             }
             .overlay(alignment: .topLeading) {
                 CornerTick()
             }
             .clipShape(CutCornerShape(cut: cut))
+            .shadow(
+                color: scheme == .dark ? Color.black.opacity(0.46) : Color(hex: 0x0F1C2E, opacity: 0.09),
+                radius: scheme == .dark ? 11 : 9,
+                x: 0,
+                y: scheme == .dark ? 5 : 3
+            )
+            .opacity(reduceMotion || appeared ? 1 : 0)
+            .offset(y: reduceMotion || appeared ? 0 : 6)
+            .onAppear {
+                guard !appeared else { return }
+                if reduceMotion { appeared = true }
+                else {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                        appeared = true
+                    }
+                }
+            }
     }
 }
 
 struct CornerTick: View {
     var body: some View {
-        Path { p in
-            p.move(to: CGPoint(x: 0, y: 15))
-            p.addLine(to: CGPoint(x: 0, y: 0))
-            p.addLine(to: CGPoint(x: 15, y: 0))
+        ZStack(alignment: .topLeading) {
+            Path { p in
+                p.move(to: CGPoint(x: 0, y: 16))
+                p.addLine(to: CGPoint(x: 0, y: 0))
+                p.addLine(to: CGPoint(x: 16, y: 0))
+            }
+            .stroke(DS.Palette.cold.opacity(0.82), lineWidth: 1.5)
+            Rectangle()
+                .fill(DS.Palette.accent)
+                .frame(width: 4, height: 1.5)
         }
-        .stroke(DS.Palette.brass.opacity(0.55), lineWidth: 1)
-        .frame(width: 15, height: 15)
+        .frame(width: 16, height: 16)
     }
 }
 
@@ -402,15 +514,21 @@ struct LSSection: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            Rectangle()
+                .fill(DS.Palette.accent)
+                .frame(width: 2.5, height: 13)
             Text(index)
                 .font(DS.Typography.label)
-                .foregroundStyle(DS.Palette.accent)
+                .foregroundStyle(DS.Palette.cold)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2.5)
+                .background(DS.Palette.cold.opacity(0.13))
             Text(title)
                 .font(DS.Typography.sectionTitle)
-                .tracking(0.8)
-                .foregroundStyle(DS.Palette.text2)
+                .tracking(1.0)
+                .foregroundStyle(DS.Palette.text1)
             Rectangle()
-                .fill(LinearGradient(colors: [DS.Palette.separator, .clear],
+                .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.38), .clear],
                                      startPoint: .leading, endPoint: .trailing))
                 .frame(height: 1)
             if let trailing {
@@ -419,7 +537,8 @@ struct LSSection: View {
                     .foregroundStyle(DS.Palette.text4)
             }
         }
-        .padding(.top, 4)
+        .padding(.top, 12)
+        .padding(.bottom, 2)
     }
 }
 
@@ -525,13 +644,22 @@ struct LSButtonStyle: ButtonStyle {
             .foregroundStyle(kind.foreground)
             .padding(.horizontal, compact ? 10 : 14)
             .padding(.vertical, compact ? 8 : 11)
-            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(kind.background) }
+            .background {
+                ZStack {
+                    CutCornerShape(cut: DS.Radius.cutSmall).fill(kind.background)
+                    CutCornerShape(cut: DS.Radius.cutSmall).fill(
+                        LinearGradient(colors: [Color.white.opacity(configuration.isPressed ? 0.14 : 0.06), .clear],
+                                       startPoint: .top, endPoint: .bottom)
+                    )
+                }
+            }
             .overlay {
                 CutCornerShape(cut: DS.Radius.cutSmall).stroke(kind.border, lineWidth: 1)
             }
             .clipShape(CutCornerShape(cut: DS.Radius.cutSmall))
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.965 : 1.0)
+            .opacity(configuration.isPressed ? 0.86 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
@@ -543,7 +671,7 @@ struct LSDisabledButtonStyle: ButtonStyle {
             .foregroundStyle(DS.Palette.text5)
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
-            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(Color(hex: 0x20242B)) }
+            .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(DS.Palette.card3) }
             .overlay {
                 CutCornerShape(cut: DS.Radius.cutSmall).stroke(DS.Palette.separator, lineWidth: 1)
             }
