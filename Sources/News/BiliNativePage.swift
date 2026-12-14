@@ -46,8 +46,10 @@ enum BiliFeedChannel: String, CaseIterable, Identifiable {
     case recommended = "个性推荐"
     case popular = "热门精选"
     case ranking = "全站排行"
+    case watchLater = "稍后再看"
+    case history = "观看历史"
     case study = "知识精选"
-    case official = "登录·动态"
+    case official = "动态/官网"
     var id: String { rawValue }
 }
 
@@ -106,6 +108,18 @@ final class BiliNativeStore: ObservableObject {
             urlStr = "https://api.bilibili.com/x/web-interface/popular?ps=24&pn=1"
         case .ranking:
             urlStr = "https://api.bilibili.com/x/web-interface/ranking/v2?rid=0&type=all"
+        case .watchLater:
+            guard BiliAuthStore.shared.isLoggedIn else {
+                errorMessage = "请先点击右上角「登录」扫码登录 B 站，即可查看你的稍后再看列表"
+                return
+            }
+            urlStr = "https://api.bilibili.com/x/v2/history/toview/web"
+        case .history:
+            guard BiliAuthStore.shared.isLoggedIn else {
+                errorMessage = "请先点击右上角「登录」扫码登录 B 站，即可同步你的观看历史"
+                return
+            }
+            urlStr = "https://api.bilibili.com/x/web-interface/history/cursor?ps=24&type=archive"
         case .study:
             urlStr = "https://api.bilibili.com/x/web-interface/ranking/v2?rid=36&type=all"
         case .official:
@@ -158,22 +172,24 @@ final class BiliNativeStore: ObservableObject {
         var seen = Set<String>()
 
         for row in list {
-            guard let bvid = row["bvid"] as? String, !bvid.isEmpty, seen.insert(bvid).inserted else { continue }
+            let histObj = row["history"] as? [String: Any]
+            let bvid = (row["bvid"] as? String) ?? (histObj?["bvid"] as? String) ?? ""
+            guard !bvid.isEmpty, seen.insert(bvid).inserted else { continue }
             let title = (row["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.isEmpty else { continue }
 
-            var picStr = (row["pic"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            var picStr = ((row["pic"] as? String) ?? (row["cover"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if picStr.hasPrefix("//") { picStr = "https:" + picStr }
             else if picStr.hasPrefix("http://") { picStr = "https://" + picStr.dropFirst(7) }
             let cover = URL(string: picStr)
 
             let owner = row["owner"] as? [String: Any]
-            let author = (owner?["name"] as? String) ?? "UP 主"
+            let author = (owner?["name"] as? String) ?? (row["author_name"] as? String) ?? "UP 主"
             let stat = row["stat"] as? [String: Any]
             let views = stat?["view"] as? Int ?? 0
             let likes = stat?["like"] as? Int ?? 0
             let dur = row["duration"] as? Int ?? 0
-            let tname = (row["tname"] as? String) ?? ""
+            let tname = (row["tname"] as? String) ?? (row["tag_name"] as? String) ?? ""
 
             out.append(BiliFeedVideo(
                 bvid: bvid,

@@ -152,6 +152,40 @@ enum BiliNativeStreamClient {
         }
     }
 
+    static func fetchRelatedVideos(bvid: String) async -> [BiliFeedVideo] {
+        guard let url = URL(string: "https://api.bilibili.com/x/web-interface/archive/related?bvid=\(bvid)") else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue(safariUA, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let list = root["data"] as? [[String: Any]] else { return [] }
+            return list.prefix(16).compactMap { row -> BiliFeedVideo? in
+                guard let bv = row["bvid"] as? String, !bv.isEmpty,
+                      let title = row["title"] as? String, !title.isEmpty else { return nil }
+                var picStr = (row["pic"] as? String ?? "")
+                if picStr.hasPrefix("//") { picStr = "https:" + picStr }
+                else if picStr.hasPrefix("http://") { picStr = "https://" + picStr.dropFirst(7) }
+                let owner = row["owner"] as? [String: Any]
+                let stat = row["stat"] as? [String: Any]
+                return BiliFeedVideo(
+                    bvid: bv,
+                    title: title,
+                    coverURL: URL(string: picStr),
+                    author: (owner?["name"] as? String) ?? "UP 主",
+                    durationSec: row["duration"] as? Int ?? 0,
+                    views: stat?["view"] as? Int ?? 0,
+                    likes: stat?["like"] as? Int ?? 0,
+                    tag: (row["tname"] as? String) ?? ""
+                )
+            }
+        } catch {
+            return []
+        }
+    }
+
     static func fetchPlayStream(bvid: String, cid: Int, qn: Int, cookie: String = "") async -> (url: URL, actualQN: Int, qualities: [BiliQualityOption])? {
         let endpoint = "https://api.bilibili.com/x/player/playurl?bvid=\(bvid)&cid=\(cid)&qn=\(qn)&fnval=1&platform=html5&high_quality=1"
         guard let url = URL(string: endpoint) else { return nil }
@@ -444,14 +478,27 @@ struct BiliLocalPlayerView: View {
     @State private var isFullscreen = false
     @State private var fillMode: AVLayerVideoGravity = .resizeAspect
     @State private var showWebFallback = false
+    @State private var activeBVID: String = ""
+    @State private var activeFallbackTitle: String = ""
+    @State private var activeFallbackAuthor: String = ""
     @State private var isLongPress2x = false
     @State private var dragSeekHint: String? = nil
     @State private var dragBaseTime: Double? = nil
     @State private var likedState = false
+    @State private var coinedState = false
+    @State private var watchLaterState = false
+    @State private var actionToast: String? = nil
     @State private var infoTab: Int = 0 // 0 = 简介, 1 = 评论
     @State private var comments: [BiliCommentItem] = []
     @State private var loadingComments = false
+    @State private var newCommentText: String = ""
+    @State private var sendingComment: Bool = false
+    @State private var relatedVideos: [BiliFeedVideo] = []
     @ObservedObject private var biliAuth = BiliAuthStore.shared
+
+    private var curBVID: String { activeBVID.isEmpty ? bvid : activeBVID }
+    private var curFallbackTitle: String { activeFallbackTitle.isEmpty ? fallbackTitle : activeFallbackTitle }
+    private var curFallbackAuthor: String { activeFallbackAuthor.isEmpty ? fallbackAuthor : activeFallbackAuthor }
 
     private let rates: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
     private let progressTimer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -895,12 +942,119 @@ struct BiliLocalPlayerView: View {
                                 .font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(DS.Palette.text3)
 
+                                // 官方同款 4 列一键三连 + 分享互动条
+                                HStack(spacing: 0) {
+                                    interactBtn(icon: likedState ? "hand.thumbsup.fill" : "hand.thumbsup",
+                                                label: likedState ? "已点赞" : "点赞",
+                                                active: likedState) {
+                                        guard biliAuth.isLoggedIn else { actionToast = "请先在 B 站页右上角扫码登录"; return }
+                                        Task {
+                                            if await biliAuth.likeVideo(bvid: curBVID) {
+                                                likedState = true
+                                                actionToast = "点赞成功！"
+                                            }
+                                        }
+                                    }
+                                    interactBtn(icon: coinedState ? "centsign.circle.fill" : "centsign.circle",
+                                                label: coinedState ? "已投币" : "投币",
+                                                active: coinedState) {
+                                        guard biliAuth.isLoggedIn else { actionToast = "请先扫码登录 B 站再投币"; return }
+                                        Task {
+                                            if await biliAuth.coinVideo(bvid: curBVID) {
+                                                coinedState = true
+                                                likedState = true
+                                                actionToast = "投币成功！"
+                                            }
+                                        }
+                                    }
+                                    interactBtn(icon: watchLaterState ? "star.fill" : "star",
+                                                label: watchLaterState ? "已存稍后" : "稍后再看",
+                                                active: watchLaterState) {
+                                        guard biliAuth.isLoggedIn else { actionToast = "请先扫码登录 B 站"; return }
+                                        Task {
+                                            if await biliAuth.addToWatchLater(bvid: curBVID) {
+                                                watchLaterState = true
+                                                actionToast = "已加入 B 站稍后再看"
+                                            }
+                                        }
+                                    }
+                                    if let shareURL = URL(string: "https://www.bilibili.com/video/\(curBVID)") {
+                                        ShareLink(item: shareURL) {
+                                            VStack(spacing: 4) {
+                                                Image(systemName: "square.and.arrow.up")
+                                                    .font(.system(size: 16, weight: .semibold))
+                                                Text("分享")
+                                                    .font(.system(size: 10, weight: .medium))
+                                            }
+                                            .foregroundStyle(DS.Palette.text2)
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.top, 6)
+
+                                if let actionToast {
+                                    Text(actionToast)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(DS.Palette.brass)
+                                }
+
                                 if let desc = detail?.desc, !desc.isEmpty {
                                     Divider()
                                     Text(desc)
                                         .font(.caption)
                                         .foregroundStyle(DS.Palette.text2)
                                         .lineSpacing(4)
+                                }
+                            }
+                        }
+
+                        // 官方同款：相关推荐视频流（点击原地无缝切换播放）
+                        if !relatedVideos.isEmpty {
+                            LSSection(index: "02", title: "相关推荐", trailing: "\(relatedVideos.count) 条")
+                            VStack(spacing: 8) {
+                                ForEach(relatedVideos) { rv in
+                                    Button {
+                                        DSHaptics.tap()
+                                        switchToVideo(rv)
+                                    } label: {
+                                        HStack(alignment: .top, spacing: 10) {
+                                            AsyncImage(url: rv.coverURL) { phase in
+                                                if case .success(let img) = phase {
+                                                    img.resizable().scaledToFill()
+                                                } else {
+                                                    DS.Palette.card3
+                                                }
+                                            }
+                                            .frame(width: 112, height: 68)
+                                            .clipped()
+                                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 0.8))
+
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(rv.title)
+                                                    .font(.caption.weight(.semibold))
+                                                    .foregroundStyle(DS.Palette.text1)
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                                Text(rv.author)
+                                                    .font(.system(size: 10.5))
+                                                    .foregroundStyle(DS.Palette.text3)
+                                                    .lineLimit(1)
+                                                HStack(spacing: 8) {
+                                                    Text("▶ \(rv.viewsText)")
+                                                    Text(rv.durationText)
+                                                }
+                                                .font(.system(size: 10, design: .monospaced))
+                                                .foregroundStyle(DS.Palette.text4)
+                                            }
+                                            Spacer(minLength: 0)
+                                        }
+                                        .padding(8)
+                                        .background(DS.Palette.card)
+                                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                         }
@@ -947,6 +1101,44 @@ struct BiliLocalPlayerView: View {
     private var commentsScroll: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
+                // 官方同款：发评论输入框
+                HStack(spacing: 8) {
+                    TextField(biliAuth.isLoggedIn ? "发一条友善的评论…" : "登录后可发表评论", text: $newCommentText)
+                        .font(.caption)
+                        .padding(.horizontal, 10).frame(height: 36)
+                        .background(DS.Palette.card)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .disabled(!biliAuth.isLoggedIn || sendingComment)
+
+                    Button {
+                        guard let aid = detail?.aid, aid > 0 else { return }
+                        let msg = newCommentText
+                        sendingComment = true
+                        Task {
+                            let ok = await biliAuth.postComment(aid: aid, message: msg)
+                            sendingComment = false
+                            if ok {
+                                newCommentText = ""
+                                let mine = BiliCommentItem(
+                                    id: Int64(Date().timeIntervalSince1970 * 1000),
+                                    author: biliAuth.username,
+                                    avatarURL: URL(string: biliAuth.credentials?.faceURL ?? ""),
+                                    content: msg, likes: 0, location: "刚刚发送", timeText: "刚刚", subReplies: []
+                                )
+                                comments.insert(mine, at: 0)
+                            }
+                        }
+                    } label: {
+                        Text(sendingComment ? "发送中" : "发送")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .background(biliAuth.isLoggedIn && !newCommentText.trimmingCharacters(in: .whitespaces).isEmpty ? DS.Palette.brass : DS.Palette.card3)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!biliAuth.isLoggedIn || newCommentText.trimmingCharacters(in: .whitespaces).isEmpty || sendingComment)
+                }
+
                 if loadingComments && comments.isEmpty {
                     HStack {
                         Spacer()
@@ -1043,11 +1235,47 @@ struct BiliLocalPlayerView: View {
 
     // MARK: - 播放器控制逻辑
 
+    private func interactBtn(icon: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            DSHaptics.tap()
+            action()
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+            }
+            .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text2)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func switchToVideo(_ video: BiliFeedVideo) {
+        player.pause()
+        activeBVID = video.bvid
+        activeFallbackTitle = video.title
+        activeFallbackAuthor = video.author
+        selectedEpisode = nil
+        likedState = false
+        coinedState = false
+        watchLaterState = false
+        actionToast = nil
+        comments = []
+        currentTime = 0
+        Task { await loadVideoAndPlay(seekTo: 0) }
+    }
+
     private func loadVideoAndPlay(seekTo seconds: Double) async {
         loading = true
         errorMsg = nil
-        let info = await BiliNativeStreamClient.fetchVideoDetail(bvid: bvid)
+        let targetBV = curBVID
+        async let infoTask = BiliNativeStreamClient.fetchVideoDetail(bvid: targetBV)
+        async let relTask = BiliNativeStreamClient.fetchRelatedVideos(bvid: targetBV)
+        let (info, rels) = await (infoTask, relTask)
         detail = info
+        relatedVideos = rels
         guard let ep = selectedEpisode ?? info?.pages.first else {
             loading = false
             errorMsg = "无法获取该视频信息，请尝试重试或使用内置网页播放。"
@@ -1073,8 +1301,9 @@ struct BiliLocalPlayerView: View {
     }
 
     private func startEpisodePlayback(cid: Int, qn: Int, seekTo seconds: Double) async {
+        let targetBV = curBVID
         let cookie = biliAuth.cookieHeader
-        async let streamTask = BiliNativeStreamClient.fetchPlayStream(bvid: bvid, cid: cid, qn: qn, cookie: cookie)
+        async let streamTask = BiliNativeStreamClient.fetchPlayStream(bvid: targetBV, cid: cid, qn: qn, cookie: cookie)
         async let dmTask = BiliNativeStreamClient.fetchDanmaku(cid: cid)
         let (streamRes, dms) = await (streamTask, dmTask)
         danmakuList = dms

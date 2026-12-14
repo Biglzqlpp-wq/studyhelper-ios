@@ -174,7 +174,73 @@ final class BiliAuthStore: ObservableObject {
             let (data, _) = try await Self.session.data(for: req)
             if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let code = root["code"] as? Int {
-                return code == 0 || code == 65006 // 65006 = 已赞过
+                return code == 0 || code == 65006
+            }
+        } catch {}
+        return false
+    }
+
+    /// 登录后原生投币（默认投 1 枚）
+    func coinVideo(bvid: String) async -> Bool {
+        guard let creds = credentials, !creds.sessdata.isEmpty, !creds.biliJct.isEmpty,
+              let url = URL(string: "https://api.bilibili.com/x/web-interface/coin/add") else { return false }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        req.setValue(creds.cookieHeader, forHTTPHeaderField: "Cookie")
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "bvid=\(bvid)&multiply=1&select_like=1&csrf=\(creds.biliJct)".data(using: .utf8)
+        do {
+            let (data, _) = try await Self.session.data(for: req)
+            if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let code = root["code"] as? Int {
+                return code == 0 || code == 34005
+            }
+        } catch {}
+        return false
+    }
+
+    /// 登录后原生加入稍后再看（收藏夹快捷同步）
+    func addToWatchLater(bvid: String) async -> Bool {
+        guard let creds = credentials, !creds.sessdata.isEmpty, !creds.biliJct.isEmpty,
+              let url = URL(string: "https://api.bilibili.com/x/v2/history/toview/add") else { return false }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        req.setValue(creds.cookieHeader, forHTTPHeaderField: "Cookie")
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "bvid=\(bvid)&csrf=\(creds.biliJct)".data(using: .utf8)
+        do {
+            let (data, _) = try await Self.session.data(for: req)
+            if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let code = root["code"] as? Int {
+                return code == 0
+            }
+        } catch {}
+        return false
+    }
+
+    /// 登录后原生发表视频评论
+    func postComment(aid: Int64, message: String) async -> Bool {
+        let clean = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard aid > 0, !clean.isEmpty,
+              let creds = credentials, !creds.sessdata.isEmpty, !creds.biliJct.isEmpty,
+              let url = URL(string: "https://api.bilibili.com/x/v2/reply/add"),
+              let encoded = clean.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return false }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        req.setValue(creds.cookieHeader, forHTTPHeaderField: "Cookie")
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "type=1&oid=\(aid)&message=\(encoded)&plat=1&csrf=\(creds.biliJct)".data(using: .utf8)
+        do {
+            let (data, _) = try await Self.session.data(for: req)
+            if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let code = root["code"] as? Int {
+                return code == 0
             }
         } catch {}
         return false
