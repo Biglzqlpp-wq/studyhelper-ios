@@ -38,6 +38,46 @@ struct LedgerSyncRecord: E2EESyncable, Equatable {
     var updatedAt: String
 }
 
+/// 存钱目标（支持“为了什么”心愿寄语 + 将长期目标拆分为多个短阶段里程碑）
+struct SavingsGoalItem: Identifiable, Codable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var purpose: String
+    var targetCents: Int
+    var savedCents: Int
+    var stageCount: Int         // 2...6 个短阶段
+    var achievedStage: Int      // 已解锁的最高阶段数
+
+    var progress: Double {
+        guard targetCents > 0 else { return 0 }
+        return min(1.0, Double(savedCents) / Double(targetCents))
+    }
+
+    var currentStageReached: Int {
+        guard targetCents > 0, stageCount > 0 else { return 0 }
+        let ratio = Double(savedCents) / Double(targetCents)
+        return min(stageCount, Int(floor(ratio * Double(stageCount) + 1e-9)))
+    }
+
+    var nextStageTargetCents: Int {
+        let nextStage = min(stageCount, currentStageReached + 1)
+        return Int((Double(targetCents) * Double(nextStage) / Double(max(1, stageCount))).rounded())
+    }
+
+    var remainToNextStageCents: Int {
+        max(0, nextStageTargetCents - savedCents)
+    }
+}
+
+struct MilestoneCelebrationEvent: Identifiable, Equatable {
+    let id = UUID()
+    let goalTitle: String
+    let purpose: String
+    let reachedStage: Int
+    let totalStages: Int
+    let isFinalGoal: Bool
+}
+
 @MainActor
 final class PersonalLedgerSummaryStore: ObservableObject {
     static let shared = PersonalLedgerSummaryStore()
@@ -57,10 +97,65 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     @Published private(set) var hasLedgerFile: Bool = false
     @Published private(set) var lastSaveError: String? = nil
     @Published var monthlyBudgetCents: Int = 0
+    @Published private(set) var savingsGoals: [SavingsGoalItem] = []
 
     private var activeSpaceID: String = ""
 
     init() {}
+
+    static func goalsKey(for spaceID: String) -> String {
+        let token = SHA256.hash(data: Data(spaceID.utf8)).map { String(format: "%02x", $0) }.joined()
+        return "todayos.ledger.goals.v1.\(token)"
+    }
+
+    func addSavingsGoal(spaceID: String, title: String, purpose: String, targetCents: Int, stageCount: Int) {
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty, targetCents > 0 else { return }
+        let item = SavingsGoalItem(
+            id: "goal-" + UUID().uuidString.prefix(8),
+            title: cleanTitle,
+            purpose: purpose.trimmingCharacters(in: .whitespacesAndNewlines),
+            targetCents: targetCents,
+            savedCents: 0,
+            stageCount: min(6, max(2, stageCount)),
+            achievedStage: 0
+        )
+        savingsGoals.insert(item, at: 0)
+        persistGoals(spaceID: spaceID)
+    }
+
+    /// 往指定存钱目标存入一笔钱，若恰好跨过一个或多个短阶段里程碑，返回庆祝事件触发动效
+    func depositToGoal(spaceID: String, goalID: String, addCents: Int) -> MilestoneCelebrationEvent? {
+        guard addCents > 0, let idx = savingsGoals.firstIndex(where: { $0.id == goalID }) else { return nil }
+        let prevStage = savingsGoals[idx].achievedStage
+        savingsGoals[idx].savedCents += addCents
+        let nowStage = savingsGoals[idx].currentStageReached
+        var event: MilestoneCelebrationEvent? = nil
+        if nowStage > prevStage {
+            savingsGoals[idx].achievedStage = nowStage
+            event = MilestoneCelebrationEvent(
+                goalTitle: savingsGoals[idx].title,
+                purpose: savingsGoals[idx].purpose,
+                reachedStage: nowStage,
+                totalStages: savingsGoals[idx].stageCount,
+                isFinalGoal: nowStage >= savingsGoals[idx].stageCount
+            )
+        }
+        persistGoals(spaceID: spaceID)
+        return event
+    }
+
+    func deleteSavingsGoal(spaceID: String, id: String) {
+        savingsGoals.removeAll { $0.id == id }
+        persistGoals(spaceID: spaceID)
+    }
+
+    private func persistGoals(spaceID: String) {
+        if let data = try? JSONEncoder().encode(savingsGoals) {
+            UserDefaults.standard.set(data, forKey: Self.goalsKey(for: spaceID))
+            UserDefaults.standard.synchronize()
+        }
+    }
 
     static func ledgerFileURL(for spaceID: String) -> URL {
         let token = SHA256.hash(data: Data(spaceID.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -110,6 +205,12 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     func reload(spaceID: String) {
         activeSpaceID = spaceID
         monthlyBudgetCents = UserDefaults.standard.integer(forKey: Self.budgetKey(for: spaceID))
+        if let gData = UserDefaults.standard.data(forKey: Self.goalsKey(for: spaceID)),
+           let decodedGoals = try? JSONDecoder().decode([SavingsGoalItem].self, from: gData) {
+            savingsGoals = decodedGoals
+        } else {
+            savingsGoals = []
+        }
         let file = Self.ledgerFileURL(for: spaceID)
         // 双写热备读取：优先沙盒 JSON 文件，若缺失则自动从 UserDefaults 镜像无损恢复
         let rawData: Data? = (try? Data(contentsOf: file)) ?? UserDefaults.standard.data(forKey: Self.mirrorKey(for: spaceID))
@@ -391,6 +492,14 @@ struct PersonalLedgerPage: View {
     @State private var newPlatformOpening = ""
     @State private var showBudgetAlert = false
     @State private var budgetInputText = ""
+    @State private var showNewGoalSheet = false
+    @State private var newGoalTitle = ""
+    @State private var newGoalPurpose = ""
+    @State private var newGoalTarget = ""
+    @State private var newGoalStages = 4
+    @State private var depositGoalTarget: SavingsGoalItem? = nil
+    @State private var depositAmountText = ""
+    @State private var celebrationEvent: MilestoneCelebrationEvent? = nil
     @State private var feedbackMsg: String?
 
     private var outCategories: [String] { ["餐饮", "学习资料", "交通", "零食饮品", "日用", "娱乐", "其他"] }
@@ -425,6 +534,9 @@ struct PersonalLedgerPage: View {
 
             // 1.5 月度预算与日均可用卡片 + 分类消费占比
             budgetAndCategoryCard
+
+            // 1.8 存钱目标与多阶段里程碑（达成即触发星芒庆祝动效）
+            savingsGoalsSection
 
             // 2. 各平台余额横滑条 + 新增账户
             platformStrip
@@ -467,6 +579,43 @@ struct PersonalLedgerPage: View {
                 ledger.addPlatform(spaceID: store.spaceID, name: newPlatformName, openingCents: cents)
                 newPlatformName = ""
                 newPlatformOpening = ""
+            }
+        }
+        .sheet(isPresented: $showNewGoalSheet) {
+            newSavingsGoalSheet.studyToneColorScheme()
+        }
+        .alert("存入目标：\(depositGoalTarget?.title ?? "")", isPresented: Binding(
+            get: { depositGoalTarget != nil },
+            set: { if !$0 { depositGoalTarget = nil; depositAmountText = "" } }
+        )) {
+            TextField("本次存入金额（元，如 50）", text: $depositAmountText)
+                .keyboardType(.decimalPad)
+            Button("取消", role: .cancel) { depositGoalTarget = nil; depositAmountText = "" }
+            Button("确认存入") {
+                if let g = depositGoalTarget, let val = Double(depositAmountText.replacingOccurrences(of: ",", with: ".")), val > 0 {
+                    let cents = Int((val * 100.0).rounded())
+                    DSHaptics.tap()
+                    if let celeb = ledger.depositToGoal(spaceID: store.spaceID, goalID: g.id, addCents: cents) {
+                        DSHaptics.success()
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                            celebrationEvent = celeb
+                        }
+                    } else {
+                        feedbackMsg = "已存入 \(PersonalLedgerSummaryStore.formatYuan(cents)) 到「\(g.title)」"
+                    }
+                }
+                depositGoalTarget = nil
+                depositAmountText = ""
+            }
+        }
+        .overlay {
+            if let celeb = celebrationEvent {
+                MilestoneCelebrationOverlay(event: celeb) {
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        celebrationEvent = nil
+                    }
+                }
+                .transition(.opacity.combined(with: .scale(scale: 0.92)))
             }
         }
     }
@@ -627,6 +776,238 @@ struct PersonalLedgerPage: View {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // MARK: - 存钱目标与多阶段里程碑模块
+
+    private var savingsGoalsSection: some View {
+        DSCard(padding: 13) {
+            VStack(alignment: .leading, spacing: 11) {
+                HStack {
+                    Label("存钱心愿与阶段里程碑", systemImage: "star.circle.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.brass)
+                    Spacer()
+                    Button {
+                        DSHaptics.tap()
+                        showNewGoalSheet = true
+                    } label: {
+                        Label("新建目标", systemImage: "plus")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(DS.Palette.brass)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if ledger.savingsGoals.isEmpty {
+                    Text("把大心愿（如新耳机、毕业旅行、外设）拆成 3~5 个短阶段小目标，每达成一阶段都会触发专属星芒庆祝动效。")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.text3)
+                        .lineSpacing(3)
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(ledger.savingsGoals) { goal in
+                            savingsGoalCard(goal)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func savingsGoalCard(_ goal: SavingsGoalItem) -> some View {
+        let reached = goal.currentStageReached
+        let isDone = reached >= goal.stageCount
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(goal.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(DS.Palette.text1)
+                        Text("阶段 \(reached)/\(goal.stageCount)")
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isDone ? DS.Palette.success : DS.Palette.brass)
+                            .padding(.horizontal, 5).padding(.vertical, 1.5)
+                            .background((isDone ? DS.Palette.success : DS.Palette.brass).opacity(0.16))
+                    }
+                    if !goal.purpose.isEmpty {
+                        Text("为了：\(goal.purpose)")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+                Button {
+                    DSHaptics.tap()
+                    depositGoalTarget = goal
+                } label: {
+                    Text(isDone ? "再存" : "+ 存入")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(isDone ? DS.Palette.success : .black)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(isDone ? DS.Palette.success.opacity(0.16) : DS.Palette.brass)
+                }
+                .buttonStyle(.plain)
+
+                Button(role: .destructive) {
+                    ledger.deleteSavingsGoal(spaceID: store.spaceID, id: goal.id)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.text4)
+                        .padding(5)
+                }
+                .buttonStyle(.plain)
+            }
+
+            // 分段短阶段里程碑星轨条
+            HStack(spacing: 5) {
+                ForEach(1...max(1, goal.stageCount), id: \.self) { stage in
+                    let stageStart = Double(stage - 1) / Double(goal.stageCount)
+                    let stageEnd = Double(stage) / Double(goal.stageCount)
+                    let localFill = min(1.0, max(0.0, (goal.progress - stageStart) / max(0.001, stageEnd - stageStart)))
+                    let unlocked = (reached >= stage)
+                    VStack(spacing: 3) {
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(DS.Palette.separator)
+                                Rectangle()
+                                    .fill(unlocked ? DS.Palette.success : DS.Palette.brass)
+                                    .frame(width: g.size.width * localFill)
+                            }
+                        }
+                        .frame(height: 5)
+                        HStack(spacing: 2) {
+                            FourPointStarShape()
+                                .fill(unlocked ? DS.Palette.brass : DS.Palette.text5)
+                                .frame(width: 7, height: 7)
+                            Text("S\(stage)")
+                                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(unlocked ? DS.Palette.brass : DS.Palette.text4)
+                        }
+                    }
+                }
+            }
+
+            HStack {
+                Text("已存 \(PersonalLedgerSummaryStore.formatYuan(goal.savedCents)) / \(PersonalLedgerSummaryStore.formatYuan(goal.targetCents))")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(DS.Palette.text2)
+                Spacer()
+                if isDone {
+                    Text("已达成终极心愿")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(DS.Palette.success)
+                } else {
+                    Text("距第 \(reached + 1) 阶段差 \(PersonalLedgerSummaryStore.formatYuan(goal.remainToNextStageCents))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(DS.Palette.cold)
+                }
+            }
+        }
+        .padding(11)
+        .background(DS.Palette.card3)
+        .overlay(Rectangle().stroke(isDone ? DS.Palette.success.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
+    }
+
+    private var newSavingsGoalSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("存钱目标名称")
+                            .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
+                        TextField("如：降噪耳机 / 毕业旅行 / 机械键盘", text: $newGoalTitle)
+                            .font(.subheadline)
+                            .padding(10).background(DS.Palette.card)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("为了什么（心愿动力）")
+                            .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
+                        TextField("如：奖励自己模考进步 30 名", text: $newGoalPurpose)
+                            .font(.subheadline)
+                            .padding(10).background(DS.Palette.card)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("目标总金额（元）")
+                            .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
+                        TextField("如：1200", text: $newGoalTarget)
+                            .keyboardType(.decimalPad)
+                            .font(.system(size: 18, weight: .bold, design: .monospaced))
+                            .padding(10).background(DS.Palette.card)
+                            .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("拆分为短阶段里程碑")
+                                .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
+                            Spacer()
+                            Text("\(newGoalStages) 个阶段")
+                                .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.brass)
+                        }
+                        HStack(spacing: 8) {
+                            ForEach([2, 3, 4, 5, 6], id: \.self) { n in
+                                Button("\(n) 阶段") {
+                                    DSHaptics.tap()
+                                    newGoalStages = n
+                                }
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(newGoalStages == n ? .black : DS.Palette.text2)
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .background(newGoalStages == n ? DS.Palette.brass : DS.Palette.card)
+                                .overlay(Rectangle().stroke(newGoalStages == n ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        if let total = Double(newGoalTarget), total > 0 {
+                            Text(String(format: "每存够 ¥%.2f 即解锁一个阶段并触发星芒庆祝动效", total / Double(newGoalStages)))
+                                .font(.system(size: 11))
+                                .foregroundStyle(DS.Palette.cold)
+                        }
+                    }
+
+                    Button {
+                        let cents = Int(((Double(newGoalTarget.replacingOccurrences(of: ",", with: ".")) ?? 0) * 100.0).rounded())
+                        guard !newGoalTitle.trimmingCharacters(in: .whitespaces).isEmpty, cents > 0 else { return }
+                        ledger.addSavingsGoal(
+                            spaceID: store.spaceID,
+                            title: newGoalTitle,
+                            purpose: newGoalPurpose,
+                            targetCents: cents,
+                            stageCount: newGoalStages
+                        )
+                        newGoalTitle = ""
+                        newGoalPurpose = ""
+                        newGoalTarget = ""
+                        newGoalStages = 4
+                        showNewGoalSheet = false
+                    } label: {
+                        Text("创建存钱目标")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+                    .padding(.top, 8)
+                }
+                .padding(20)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("新建存钱目标")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { showNewGoalSheet = false }
                 }
             }
         }
@@ -929,5 +1310,106 @@ struct PersonalLedgerPage: View {
                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+// MARK: - 存钱阶段达成专属星芒礼花庆祝动效（零常驻性能开销，触发时单次绽放）
+
+private struct MilestoneCelebrationOverlay: View {
+    let event: MilestoneCelebrationEvent
+    let onDismiss: () -> Void
+
+    @State private var burst = false
+
+    private let particles: [(angle: Double, dist: CGFloat, size: CGFloat, isGold: Bool)] = [
+        (0, 96, 11, true), (30, 82, 8, false), (60, 104, 12, true),
+        (90, 86, 9, false), (120, 102, 11, true), (150, 80, 7, false),
+        (180, 98, 12, true), (210, 84, 8, false), (240, 106, 11, true),
+        (270, 88, 9, false), (300, 100, 12, true), (330, 82, 8, false)
+    ]
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.62)
+                .ignoresSafeArea()
+                .onTapGesture { onDismiss() }
+
+            ZStack {
+                // 星芒扩散粒子环
+                ForEach(0..<particles.count, id: \.self) { idx in
+                    let p = particles[idx]
+                    let rad = p.angle * Double.pi / 180.0
+                    FourPointStarShape()
+                        .fill(p.isGold ? DS.Palette.brass : (event.isFinalGoal ? DS.Palette.success : DS.Palette.cold))
+                        .frame(width: p.size, height: p.size)
+                        .offset(
+                            x: burst ? CGFloat(cos(rad)) * p.dist : 0,
+                            y: burst ? CGFloat(sin(rad)) * p.dist : 0
+                        )
+                        .scaleEffect(burst ? 1.0 : 0.2)
+                        .opacity(burst ? 0.0 : 1.0)
+                        .animation(.easeOut(duration: 1.15).delay(Double(idx % 3) * 0.05), value: burst)
+                }
+
+                // 中央神圣星狐庆祝卡
+                VStack(spacing: 12) {
+                    ZStack {
+                        Circle()
+                            .stroke((event.isFinalGoal ? DS.Palette.success : DS.Palette.brass).opacity(0.45), lineWidth: 1.5)
+                            .frame(width: 72, height: 72)
+                            .scaleEffect(burst ? 1.25 : 0.7)
+                            .opacity(burst ? 0.25 : 0.9)
+                            .animation(.easeOut(duration: 0.9), value: burst)
+
+                        FourPointStarShape()
+                            .fill(event.isFinalGoal ? DS.Palette.success : DS.Palette.brass)
+                            .frame(width: 40, height: 40)
+                            .scaleEffect(burst ? 1.08 : 0.45)
+                            .animation(.spring(response: 0.45, dampingFraction: 0.58), value: burst)
+                    }
+
+                    Text(event.isFinalGoal
+                         ? "GOAL COMPLETE · 终极心愿达成！"
+                         : "STAGE \(event.reachedStage) / \(event.totalStages) · 阶段里程碑达成！")
+                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .foregroundStyle(event.isFinalGoal ? DS.Palette.success : DS.Palette.brass)
+
+                    Text(event.goalTitle)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(DS.Palette.text1)
+                        .multilineTextAlignment(.center)
+
+                    if !event.purpose.isEmpty {
+                        Text("「为了：\(event.purpose)」")
+                            .font(.caption)
+                            .foregroundStyle(DS.Palette.text2)
+                            .multilineTextAlignment(.center)
+                    }
+
+                    Button {
+                        DSHaptics.tap()
+                        onDismiss()
+                    } label: {
+                        Text(event.isFinalGoal ? "收下这份成就感" : "向下一阶段继续出发")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.black)
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .background(event.isFinalGoal ? DS.Palette.success : DS.Palette.brass)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                }
+                .padding(22)
+                .frame(maxWidth: 300)
+                .background(DS.Palette.card)
+                .clipShape(CutCornerShape(cut: 14))
+                .overlay { CutCornerShape(cut: 14).stroke(DS.Palette.brass.opacity(0.55), lineWidth: 1.2) }
+                .shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+            }
+        }
+        .onAppear {
+            burst = true
+        }
     }
 }
