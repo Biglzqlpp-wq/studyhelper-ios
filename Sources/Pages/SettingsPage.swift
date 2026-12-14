@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct SettingsPage: View {
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -17,10 +18,60 @@ struct SettingsPage: View {
     @AppStorage(AppSettingKey.tabBarAppearance) private var tabBarAppearanceRaw = TabBarAppearance.glass.rawValue
 
     var body: some View {
-        LSPage(no: "15", en: "SETTINGS", title: "设置",
+        LSPage(no: "15", en: "SETTINGS", title: "设置中心",
+               subtitle: "外观主题、云端同步、账号与系统偏好。",
                sideTop: "LOCAL", sideBottom: "v\(appVersion)") {
 
-            LSSection(index: "00", title: "账号", trailing: "ACCOUNT")
+            // 顶部神圣齿轮星象白狐设置头卡 + 日/夜一键切换
+            let isDay = (colorScheme == .light)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image("StarWolfFoxAvatar")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 40, height: 40)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(DS.Palette.brass.opacity(0.65), lineWidth: 1.2))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("TODAY OS · v\(appVersion)")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(isDay ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
+                        Text("神圣星轨白狐 · 外观与偏好")
+                            .font(DS.Typography.bodyStrong)
+                            .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                    }
+                    Spacer()
+                }
+
+                HStack(spacing: 8) {
+                    toneQuickButton(.night, icon: "moon.stars.fill", title: "深空夜")
+                    toneQuickButton(.day, icon: "sun.max.fill", title: "雪原昼")
+                    toneQuickButton(.system, icon: "circle.lefthalf.filled", title: "随系统")
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                Color.clear
+                    .overlay {
+                        Image(isDay ? "StarWolfSettingsBannerDay" : "StarWolfSettingsBanner")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+                    .overlay {
+                        LinearGradient(
+                            colors: isDay
+                                ? [Color.white.opacity(0.92), Color.white.opacity(0.70)]
+                                : [Color(hex: 0x0B121E, opacity: 0.90), Color(hex: 0x0B121E, opacity: 0.48)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    }
+            }
+            .clipShape(CutCornerShape(cut: 11))
+            .overlay { CutCornerShape(cut: 11).stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1) }
+
+            LSSection(index: "00", title: "账号与同步身份", trailing: "ACCOUNT")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 9) {
@@ -692,6 +743,27 @@ struct SettingsPage: View {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)
             }
         }
+    }
+
+    private func toneQuickButton(_ target: StudyTone, icon: String, title: String) -> some View {
+        let active = (tone == target)
+        return Button {
+            DSHaptics.tap()
+            tone = target
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.semibold))
+                Text(title)
+                    .font(.caption.weight(active ? .bold : .medium))
+            }
+            .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card3)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private var appVersion: String {

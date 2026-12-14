@@ -90,6 +90,7 @@ struct OverviewPage: View {
     @State private var showLightenSheet: Bool = false
     @State private var showRescheduleSheet: Bool = false
     @State private var quickFirst: String?
+    @State private var quickReason: String = ""
     @ObservedObject private var quickFlow = AppFlowCoordinator.shared
     @State private var adviceMinute = -1
     private var localAdviceKey: String {
@@ -100,8 +101,10 @@ struct OverviewPage: View {
         BodyConditionStore.shared.activate(spaceID: store.spaceID)
         if let best = SmartTaskRecommender.pickBest(tasks: pendingTasks, store: store, budgetMinutes: plannerV3.budgetMinutes) {
             quickFirst = best.task.id
+            quickReason = best.reason
             return
         }
+        quickReason = ""
         let result = QuickWeekEngine.run(store: store, minutes: plannerV3.budgetMinutes, light: false,
                                          options: .read(store.spaceFileToken))
         quickFirst = pendingTasks.first(where: { store.timer(for: $0.id).isRunning })?.id
@@ -179,8 +182,36 @@ struct OverviewPage: View {
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
             starWolfHeroBannerCard
+
+            CoachMarkBanner(
+                key: "home_flow_v13",
+                icon: "scope",
+                title: "心流首页已为你清空干扰",
+                message: "这里只保留今日核心任务、余额与学习助手；快讯、CS2 与 B 站已移至底部「课间」Tab，学习时不再分心。"
+            )
+
+            if !quickReason.isEmpty, let hero = heroTask {
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.brass)
+                    Text("首选建议：\(hero.name)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.text1)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(quickReason)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(DS.Palette.brass)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.32), lineWidth: 1))
+                .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 2.5) }
+            }
+
             homeBalanceAndQuickAppsBar
-            NewsShelf()
             topStatusAndActionsBar
 
             // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
@@ -231,6 +262,7 @@ struct OverviewPage: View {
                 .studyToneColorScheme()
         }
         .onReceive(ticker) { date in
+            // 仅在真正开启倒计时或跨分钟时才更新状态，彻底消除首页空转卡顿
             let minute = Int(date.timeIntervalSince1970 / 60)
             if adviceMinute != minute {
                 adviceMinute = minute

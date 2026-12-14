@@ -92,12 +92,15 @@ enum BiliNativeStreamClient {
         }
     }
 
-    static func fetchPlayStream(bvid: String, cid: Int, qn: Int) async -> (url: URL, actualQN: Int, qualities: [BiliQualityOption])? {
+    static func fetchPlayStream(bvid: String, cid: Int, qn: Int, cookie: String = "") async -> (url: URL, actualQN: Int, qualities: [BiliQualityOption])? {
         let endpoint = "https://api.bilibili.com/x/player/playurl?bvid=\(bvid)&cid=\(cid)&qn=\(qn)&fnval=1&platform=html5&high_quality=1"
         guard let url = URL(string: endpoint) else { return nil }
         var req = URLRequest(url: url)
         req.setValue(safariUA, forHTTPHeaderField: "User-Agent")
         req.setValue("https://www.bilibili.com/video/\(bvid)", forHTTPHeaderField: "Referer")
+        if !cookie.isEmpty {
+            req.setValue(cookie, forHTTPHeaderField: "Cookie")
+        }
         do {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
@@ -227,41 +230,127 @@ private struct AVPlayerSurface: UIViewRepresentable {
     }
 }
 
-// MARK: - 原生实时滚动弹幕渲染层
+// MARK: - 120Hz CoreAnimation GPU 硬件合成丝滑弹幕引擎（零主线程卡顿）
 
-private struct BiliDanmakuOverlay: View {
+private struct BiliDanmakuOverlay: UIViewRepresentable {
     let items: [BiliDanmakuItem]
     let currentTime: Double
     let isPlaying: Bool
     let enabled: Bool
 
-    var body: some View {
-        if enabled && !items.isEmpty {
-            GeometryReader { geo in
-                let windowSec = 7.5
-                let visible = items.filter { item in
-                    let dt = currentTime - item.time
-                    return dt >= 0 && dt <= windowSec
-                }.prefix(24)
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
-                ZStack(alignment: .topLeading) {
-                    ForEach(Array(visible)) { item in
-                        let progress = (currentTime - item.time) / windowSec
-                        let xPos = geo.size.width * (1.05 - progress * 1.45)
-                        let yPos = CGFloat(item.track) * 22 + 12
-                        Text(item.text)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(Color(hex: item.colorHex == 0 ? 0xFFFFFF : item.colorHex))
-                            .shadow(color: .black.opacity(0.85), radius: 1.5, x: 1, y: 1)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .position(x: xPos, y: yPos)
-                    }
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .clipped()
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.clipsToBounds = true
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let coord = context.coordinator
+        guard enabled else {
+            coord.clear(in: view)
+            return
+        }
+
+        // 同步 CoreAnimation 暂停/恢复状态
+        coord.setPaused(!isPlaying, on: view.layer)
+
+        // 若发生大幅拖动进度条（回跳或跨跳 > 2.5s），清空旧轨道并重置游标
+        if abs(currentTime - coord.lastTime) > 2.5 {
+            coord.clear(in: view)
+            coord.firedIDs.removeAll()
+        }
+        coord.lastTime = currentTime
+
+        guard isPlaying, view.bounds.width > 40 else { return }
+
+        // 仅发射当前时间窗口内的新弹幕，交给 GPU CABasicAnimation 120Hz 独立平移
+        let due = items.filter { item in
+            item.time >= currentTime - 0.35 && item.time <= currentTime + 0.25 && !coord.firedIDs.contains(item.id)
+        }.prefix(8)
+
+        for item in due {
+            coord.firedIDs.insert(item.id)
+            coord.launch(item: item, in: view)
+        }
+    }
+
+    final class Coordinator {
+        var firedIDs = Set<Int>()
+        var lastTime: Double = 0
+        private var isLayerPaused = false
+
+        func clear(in view: UIView) {
+            view.layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+            if isLayerPaused {
+                view.layer.speed = 1.0
+                view.layer.timeOffset = 0
+                view.layer.beginTime = 0
+                isLayerPaused = false
             }
-            .allowsHitTesting(false)
+        }
+
+        func setPaused(_ paused: Bool, on layer: CALayer) {
+            guard paused != isLayerPaused else { return }
+            isLayerPaused = paused
+            if paused {
+                let pausedTime = layer.convertTime(CACurrentMediaTime(), from: nil)
+                layer.speed = 0.0
+                layer.timeOffset = pausedTime
+            } else {
+                let pausedTime = layer.timeOffset
+                layer.speed = 1.0
+                layer.timeOffset = 0.0
+                layer.beginTime = 0.0
+                let sincePause = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
+                layer.beginTime = sincePause
+            }
+        }
+
+        func launch(item: BiliDanmakuItem, in view: UIView) {
+            let w = view.bounds.width
+            let maxY = max(44, view.bounds.height * 0.52) // 仅占上半区，不挡底部字幕
+            let trackCount = max(3, Int(maxY / 22))
+            let yPos = CGFloat(item.track % trackCount) * 22 + 8
+
+            let textLayer = CATextLayer()
+            textLayer.contentsScale = UIScreen.main.scale
+            let font = UIFont.systemFont(ofSize: 13.5, weight: .bold)
+            textLayer.font = font
+            textLayer.fontSize = 13.5
+            textLayer.string = item.text
+            let rgb = item.colorHex == 0 ? 0xFFFFFF : item.colorHex
+            textLayer.foregroundColor = UIColor(
+                red: CGFloat((rgb >> 16) & 0xFF) / 255,
+                green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                blue: CGFloat(rgb & 0xFF) / 255,
+                alpha: 0.92
+            ).cgColor
+            textLayer.shadowColor = UIColor.black.cgColor
+            textLayer.shadowOpacity = 0.85
+            textLayer.shadowOffset = CGSize(width: 1, height: 1)
+            textLayer.shadowRadius = 1.2
+
+            let textSize = (item.text as NSString).size(withAttributes: [.font: font])
+            let tw = ceil(textSize.width) + 8
+            let th = ceil(textSize.height) + 4
+            textLayer.frame = CGRect(x: w + 12, y: yPos, width: tw, height: th)
+            view.layer.addSublayer(textLayer)
+
+            let anim = CABasicAnimation(keyPath: "position.x")
+            anim.fromValue = w + tw / 2 + 12
+            anim.toValue = -tw / 2 - 16
+            anim.duration = 6.8
+            anim.isRemovedOnCompletion = true
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { [weak textLayer] in
+                textLayer?.removeFromSuperlayer()
+            }
+            textLayer.add(anim, forKey: "dmSlide")
+            CATransaction.commit()
         }
     }
 }
@@ -295,6 +384,11 @@ struct BiliLocalPlayerView: View {
     @State private var isFullscreen = false
     @State private var fillMode: AVLayerVideoGravity = .resizeAspect
     @State private var showWebFallback = false
+    @State private var isLongPress2x = false
+    @State private var dragSeekHint: String? = nil
+    @State private var dragBaseTime: Double? = nil
+    @State private var likedState = false
+    @ObservedObject private var biliAuth = BiliAuthStore.shared
 
     private let rates: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
     private let progressTimer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -398,9 +492,60 @@ struct BiliLocalPlayerView: View {
                 .onTapGesture {
                     withAnimation(.easeInOut(duration: 0.2)) { showControls.toggle() }
                 }
+                .onLongPressGesture(minimumDuration: 0.4, pressing: { pressing in
+                    if pressing && isPlaying {
+                        isLongPress2x = true
+                        player.rate = 2.0
+                    } else if isLongPress2x {
+                        isLongPress2x = false
+                        if isPlaying { player.rate = playbackRate }
+                    }
+                }, perform: {})
+                .gesture(
+                    DragGesture(minimumDistance: 24)
+                        .onChanged { val in
+                            guard abs(val.translation.width) > abs(val.translation.height) else { return }
+                            if dragBaseTime == nil { dragBaseTime = currentTime; isScrubbing = true }
+                            let deltaSec = Double(val.translation.width) * 0.28
+                            let target = min(max(0, (dragBaseTime ?? currentTime) + deltaSec), max(1, duration))
+                            currentTime = target
+                            dragSeekHint = "\(formatTime(target)) / \(formatTime(duration))"
+                        }
+                        .onEnded { _ in
+                            if dragBaseTime != nil {
+                                let cm = CMTime(seconds: currentTime, preferredTimescale: 600)
+                                player.seek(to: cm, toleranceBefore: .zero, toleranceAfter: .zero)
+                                dragBaseTime = nil
+                                isScrubbing = false
+                                dragSeekHint = nil
+                            }
+                        }
+                )
 
-            // 真实滚动弹幕层
+            // 真实 120Hz CoreAnimation 滚动弹幕层
             BiliDanmakuOverlay(items: danmakuList, currentTime: currentTime, isPlaying: isPlaying, enabled: danmakuEnabled)
+
+            if isLongPress2x {
+                VStack {
+                    Text("▶▶ 2.0x 倍速快进中")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(DS.Palette.brass)
+                        .padding(.top, 14)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
+
+            if let hint = dragSeekHint {
+                Text(hint)
+                    .font(.system(size: 15, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Color.black.opacity(0.75))
+                    .allowsHitTesting(false)
+            }
 
             if loading {
                 VStack(spacing: 8) {
@@ -618,6 +763,20 @@ struct BiliLocalPlayerView: View {
                                 Label("\(d.likes)", systemImage: "hand.thumbsup")
                             }
                             Spacer()
+                            if biliAuth.isLoggedIn {
+                                Button {
+                                    DSHaptics.tap()
+                                    Task {
+                                        if await biliAuth.likeVideo(bvid: bvid) {
+                                            likedState = true
+                                        }
+                                    }
+                                } label: {
+                                    Label(likedState ? "已赞" : "点赞", systemImage: likedState ? "hand.thumbsup.fill" : "hand.thumbsup")
+                                        .foregroundStyle(likedState ? DS.Palette.accent : DS.Palette.brass)
+                                }
+                                .buttonStyle(.plain)
+                            }
                             Text("弹幕 \(danmakuList.count)")
                                 .foregroundStyle(DS.Palette.cold)
                         }
@@ -700,7 +859,8 @@ struct BiliLocalPlayerView: View {
     }
 
     private func startEpisodePlayback(cid: Int, qn: Int, seekTo seconds: Double) async {
-        async let streamTask = BiliNativeStreamClient.fetchPlayStream(bvid: bvid, cid: cid, qn: qn)
+        let cookie = biliAuth.cookieHeader
+        async let streamTask = BiliNativeStreamClient.fetchPlayStream(bvid: bvid, cid: cid, qn: qn, cookie: cookie)
         async let dmTask = BiliNativeStreamClient.fetchDanmaku(cid: cid)
         let (streamRes, dms) = await (streamTask, dmTask)
         danmakuList = dms
@@ -714,10 +874,11 @@ struct BiliLocalPlayerView: View {
         currentQN = streamRes.actualQN
         qualities = streamRes.qualities
 
-        let headers = [
+        var headers = [
             "Referer": "https://www.bilibili.com/video/\(bvid)",
             "User-Agent": BiliNativeStreamClient.safariUA
         ]
+        if !cookie.isEmpty { headers["Cookie"] = cookie }
         let asset = AVURLAsset(url: streamRes.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
         let item = AVPlayerItem(asset: asset)
         player.replaceCurrentItem(with: item)

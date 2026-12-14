@@ -140,6 +140,12 @@ struct PocketStudySheet: View {
         let isLight = (colorScheme == .light)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
+                Image("StarWolfFoxAvatar")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 42, height: 42)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(DS.Palette.brass.opacity(0.7), lineWidth: 1.2))
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {
                         FourPointStarShape()

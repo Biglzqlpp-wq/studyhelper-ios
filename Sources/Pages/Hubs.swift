@@ -37,6 +37,16 @@ struct LearningHub: View {
             todayHeroCard
             subjectQuickRail
 
+            LSSection(index: "00", title: "专项刷题与错题闭环", trailing: "DRILL")
+            HStack(spacing: DS.Spacing.sm) {
+                LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺") {
+                    ExamAndSprintWorkbench()
+                }
+                LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习") {
+                    MistakeAndReviewWorkbench()
+                }
+            }
+
             LSSection(index: "01", title: "知识与专题", trailing: "05")
             knowledgeSection
 

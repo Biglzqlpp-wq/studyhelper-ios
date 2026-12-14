@@ -75,7 +75,7 @@ struct RootTabView: View {
             case 1:
                 NavigationStack { LearningHub() }
             case 2:
-                NavigationStack { PracticeHub() }
+                NavigationStack { BreakStationHub() }
             case 3:
                 NavigationStack { GrowthHub() }
             default:
@@ -172,56 +172,61 @@ struct LSTabBar: View {
 
     private struct Item {
         let name: String
-        let en: String
         let icon: String
+        let activeIcon: String
     }
 
     private let items: [Item] = [
-        .init(name: "今日", en: "TODAY", icon: "scope"),
-        .init(name: "学习", en: "STUDY", icon: "book.closed"),
-        .init(name: "训练", en: "DRILL", icon: "square.and.pencil"),
-        .init(name: "成长", en: "GROW", icon: "chart.line.uptrend.xyaxis"),
-        .init(name: "我的", en: "ME", icon: "person")
+        .init(name: "今日", icon: "scope", activeIcon: "scope"),
+        .init(name: "学习", icon: "book.closed", activeIcon: "book.closed.fill"),
+        .init(name: "课间", icon: "cup.and.saucer", activeIcon: "cup.and.saucer.fill"),
+        .init(name: "数据", icon: "chart.bar.xaxis", activeIcon: "chart.bar.xaxis"),
+        .init(name: "我的", icon: "person", activeIcon: "person.fill")
     ]
 
     var body: some View {
-        let effectiveAppearance: TabBarAppearance = reduceTransparency ? .solid : appearance
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             ForEach(items.indices, id: \.self) { i in
                 let active = selection == i
                 Button {
                     DSHaptics.tap()
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.74)) {
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.70, blendDuration: 0.1)) {
                         selection = i
                     }
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: items[i].icon)
-                            .font(.system(size: 18, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text4)
-                            .scaleEffect(active ? 1.10 : 1.0)
-                            .offset(y: active ? -1.5 : 0)
+                    VStack(spacing: 3) {
+                        ZStack {
+                            if active {
+                                Capsule()
+                                    .fill(DS.Palette.accent.opacity(scheme == .dark ? 0.22 : 0.14))
+                                    .frame(width: 40, height: 24)
+                                    .matchedGeometryEffect(id: "tabPill", in: tabIndicatorNS)
+                            }
+                            Image(systemName: active ? items[i].activeIcon : items[i].icon)
+                                .symbolRenderingMode(.hierarchical)
+                                .font(.system(size: 16, weight: active ? .bold : .regular))
+                                .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text3)
+                                .scaleEffect(active ? 1.12 : 0.96)
+                        }
+                        .frame(height: 24)
+
                         Text(items[i].name)
-                            .font(.system(size: 10, weight: active ? .semibold : .medium))
+                            .font(.system(size: 10, weight: active ? .bold : .medium))
                             .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
-                        Text(items[i].en)
-                            .font(.system(size: 7.5, weight: .medium, design: .monospaced))
-                            .tracking(1.0)
-                            .foregroundStyle(active ? DS.Palette.cold : DS.Palette.text5)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .padding(.top, 8)
-                    .padding(.bottom, 6)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(.top, 5)
+                    .padding(.bottom, 3)
                     .contentShape(Rectangle())
                     .overlay(alignment: .top) {
                         if active {
                             HStack(spacing: 2) {
                                 Rectangle()
                                     .fill(DS.Palette.accent)
-                                    .frame(width: 24, height: 2.2)
+                                    .frame(width: 18, height: 2)
                                 FourPointStarShape()
-                                    .fill(DS.Palette.cold)
-                                    .frame(width: 6, height: 6)
+                                    .fill(DS.Palette.brass)
+                                    .frame(width: 5, height: 5)
                             }
                             .matchedGeometryEffect(id: "tabIndicator", in: tabIndicatorNS)
                         }
@@ -230,17 +235,27 @@ struct LSTabBar: View {
                 .buttonStyle(.plain)
             }
         }
+        .padding(.horizontal, 8)
         .background {
-            TabBarBackground(appearance: effectiveAppearance)
-                .ignoresSafeArea(edges: .bottom)
+            ZStack {
+                (scheme == .dark ? Color(hex: 0x0D1420, opacity: 0.95) : Color(hex: 0xF9FBFD, opacity: 0.96))
+                Color.clear
+                    .overlay {
+                        Image(scheme == .dark ? "StarWolfNavAura" : "StarWolfNavAuraDay")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+                    .opacity(scheme == .dark ? 0.26 : 0.18)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.28), DS.Palette.separator, DS.Palette.accent.opacity(0.22)],
+                .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.25), DS.Palette.separator, DS.Palette.accent.opacity(0.22)],
                                      startPoint: .leading, endPoint: .trailing))
-                .frame(height: 1)
+                .frame(height: 0.8)
         }
-        .shadow(color: scheme == .dark ? Color.black.opacity(0.38) : Color(hex: 0x0F1C2E, opacity: 0.08), radius: 8, y: -2)
     }
 }
 

@@ -133,10 +133,13 @@ struct MomentsFeedPage: View {
     }
 
     private func quickTile(icon: String, title: String, sub: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(tint)
+                .frame(width: 30, height: 30)
+                .background(tint.opacity(0.14))
+                .clipShape(RoundedRectangle(cornerRadius: 7))
             Text(title)
                 .font(DS.Typography.small.weight(.bold))
                 .foregroundStyle(DS.Palette.text1)
@@ -147,10 +150,10 @@ struct MomentsFeedPage: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(11)
         .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        .overlay(alignment: .topLeading) { Rectangle().fill(tint).frame(width: 24, height: 2) }
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(tint.opacity(0.28), lineWidth: 1))
     }
 
     private var displayName: String {

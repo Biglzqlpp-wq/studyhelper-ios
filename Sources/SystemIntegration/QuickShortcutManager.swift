@@ -203,20 +203,29 @@ struct ThumbQuickDockOverlay: View {
                                 flow.showThumbMenu.toggle()
                             }
                         } label: {
-                            Image(systemName: flow.showThumbMenu ? "xmark" : "plus")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundStyle(Color.white)
-                                .frame(width: 48, height: 48)
-                                .background(flow.showThumbMenu ? DS.Palette.raised : DS.Palette.accent)
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(DS.Palette.hairline, lineWidth: 1))
-                                .shadow(color: Color.black.opacity(0.45), radius: 8, y: 4)
+                            Group {
+                                if flow.showThumbMenu {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 15, weight: .bold))
+                                        .foregroundStyle(Color.white)
+                                        .frame(width: 38, height: 38)
+                                        .background(DS.Palette.raised)
+                                } else {
+                                    Image("StarWolfFoxAvatar")
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 38, height: 38)
+                                }
+                            }
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(DS.Palette.brass.opacity(0.65), lineWidth: 1.2))
+                            .shadow(color: Color.black.opacity(0.28), radius: 4, y: 2)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("快捷工具")
                     }
-                    .padding(.trailing, 14)
-                    .padding(.bottom, 74)
+                    .padding(.trailing, 12)
+                    .padding(.bottom, 60)
                 }
             }
         }

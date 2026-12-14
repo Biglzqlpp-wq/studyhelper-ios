@@ -192,6 +192,7 @@ struct BiliNativePage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var feedStore = BiliNativeStore.shared
+    @ObservedObject private var biliAuth = BiliAuthStore.shared
 
     var initialURL: URL = BiliLink.home
     var showCloseButton: Bool = false
@@ -200,6 +201,7 @@ struct BiliNativePage: View {
     @State private var query: String = ""
     @State private var playingTarget: BiliPlayTarget? = nil
     @State private var nativePlayingVideo: BiliFeedVideo? = nil
+    @State private var showQRLogin: Bool = false
     @State private var officialStartURL: URL
 
     init(initialURL: URL = BiliLink.home, showCloseButton: Bool = false) {
@@ -235,6 +237,13 @@ struct BiliNativePage: View {
             BiliPlayer(space: store.spaceID, start: target.url)
                 .environmentObject(store)
                 .studyToneColorScheme()
+        }
+        .sheet(isPresented: $showQRLogin) {
+            BiliQRLoginSheet()
+                .studyToneColorScheme()
+        }
+        .onAppear {
+            biliAuth.activate(spaceID: store.spaceID)
         }
         .task(id: channel) {
             await feedStore.refresh(channel)
@@ -287,9 +296,28 @@ struct BiliNativePage: View {
                 Text("搜索")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color.black)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 10)
                     .frame(height: 36)
                     .background(DS.Palette.brass)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                DSHaptics.tap()
+                showQRLogin = true
+            } label: {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(biliAuth.isLoggedIn ? DS.Palette.success : DS.Palette.text4)
+                        .frame(width: 6, height: 6)
+                    Text(biliAuth.isLoggedIn ? "已登录" : "登录")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(biliAuth.isLoggedIn ? DS.Palette.success : DS.Palette.text1)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 36)
+                .background(DS.Palette.card3)
+                .overlay(Rectangle().stroke(biliAuth.isLoggedIn ? DS.Palette.success.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
             }
             .buttonStyle(.plain)
         }

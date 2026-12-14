@@ -42,10 +42,10 @@ jobs:
 
       - name: 自动计算并同步版本号
         run: |
-          BASE_RUN=125
-          BASE_MAJOR_MINOR="1.2"
+          BASE_RUN=127
+          BASE_MAJOR_MINOR="1.3"
           BASE_PATCH=0
-          BASE_BUILD=116
+          BASE_BUILD=118
           RUN_NUM="${GITHUB_RUN_NUMBER:-90}"
           DELTA=$(( RUN_NUM - BASE_RUN ))
           if [ "$DELTA" -lt 0 ]; then DELTA=0; fi

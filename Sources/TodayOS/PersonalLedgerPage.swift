@@ -42,6 +42,8 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     @Published private(set) var rawPlatforms: [LedgerPlatformItem] = []
     @Published private(set) var rows: [LedgerRowItem] = []
     @Published private(set) var hasLedgerFile: Bool = false
+    @Published private(set) var lastSaveError: String? = nil
+    @Published var monthlyBudgetCents: Int = 0
 
     private var activeSpaceID: String = ""
 
@@ -52,10 +54,53 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         return URL.applicationSupportDirectory.appendingPathComponent("ledger-v1-\(token).json")
     }
 
+    static func mirrorKey(for spaceID: String) -> String {
+        let token = SHA256.hash(data: Data(spaceID.utf8)).map { String(format: "%02x", $0) }.joined()
+        return "todayos.ledger.mirror.v1.\(token)"
+    }
+
+    static func budgetKey(for spaceID: String) -> String {
+        let token = SHA256.hash(data: Data(spaceID.utf8)).map { String(format: "%02x", $0) }.joined()
+        return "todayos.ledger.budget.v1.\(token)"
+    }
+
+    func setMonthlyBudget(spaceID: String, cents: Int) {
+        monthlyBudgetCents = max(0, cents)
+        UserDefaults.standard.set(monthlyBudgetCents, forKey: Self.budgetKey(for: spaceID))
+    }
+
+    /// 本月剩余天数日均可用金额（单位：分）
+    var dailyAllowanceCents: Int? {
+        guard monthlyBudgetCents > 0 else { return nil }
+        let remainBudget = monthlyBudgetCents - monthOutCents
+        let cal = Calendar.current
+        let now = Date()
+        let range = cal.range(of: .day, in: .month, for: now)
+        let totalDays = range?.count ?? 30
+        let todayDay = cal.component(.day, from: now)
+        let leftDays = max(1, totalDays - todayDay + 1)
+        return remainBudget / leftDays
+    }
+
+    /// 本月消费分类占比排行
+    var monthCategoryBreakdown: [(category: String, cents: Int, ratio: Double)] {
+        let mp = Self.monthPrefix()
+        let outs = rows.filter { $0.kind == "out" && $0.day.hasPrefix(mp) }
+        guard !outs.isEmpty else { return [] }
+        let total = max(1, outs.reduce(0) { $0 + $1.amount })
+        var buckets: [String: Int] = [:]
+        for r in outs { buckets[r.category, default: 0] += r.amount }
+        return buckets.map { (category: $0.key, cents: $0.value, ratio: Double($0.value) / Double(total)) }
+            .sorted { $0.cents > $1.cents }
+    }
+
     func reload(spaceID: String) {
         activeSpaceID = spaceID
+        monthlyBudgetCents = UserDefaults.standard.integer(forKey: Self.budgetKey(for: spaceID))
         let file = Self.ledgerFileURL(for: spaceID)
-        guard let data = try? Data(contentsOf: file),
+        // 双写热备读取：优先沙盒 JSON 文件，若缺失则自动从 UserDefaults 镜像无损恢复
+        let rawData: Data? = (try? Data(contentsOf: file)) ?? UserDefaults.standard.data(forKey: Self.mirrorKey(for: spaceID))
+        guard let data = rawData,
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             hasLedgerFile = false
             rawPlatforms = Self.defaultPlatforms
@@ -217,10 +262,19 @@ final class PersonalLedgerSummaryStore: ObservableObject {
             }
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]) {
+            // 1. 写入 UserDefaults 热备镜像（同步持久，永不因沙盒保护锁失败）
+            UserDefaults.standard.set(data, forKey: Self.mirrorKey(for: spaceID))
+            UserDefaults.standard.synchronize()
+            // 2. 原子写入 ApplicationSupport 独立 JSON 文件
             let fm = FileManager.default
-            try? fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: file, options: [.atomic, .completeFileProtection])
-            hasLedgerFile = true
+            do {
+                try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: file, options: [.atomic])
+                hasLedgerFile = true
+                lastSaveError = nil
+            } catch {
+                lastSaveError = "主文件写入受限，已安全保存至本机热备：\(error.localizedDescription)"
+            }
         }
         NotificationCenter.default.post(name: .personalLedgerDidUpdate, object: nil)
     }
@@ -280,6 +334,8 @@ struct PersonalLedgerPage: View {
     @State private var showAddPlatform = false
     @State private var newPlatformName = ""
     @State private var newPlatformOpening = ""
+    @State private var showBudgetAlert = false
+    @State private var budgetInputText = ""
     @State private var feedbackMsg: String?
 
     private var outCategories: [String] { ["餐饮", "学习资料", "交通", "零食饮品", "日用", "娱乐", "其他"] }
@@ -302,6 +358,19 @@ struct PersonalLedgerPage: View {
             // 1. Nano Banana 3 鎏金星轨总资产卡
             assetHeroCard
 
+            if let saveErr = ledger.lastSaveError {
+                Text(saveErr)
+                    .font(.caption)
+                    .foregroundStyle(DS.Palette.warning)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(DS.Palette.card)
+                    .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.45), lineWidth: 1))
+            }
+
+            // 1.5 月度预算与日均可用卡片 + 分类消费占比
+            budgetAndCategoryCard
+
             // 2. 各平台余额横滑条 + 新增账户
             platformStrip
 
@@ -322,6 +391,16 @@ struct PersonalLedgerPage: View {
         }
         .onChange(of: store.spaceID) { _, newSpace in
             ledger.reload(spaceID: newSpace)
+        }
+        .alert("设置本月生活费预算", isPresented: $showBudgetAlert) {
+            TextField("月预算金额（元，如 1200）", text: $budgetInputText)
+                .keyboardType(.decimalPad)
+            Button("取消", role: .cancel) { budgetInputText = "" }
+            Button("保存预算") {
+                let cents = Int(((Double(budgetInputText) ?? 0) * 100.0).rounded())
+                ledger.setMonthlyBudget(spaceID: store.spaceID, cents: cents)
+                budgetInputText = ""
+            }
         }
         .alert("新增资金账户", isPresented: $showAddPlatform) {
             TextField("账户名称（如 银行卡）", text: $newPlatformName)
@@ -411,6 +490,75 @@ struct PersonalLedgerPage: View {
         }
         .clipShape(CutCornerShape(cut: 12))
         .overlay { CutCornerShape(cut: 12).stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1) }
+    }
+
+    private var budgetAndCategoryCard: some View {
+        DSCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("本月预算与日均可用", systemImage: "chart.pie.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.brass)
+                    Spacer()
+                    Button(ledger.monthlyBudgetCents > 0 ? "改预算" : "设月预算") {
+                        DSHaptics.tap()
+                        budgetInputText = ledger.monthlyBudgetCents > 0 ? String(format: "%.0f", Double(ledger.monthlyBudgetCents) / 100.0) : ""
+                        showBudgetAlert = true
+                    }
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(DS.Palette.brass)
+                    .buttonStyle(.plain)
+                }
+
+                if let daily = ledger.dailyAllowanceCents {
+                    let ratio = min(1.0, Double(ledger.monthOutCents) / Double(max(1, ledger.monthlyBudgetCents)))
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("剩余日均可用")
+                                .font(.system(size: 10))
+                                .foregroundStyle(DS.Palette.text3)
+                            Text(PersonalLedgerSummaryStore.formatYuan(daily))
+                                .font(.system(size: 18, weight: .bold, design: .monospaced).monospacedDigit())
+                                .foregroundStyle(daily < 0 ? DS.Palette.danger : DS.Palette.success)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("预算 \(PersonalLedgerSummaryStore.formatYuan(ledger.monthlyBudgetCents))")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(DS.Palette.text3)
+                            Text("已用 \(Int(ratio * 100))%")
+                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .foregroundStyle(ratio > 0.85 ? DS.Palette.danger : DS.Palette.brass)
+                        }
+                    }
+                    LSProgressBar(value: ratio, tint: ratio > 0.85 ? DS.Palette.danger : DS.Palette.brass, height: 4)
+                } else {
+                    Text("设置本月生活费/零花钱预算，自动帮你算出「剩余每天还能花多少钱」。")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.text3)
+                }
+
+                let cats = ledger.monthCategoryBreakdown
+                if !cats.isEmpty {
+                    Divider()
+                    VStack(spacing: 5) {
+                        ForEach(cats.prefix(4), id: \.category) { c in
+                            HStack(spacing: 8) {
+                                Text(c.category)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(DS.Palette.text2)
+                                    .frame(width: 56, alignment: .leading)
+                                LSProgressBar(value: c.ratio, tint: DS.Palette.cold, height: 3.5)
+                                Text(PersonalLedgerSummaryStore.formatYuan(c.cents))
+                                    .font(.system(size: 10.5, design: .monospaced).monospacedDigit())
+                                    .foregroundStyle(DS.Palette.text2)
+                                    .frame(width: 62, alignment: .trailing)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var platformStrip: some View {
