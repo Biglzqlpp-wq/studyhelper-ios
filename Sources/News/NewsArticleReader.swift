@@ -43,42 +43,129 @@ struct ParsedArticleContent {
     let hasFullBody: Bool
 }
 
-// MARK: - 轻量免配置全文翻译器（Google Translate 公开接口，零 Cookie、按段缓存）
+// MARK: - 三级容错免配置全文翻译器（国内免墙 MyMemory 优先 → Google 备用 → Lingva 兜底）
 
 enum ArticleTranslator {
     private static let session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.httpCookieStorage = nil
         cfg.urlCache = nil
-        cfg.timeoutIntervalForRequest = 10
-        cfg.timeoutIntervalForResource = 20
+        cfg.timeoutIntervalForRequest = 9
+        cfg.timeoutIntervalForResource = 18
         return URLSession(configuration: cfg)
     }()
 
     static func translate(_ text: String) async -> String {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return text }
+        // 若本身已以中文为主，直接返回原文
+        let cjkCount = clean.unicodeScalars.filter { (0x4E00...0x9FFF).contains($0.value) }.count
+        if cjkCount > clean.count / 3 { return text }
+
+        // 1. 优先 MyMemory（实测国内/海外均直连 HTTP 200，按 450 字分片保完整）
+        if let mm = await translateViaMyMemory(clean), !mm.isEmpty, mm != clean {
+            return mm
+        }
+        // 2. 备用 Google Translate 公开接口
+        if let gg = await translateViaGoogle(clean), !gg.isEmpty, gg != clean {
+            return gg
+        }
+        // 3. 兜底 Lingva 镜像
+        if let lv = await translateViaLingva(clean), !lv.isEmpty, lv != clean {
+            return lv
+        }
+        return text
+    }
+
+    private static func translateViaMyMemory(_ text: String) async -> String? {
+        let chunks = splitIntoChunks(text, maxLen: 440)
+        var results: [String] = []
+        for chunk in chunks {
+            var comps = URLComponents(string: "https://api.mymemory.translated.net/get")!
+            comps.queryItems = [
+                URLQueryItem(name: "q", value: chunk),
+                URLQueryItem(name: "langpair", value: "en|zh-CN")
+            ]
+            guard let url = comps.url else { return nil }
+            var req = URLRequest(url: url)
+            req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", forHTTPHeaderField: "User-Agent")
+            do {
+                let (data, resp) = try await session.data(for: req)
+                guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let rd = root["responseData"] as? [String: Any],
+                      let translated = rd["translatedText"] as? String,
+                      !translated.isEmpty,
+                      !translated.uppercased().contains("MYMEMORY WARNING") else { return nil }
+                results.append(decodeBasicEntities(translated))
+            } catch {
+                return nil
+            }
+        }
+        return results.joined()
+    }
+
+    private static func translateViaGoogle(_ text: String) async -> String? {
         var comps = URLComponents(string: "https://translate.googleapis.com/translate_a/single")!
         comps.queryItems = [
             URLQueryItem(name: "client", value: "gtx"),
             URLQueryItem(name: "sl", value: "auto"),
             URLQueryItem(name: "tl", value: "zh-CN"),
             URLQueryItem(name: "dt", value: "t"),
-            URLQueryItem(name: "q", value: String(clean.prefix(1800)))
+            URLQueryItem(name: "q", value: String(text.prefix(1800)))
         ]
-        guard let url = comps.url else { return text }
+        guard let url = comps.url else { return nil }
         var req = URLRequest(url: url)
         req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
         do {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
                   let root = try? JSONSerialization.jsonObject(with: data) as? [Any],
-                  let sentences = root.first as? [Any] else { return text }
+                  let sentences = root.first as? [Any] else { return nil }
             let merged = sentences.compactMap { ($0 as? [Any])?.first as? String }.joined()
-            return merged.isEmpty ? text : merged
+            return merged.isEmpty ? nil : merged
         } catch {
-            return text
+            return nil
         }
+    }
+
+    private static func translateViaLingva(_ text: String) async -> String? {
+        guard let encoded = String(text.prefix(600)).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let url = URL(string: "https://lingva.ml/api/v1/auto/zh/\(encoded)") else { return nil }
+        do {
+            let (data, resp) = try await session.data(for: URLRequest(url: url))
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let translated = root["translation"] as? String, !translated.isEmpty else { return nil }
+            return translated
+        } catch {
+            return nil
+        }
+    }
+
+    private static func splitIntoChunks(_ text: String, maxLen: Int) -> [String] {
+        if text.count <= maxLen { return [text] }
+        var out: [String] = []
+        var cur = ""
+        for sentence in text.components(separatedBy: ". ") {
+            let seg = sentence.hasSuffix(".") ? sentence : (sentence + ". ")
+            if cur.count + seg.count > maxLen && !cur.isEmpty {
+                out.append(cur)
+                cur = seg
+            } else {
+                cur += seg
+            }
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
+    }
+
+    private static func decodeBasicEntities(_ s: String) -> String {
+        s.replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
     }
 }
 

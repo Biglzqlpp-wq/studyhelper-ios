@@ -17,6 +17,7 @@ struct PocketStudySheet: View {
         var exec: (() -> Void)? = nil
     }
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -136,23 +137,104 @@ struct PocketStudySheet: View {
     }
 
     private var header: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "location.north.circle").foregroundStyle(DS.Palette.brass)
-            Text("学习助手").font(.headline)
-            Text(mode == .send ? "核对发送" : mode == .settings ? "本机额度" : "本机优先")
-                .foregroundStyle(DS.Palette.text3).font(.caption)
-            Spacer()
-            Button {
-                typing = false
-                mode = mode == .settings ? .advice : .settings
-                message = ""
-            } label: {
-                Image(systemName: mode == .settings ? "arrow.uturn.backward" : "slider.horizontal.3")
-                    .frame(minWidth: 42, minHeight: 44)
-            }.accessibilityLabel(mode == .settings ? "返回建议" : "设置与费用").disabled(pending != nil)
-            Button { cancel(); dismiss() } label: { Image(systemName: "xmark").frame(minWidth: 34, minHeight: 44) }
+        let isLight = (colorScheme == .light)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 5) {
+                        FourPointStarShape()
+                            .fill(DS.Palette.accent)
+                            .frame(width: 8, height: 8)
+                        Text("PRTS · TACTICAL ADVISOR")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(isLight ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
+                    }
+                    Text("Today OS 学习助手")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
+                    Text(mode == .send ? "核对发送至 DeepSeek" : mode == .settings ? "直连密钥与月度限额" : "结合身体状态与任务紧迫度实时排程")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isLight ? Color(hex: 0x3B5066) : Color.white.opacity(0.75))
+                }
+                Spacer(minLength: 4)
+                Button {
+                    typing = false
+                    mode = mode == .settings ? .advice : .settings
+                    message = ""
+                } label: {
+                    Image(systemName: mode == .settings ? "arrow.uturn.backward" : "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
+                        .frame(width: 34, height: 34)
+                        .background((isLight ? Color.white : Color.black).opacity(0.55))
+                        .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(pending != nil)
+                .accessibilityLabel(mode == .settings ? "返回建议" : "设置与费用")
+
+                Button { cancel(); dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
+                        .frame(width: 34, height: 34)
+                        .background((isLight ? Color.white : Color.black).opacity(0.55))
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
                 .accessibilityLabel("关闭助手")
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                Color.clear
+                    .overlay {
+                        Image(isLight ? "StarWolfAssistantBannerDay" : "StarWolfAssistantBanner")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+                    .overlay {
+                        LinearGradient(
+                            colors: isLight
+                                ? [Color.white.opacity(0.94), Color.white.opacity(0.68)]
+                                : [Color(hex: 0x0B111C, opacity: 0.90), Color(hex: 0x0B111C, opacity: 0.42)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    }
+            }
+            .clipShape(CutCornerShape(cut: 10))
+            .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1) }
+
+            // 智能快捷指令胶囊条
+            if mode != .settings {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        assistantQuickChip("今晚最优安排", prompt: "帮我安排今晚最合理的学习任务")
+                        assistantQuickChip("5 分钟轻启动", prompt: "我有点累，给我一个 15 分钟轻量启动")
+                        assistantQuickChip("30 分钟冲刺", prompt: "给我安排 30 分钟高效冲刺")
+                        assistantQuickChip("去错题复盘", prompt: "我想复习错题")
+                    }
+                }
+            }
         }
+    }
+
+    private func assistantQuickChip(_ title: String, prompt text: String) -> some View {
+        Button {
+            DSHaptics.tap()
+            quickSelection = text
+            query = text
+            analyse()
+        } label: {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(DS.Palette.brass)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private var input: some View {

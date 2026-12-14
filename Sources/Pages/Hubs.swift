@@ -493,8 +493,8 @@ struct GrowthHub: View {
                     LSEntryTile(icon: "calendar", title: "计划与日历") {
                         PlanAndCalendarWorkbench()
                     }
-                    LSEntryTile(icon: "sparkles.rectangle.stack", title: "体验与生活") {
-                        MomentsFeedPage()
+                    LSEntryTile(icon: "heart.text.square.fill", title: "身体状况与健康") {
+                        HealthView()
                     }
                 }
             }
@@ -508,9 +508,16 @@ struct GrowthHub: View {
 /// 兼容旧引用别名
 typealias BoostHub = GrowthHub
 
-// MARK: - 我的 Tab（专注、健康与设备）
+// MARK: - 我的 Tab（直接呈现朋友圈样式；设备/同步/护眼/桌宠/设置收纳进右上角设置工作台）
 
 struct MePage: View {
+    var body: some View {
+        MomentsFeedPage(embeddedInMeTab: true)
+    }
+}
+
+/// 我的设置与设备工作台（保留全部原有同步、护眼、桌宠、外观与系统配置，零功能丢失）
+struct MeSettingsAndDevicePage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var auth: AuthStore
@@ -519,9 +526,8 @@ struct MePage: View {
     @ObservedObject private var pet = GeminiPetStore.shared
 
     var body: some View {
-        LSPage(no: "05", en: "ME", title: "我的",
-
-               sideTop: "v\(appVersion)", sideBottom: "LOCAL", back: false) {
+        LSPage(no: "05S", en: "SETTINGS", title: "设置与设备",
+               sideTop: "v\(appVersion)", sideBottom: "LOCAL") {
 
             identityCard
 

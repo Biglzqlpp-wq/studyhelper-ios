@@ -76,14 +76,13 @@ struct OverviewPage: View {
     @ObservedObject private var raidStore = KnowledgeRaidStore.shared
     @ObservedObject private var ideaStore = IdeaSparkStore.shared
     @ObservedObject private var relaxStore = RelaxSanctuaryStore.shared
-    @StateObject private var ledgerSummary = PersonalLedgerSummaryStore()
+    @ObservedObject private var ledgerSummary = PersonalLedgerSummaryStore.shared
 
     @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
     @AppStorage(AppSettingKey.studyTone) private var studyTone = StudyTone.night
     @AppStorage("todayos.ios.hideHomeBalance") private var hideHomeBalance = false
 
     @State private var showStandaloneBili: Bool = false
-    @State private var showStandaloneLedger: Bool = false
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
@@ -98,6 +97,11 @@ struct OverviewPage: View {
          plannerV3.lockedTaskIDs.sorted().joined(separator: ","), homeModeRaw].joined(separator: "|")
     }
     private func refreshQuickFirst() {
+        BodyConditionStore.shared.activate(spaceID: store.spaceID)
+        if let best = SmartTaskRecommender.pickBest(tasks: pendingTasks, store: store, budgetMinutes: plannerV3.budgetMinutes) {
+            quickFirst = best.task.id
+            return
+        }
         let result = QuickWeekEngine.run(store: store, minutes: plannerV3.budgetMinutes, light: false,
                                          options: .read(store.spaceFileToken))
         quickFirst = pendingTasks.first(where: { store.timer(for: $0.id).isRunning })?.id
@@ -226,15 +230,6 @@ struct OverviewPage: View {
                 .environmentObject(store)
                 .studyToneColorScheme()
         }
-        .sheet(isPresented: $showStandaloneLedger, onDismiss: {
-            ledgerSummary.reload(spaceID: store.spaceID)
-        }) {
-            NavigationStack {
-                PersonalLedgerPage(quick: true)
-                    .environmentObject(store)
-            }
-            .studyToneColorScheme()
-        }
         .onReceive(ticker) { date in
             let minute = Int(date.timeIntervalSince1970 / 60)
             if adviceMinute != minute {
@@ -311,47 +306,50 @@ struct OverviewPage: View {
 
     private var starWolfHeroBannerCard: some View {
         let isDay = colorScheme == .light
-        return ZStack(alignment: .leading) {
-            Image(isDay ? "StarWolfHeroBannerDay" : "StarWolfHeroBanner")
-                .resizable()
-                .scaledToFill()
-                .frame(height: 92)
-                .clipped()
-            LinearGradient(
-                colors: isDay
-                    ? [
-                        Color(hex: 0xF7FAFD, opacity: 0.96),
-                        Color(hex: 0xF7FAFD, opacity: 0.72),
-                        Color(hex: 0xF7FAFD, opacity: 0.08)
-                    ]
-                    : [
-                        Color(hex: 0x0A0F18, opacity: 0.92),
-                        Color(hex: 0x0A0F18, opacity: 0.62),
-                        Color(hex: 0x0A0F18, opacity: 0.10)
-                    ],
-                startPoint: .leading, endPoint: .trailing
-            )
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    FourPointStarShape()
-                        .fill(DS.Palette.accent)
-                        .frame(width: 8, height: 8)
-                    Text("TODAY OS · \(mode.code)")
-                        .font(DS.Typography.label)
-                        .tracking(2.0)
-                        .foregroundStyle(isDay ? DS.Palette.brass : Color(hex: 0xDFC286))
-                }
-                Text(mode.title)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(isDay ? DS.Palette.text1 : Color.white)
-                Text(mode.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(isDay ? DS.Palette.text2 : Color(hex: 0xC9D4E3))
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                FourPointStarShape()
+                    .fill(DS.Palette.accent)
+                    .frame(width: 8, height: 8)
+                Text("TODAY OS · \(mode.code)")
+                    .font(DS.Typography.label)
+                    .tracking(2.0)
+                    .foregroundStyle(isDay ? DS.Palette.brass : Color(hex: 0xDFC286))
             }
-            .padding(.horizontal, 14)
+            Text(mode.title)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(isDay ? DS.Palette.text1 : Color.white)
+            Text(mode.subtitle)
+                .font(.caption)
+                .foregroundStyle(isDay ? DS.Palette.text2 : Color(hex: 0xC9D4E3))
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 92)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+        .background {
+            Color.clear
+                .overlay {
+                    Image(isDay ? "StarWolfHeroBannerDay" : "StarWolfHeroBanner")
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        colors: isDay
+                            ? [
+                                Color(hex: 0xF7FAFD, opacity: 0.96),
+                                Color(hex: 0xF7FAFD, opacity: 0.72),
+                                Color(hex: 0xF7FAFD, opacity: 0.08)
+                            ]
+                            : [
+                                Color(hex: 0x0A0F18, opacity: 0.92),
+                                Color(hex: 0x0A0F18, opacity: 0.62),
+                                Color(hex: 0x0A0F18, opacity: 0.10)
+                            ],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                }
+        }
         .clipShape(CutCornerShape(cut: DS.Radius.cut))
         .overlay {
             CutCornerShape(cut: DS.Radius.cut)
@@ -389,9 +387,8 @@ struct OverviewPage: View {
                     .buttonStyle(.plain)
                 }
 
-                Button {
-                    DSHaptics.tap()
-                    showStandaloneLedger = true
+                NavigationLink {
+                    PersonalLedgerPage()
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(hideHomeBalance ? "¥ ****" : PersonalLedgerSummaryStore.formatYuan(ledgerSummary.totalCents))
@@ -415,7 +412,7 @@ struct OverviewPage: View {
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            Text("记账本 ›")
+                            Text("独立页 ›")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(DS.Palette.brass)
                         }

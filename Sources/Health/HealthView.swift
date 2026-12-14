@@ -7,14 +7,207 @@ struct HealthView: View {
     @EnvironmentObject private var health: HealthStore
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
+    @ObservedObject private var bodyStore = BodyConditionStore.shared
     @StateObject private var importer = HealthXMLImporter()
     @State private var showFilePicker = false
 
+    // 当前身体状况记录表单
+    @State private var selectedStatus: BodyStatusKind = .steady
+    @State private var energyScore: Double = 7
+    @State private var sleepHoursText: String = ""
+    @State private var selectedSymptoms: Set<String> = []
+    @State private var bodyNote: String = ""
+    @State private var syncToMoments: Bool = true
+    @State private var savedToast: String?
+
     var body: some View {
-        LSPage(no: "14", en: "HEALTH", title: "健康",
-               subtitle: "只读 Apple 健康，数据留在本机。",
-               sideTop: health.isAvailable ? "HK READY" : "HK OFF",
-               sideBottom: "\(health.sleepByDay.count) 天") {
+        LSPage(no: "14", en: "HEALTH", title: "健康与身体状况",
+               subtitle: "记录今日体感与精力，自动同步至「我的」朋友圈与「数据」分析页。",
+               sideTop: bodyStore.latestEntry?.status.rawValue ?? (health.isAvailable ? "HK READY" : "LOCAL"),
+               sideBottom: "\(bodyStore.entries.count) 条") {
+
+            // Nano Banana 3 翡翠星轨健康视觉头图
+            Color.clear
+                .overlay {
+                    Image("StarWolfHealthBanner")
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        colors: [Color(hex: 0x0B131E, opacity: 0.86), Color(hex: 0x0B131E, opacity: 0.32)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+                .frame(height: 88)
+                .overlay(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("BODY TELEMETRY · 三端联动")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(DS.Palette.success)
+                        Text(bodyStore.latestEntry.map { "最新：\($0.status.rawValue) · 精力 \($0.energyLevel)/10" } ?? "记录此刻身体状态，动态调节今日学习负荷")
+                            .font(DS.Typography.bodyStrong)
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .clipShape(CutCornerShape(cut: 10))
+                .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.success.opacity(0.35), lineWidth: 1) }
+
+            LSSection(index: "00", title: "记录当前身体状况", trailing: "同步朋友圈")
+
+            DSCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        ForEach(BodyStatusKind.allCases) { kind in
+                            let active = selectedStatus == kind
+                            Button {
+                                DSHaptics.tap()
+                                selectedStatus = kind
+                                energyScore = Double(kind.defaultEnergy)
+                            } label: {
+                                VStack(spacing: 5) {
+                                    Image(systemName: kind.icon)
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(active ? kind.accentColor : DS.Palette.text3)
+                                    Text(kind.rawValue)
+                                        .font(.system(size: 11, weight: active ? .bold : .medium))
+                                        .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
+                                        .lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .background(active ? kind.accentColor.opacity(0.16) : DS.Palette.card3)
+                                .overlay(Rectangle().stroke(active ? kind.accentColor : DS.Palette.separator, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("当前精力评分")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .foregroundStyle(DS.Palette.text2)
+                            Spacer()
+                            Text("\(Int(energyScore)) / 10")
+                                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                .foregroundStyle(selectedStatus.accentColor)
+                        }
+                        Slider(value: $energyScore, in: 1...10, step: 1)
+                            .tint(selectedStatus.accentColor)
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(BodyConditionStore.symptomPresets, id: \.self) { tag in
+                                let picked = selectedSymptoms.contains(tag)
+                                Button {
+                                    DSHaptics.tap()
+                                    if picked { selectedSymptoms.remove(tag) } else { selectedSymptoms.insert(tag) }
+                                } label: {
+                                    Text(tag)
+                                        .font(.system(size: 11, weight: picked ? .bold : .regular))
+                                        .foregroundStyle(picked ? DS.Palette.brass : DS.Palette.text2)
+                                        .padding(.horizontal, 9).padding(.vertical, 5)
+                                        .background(picked ? DS.Palette.brass.opacity(0.16) : DS.Palette.card3)
+                                        .overlay(Rectangle().stroke(picked ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        TextField("昨晚睡眠(小时,可选)", text: $sleepHoursText)
+                            .keyboardType(.decimalPad)
+                            .font(DS.Typography.caption)
+                            .padding(.horizontal, 10).frame(height: 36)
+                            .background(DS.Palette.card3)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .frame(width: 148)
+                        TextField("补充感受（如午休后精神不错）", text: $bodyNote)
+                            .font(DS.Typography.caption)
+                            .padding(.horizontal, 10).frame(height: 36)
+                            .background(DS.Palette.card3)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    }
+
+                    Toggle("同步展示到「我的」朋友圈", isOn: $syncToMoments)
+                        .font(DS.Typography.caption)
+                        .tint(DS.Palette.success)
+
+                    Button {
+                        DSHaptics.success()
+                        let sh = Double(sleepHoursText.trimmingCharacters(in: .whitespaces))
+                        let author = auth.accountName.isEmpty ? "Today OS 用户" : auth.accountName
+                        bodyStore.record(
+                            spaceID: store.spaceID,
+                            authorName: author,
+                            status: selectedStatus,
+                            energyLevel: Int(energyScore),
+                            sleepHours: sh,
+                            symptoms: Array(selectedSymptoms).sorted(),
+                            note: bodyNote,
+                            syncToMoments: syncToMoments
+                        )
+                        bodyNote = ""
+                        sleepHoursText = ""
+                        selectedSymptoms.removeAll()
+                        savedToast = syncToMoments ? "已保存身体状况，并同步至「我的」朋友圈与「数据」分析页" : "已保存身体状况并更新数据页分析"
+                    } label: {
+                        Label("记录身体状况", systemImage: "checkmark.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(LSButtonStyle())
+
+                    if let savedToast {
+                        Text(savedToast)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.success)
+                    }
+
+                    if !bodyStore.entries.isEmpty {
+                        Divider()
+                        ForEach(bodyStore.entries.prefix(5)) { item in
+                            HStack(spacing: 8) {
+                                Image(systemName: item.status.icon)
+                                    .foregroundStyle(item.status.accentColor)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(item.status.rawValue)
+                                            .font(DS.Typography.small.weight(.bold))
+                                            .foregroundStyle(DS.Palette.text1)
+                                        Text("精力 \(item.energyLevel)/10")
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(item.status.accentColor)
+                                        if let sh = item.sleepHours {
+                                            Text(String(format: "· 睡眠 %.1fh", sh))
+                                                .font(.system(size: 10, design: .monospaced))
+                                                .foregroundStyle(DS.Palette.text3)
+                                        }
+                                    }
+                                    if !item.note.isEmpty || !item.symptoms.isEmpty {
+                                        Text(([item.symptoms.joined(separator: "、"), item.note].filter { !$0.isEmpty }).joined(separator: " · "))
+                                            .font(.system(size: 10.5))
+                                            .foregroundStyle(DS.Palette.text3)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                                Text(item.dayKey.suffix(5))
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(DS.Palette.text4)
+                            }
+                            .padding(.vertical, 3)
+                        }
+                    }
+                }
+            }
 
             LSSection(index: "01", title: "Apple 健康", trailing: "READ ONLY")
 
@@ -174,6 +367,7 @@ struct HealthView: View {
             }
         }
         .task {
+            bodyStore.activate(spaceID: store.spaceID)
             if health.sleepByDay.isEmpty {
                 await health.refreshSleep()
             }

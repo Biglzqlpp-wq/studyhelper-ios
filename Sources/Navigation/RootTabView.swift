@@ -263,7 +263,15 @@ private struct TabBarBackground: View {
             ZStack {
                 DS.Palette.card.opacity(scheme == .dark ? 0.42 : 0.72)
                 Color.clear
-                    .glassEffect(.regular.tint(DS.Palette.card.opacity(0.36)), in: Rectangle())
+                    .overlay {
+                        Image(scheme == .dark ? "StarWolfNavAura" : "StarWolfNavAuraDay")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+                    .opacity(scheme == .dark ? 0.36 : 0.26)
+                Color.clear
+                    .glassEffect(.regular.tint(DS.Palette.card.opacity(0.32)), in: Rectangle())
                 LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.18 : 0.06)],
                                startPoint: .top, endPoint: .bottom)
             }
@@ -275,6 +283,14 @@ private struct TabBarBackground: View {
     private var solid: some View {
         ZStack {
             DS.Palette.card
+            Color.clear
+                .overlay {
+                    Image(scheme == .dark ? "StarWolfNavAura" : "StarWolfNavAuraDay")
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipped()
+                .opacity(scheme == .dark ? 0.34 : 0.24)
             LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.35 : 0.06)],
                            startPoint: .top, endPoint: .bottom)
         }

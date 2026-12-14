@@ -180,6 +180,106 @@ enum QuickWeekEngine {
     }
 }
 
+// MARK: - 升级版多维本地任务推荐引擎（结合 DDL/必交 + 身体状况精力系数 + 学科提分权重 + 时间窗匹配）
+
+@MainActor
+enum SmartTaskRecommender {
+    struct Recommendation {
+        let task: PlanTask
+        let score: Double
+        let reason: String
+    }
+
+    static func rank(
+        tasks: [PlanTask],
+        store: LocalStore,
+        budgetMinutes: Int,
+        energyFactor: Double? = nil,
+        now: Date = Date()
+    ) -> [Recommendation] {
+        let pending = tasks.filter { !["done", "已完成"].contains(store.status(for: $0.id)) }
+        guard !pending.isEmpty else { return [] }
+
+        let factor = energyFactor ?? BodyConditionStore.shared.recommendationEnergyFactor
+        let isLowEnergy = factor < 0.88
+        let isHighEnergy = factor > 1.04
+        let cal = Calendar.current
+        let hour = cal.component(.hour, from: now)
+
+        return pending.map { task -> Recommendation in
+            var score = 50.0
+            var reasons: [String] = []
+
+            let timer = store.timer(for: task.id)
+            let elapsedMin = max(0, timer.elapsedMs(now: now)) / 60000
+            let estMin = max(5, task.plannedMinutes ?? 30)
+            let remainMin = max(5, estMin - elapsedMin)
+            let kind = task.type ?? ""
+            let name = task.name
+
+            // 1. 进行中/已启动延续加权，防止半途而废
+            if timer.isRunning || ["running", "paused", "doing"].contains(timer.status) || elapsedMin > 0 {
+                score += 42
+                reasons.append("已启动优先收尾")
+            }
+
+            // 2. 必交/作业/考试紧急度加权
+            if kind.contains("作业") || name.range(of: "必交|考试|周测|月考|联考|明天交", options: .regularExpression) != nil {
+                score += 28
+                reasons.append("必交/考试紧急")
+            }
+
+            // 3. 身体状况与精力自适应匹配（三端联动）
+            let isHeavy = remainMin >= 45 || kind.contains("整卷") || name.range(of: "压轴|套卷|模拟卷", options: .regularExpression) != nil
+            let isLight = remainMin <= 25 || name.range(of: "背诵|词汇|听写|古诗|错题|复习|整理", options: .regularExpression) != nil
+
+            if isLowEnergy {
+                if isLight {
+                    score += 26
+                    reasons.append("契合当前低精力短启动")
+                } else if isHeavy {
+                    score -= 22
+                }
+            } else if isHighEnergy {
+                if isHeavy || name.range(of: "数学|物理|化学|压轴|专题", options: .regularExpression) != nil {
+                    score += 20
+                    reasons.append("高精力攻克核心提分项")
+                }
+            }
+
+            // 4. 时段节律匹配（早读偏语英背诵，晚间黄金档偏数理攻坚）
+            if hour < 10 && name.range(of: "语文|英语|背诵|古诗|单词|听力", options: .regularExpression) != nil {
+                score += 14
+                reasons.append("晨间记忆黄金档")
+            } else if (19...22).contains(hour) && name.range(of: "数学|物理|化学", options: .regularExpression) != nil && !isLowEnergy {
+                score += 10
+                reasons.append("晚间数理专注档")
+            }
+
+            // 5. 剩余时间窗完整性匹配（能在当前预算内做完，避免烂尾）
+            if budgetMinutes > 0 {
+                if remainMin <= budgetMinutes {
+                    score += 15
+                    if reasons.isEmpty { reasons.append("可在当前 \(budgetMinutes) 分钟内完成") }
+                } else if remainMin > budgetMinutes * 2 {
+                    score -= 12
+                }
+            }
+
+            if reasons.isEmpty { reasons.append("综合优先级最优") }
+            return Recommendation(task: task, score: score, reason: reasons.prefix(2).joined(separator: " · "))
+        }
+        .sorted { a, b in
+            if abs(a.score - b.score) > 0.1 { return a.score > b.score }
+            return (a.task.plannedMinutes ?? 30) < (b.task.plannedMinutes ?? 30)
+        }
+    }
+
+    static func pickBest(tasks: [PlanTask], store: LocalStore, budgetMinutes: Int, now: Date = Date()) -> Recommendation? {
+        rank(tasks: tasks, store: store, budgetMinutes: budgetMinutes, now: now).first
+    }
+}
+
 extension PlanTask {
     func matchesDay(_ value: Date) -> Bool {
         let full = TaskDate.dayKey(for: value)

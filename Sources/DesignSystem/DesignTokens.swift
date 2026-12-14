@@ -231,31 +231,32 @@ struct LSBackground: View {
     @State private var starPulse = false
 
     var body: some View {
-        ZStack {
-            (scheme == .dark && appearance.isOLEDNightActive ? Color.black : DS.Palette.canvas)
-            if let img = wp.wallpaperImage, scheme == .light || !appearance.isOLEDNightActive {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
-                (scheme == .light ? Color.white.opacity(max(0.78,wp.dimOpacity)) : Color.black.opacity(wp.dimOpacity))
-                    .ignoresSafeArea()
-            } else if scheme == .light || !appearance.isOLEDNightActive {
-                Image(scheme == .dark ? "StarWolfBgNight" : "StarWolfBgDay")
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
-                    .opacity(scheme == .dark ? 0.98 : 0.94)
-                    .animation(.easeInOut(duration: 0.35), value: scheme)
-            }
+        GeometryReader { geo in
+            ZStack {
+                (scheme == .dark && appearance.isOLEDNightActive ? Color.black : DS.Palette.canvas)
+                if let img = wp.wallpaperImage, scheme == .light || !appearance.isOLEDNightActive {
+                    Image(uiImage: img)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                    (scheme == .light ? Color.white.opacity(max(0.78, wp.dimOpacity)) : Color.black.opacity(wp.dimOpacity))
+                } else if scheme == .light || !appearance.isOLEDNightActive {
+                    Image(scheme == .dark ? "StarWolfBgNight" : "StarWolfBgDay")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                        .opacity(scheme == .dark ? 0.98 : 0.94)
+                        .animation(.easeInOut(duration: 0.35), value: scheme)
+                }
 
-            if !reduceMotion && (scheme == .light || !appearance.isOLEDNightActive) {
-                StarWolfAmbientFX(isDark: scheme == .dark, paused: reduceMotion)
-                    .ignoresSafeArea()
-            }
+                if !reduceMotion && (scheme == .light || !appearance.isOLEDNightActive) {
+                    StarWolfAmbientFX(isDark: scheme == .dark, paused: reduceMotion)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
 
-            // 星轨呼吸四芒星（右上与左上极克制星芒点缀）
-            GeometryReader { geo in
+                // 星轨呼吸四芒星（右上与左上极克制星芒点缀）
                 FourPointStarShape()
                     .fill(DS.Palette.cold.opacity(scheme == .dark ? 0.52 : 0.42))
                     .frame(width: 14, height: 14)
@@ -268,15 +269,17 @@ struct LSBackground: View {
                     .scaleEffect(starPulse ? 0.84 : 1.18)
                     .opacity(starPulse ? 0.32 : 0.78)
                     .position(x: geo.size.width * 0.14, y: 122)
-            }
-            .allowsHitTesting(false)
 
-            if scheme == .dark && !appearance.isOLEDNightActive {
-                LinearGradient(colors: [Color.black.opacity(0.06), .clear, Color.black.opacity(0.18)],
-                               startPoint: .top, endPoint: .bottom)
+                if scheme == .dark && !appearance.isOLEDNightActive {
+                    LinearGradient(colors: [Color.black.opacity(0.06), .clear, Color.black.opacity(0.18)],
+                                   startPoint: .top, endPoint: .bottom)
+                }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipped()
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
         .onAppear {
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
@@ -367,45 +370,47 @@ struct LSPage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        ZStack {
-            LSBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if back {
-                        HStack {
-                            Button {
-                                dismiss()
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "chevron.left")
-                                        .font(.system(size: 10, weight: .bold))
-                                    Text("BACK")
-                                        .font(DS.Typography.label)
-                                        .tracking(1.6)
-                                }
-                                .foregroundStyle(DS.Palette.text3)
-                                .padding(.vertical, 6)
-                                .padding(.trailing, 8)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if back {
+                    HStack {
+                        Button {
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("BACK")
+                                    .font(DS.Typography.label)
+                                    .tracking(1.6)
                             }
-                            .buttonStyle(.plain)
-                            Spacer()
+                            .foregroundStyle(DS.Palette.text3)
+                            .padding(.vertical, 6)
+                            .padding(.trailing, 8)
                         }
-                        .padding(.top, 6)
+                        .buttonStyle(.plain)
+                        Spacer()
                     }
-                    LSPageHeader(no: no, en: en, title: title, subtitle: subtitle,
-                                 sideTop: sideTop, sideBottom: sideBottom)
-                    VStack(alignment: .leading, spacing: 14) {
-                        content
-                    }
+                    .padding(.top, 6)
                 }
-                .padding(.horizontal, DS.Spacing.page)
-                .padding(.top, back ? 2 : 14)
-                .padding(.bottom, 30)
+                LSPageHeader(no: no, en: en, title: title, subtitle: subtitle,
+                             sideTop: sideTop, sideBottom: sideBottom)
+                VStack(alignment: .leading, spacing: 14) {
+                    content
+                }
             }
-            .scrollIndicators(.hidden)
-            // 底部导航是浮层。即使某些系统版本没把它的高度算进滚动安全区，
-            // 也留出这段余量，保证最后一屏内容（如主页快捷入口）不会被挡住、点不到。
-            .contentMargins(.bottom, 32, for: .scrollContent)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, DS.Spacing.page)
+            .padding(.top, back ? 2 : 14)
+            .padding(.bottom, 30)
+        }
+        .scrollIndicators(.hidden)
+        // 底部导航是浮层。即使某些系统版本没把它的高度算进滚动安全区，
+        // 也留出这段余量，保证最后一屏内容（如主页快捷入口）不会被挡住、点不到。
+        .contentMargins(.bottom, 32, for: .scrollContent)
+        .background {
+            LSBackground()
+                .ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
     }

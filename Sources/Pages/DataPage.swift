@@ -7,6 +7,7 @@ struct DataPage: View {
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var review: ReviewStore
     @EnvironmentObject private var placement: PlacementStore
+    @ObservedObject private var bodyStore = BodyConditionStore.shared
 
     private var recentSleep: [SleepEntry] {
         Array(store.sleepEntries().prefix(7)).reversed()
@@ -51,6 +52,119 @@ struct DataPage: View {
                subtitle: "只看能改变行动的数字。",
                sideTop: "WEEK 47",
                sideBottom: String(format: "%.1fh", averageHours)) {
+
+            // 00 · 身体状况与健康趋势分析（与健康页 & 我的朋友圈三端实时联动）
+            LSSection(index: "00", title: "身体状况与健康分析", trailing: bodyStore.entries.isEmpty ? "待记录" : "近 7 次")
+
+            DSCard(padding: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Color.clear
+                        .overlay {
+                            Image("StarWolfHealthBanner")
+                                .resizable()
+                                .scaledToFill()
+                        }
+                        .clipped()
+                        .overlay {
+                            LinearGradient(colors: [Color(hex: 0x0B131E, opacity: 0.88), Color(hex: 0x0B131E, opacity: 0.30)],
+                                           startPoint: .leading, endPoint: .trailing)
+                        }
+                        .frame(height: 64)
+                        .overlay(alignment: .leading) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("HEALTH TELEMETRY")
+                                        .font(DS.Typography.tag)
+                                        .foregroundStyle(DS.Palette.success)
+                                    Text(bodyStore.latestEntry.map { "当前：\($0.status.rawValue) · 精力 \($0.energyLevel)/10" } ?? "尚未记录今日身体状况")
+                                        .font(DS.Typography.bodyStrong)
+                                        .foregroundStyle(.white)
+                                }
+                                Spacer()
+                                NavigationLink { HealthView() } label: {
+                                    Text("去记录 ›")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(Color.black)
+                                        .padding(.horizontal, 10).padding(.vertical, 6)
+                                        .background(DS.Palette.success)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.horizontal, 12)
+                        }
+                        .clipShape(CutCornerShape(cut: 8))
+
+                    if bodyStore.entries.isEmpty {
+                        Text(bodyStore.healthInsight)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineSpacing(3)
+                    } else {
+                        HStack(spacing: 8) {
+                            LSKPI(label: "AVG ENERGY / 均精力",
+                                  value: String(format: "%.1f", bodyStore.averageEnergy7d),
+                                  hot: bodyStore.averageEnergy7d < 5.5)
+                            LSKPI(label: "RECORDS / 身体记录",
+                                  value: "\(bodyStore.entries.count) 条")
+                        }
+
+                        // 近 7 次精力柱状趋势
+                        HStack(alignment: .bottom, spacing: 8) {
+                            ForEach(Array(bodyStore.recent7Entries.reversed())) { item in
+                                VStack(spacing: 4) {
+                                    Text("\(item.energyLevel)")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(item.status.accentColor)
+                                    Rectangle()
+                                        .fill(item.status.accentColor.opacity(0.85))
+                                        .frame(height: max(10, CGFloat(item.energyLevel) / 10.0 * 64))
+                                    Text(String(item.dayKey.suffix(5)))
+                                        .font(.system(size: 8.5, design: .monospaced))
+                                        .foregroundStyle(DS.Palette.text4)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                        .frame(height: 92)
+                        .padding(.top, 4)
+
+                        // 身体状态分布条
+                        VStack(spacing: 6) {
+                            ForEach(bodyStore.statusDistribution.prefix(4), id: \.status.id) { row in
+                                HStack(spacing: 8) {
+                                    Image(systemName: row.status.icon)
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(row.status.accentColor)
+                                        .frame(width: 14)
+                                    Text(row.status.rawValue)
+                                        .font(DS.Typography.small)
+                                        .foregroundStyle(DS.Palette.text2)
+                                        .frame(width: 56, alignment: .leading)
+                                    LSProgressBar(value: row.ratio, tint: row.status.accentColor, height: 4)
+                                    Text("\(row.count)次")
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(DS.Palette.text3)
+                                        .frame(width: 28, alignment: .trailing)
+                                }
+                            }
+                        }
+
+                        Text(bodyStore.healthInsight)
+                            .font(DS.Typography.small)
+                            .foregroundStyle(DS.Palette.text2)
+                            .lineSpacing(3)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DS.Palette.card3)
+                            .overlay(alignment: .leading) {
+                                Rectangle().fill(DS.Palette.success).frame(width: 2.5)
+                            }
+                    }
+                }
+            }
+            .onAppear {
+                bodyStore.activate(spaceID: store.spaceID)
+            }
 
             DSCard {
                 VStack(alignment: .leading, spacing: 10) {

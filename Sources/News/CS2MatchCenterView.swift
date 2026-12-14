@@ -200,6 +200,9 @@ final class CS2MatchStore: ObservableObject {
     private static let bo3MatchesURL = URL(
         string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=40&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&filter[matches.tier][in]=s,a,b&with=teams,tournament,games"
     )!
+    private static let bo3AllMatchesURL = URL(
+        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=30&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&with=teams,tournament,games"
+    )!
     private static let liquipediaURL = URL(
         string: "https://liquipedia.net/counterstrike/api.php?action=parse&page=Liquipedia:Matches&prop=text&format=json"
     )!
@@ -301,23 +304,28 @@ final class CS2MatchStore: ObservableObject {
     }
 
     private func fetchFromBo3() async -> [CS2MatchItem]? {
-        var req = URLRequest(url: Self.bo3MatchesURL)
-        req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        do {
-            let (data, resp) = try await Self.session.data(for: req)
-            guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return nil }
-            return CS2Bo3Parser.parseMatches(data: data)
-        } catch {
-            return nil
+        for targetURL in [Self.bo3MatchesURL, Self.bo3AllMatchesURL] {
+            var req = URLRequest(url: targetURL)
+            req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            req.setValue("gzip, deflate", forHTTPHeaderField: "Accept-Encoding")
+            do {
+                let (data, resp) = try await Self.session.data(for: req)
+                guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { continue }
+                let parsed = CS2Bo3Parser.parseMatches(data: data)
+                if !parsed.isEmpty { return parsed }
+            } catch {
+                continue
+            }
         }
+        return nil
     }
 
     private func fetchFromLiquipedia() async -> [CS2MatchItem]? {
         var req = URLRequest(url: Self.liquipediaURL)
-        req.setValue("StudyHelperCS2Viewer/1.3 (iOS; +https://fxerly.asia)", forHTTPHeaderField: "User-Agent")
+        req.setValue("StudyHelperCS2Viewer/1.4 (iOS; +https://fxerly.asia)", forHTTPHeaderField: "User-Agent")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
 
         do {
             let (data, resp) = try await Self.session.data(for: req)
@@ -776,18 +784,22 @@ struct CS2MatchCenterView: View {
     }
 
     private func kpiStrip(live: Int, upcoming: Int, finished: Int) -> some View {
-        ZStack {
-            Image(colorScheme == .light ? "StarWolfHeroBannerDay" : "StarWolfHeroBanner")
-                .resizable()
-                .scaledToFill()
-                .opacity(colorScheme == .light ? 0.22 : 0.24)
+        HStack(spacing: 8) {
+            statCell(label: "LIVE 进行中", value: "\(live)", accent: live > 0 ? DS.Palette.accentBright : DS.Palette.text3)
+            statCell(label: "即将开赛", value: "\(upcoming)", accent: DS.Palette.brass)
+            statCell(label: "近期完赛", value: "\(finished)", accent: DS.Palette.text2)
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity)
+        .background {
+            Color.clear
+                .overlay {
+                    Image(colorScheme == .light ? "StarWolfHeroBannerDay" : "StarWolfHeroBanner")
+                        .resizable()
+                        .scaledToFill()
+                }
                 .clipped()
-            HStack(spacing: 8) {
-                statCell(label: "LIVE 进行中", value: "\(live)", accent: live > 0 ? DS.Palette.accentBright : DS.Palette.text3)
-                statCell(label: "即将开赛", value: "\(upcoming)", accent: DS.Palette.brass)
-                statCell(label: "近期完赛", value: "\(finished)", accent: DS.Palette.text2)
-            }
-            .padding(6)
+                .opacity(colorScheme == .light ? 0.22 : 0.24)
         }
         .clipShape(CutCornerShape(cut: 10))
         .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1) }

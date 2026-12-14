@@ -1,89 +1,228 @@
 import CryptoKit
 import SwiftUI
-import WebKit
 
 extension Notification.Name {
     static let personalLedgerDidUpdate = Notification.Name("todayos.personalLedgerDidUpdate")
 }
 
-/// 读取当前账号的本机记账本，实时向主页提供总余额与各平台余额摘要（零云端、零外部依赖）。
+// MARK: - 原生记账本共享实时仓库（兼容原 ledger-v1 JSON 格式，增删改 0 延迟实时同步）
+
+struct LedgerPlatformItem: Identifiable, Codable, Equatable, Sendable {
+    var id: String
+    var name: String
+    var opening: Int // 单位：分
+}
+
+struct LedgerRowItem: Identifiable, Codable, Equatable, Sendable {
+    var id: String
+    var kind: String        // "out" | "in" | "move"
+    var amount: Int         // 整数分
+    var platform: String    // 平台 ID
+    var to: String?         // 转入平台 ID（kind == "move"）
+    var category: String    // 分类
+    var note: String        // 备注
+    var day: String         // yyyy-MM-dd
+    var createdAt: String?  // ISO8601
+}
+
 @MainActor
 final class PersonalLedgerSummaryStore: ObservableObject {
-    struct PlatformSummary: Identifiable {
+    static let shared = PersonalLedgerSummaryStore()
+
+    struct PlatformSummary: Identifiable, Equatable {
         let id: String
         let name: String
         let cents: Int
     }
 
     @Published private(set) var totalCents: Int = 0
+    @Published private(set) var monthInCents: Int = 0
     @Published private(set) var monthOutCents: Int = 0
     @Published private(set) var platforms: [PlatformSummary] = []
+    @Published private(set) var rawPlatforms: [LedgerPlatformItem] = []
+    @Published private(set) var rows: [LedgerRowItem] = []
     @Published private(set) var hasLedgerFile: Bool = false
 
-    func reload(spaceID: String) {
+    private var activeSpaceID: String = ""
+
+    init() {}
+
+    static func ledgerFileURL(for spaceID: String) -> URL {
         let token = SHA256.hash(data: Data(spaceID.utf8)).map { String(format: "%02x", $0) }.joined()
-        let file = URL.applicationSupportDirectory.appendingPathComponent("ledger-v1-\(token).json")
+        return URL.applicationSupportDirectory.appendingPathComponent("ledger-v1-\(token).json")
+    }
+
+    func reload(spaceID: String) {
+        activeSpaceID = spaceID
+        let file = Self.ledgerFileURL(for: spaceID)
         guard let data = try? Data(contentsOf: file),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             hasLedgerFile = false
-            totalCents = 0
-            monthOutCents = 0
-            platforms = []
+            rawPlatforms = Self.defaultPlatforms
+            rows = []
+            recompute()
             return
         }
         hasLedgerFile = true
 
-        var balanceMap: [String: Int] = [:]
-        var nameOrder: [(id: String, name: String)] = []
-        if let rawPlatforms = root["platforms"] as? [[String: Any]] {
-            for p in rawPlatforms {
+        var parsedPlatforms: [LedgerPlatformItem] = []
+        if let arr = root["platforms"] as? [[String: Any]] {
+            for p in arr {
                 guard let pid = p["id"] as? String else { continue }
                 let name = (p["name"] as? String) ?? "默认"
-                let opening = intVal(p["opening"])
-                balanceMap[pid] = opening
-                nameOrder.append((pid, name))
+                let opening = Self.intVal(p["opening"])
+                parsedPlatforms.append(LedgerPlatformItem(id: pid, name: name, opening: opening))
             }
         }
+        if parsedPlatforms.isEmpty { parsedPlatforms = Self.defaultPlatforms }
+        rawPlatforms = parsedPlatforms
 
-        let monthPrefix: String = {
-            let f = DateFormatter()
-            f.dateFormat = "yyyy-MM"
-            return f.string(from: Date())
-        }()
+        var parsedRows: [LedgerRowItem] = []
+        if let arr = root["rows"] as? [[String: Any]] {
+            for (idx, r) in arr.enumerated() {
+                let rid = (r["id"] as? String) ?? "row-\(idx)-\(Self.intVal(r["amount"]))"
+                let kind = (r["kind"] as? String) ?? "out"
+                let amt = Self.intVal(r["amount"])
+                let p = (r["platform"] as? String) ?? (parsedPlatforms.first?.id ?? "p0")
+                let to = r["to"] as? String
+                let cat = (r["category"] as? String) ?? (kind == "in" ? "零花/收入" : (kind == "move" ? "账户互转" : "日常消费"))
+                let note = (r["note"] as? String) ?? ""
+                let day = (r["day"] as? String) ?? Self.todayString()
+                let created = r["createdAt"] as? String
+                parsedRows.append(LedgerRowItem(
+                    id: rid, kind: kind, amount: amt, platform: p, to: to,
+                    category: cat, note: note, day: day, createdAt: created
+                ))
+            }
+        }
+        rows = parsedRows.sorted { a, b in
+            if a.day != b.day { return a.day > b.day }
+            return (a.createdAt ?? a.id) > (b.createdAt ?? b.id)
+        }
+        recompute()
+    }
 
+    func addTransaction(
+        spaceID: String,
+        kind: String,
+        amountCents: Int,
+        platformID: String,
+        toPlatformID: String? = nil,
+        category: String,
+        note: String,
+        day: String? = nil
+    ) {
+        if activeSpaceID != spaceID { reload(spaceID: spaceID) }
+        guard amountCents > 0 else { return }
+        let row = LedgerRowItem(
+            id: "r-" + UUID().uuidString.prefix(10),
+            kind: kind,
+            amount: amountCents,
+            platform: platformID,
+            to: kind == "move" ? toPlatformID : nil,
+            category: category.isEmpty ? (kind == "in" ? "收入" : (kind == "move" ? "互转" : "消费")) : category,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            day: day ?? Self.todayString(),
+            createdAt: ISO8601DateFormatter().string(from: Date())
+        )
+        rows.insert(row, at: 0)
+        recompute()
+        persist(spaceID: spaceID)
+    }
+
+    func deleteTransaction(spaceID: String, id: String) {
+        if activeSpaceID != spaceID { reload(spaceID: spaceID) }
+        rows.removeAll { $0.id == id }
+        recompute()
+        persist(spaceID: spaceID)
+    }
+
+    func addPlatform(spaceID: String, name: String, openingCents: Int) {
+        if activeSpaceID != spaceID { reload(spaceID: spaceID) }
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let newID = "p\(rawPlatforms.count)-\(Int(Date().timeIntervalSince1970 % 10000))"
+        rawPlatforms.append(LedgerPlatformItem(id: newID, name: clean, opening: openingCents))
+        recompute()
+        persist(spaceID: spaceID)
+    }
+
+    func updatePlatformOpening(spaceID: String, id: String, openingCents: Int) {
+        if activeSpaceID != spaceID { reload(spaceID: spaceID) }
+        guard let idx = rawPlatforms.firstIndex(where: { $0.id == id }) else { return }
+        rawPlatforms[idx].opening = openingCents
+        recompute()
+        persist(spaceID: spaceID)
+    }
+
+    func platformName(for id: String) -> String {
+        rawPlatforms.first(where: { $0.id == id })?.name ?? "默认"
+    }
+
+    private func recompute() {
+        var balMap: [String: Int] = [:]
+        for p in rawPlatforms { balMap[p.id] = p.opening }
+
+        let monthPrefix = Self.monthPrefix()
+        var mIn = 0
         var mOut = 0
-        if let rows = root["rows"] as? [[String: Any]] {
-            for r in rows {
-                let kind = (r["kind"] as? String) ?? ""
-                let amt = intVal(r["amount"])
-                let p = (r["platform"] as? String) ?? ""
-                let to = (r["to"] as? String) ?? ""
-                let day = (r["day"] as? String) ?? ""
-                switch kind {
-                case "in":
-                    balanceMap[p, default: 0] += amt
-                case "out":
-                    balanceMap[p, default: 0] -= amt
-                    if day.hasPrefix(monthPrefix) { mOut += amt }
-                case "move":
-                    balanceMap[p, default: 0] -= amt
-                    if !to.isEmpty { balanceMap[to, default: 0] += amt }
-                default:
-                    break
-                }
+
+        for r in rows {
+            switch r.kind {
+            case "in":
+                balMap[r.platform, default: 0] += r.amount
+                if r.day.hasPrefix(monthPrefix) { mIn += r.amount }
+            case "out":
+                balMap[r.platform, default: 0] -= r.amount
+                if r.day.hasPrefix(monthPrefix) { mOut += r.amount }
+            case "move":
+                balMap[r.platform, default: 0] -= r.amount
+                if let to = r.to, !to.isEmpty { balMap[to, default: 0] += r.amount }
+            default:
+                break
             }
         }
 
         var list: [PlatformSummary] = []
         var total = 0
-        for item in nameOrder {
-            let bal = balanceMap[item.id] ?? 0
-            total += bal
-            list.append(PlatformSummary(id: item.id, name: item.name, cents: bal))
+        for p in rawPlatforms {
+            let b = balMap[p.id] ?? 0
+            total += b
+            list.append(PlatformSummary(id: p.id, name: p.name, cents: b))
         }
         platforms = list
         totalCents = total
+        monthInCents = mIn
         monthOutCents = mOut
+    }
+
+    private func persist(spaceID: String) {
+        let file = Self.ledgerFileURL(for: spaceID)
+        let payload: [String: Any] = [
+            "v": 1,
+            "platforms": rawPlatforms.map { ["id": $0.id, "name": $0.name, "opening": $0.opening] },
+            "rows": rows.map { r -> [String: Any] in
+                var d: [String: Any] = [
+                    "id": r.id,
+                    "kind": r.kind,
+                    "amount": r.amount,
+                    "platform": r.platform,
+                    "category": r.category,
+                    "note": r.note,
+                    "day": r.day
+                ]
+                if let to = r.to { d["to"] = to }
+                if let c = r.createdAt { d["createdAt"] = c }
+                return d
+            }
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]) {
+            let fm = FileManager.default
+            try? fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: file, options: [.atomic, .completeFileProtection])
+            hasLedgerFile = true
+        }
+        NotificationCenter.default.post(name: .personalLedgerDidUpdate, object: nil)
     }
 
     static func formatYuan(_ cents: Int) -> String {
@@ -92,7 +231,28 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         return String(format: "%@¥%.2f", sign, Double(absVal) / 100.0)
     }
 
-    private func intVal(_ any: Any?) -> Int {
+    private static var defaultPlatforms: [LedgerPlatformItem] {
+        [
+            LedgerPlatformItem(id: "p0", name: "微信", opening: 0),
+            LedgerPlatformItem(id: "p1", name: "支付宝", opening: 0),
+            LedgerPlatformItem(id: "p2", name: "校园卡", opening: 0),
+            LedgerPlatformItem(id: "p3", name: "现金", opening: 0)
+        ]
+    }
+
+    private static func todayString() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+
+    private static func monthPrefix() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM"
+        return f.string(from: Date())
+    }
+
+    private static func intVal(_ any: Any?) -> Int {
         if let v = any as? Int { return v }
         if let v = any as? Double { return Int(v.rounded()) }
         if let s = any as? String, let v = Int(s) { return v }
@@ -100,127 +260,434 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     }
 }
 
+// MARK: - 独立全屏原生记账本页面（统一白狼星轨鎏金风格 · 0 延迟实时刷新）
+
 struct PersonalLedgerPage: View {
     @EnvironmentObject private var store: LocalStore
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var ledger = PersonalLedgerSummaryStore.shared
+
     var quick = false
 
+    @State private var kind: String = "out" // out | in | move
+    @State private var amountText: String = ""
+    @State private var selectedPlatformID: String = "p0"
+    @State private var toPlatformID: String = "p1"
+    @State private var selectedCategory: String = "餐饮"
+    @State private var noteText: String = ""
+    @State private var filterKind: String = "all" // all | out | in | move
+    @State private var showAddPlatform = false
+    @State private var newPlatformName = ""
+    @State private var newPlatformOpening = ""
+    @State private var feedbackMsg: String?
+
+    private var outCategories: [String] { ["餐饮", "学习资料", "交通", "零食饮品", "日用", "娱乐", "其他"] }
+    private var inCategories: [String] { ["零花钱", "奖学金", "兼职/红包", "退费", "其他收入"] }
+
+    private var activeCategories: [String] {
+        kind == "in" ? inCategories : (kind == "move" ? ["账户互转"] : outCategories)
+    }
+
+    private var filteredRows: [LedgerRowItem] {
+        guard filterKind != "all" else { return ledger.rows }
+        return ledger.rows.filter { $0.kind == filterKind }
+    }
+
     var body: some View {
-        PrivacyGate {
-            LedgerSurface(store: store, quick: quick)
-                .id(store.spaceID)
-                .background(DS.Palette.canvas)
+        LSPage(no: "05L", en: "LEDGER", title: "个人记账本",
+               subtitle: "本机独立加密账本 · 增删账目即时同步主页总余额。",
+               sideTop: "LOCAL", sideBottom: "\(ledger.rows.count) 笔", back: !quick) {
+
+            // 1. Nano Banana 3 鎏金星轨总资产卡
+            assetHeroCard
+
+            // 2. 各平台余额横滑条 + 新增账户
+            platformStrip
+
+            // 3. 快速记一笔（支出 / 收入 / 互转）
+            LSSection(index: "01", title: "记一笔", trailing: kind == "out" ? "支出" : (kind == "in" ? "收入" : "互转"))
+            quickEntryCard
+
+            // 4. 账目流水与筛选
+            LSSection(index: "02", title: "账目明细", trailing: "\(filteredRows.count) 笔")
+            historySection
         }
-        .navigationTitle("记账本")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if quick { Button("完成") { dismiss() } }
-                else {
-                    Menu {
-                        Button("如何绑定操作按钮", systemImage: "button.programmable") { showHelp = true }
-                    } label: { Label("记账帮助", systemImage: "questionmark.circle") }
+        .onAppear {
+            ledger.reload(spaceID: store.spaceID)
+            if let first = ledger.rawPlatforms.first {
+                selectedPlatformID = first.id
+                toPlatformID = ledger.rawPlatforms.dropFirst().first?.id ?? first.id
+            }
+        }
+        .onChange(of: store.spaceID) { _, newSpace in
+            ledger.reload(spaceID: newSpace)
+        }
+        .alert("新增资金账户", isPresented: $showAddPlatform) {
+            TextField("账户名称（如 银行卡）", text: $newPlatformName)
+            TextField("初始余额（元，如 500）", text: $newPlatformOpening)
+                .keyboardType(.decimalPad)
+            Button("取消", role: .cancel) { newPlatformName = ""; newPlatformOpening = "" }
+            Button("添加") {
+                let cents = Int(((Double(newPlatformOpening) ?? 0) * 100.0).rounded())
+                ledger.addPlatform(spaceID: store.spaceID, name: newPlatformName, openingCents: cents)
+                newPlatformName = ""
+                newPlatformOpening = ""
+            }
+        }
+    }
+
+    private var assetHeroCard: some View {
+        let isLight = (colorScheme == .light)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TOTAL BALANCE · 我的总余额")
+                        .font(DS.Typography.tag)
+                        .foregroundStyle(isLight ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
+                    Text(PersonalLedgerSummaryStore.formatYuan(ledger.totalCents))
+                        .font(.system(size: 30, weight: .bold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                Spacer()
+                if quick {
+                    Button("完成") { dismiss() }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.brass)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(DS.Palette.card3)
+                }
+            }
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("本月支出")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isLight ? Color(hex: 0x4A5E74) : Color.white.opacity(0.68))
+                    Text(PersonalLedgerSummaryStore.formatYuan(ledger.monthOutCents))
+                        .font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(DS.Palette.danger)
+                }
+                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("本月收入")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isLight ? Color(hex: 0x4A5E74) : Color.white.opacity(0.68))
+                    Text(PersonalLedgerSummaryStore.formatYuan(ledger.monthInCents))
+                        .font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(DS.Palette.success)
+                }
+                Spacer()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("本月结余")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isLight ? Color(hex: 0x4A5E74) : Color.white.opacity(0.68))
+                    Text(PersonalLedgerSummaryStore.formatYuan(ledger.monthInCents - ledger.monthOutCents))
+                        .font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(isLight ? Color(hex: 0x101926) : DS.Palette.brass)
                 }
             }
         }
-        .alert("操作按钮快速记账", isPresented: $showHelp) {
-            Button("知道了", role: .cancel) {}
-        } message: {
-            Text("在「快捷指令」新建快捷指令，添加 Today OS 的「快速记账」操作。再到「设置 → 操作按钮 → 快捷指令」选中它。")
-        }
-    }
-
-    @State private var showHelp = false
-}
-
-private struct LedgerSurface: UIViewRepresentable {
-    let store: LocalStore
-    let quick: Bool
-
-    func makeCoordinator() -> LocalBook { LocalBook(store: store) }
-
-    func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "personalLedger")
-        let web = WKWebView(frame: .zero, configuration: config)
-        web.isOpaque = false
-        web.navigationDelegate = context.coordinator
-        guard let file = Bundle.main.url(forResource: "personal-ledger", withExtension: "html", subdirectory: "StudyFlow"),
-              let url = URL(string: file.absoluteString + (quick ? "#quick" : "")) else {
-            web.loadHTMLString("<p>账本资源缺失，请重新安装完整版本。</p>", baseURL: nil)
-            return web
-        }
-        web.loadFileURL(url, allowingReadAccessTo: file)
-        return web
-    }
-
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-
-    static func dismantleUIView(_ view: WKWebView, coordinator: LocalBook) {
-        view.configuration.userContentController.removeScriptMessageHandler(forName: "personalLedger", contentWorld: .page)
-        view.stopLoading()
-    }
-
-    // 账本只存在本机，独立于学习存档、云同步、积分及 API 费用。
-    @MainActor
-    final class LocalBook: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
-        private let store: LocalStore
-        private let owner: String
-        private let file: URL
-        private var original: Data?
-
-        init(store: LocalStore) {
-            let space = store.spaceID
-            self.store = store
-            owner = space
-            let token = SHA256.hash(data: Data(space.utf8)).map { String(format: "%02x", $0) }.joined()
-            file = URL.applicationSupportDirectory.appendingPathComponent("ledger-v1-\(token).json")
-        }
-
-        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                     decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-            let url = action.request.url
-            let allowed = url?.isFileURL == true && url?.lastPathComponent == "personal-ledger.html"
-            decisionHandler(allowed || url?.absoluteString == "about:blank" ? .allow : .cancel)
-        }
-
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
-                                   replyHandler: @escaping (Any?, String?) -> Void) {
-            guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
-                  message.frameInfo.request.url?.lastPathComponent == "personal-ledger.html",
-                  store.spaceID == owner, let body = message.body as? [String: String] else {
-                replyHandler(nil, "请重新打开当前账号的记账本。")
-                return
-            }
-            do {
-                let fm = FileManager.default
-                let current = fm.fileExists(atPath: file.path) ? try Data(contentsOf: file) : Data()
-                switch body["op"] {
-                case "load":
-                    guard let text = String(data: current, encoding: .utf8) else {
-                        replyHandler(nil, "账本格式异常，已保留原文件。")
-                        return
-                    }
-                    original = current
-                    replyHandler(text, nil)
-                case "save":
-                    guard original == current, let raw = body["data"], !raw.isEmpty else {
-                        replyHandler(nil, "账本有新变动，请关闭后重新打开。")
-                        return
-                    }
-                    let data = Data(raw.utf8)
-                    try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try data.write(to: file, options: [.atomic, .completeFileProtection])
-                    original = data
-                    NotificationCenter.default.post(name: .personalLedgerDidUpdate, object: nil)
-                    replyHandler(true, nil)
-                default:
-                    replyHandler(nil, "请更新记账本。")
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            Color.clear
+                .overlay {
+                    Image(isLight ? "StarWolfLedgerBannerDay" : "StarWolfLedgerBanner")
+                        .resizable()
+                        .scaledToFill()
                 }
-            } catch {
-                replyHandler(nil, "无法读写账本，请检查设备解锁状态和可用空间。")
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        colors: isLight
+                            ? [Color.white.opacity(0.92), Color.white.opacity(0.68)]
+                            : [Color(hex: 0x0B111C, opacity: 0.88), Color(hex: 0x0B111C, opacity: 0.42)],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                }
+        }
+        .clipShape(CutCornerShape(cut: 12))
+        .overlay { CutCornerShape(cut: 12).stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1) }
+    }
+
+    private var platformStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(ledger.platforms) { p in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(p.name)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DS.Palette.text2)
+                        Text(PersonalLedgerSummaryStore.formatYuan(p.cents))
+                            .font(.system(size: 13, weight: .bold, design: .monospaced).monospacedDigit())
+                            .foregroundStyle(p.cents < 0 ? DS.Palette.danger : DS.Palette.text1)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(DS.Palette.card)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .overlay(alignment: .topLeading) { Rectangle().fill(DS.Palette.brass).frame(width: 18, height: 2) }
+                }
+
+                Button {
+                    DSHaptics.tap()
+                    showAddPlatform = true
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: "plus")
+                            .font(.caption.weight(.bold))
+                        Text("加账户")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(DS.Palette.brass)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(DS.Palette.card3)
+                    .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    private var quickEntryCard: some View {
+        DSCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 11) {
+                // 类型分段：支出 / 收入 / 互转
+                HStack(spacing: 6) {
+                    kindButton("out", title: "支出", tint: DS.Palette.danger)
+                    kindButton("in", title: "收入", tint: DS.Palette.success)
+                    kindButton("move", title: "账户互转", tint: DS.Palette.cold)
+                }
+
+                // 金额输入 + 账户选择
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text("¥")
+                            .font(.system(size: 18, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.brass)
+                        TextField("0.00", text: $amountText)
+                            .keyboardType(.decimalPad)
+                            .font(.system(size: 20, weight: .bold, design: .monospaced))
+                            .foregroundStyle(DS.Palette.text1)
+                    }
+                    .padding(.horizontal, 10).frame(height: 42)
+                    .background(DS.Palette.card3)
+                    .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
+
+                    Picker("账户", selection: $selectedPlatformID) {
+                        ForEach(ledger.rawPlatforms) { p in
+                            Text(p.name).tag(p.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .padding(.horizontal, 8).frame(height: 42)
+                    .background(DS.Palette.card3)
+                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                }
+
+                if kind == "move" {
+                    HStack {
+                        Text("转入目标账户")
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text3)
+                        Spacer()
+                        Picker("转入", selection: $toPlatformID) {
+                            ForEach(ledger.rawPlatforms) { p in
+                                Text(p.name).tag(p.id)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(activeCategories, id: \.self) { cat in
+                                let picked = (selectedCategory == cat)
+                                Button {
+                                    DSHaptics.tap()
+                                    selectedCategory = cat
+                                } label: {
+                                    Text(cat)
+                                        .font(.system(size: 11, weight: picked ? .bold : .medium))
+                                        .foregroundStyle(picked ? DS.Palette.brass : DS.Palette.text2)
+                                        .padding(.horizontal, 10).padding(.vertical, 6)
+                                        .background(picked ? DS.Palette.brass.opacity(0.16) : DS.Palette.card3)
+                                        .overlay(Rectangle().stroke(picked ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    TextField("备注（如 食堂午饭 / 数学练习册）", text: $noteText)
+                        .font(DS.Typography.caption)
+                        .padding(.horizontal, 10).frame(height: 38)
+                        .background(DS.Palette.card3)
+                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+
+                    Button {
+                        submitEntry()
+                    } label: {
+                        Text("入账")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 18).frame(height: 38)
+                            .background(DS.Palette.brass)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let feedbackMsg {
+                    Text(feedbackMsg)
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.success)
+                }
+            }
+        }
+    }
+
+    private func kindButton(_ code: String, title: String, tint: Color) -> some View {
+        let active = (kind == code)
+        return Button {
+            DSHaptics.tap()
+            kind = code
+            selectedCategory = activeCategories.first ?? "其他"
+        } label: {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(active ? tint : DS.Palette.text2)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(active ? tint.opacity(0.16) : DS.Palette.card3)
+                .overlay(Rectangle().stroke(active ? tint : DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func submitEntry() {
+        let cleaned = amountText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
+        guard let val = Double(cleaned), val > 0 else {
+            feedbackMsg = "请输入大于 0 的金额"
+            return
+        }
+        if kind == "move" && selectedPlatformID == toPlatformID {
+            feedbackMsg = "转出与转入账户不能相同"
+            return
+        }
+        let cents = Int((val * 100.0).rounded())
+        DSHaptics.success()
+        ledger.addTransaction(
+            spaceID: store.spaceID,
+            kind: kind,
+            amountCents: cents,
+            platformID: selectedPlatformID,
+            toPlatformID: kind == "move" ? toPlatformID : nil,
+            category: selectedCategory,
+            note: noteText
+        )
+        amountText = ""
+        noteText = ""
+        feedbackMsg = "已实时入账，当前总余额 \(PersonalLedgerSummaryStore.formatYuan(ledger.totalCents))"
+    }
+
+    private var historySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                filterChip("all", title: "全部")
+                filterChip("out", title: "支出")
+                filterChip("in", title: "收入")
+                filterChip("move", title: "互转")
+            }
+
+            if filteredRows.isEmpty {
+                DSCard(padding: 18) {
+                    VStack(spacing: 6) {
+                        Image(systemName: "tray")
+                            .font(.title3)
+                            .foregroundStyle(DS.Palette.text3)
+                        Text("暂无对应账目，在上方输入金额即可实时记账")
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else {
+                DSCard(padding: 10) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(filteredRows.prefix(60).enumerated()), id: \.element.id) { idx, row in
+                            HStack(spacing: 10) {
+                                Circle()
+                                    .fill(row.kind == "in" ? DS.Palette.success : (row.kind == "move" ? DS.Palette.cold : DS.Palette.danger))
+                                    .frame(width: 7, height: 7)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(row.category)
+                                            .font(DS.Typography.bodyStrong)
+                                            .foregroundStyle(DS.Palette.text1)
+                                        Text(row.kind == "move"
+                                             ? "\(ledger.platformName(for: row.platform)) → \(ledger.platformName(for: row.to ?? ""))"
+                                             : ledger.platformName(for: row.platform))
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(DS.Palette.text3)
+                                            .padding(.horizontal, 5).padding(.vertical, 1)
+                                            .background(DS.Palette.card3)
+                                    }
+                                    HStack(spacing: 6) {
+                                        Text(row.day)
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(DS.Palette.text4)
+                                        if !row.note.isEmpty {
+                                            Text("· \(row.note)")
+                                                .font(.system(size: 10.5))
+                                                .foregroundStyle(DS.Palette.text3)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                }
+                                Spacer(minLength: 4)
+                                Text((row.kind == "in" ? "+" : (row.kind == "move" ? "⇄ " : "-")) + PersonalLedgerSummaryStore.formatYuan(row.amount))
+                                    .font(.system(size: 13, weight: .bold, design: .monospaced).monospacedDigit())
+                                    .foregroundStyle(row.kind == "in" ? DS.Palette.success : (row.kind == "move" ? DS.Palette.cold : DS.Palette.text1))
+
+                                Button(role: .destructive) {
+                                    DSHaptics.tap()
+                                    ledger.deleteTransaction(spaceID: store.spaceID, id: row.id)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(DS.Palette.text4)
+                                        .frame(width: 28, height: 28)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.vertical, 9)
+
+                            if idx < min(filteredRows.count, 60) - 1 {
+                                Rectangle().fill(DS.Palette.separator).frame(height: 0.5)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func filterChip(_ code: String, title: String) -> some View {
+        let active = (filterKind == code)
+        return Button {
+            DSHaptics.tap()
+            filterKind = code
+        } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
+                .padding(.horizontal, 11).padding(.vertical, 6)
+                .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
+                .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 }

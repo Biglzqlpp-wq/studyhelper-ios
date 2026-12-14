@@ -199,6 +199,7 @@ struct BiliNativePage: View {
     @State private var channel: BiliFeedChannel
     @State private var query: String = ""
     @State private var playingTarget: BiliPlayTarget? = nil
+    @State private var nativePlayingVideo: BiliFeedVideo? = nil
     @State private var officialStartURL: URL
 
     init(initialURL: URL = BiliLink.home, showCloseButton: Bool = false) {
@@ -225,6 +226,11 @@ struct BiliNativePage: View {
             }
         }
         .background(DS.Palette.canvas.ignoresSafeArea())
+        .fullScreenCover(item: $nativePlayingVideo) { video in
+            BiliLocalPlayerView(bvid: video.bvid, fallbackTitle: video.title, fallbackAuthor: video.author)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
         .fullScreenCover(item: $playingTarget) { target in
             BiliPlayer(space: store.spaceID, start: target.url)
                 .environmentObject(store)
@@ -374,7 +380,7 @@ struct BiliNativePage: View {
                     ForEach(items) { video in
                         Button {
                             DSHaptics.tap()
-                            playingTarget = BiliPlayTarget(url: video.videoURL)
+                            nativePlayingVideo = video
                         } label: {
                             videoCard(video)
                         }
@@ -485,7 +491,13 @@ struct BiliNativePage: View {
 
     private func submitSearch() {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let dest = BiliLink.destination(for: trimmed) else { return }
+        guard !trimmed.isEmpty else { return }
+        if let bvRange = trimmed.range(of: #"BV[0-9A-Za-z]{10}"#, options: .regularExpression) {
+            let bv = String(trimmed[bvRange])
+            nativePlayingVideo = BiliFeedVideo(bvid: bv, title: bv, coverURL: nil, author: "B 站视频", durationSec: 0, views: 0, likes: 0, tag: "")
+            return
+        }
+        guard let dest = BiliLink.destination(for: trimmed) else { return }
         playingTarget = BiliPlayTarget(url: dest)
     }
 }

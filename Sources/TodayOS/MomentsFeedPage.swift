@@ -14,27 +14,37 @@ struct MomentPost: E2EESyncable, Equatable {
     var updatedAt: String
 }
 
-/// 体验与生活（朋友圈样式）：顶部封面 + 真实头像 + 图文信息流 + E2EE 加密跨端同步
+/// 我的 · 朋友圈动态信息流（支持图文、同步身体状态卡片与 E2EE 端到端加密跨端同步）
 struct MomentsFeedPage: View {
+    var embeddedInMeTab: Bool = false
+
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var auth: AuthStore
     @ObservedObject private var wp = TodayOSWallpaperStore.shared
+    @ObservedObject private var moments = MomentsStore.shared
+    @ObservedObject private var bodyStore = BodyConditionStore.shared
 
-    @State private var posts: [MomentPost] = []
     @State private var showComposer = false
     @State private var showKeySheet = false
     @State private var coverPickerItem: PhotosPickerItem?
     @State private var syncing = false
     @State private var statusBanner: String?
 
-    private static let storageKey = "todayos.moments.v1"
+    private var posts: [MomentPost] { moments.posts }
 
     var body: some View {
-        LSPage(no: "04.2", en: "MOMENTS", title: "体验与生活",
-               subtitle: "像朋友圈一样记录学习打卡与日常，支持同账号端到端加密同步。",
-               sideTop: "E2EE", sideBottom: "\(posts.count) 条") {
+        LSPage(no: "05", en: "ME · MOMENTS", title: "我的",
+               subtitle: "学习日常、身体状态与成长朋友圈 · 端到端加密同步。",
+               sideTop: embeddedInMeTab ? "v\(appVersion)" : "E2EE",
+               sideBottom: "\(posts.count) 条",
+               back: !embeddedInMeTab) {
             coverHeader
+
+            if embeddedInMeTab {
+                meQuickToolsStrip
+            }
+
             actionStrip
 
             if let statusBanner {
@@ -51,10 +61,10 @@ struct MomentsFeedPage: View {
                         Image(systemName: "sparkles.rectangle.stack")
                             .font(.system(size: 26))
                             .foregroundStyle(DS.Palette.brass)
-                        Text("还没有动态，发一条今天的学习打卡或生活记录吧")
+                        Text("还没有动态，发一条今天的学习打卡或记录身体状态吧")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text2)
-                        Text("开启同步密钥后，所有图文均在手机加密后再同步到 Windows 端 Today OS。")
+                        Text("在健康页记录的身体状况也会自动同步展示在这里。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                             .multilineTextAlignment(.center)
@@ -69,11 +79,13 @@ struct MomentsFeedPage: View {
                 }
             }
         }
-        .onAppear { loadLocal() }
+        .onAppear {
+            moments.loadLocal()
+            bodyStore.activate(spaceID: store.spaceID)
+        }
         .sheet(isPresented: $showComposer) {
             MomentComposerSheet(authorName: displayName) { newPost in
-                posts.insert(newPost, at: 0)
-                saveLocal()
+                moments.appendPost(newPost)
                 showComposer = false
                 Task { await syncNow(silent: true) }
             }
@@ -83,6 +95,64 @@ struct MomentsFeedPage: View {
         }
     }
 
+    private var appVersion: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "116"
+        return "\(v) (\(b))"
+    }
+
+    private var meQuickToolsStrip: some View {
+        HStack(spacing: 8) {
+            NavigationLink {
+                HealthView()
+            } label: {
+                quickTile(icon: "heart.text.square.fill", title: "身体状况",
+                          sub: bodyStore.latestEntry?.status.rawValue ?? "点击记录",
+                          tint: DS.Palette.success)
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                PersonalLedgerPage()
+            } label: {
+                quickTile(icon: "wallet.pass.fill", title: "独立记账本",
+                          sub: "资产与流水",
+                          tint: DS.Palette.brass)
+            }
+            .buttonStyle(.plain)
+
+            NavigationLink {
+                MeSettingsAndDevicePage()
+            } label: {
+                quickTile(icon: "gearshape.fill", title: "设置与设备",
+                          sub: "同步/外观/桌宠",
+                          tint: DS.Palette.cold)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func quickTile(icon: String, title: String, sub: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(title)
+                .font(DS.Typography.small.weight(.bold))
+                .foregroundStyle(DS.Palette.text1)
+                .lineLimit(1)
+            Text(sub)
+                .font(.system(size: 10))
+                .foregroundStyle(DS.Palette.text3)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .overlay(alignment: .topLeading) { Rectangle().fill(tint).frame(width: 24, height: 2) }
+    }
+
     private var displayName: String {
         let name = auth.accountName.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? "Today OS 用户" : name
@@ -90,57 +160,58 @@ struct MomentsFeedPage: View {
 
     private var coverHeader: some View {
         ZStack(alignment: .bottomTrailing) {
-            ZStack {
-                if let img = wp.coverImage {
-                    Image(uiImage: img)
-                        .resizable()
-                        .scaledToFill()
-                } else {
+            Color.clear
+                .overlay {
+                    if let img = wp.coverImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image("StarWolfMomentsCover")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .clipped()
+                .overlay {
                     LinearGradient(
-                        colors: [Color(red: 0.09, green: 0.11, blue: 0.15), Color(red: 0.06, green: 0.06, blue: 0.08), Color(red: 0.12, green: 0.10, blue: 0.07)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                        colors: [Color.black.opacity(0.16), Color.black.opacity(0.66)],
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
                 }
-                LinearGradient(
-                    colors: [Color.black.opacity(0.18), Color.black.opacity(0.68)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .frame(height: 146)
-            .clipped()
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("TODAY OS · LIFE STREAM")
-                        .font(DS.Typography.tag)
-                        .foregroundStyle(DS.Palette.brass)
-                    Text("私密生活与成长瞬间")
-                        .font(DS.Typography.bodyStrong)
-                        .foregroundStyle(DS.Palette.text1)
+                .frame(height: 158)
+                .overlay(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("TODAY OS · STARWOLF MOMENTS")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(DS.Palette.brass)
+                        Text("学习打卡 · 身体状态 · 生活瞬间")
+                            .font(DS.Typography.bodyStrong)
+                            .foregroundStyle(.white)
+                    }
+                    .padding(14)
                 }
-                .padding(14)
-            }
-            .overlay(alignment: .topTrailing) {
-                PhotosPicker(selection: $coverPickerItem, matching: .images) {
-                    Label("换封面", systemImage: "photo")
-                        .font(DS.Typography.tag)
-                        .foregroundStyle(DS.Palette.text1)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(Color.black.opacity(0.65))
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .overlay(alignment: .topTrailing) {
+                    PhotosPicker(selection: $coverPickerItem, matching: .images) {
+                        Label("换封面", systemImage: "photo")
+                            .font(DS.Typography.tag)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Color.black.opacity(0.62))
+                            .overlay(Rectangle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                    }
+                    .padding(10)
                 }
-                .padding(10)
-            }
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
             HStack(spacing: 10) {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(displayName)
                         .font(DS.Typography.bodyStrong)
-                        .foregroundStyle(DS.Palette.text1)
-                    Text(E2EEKeychain.load(user: auth.effectiveUser).isEmpty ? "未配同步密钥" : "AES-256-GCM 已保护")
+                        .foregroundStyle(.white)
+                    Text(E2EEKeychain.load(user: auth.effectiveUser).isEmpty ? "本机私密朋友圈" : "AES-256-GCM 已保护")
                         .font(DS.Typography.tag)
                         .foregroundStyle(DS.Palette.brass)
                 }
@@ -196,17 +267,32 @@ struct MomentsFeedPage: View {
     }
 
     private func momentCard(_ post: MomentPost) -> some View {
-        DSCard(padding: 12) {
+        let isHealth = post.tag == "身体状态"
+        return DSCard(padding: 12) {
             HStack(alignment: .top, spacing: 10) {
-                AvatarButton(size: 38)
+                if isHealth {
+                    ZStack {
+                        DS.Palette.success.opacity(0.16)
+                        Image(systemName: "waveform.path.ecg")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(DS.Palette.success)
+                    }
+                    .frame(width: 38, height: 38)
+                    .overlay(Rectangle().stroke(DS.Palette.success.opacity(0.5), lineWidth: 1))
+                } else {
+                    AvatarButton(size: 38)
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(post.author)
                             .font(DS.Typography.bodyStrong)
-                            .foregroundStyle(DS.Palette.brass)
+                            .foregroundStyle(isHealth ? DS.Palette.success : DS.Palette.brass)
                         Text("#\(post.tag)")
                             .font(DS.Typography.tag)
-                            .foregroundStyle(DS.Palette.text3)
+                            .foregroundStyle(isHealth ? DS.Palette.success : DS.Palette.text3)
+                            .padding(.horizontal, isHealth ? 5 : 0)
+                            .padding(.vertical, isHealth ? 1.5 : 0)
+                            .background(isHealth ? DS.Palette.success.opacity(0.14) : Color.clear)
                         Spacer()
                         Text(String(post.createdAt.prefix(16)).replacingOccurrences(of: "T", with: " "))
                             .font(DS.Typography.tag)
@@ -269,31 +355,33 @@ struct MomentsFeedPage: View {
     }
 
     private func loadLocal() {
-        guard let raw = store.rawValue(forKey: Self.storageKey),
-              JSONSerialization.isValidJSONObject(raw),
-              let data = try? JSONSerialization.data(withJSONObject: raw),
-              let decoded = try? JSONDecoder().decode([MomentPost].self, from: data) else {
-            posts = []
-            return
+        moments.loadLocal()
+        // 兼容迁移旧版存在 LocalStore 里的动态，零丢失
+        if moments.posts.isEmpty,
+           let raw = store.rawValue(forKey: MomentsStore.storageKey),
+           JSONSerialization.isValidJSONObject(raw),
+           let data = try? JSONSerialization.data(withJSONObject: raw),
+           let decoded = try? JSONDecoder().decode([MomentPost].self, from: data),
+           !decoded.isEmpty {
+            moments.replaceAll(decoded)
         }
-        posts = decoded.sorted { $0.createdAt > $1.createdAt }
     }
 
     private func saveLocal() {
-        guard let data = try? JSONEncoder().encode(Array(posts.prefix(120))),
-              let obj = try? JSONSerialization.jsonObject(with: data) else { return }
-        store.setRawValue(obj, forKey: Self.storageKey)
+        moments.saveLocal()
+        if let data = try? JSONEncoder().encode(Array(moments.posts.prefix(120))),
+           let obj = try? JSONSerialization.jsonObject(with: data) {
+            store.setRawValue(obj, forKey: MomentsStore.storageKey)
+        }
     }
 
     private func toggleStar(_ id: String) {
-        guard let idx = posts.firstIndex(where: { $0.id == id }) else { return }
-        posts[idx].starred.toggle()
-        posts[idx].updatedAt = ISO8601DateFormatter().string(from: .now)
+        moments.toggleStar(id: id)
         saveLocal()
     }
 
     private func deletePost(_ id: String) {
-        posts.removeAll { $0.id == id }
+        moments.deletePost(id: id)
         saveLocal()
     }
 
@@ -310,8 +398,8 @@ struct MomentsFeedPage: View {
         syncing = true
         defer { syncing = false }
         do {
-            let merged = try await E2EEVaultClient.syncNamespace("moments", localItems: posts, client: client, passphrase: pass)
-            posts = merged
+            let merged = try await E2EEVaultClient.syncNamespace("moments", localItems: moments.posts, client: client, passphrase: pass)
+            moments.replaceAll(merged)
             saveLocal()
             let localAvatarImg = AvatarStore.loadLocalImage(store: store)
                 ?? AvatarStore.loadSnapshotImage(store.rawValue(forKey: AvatarStore.snapshotKey))
