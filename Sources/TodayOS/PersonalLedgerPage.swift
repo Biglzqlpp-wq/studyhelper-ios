@@ -141,7 +141,7 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         if activeSpaceID != spaceID { reload(spaceID: spaceID) }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        let newID = "p\(rawPlatforms.count)-\(Int(Date().timeIntervalSince1970 % 10000))"
+        let newID = "p\(rawPlatforms.count)-\(Int(Date().timeIntervalSince1970) % 10000)"
         rawPlatforms.append(LedgerPlatformItem(id: newID, name: clean, opening: openingCents))
         recompute()
         persist(spaceID: spaceID)
