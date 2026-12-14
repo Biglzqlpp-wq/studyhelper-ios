@@ -43,6 +43,7 @@ struct BiliFeedVideo: Identifiable, Codable, Sendable, Hashable {
 }
 
 enum BiliFeedChannel: String, CaseIterable, Identifiable {
+    case recommended = "个性推荐"
     case popular = "热门精选"
     case ranking = "全站排行"
     case study = "知识精选"
@@ -59,6 +60,7 @@ final class BiliNativeStore: ObservableObject {
 
     private let cacheURL = URL.cachesDirectory.appendingPathComponent("study-bili-native-v1.json")
     private var lastFetch: [BiliFeedChannel: Date] = [:]
+    private var freshIdx: Int = 1
 
     private static let safariUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
@@ -97,6 +99,9 @@ final class BiliNativeStore: ObservableObject {
 
         let urlStr: String
         switch channel {
+        case .recommended:
+            if manual { freshIdx += 1 }
+            urlStr = "https://api.bilibili.com/x/web-interface/index/top/feed/rcmd?ps=20&fresh_idx=\(freshIdx)&fresh_type=4"
         case .popular:
             urlStr = "https://api.bilibili.com/x/web-interface/popular?ps=24&pn=1"
         case .ranking:
@@ -110,8 +115,12 @@ final class BiliNativeStore: ObservableObject {
 
         var req = URLRequest(url: url)
         req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
-        req.setValue("https://m.bilibili.com/", forHTTPHeaderField: "Referer")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let cookie = BiliAuthStore.shared.cookieHeader
+        if !cookie.isEmpty {
+            req.setValue(cookie, forHTTPHeaderField: "Cookie")
+        }
 
         do {
             let (data, resp) = try await Self.session.data(for: req)
@@ -141,8 +150,9 @@ final class BiliNativeStore: ObservableObject {
 
     private func parseFeed(data: Data) -> [BiliFeedVideo] {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let dataObj = root["data"] as? [String: Any],
-              let list = dataObj["list"] as? [[String: Any]] else { return [] }
+              let dataObj = root["data"] as? [String: Any] else { return [] }
+        let list = (dataObj["item"] as? [[String: Any]]) ?? (dataObj["list"] as? [[String: Any]]) ?? []
+        guard !list.isEmpty else { return [] }
 
         var out: [BiliFeedVideo] = []
         var seen = Set<String>()
@@ -208,7 +218,7 @@ struct BiliNativePage: View {
         self.initialURL = initialURL
         self.showCloseButton = showCloseButton
         let isCustomTarget = (initialURL != BiliLink.home)
-        _channel = State(initialValue: isCustomTarget ? .official : .popular)
+        _channel = State(initialValue: isCustomTarget ? .official : .recommended)
         _officialStartURL = State(initialValue: initialURL)
     }
 

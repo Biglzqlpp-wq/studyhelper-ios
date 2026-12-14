@@ -25,6 +25,19 @@ struct LedgerRowItem: Identifiable, Codable, Equatable, Sendable {
     var createdAt: String?  // ISO8601
 }
 
+/// 供 iOS ↔ Windows E2EE 端到端加密双端同步的账目记录协议
+struct LedgerSyncRecord: E2EESyncable, Equatable {
+    let id: String
+    var kind: String
+    var amount: Int
+    var platform: String
+    var to: String
+    var category: String
+    var note: String
+    var day: String
+    var updatedAt: String
+}
+
 @MainActor
 final class PersonalLedgerSummaryStore: ObservableObject {
     static let shared = PersonalLedgerSummaryStore()
@@ -204,6 +217,44 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         rawPlatforms.first(where: { $0.id == id })?.name ?? "默认"
     }
 
+    /// 通过 AES-256-GCM E2EE 通道与 Windows 端双向合并记账本流水
+    func syncWithDesktop(client: APIClient, passphrase: String, spaceID: String) async throws -> Int {
+        if activeSpaceID != spaceID { reload(spaceID: spaceID) }
+        let localRecords: [LedgerSyncRecord] = rows.map { r in
+            LedgerSyncRecord(
+                id: r.id,
+                kind: r.kind,
+                amount: r.amount,
+                platform: r.platform,
+                to: r.to ?? "",
+                category: r.category,
+                note: r.note,
+                day: r.day,
+                updatedAt: r.createdAt ?? ISO8601DateFormatter().string(from: Date())
+            )
+        }
+        let merged = try await E2EEVaultClient.syncNamespace("ledger", localItems: localRecords, client: client, passphrase: passphrase)
+        rows = merged.map { rec in
+            LedgerRowItem(
+                id: rec.id,
+                kind: rec.kind,
+                amount: rec.amount,
+                platform: rec.platform,
+                to: rec.to.isEmpty ? nil : rec.to,
+                category: rec.category,
+                note: rec.note,
+                day: rec.day,
+                createdAt: rec.updatedAt
+            )
+        }.sorted { a, b in
+            if a.day != b.day { return a.day > b.day }
+            return (a.createdAt ?? a.id) > (b.createdAt ?? b.id)
+        }
+        recompute()
+        persist(spaceID: spaceID)
+        return rows.count
+    }
+
     private func recompute() {
         var balMap: [String: Int] = [:]
         for p in rawPlatforms { balMap[p.id] = p.opening }
@@ -318,11 +369,15 @@ final class PersonalLedgerSummaryStore: ObservableObject {
 
 struct PersonalLedgerPage: View {
     @EnvironmentObject private var store: LocalStore
+    @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var auth: AuthStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var ledger = PersonalLedgerSummaryStore.shared
 
     var quick = false
+
+    @State private var syncingDesktop = false
 
     @State private var kind: String = "out" // out | in | move
     @State private var amountText: String = ""
@@ -431,6 +486,22 @@ struct PersonalLedgerPage: View {
                         .minimumScaleFactor(0.75)
                 }
                 Spacer()
+                Button {
+                    Task { await syncLedgerWithDesktop() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: syncingDesktop ? "arrow.triangle.2.circlepath" : "laptopcomputer.and.iphone")
+                            .font(.caption2.weight(.bold))
+                        Text(syncingDesktop ? "同步中" : "同步电脑")
+                            .font(.system(size: 10.5, weight: .bold))
+                    }
+                    .foregroundStyle(isLight ? Color(hex: 0x101926) : DS.Palette.brass)
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background((isLight ? Color.white : Color.black).opacity(0.45))
+                    .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(syncingDesktop)
                 if quick {
                     Button("完成") { dismiss() }
                         .font(.caption.weight(.bold))
@@ -739,6 +810,27 @@ struct PersonalLedgerPage: View {
         amountText = ""
         noteText = ""
         feedbackMsg = "已实时入账，当前总余额 \(PersonalLedgerSummaryStore.formatYuan(ledger.totalCents))"
+        Task { await syncLedgerWithDesktop(silent: true) }
+    }
+
+    private func syncLedgerWithDesktop(silent: Bool = false) async {
+        let pass = E2EEKeychain.load(user: auth.effectiveUser)
+        guard !pass.isEmpty else {
+            if !silent { feedbackMsg = "请先在「我的 → 设置与设备 → 账号与加密同步」设置同账号密钥即可同步电脑。" }
+            return
+        }
+        guard let client = await sync.activeClient() else {
+            if !silent { feedbackMsg = "当前未连上电脑服务端，账目已双写保存在本机。" }
+            return
+        }
+        syncingDesktop = true
+        defer { syncingDesktop = false }
+        do {
+            let total = try await ledger.syncWithDesktop(client: client, passphrase: pass, spaceID: store.spaceID)
+            if !silent { feedbackMsg = "已与电脑端加密双向同步（共 \(total) 笔账目）。" }
+        } catch {
+            if !silent { feedbackMsg = "同步电脑失败：\(error.localizedDescription)" }
+        }
     }
 
     private var historySection: some View {

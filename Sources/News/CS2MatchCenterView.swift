@@ -138,6 +138,8 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
     let isMarkedFinished: Bool
     let isMarkedLive: Bool
     let games: [CS2GameSummary]
+    let hasParsedStats: Bool
+    let stars: Int
 
     init(
         id: String,
@@ -152,7 +154,9 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
         right: CS2TeamSide,
         isMarkedFinished: Bool,
         isMarkedLive: Bool = false,
-        games: [CS2GameSummary] = []
+        games: [CS2GameSummary] = [],
+        hasParsedStats: Bool = false,
+        stars: Int = 0
     ) {
         self.id = id
         self.bo3MatchID = bo3MatchID
@@ -167,6 +171,8 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
         self.isMarkedFinished = isMarkedFinished
         self.isMarkedLive = isMarkedLive
         self.games = games
+        self.hasParsedStats = hasParsedStats
+        self.stars = stars
     }
 
     func status(at now: Date) -> CS2MatchStatus {
@@ -197,8 +203,11 @@ final class CS2MatchStore: ObservableObject {
     private var lastAttempt: Date?
     private var gameStatsCache: [Int: (stats: [CS2PlayerStat], fetchedAt: Date)] = [:]
 
+    private static let bo3TopTierURL = URL(
+        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=25&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&filter[matches.tier][in]=s,a&with=teams,tournament,games"
+    )!
     private static let bo3MatchesURL = URL(
-        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=40&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&filter[matches.tier][in]=s,a,b&with=teams,tournament,games"
+        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=25&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&filter[matches.tier][in]=b&with=teams,tournament,games"
     )!
     private static let bo3AllMatchesURL = URL(
         string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=30&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&with=teams,tournament,games"
@@ -267,16 +276,19 @@ final class CS2MatchStore: ObservableObject {
         errorMessage = matches.isEmpty ? "CS2 赛程源暂不可用，请下拉重试" : "网络波动，当前展示本地缓存"
     }
 
-    /// 并发拉取单场比赛各张地图的完整选手战绩（K-D / +/- / ADR / KAST / HS% / Rating）
+    /// 并发拉取单场比赛已开打/完赛地图的完整选手战绩（跳过未开打空图）
     func fetchPlayerStats(for match: CS2MatchItem) async -> [Int: [CS2PlayerStat]] {
-        let validGames = match.games.filter { $0.id > 0 }
-        guard !validGames.isEmpty else { return [:] }
+        let validGames = match.games.filter {
+            $0.id > 0 && ($0.status.lowercased() != "upcoming" || $0.winnerScore > 0 || $0.loserScore > 0)
+        }
+        let targets = validGames.isEmpty ? match.games.filter { $0.id > 0 } : validGames
+        guard !targets.isEmpty else { return [:] }
 
         var result: [Int: [CS2PlayerStat]] = [:]
         var toFetch: [Int] = []
         let now = Date()
 
-        for g in validGames {
+        for g in targets {
             if let cached = gameStatsCache[g.id], now.timeIntervalSince(cached.fetchedAt) < 300 {
                 result[g.id] = cached.stats
             } else {
@@ -304,21 +316,29 @@ final class CS2MatchStore: ObservableObject {
     }
 
     private func fetchFromBo3() async -> [CS2MatchItem]? {
-        for targetURL in [Self.bo3MatchesURL, Self.bo3AllMatchesURL] {
-            var req = URLRequest(url: targetURL)
-            req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
-            req.setValue("application/json", forHTTPHeaderField: "Accept")
-            req.setValue("gzip, deflate", forHTTPHeaderField: "Accept-Encoding")
-            do {
-                let (data, resp) = try await Self.session.data(for: req)
-                guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { continue }
-                let parsed = CS2Bo3Parser.parseMatches(data: data)
-                if !parsed.isEmpty { return parsed }
-            } catch {
-                continue
-            }
+        // 并发优先拉取 S/A 顶级大赛（完整战绩覆盖率极高）+ B 级赛程合并去重
+        async let topList = fetchBo3URL(Self.bo3TopTierURL)
+        async let midList = fetchBo3URL(Self.bo3MatchesURL)
+        let combined = (await topList) + (await midList)
+        var seen = Set<String>()
+        let merged = combined.filter { seen.insert($0.id).inserted }
+        if !merged.isEmpty { return merged }
+        let fallback = await fetchBo3URL(Self.bo3AllMatchesURL)
+        return fallback.isEmpty ? nil : fallback
+    }
+
+    private func fetchBo3URL(_ targetURL: URL) async -> [CS2MatchItem] {
+        var req = URLRequest(url: targetURL)
+        req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("gzip, deflate", forHTTPHeaderField: "Accept-Encoding")
+        do {
+            let (data, resp) = try await Self.session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return [] }
+            return CS2Bo3Parser.parseMatches(data: data)
+        } catch {
+            return []
         }
-        return nil
     }
 
     private func fetchFromLiquipedia() async -> [CS2MatchItem]? {
@@ -437,6 +457,10 @@ enum CS2Bo3Parser {
                 games.sort { $0.number < $1.number }
             }
 
+            let parsedStatus = (m["parsed_status"] as? String ?? "").lowercased()
+            let hasParsed = (parsedStatus == "done" || parsedStatus == "parsed")
+            let stars = m["stars"] as? Int ?? (isHighlighted ? 2 : 0)
+
             let id = "bo3-\(mid)"
             guard seen.insert(id).inserted else { continue }
             items.append(CS2MatchItem(
@@ -452,7 +476,9 @@ enum CS2Bo3Parser {
                 right: right,
                 isMarkedFinished: isFinished,
                 isMarkedLive: isLive,
-                games: games
+                games: games,
+                hasParsedStats: hasParsed,
+                stars: stars
             ))
         }
         return items
@@ -685,6 +711,10 @@ struct CS2MatchCenterView: View {
                     let order: [CS2MatchStatus: Int] = [.live: 0, .upcoming: 1, .finished: 2]
                     return (order[sa] ?? 9) < (order[sb] ?? 9)
                 }
+                // 已完赛场次优先把“有完整选手战绩的 S/A 级大赛”排在最前面
+                if sa == .finished && a.hasParsedStats != b.hasParsedStats {
+                    return a.hasParsedStats
+                }
                 return sa == .finished ? (a.timestamp > b.timestamp) : (a.timestamp < b.timestamp)
             }
 
@@ -878,11 +908,17 @@ struct CS2MatchCenterView: View {
                     .font(.caption2)
                     .foregroundStyle(DS.Palette.text3)
                     .lineLimit(1)
-                if !m.games.isEmpty {
-                    Text("· Rating/KD")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(DS.Palette.cold)
-                        .lineLimit(1)
+                if m.stars > 0 {
+                    Text(String(repeating: "★", count: min(5, m.stars)))
+                        .font(.system(size: 9))
+                        .foregroundStyle(DS.Palette.brass)
+                }
+                if m.hasParsedStats {
+                    Text("完整战绩")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(DS.Palette.success)
+                        .padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(DS.Palette.success.opacity(0.14))
                 }
                 Spacer(minLength: 4)
                 Text(CS2ChinaTime.fullLabel(for: m.timestamp, now: now))
@@ -1100,6 +1136,11 @@ private struct CS2MatchDetailSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     scoreboardHeader
 
+                    // HLTV 风格地图 BP & 选图进程卡片
+                    if !match.games.isEmpty {
+                        mapVetoAndPoolCard
+                    }
+
                     if !playedGames.isEmpty {
                         mapSelectorBar
                     }
@@ -1223,6 +1264,71 @@ private struct CS2MatchDetailSheet: View {
         .padding(16)
         .background(DS.Palette.card)
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    }
+
+    /// HLTV 风格地图池与选图进程卡片（清晰呈现各图选图顺序、比分、胜方与决胜图）
+    private var mapVetoAndPoolCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("地图池与选图进程 (MAP POOL / BP)", systemImage: "map.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(DS.Palette.brass)
+                Spacer()
+                Text(match.format)
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(DS.Palette.text3)
+            }
+
+            VStack(spacing: 6) {
+                ForEach(match.games) { g in
+                    let isPlayed = (g.winnerScore > 0 || g.loserScore > 0)
+                    let isDecider = (g.number == match.games.count && match.games.count >= 3)
+                    HStack(spacing: 8) {
+                        Text(isDecider ? "决胜图" : "图 \(g.number)")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isDecider ? DS.Palette.accentBright : DS.Palette.cold)
+                            .frame(width: 42, alignment: .leading)
+
+                        Text(g.cleanMapName)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(DS.Palette.text1)
+                            .frame(width: 72, alignment: .leading)
+
+                        if isPlayed {
+                            Text("\(g.winnerName) 胜")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(DS.Palette.success)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text("\(g.winnerScore) : \(g.loserScore)")
+                                .font(.system(size: 12, weight: .bold, design: .monospaced).monospacedDigit())
+                                .foregroundStyle(DS.Palette.brass)
+                        } else {
+                            Text("未开打 / 已结束跳过")
+                                .font(.system(size: 10))
+                                .foregroundStyle(DS.Palette.text4)
+                            Spacer()
+                            Text("— : —")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(DS.Palette.text4)
+                        }
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(selectedGameID == g.id ? DS.Palette.brass.opacity(0.14) : DS.Palette.card3)
+                    .overlay(Rectangle().stroke(selectedGameID == g.id ? DS.Palette.brass : DS.Palette.separator, lineWidth: 0.8))
+                    .onTapGesture {
+                        if isPlayed {
+                            DSHaptics.tap()
+                            selectedGameID = g.id
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(DS.Palette.card)
+        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.cold).frame(width: 2.5) }
     }
 
     private var mapSelectorBar: some View {

@@ -70,13 +70,18 @@ struct StudyCurvesCardView: View {
         DSCard(padding: 14) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("学情坐标 · \(selectedMetric.label)")
-                            .font(DS.Typography.cardTitle)
-                            .foregroundStyle(DS.Palette.text1)
-                        Text("左右滑胶囊一键切换 8 种真实数据曲线")
-                            .font(DS.Typography.small)
-                            .foregroundStyle(DS.Palette.text3)
+                    HStack(spacing: 8) {
+                        FourPointStarShape()
+                            .fill(DS.Palette.brass)
+                            .frame(width: 11, height: 11)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("星轨学情坐标 · \(selectedMetric.label)")
+                                .font(DS.Typography.cardTitle)
+                                .foregroundStyle(DS.Palette.text1)
+                            Text("8 维度精准学情追踪 · 轻滑切换视角")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text3)
+                        }
                     }
                     Spacer()
                     if allowFullScreenLink {
@@ -84,28 +89,34 @@ struct StudyCurvesCardView: View {
                             StudyCurvesFullPage()
                         } label: {
                             Text("全屏对比 ›")
-                                .font(DS.Typography.small.weight(.semibold))
+                                .font(DS.Typography.small.weight(.bold))
                                 .foregroundStyle(DS.Palette.brass)
+                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .background(DS.Palette.brass.opacity(0.14))
+                                .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
                     }
                 }
 
-                // 8 视图横向胶囊切换条
+                // 8 视图圆润星轨胶囊切换条
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 7) {
                         ForEach(StudyCurveMetric.allCases) { m in
                             let on = selectedMetric == m
                             Button(m.label) {
                                 DSHaptics.tap()
-                                selectedMetric = m
+                                withAnimation(.spring(response: 0.25, dampingFraction: 0.82)) {
+                                    selectedMetric = m
+                                }
                             }
                             .font(.system(size: 11.5, weight: on ? .bold : .medium))
                             .foregroundStyle(on ? Color.black : DS.Palette.text2)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 11)
                             .padding(.vertical, 6)
                             .background(on ? DS.Palette.brass : DS.Palette.card3)
-                            .overlay(Rectangle().stroke(on ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(on ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                         }
                     }
                 }
@@ -141,12 +152,26 @@ struct StudyCurvesCardView: View {
                     }
                 }
 
-                // 坐标图主体绘制区
+                // 星轨坐标图主体绘制区（微妙星象同心圆弧 + 高对比冰银网格）
                 chartBody
                     .frame(height: chartHeight)
-                    .padding(10)
-                    .background(DS.Palette.canvas)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(12)
+                    .background {
+                        ZStack {
+                            DS.Palette.canvas.opacity(0.92)
+                            Circle()
+                                .stroke(DS.Palette.cold.opacity(0.10), lineWidth: 0.8)
+                                .frame(width: 240, height: 240)
+                                .offset(x: 90, y: -40)
+                            Circle()
+                                .stroke(DS.Palette.brass.opacity(0.08), lineWidth: 0.8)
+                                .frame(width: 150, height: 150)
+                                .offset(x: 90, y: -40)
+                        }
+                        .clipped()
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1))
 
                 // 底部行动入口（清晰单一，不杂乱）
                 HStack {
@@ -212,37 +237,45 @@ struct StudyCurvesCardView: View {
             let ph = max(10, h - padB - 14)
 
             ZStack(alignment: .topLeading) {
-                // 左上绿色暴利区背景
-                Rectangle()
-                    .fill(DS.Palette.success.opacity(0.08))
-                    .frame(width: pw * 0.5, height: ph * 0.5)
-                    .offset(x: padL, y: 10)
+                // 左上黄金提分区柔和渐变光晕
+                LinearGradient(
+                    colors: [DS.Palette.success.opacity(0.14), DS.Palette.success.opacity(0.03)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(width: pw * 0.5, height: ph * 0.5)
+                .offset(x: padL, y: 10)
 
-                // 中轴虚线 + 坐标轴
+                // 中轴星轨虚线 + 坐标轴
                 Path { p in
                     p.move(to: CGPoint(x: padL, y: 10 + ph * 0.5))
                     p.addLine(to: CGPoint(x: padL + pw, y: 10 + ph * 0.5))
                     p.move(to: CGPoint(x: padL + pw * 0.5, y: 10))
                     p.addLine(to: CGPoint(x: padL + pw * 0.5, y: 10 + ph))
                 }
-                .stroke(DS.Palette.hairline, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                .stroke(DS.Palette.cold.opacity(0.32), style: StrokeStyle(lineWidth: 0.9, dash: [4, 4]))
 
                 Path { p in
                     p.move(to: CGPoint(x: padL, y: 10))
                     p.addLine(to: CGPoint(x: padL, y: 10 + ph))
                     p.addLine(to: CGPoint(x: padL + pw, y: 10 + ph))
                 }
-                .stroke(DS.Palette.text4, lineWidth: 1)
+                .stroke(DS.Palette.cold.opacity(0.55), lineWidth: 1.1)
 
-                Text("🟢 黄金暴利区（优先补）")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(DS.Palette.success)
-                    .offset(x: padL + 6, y: 14)
+                HStack(spacing: 4) {
+                    Circle().fill(DS.Palette.success).frame(width: 6, height: 6)
+                    Text("黄金提分区（优先补）")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(DS.Palette.success)
+                }
+                .offset(x: padL + 6, y: 14)
 
-                Text("🟡 重点攻坚")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(DS.Palette.brass)
-                    .offset(x: padL + pw * 0.5 + 6, y: 14)
+                HStack(spacing: 4) {
+                    Circle().fill(DS.Palette.brass).frame(width: 6, height: 6)
+                    Text("重点攻坚区")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(DS.Palette.brass)
+                }
+                .offset(x: padL + pw * 0.5 + 6, y: 14)
 
                 Text(isSample ? "示例（录复盘后自动替换为个人真实坐标）" : "好补 ──▶ 难补")
                     .font(.system(size: 9))

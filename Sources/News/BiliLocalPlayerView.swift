@@ -26,7 +26,19 @@ struct BiliDanmakuItem: Identifiable, Sendable {
     let track: Int          // 0...5 弹幕轨道
 }
 
+struct BiliCommentItem: Identifiable, Sendable {
+    let id: Int64
+    let author: String
+    let avatarURL: URL?
+    let content: String
+    let likes: Int
+    let location: String
+    let timeText: String
+    let subReplies: [String]
+}
+
 struct BiliVideoDetail: Sendable {
+    let aid: Int64
     let bvid: String
     let title: String
     let desc: String
@@ -61,6 +73,7 @@ enum BiliNativeStreamClient {
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
                   let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let d = root["data"] as? [String: Any] else { return nil }
+            let aid = (d["aid"] as? Int64) ?? Int64(d["aid"] as? Int ?? 0)
             let title = (d["title"] as? String) ?? ""
             let desc = (d["desc"] as? String) ?? ""
             let owner = d["owner"] as? [String: Any]
@@ -86,9 +99,56 @@ enum BiliNativeStreamClient {
             if eps.isEmpty, let cid = d["cid"] as? Int {
                 eps.append(BiliPageEpisode(cid: cid, page: 1, part: title, duration: d["duration"] as? Int ?? 0))
             }
-            return BiliVideoDetail(bvid: bvid, title: title, desc: desc, author: author, views: views, likes: likes, coins: coins, pages: eps)
+            return BiliVideoDetail(aid: aid, bvid: bvid, title: title, desc: desc, author: author, views: views, likes: likes, coins: coins, pages: eps)
         } catch {
             return nil
+        }
+    }
+
+    static func fetchComments(aid: Int64, cookie: String = "") async -> [BiliCommentItem] {
+        guard aid > 0,
+              let url = URL(string: "https://api.bilibili.com/x/v2/reply?type=1&oid=\(aid)&sort=2&pn=1&ps=20") else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue(safariUA, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        if !cookie.isEmpty { req.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        do {
+            let (data, resp) = try await session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let d = root["data"] as? [String: Any],
+                  let list = d["replies"] as? [[String: Any]] else { return [] }
+
+            let fmt = DateFormatter()
+            fmt.dateFormat = "MM-dd HH:mm"
+
+            return list.compactMap { row -> BiliCommentItem? in
+                guard let rpid = (row["rpid"] as? Int64) ?? (row["rpid"] as? Int).map(Int64.init),
+                      let member = row["member"] as? [String: Any],
+                      let contentObj = row["content"] as? [String: Any],
+                      let msg = contentObj["message"] as? String, !msg.isEmpty else { return nil }
+                let uname = (member["uname"] as? String) ?? "用户"
+                let avatarRaw = ((member["avatar"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                let likes = row["like"] as? Int ?? 0
+                let ctime = TimeInterval(row["ctime"] as? Int ?? 0)
+                let tText = ctime > 0 ? fmt.string(from: Date(timeIntervalSince1970: ctime)) : ""
+                let ctrl = row["reply_control"] as? [String: Any]
+                let loc = (ctrl?["location"] as? String) ?? ""
+                var subs: [String] = []
+                if let rawSubs = row["replies"] as? [[String: Any]] {
+                    for s in rawSubs.prefix(2) {
+                        let su = ((s["member"] as? [String: Any])?["uname"] as? String) ?? ""
+                        let sm = ((s["content"] as? [String: Any])?["message"] as? String) ?? ""
+                        if !sm.isEmpty { subs.append("\(su)：\(sm)") }
+                    }
+                }
+                return BiliCommentItem(
+                    id: rpid, author: uname, avatarURL: URL(string: avatarRaw),
+                    content: msg, likes: likes, location: loc, timeText: tText, subReplies: subs
+                )
+            }
+        } catch {
+            return []
         }
     }
 
@@ -388,31 +448,45 @@ struct BiliLocalPlayerView: View {
     @State private var dragSeekHint: String? = nil
     @State private var dragBaseTime: Double? = nil
     @State private var likedState = false
+    @State private var infoTab: Int = 0 // 0 = 简介, 1 = 评论
+    @State private var comments: [BiliCommentItem] = []
+    @State private var loadingComments = false
     @ObservedObject private var biliAuth = BiliAuthStore.shared
 
     private let rates: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
     private let progressTimer = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !isFullscreen {
-                topBar
-            }
-
-            // 本地原生播放器视窗（支持全屏切换 + 真实弹幕 + 完整自研控件）
-            playerViewport
-                .frame(maxWidth: .infinity)
-                .frame(height: isFullscreen ? nil : 236)
-                .frame(maxHeight: isFullscreen ? .infinity : 236)
-                .background(Color.black)
-
-            if !isFullscreen {
-                videoInfoScroll
+        ZStack {
+            if isFullscreen {
+                // 真横屏全屏影院模式（即使 App 锁定竖屏也 100% 90° 横屏宽屏观影）
+                GeometryReader { geo in
+                    let isLandscapeDevice = geo.size.width > geo.size.height
+                    playerViewport
+                        .frame(
+                            width: isLandscapeDevice ? geo.size.width : geo.size.height,
+                            height: isLandscapeDevice ? geo.size.height : geo.size.width
+                        )
+                        .rotationEffect(isLandscapeDevice ? .zero : .degrees(90))
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                }
+                .background(Color.black.ignoresSafeArea())
+                .ignoresSafeArea()
+            } else {
+                VStack(spacing: 0) {
+                    topBar
+                    playerViewport
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 236)
+                        .background(Color.black)
+                    videoInfoScroll
+                }
+                .background(DS.Palette.canvas.ignoresSafeArea())
             }
         }
-        .background((isFullscreen ? Color.black : DS.Palette.canvas).ignoresSafeArea())
         .statusBarHidden(isFullscreen)
         .task {
+            configureAudioSessionForPlayback()
             await loadVideoAndPlay(seekTo: 0)
         }
         .onReceive(progressTimer) { _ in
@@ -747,87 +821,224 @@ struct BiliLocalPlayerView: View {
     }
 
     private var videoInfoScroll: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                // 标题与 UP 主信息
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(detail?.title ?? fallbackTitle)
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(DS.Palette.text1)
-                        HStack(spacing: 10) {
-                            Label(detail?.author ?? fallbackAuthor, systemImage: "person.circle.fill")
-                                .foregroundStyle(DS.Palette.brass)
-                            if let d = detail {
-                                Label("\(d.views)", systemImage: "play.circle")
-                                Label("\(d.likes)", systemImage: "hand.thumbsup")
-                            }
-                            Spacer()
-                            if biliAuth.isLoggedIn {
-                                Button {
-                                    DSHaptics.tap()
-                                    Task {
-                                        if await biliAuth.likeVideo(bvid: bvid) {
-                                            likedState = true
-                                        }
-                                    }
-                                } label: {
-                                    Label(likedState ? "已赞" : "点赞", systemImage: likedState ? "hand.thumbsup.fill" : "hand.thumbsup")
-                                        .foregroundStyle(likedState ? DS.Palette.accent : DS.Palette.brass)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            Text("弹幕 \(danmakuList.count)")
-                                .foregroundStyle(DS.Palette.cold)
+        VStack(spacing: 0) {
+            // 简介 / 评论区原生分段切换栏
+            HStack(spacing: 0) {
+                Button {
+                    DSHaptics.tap(); infoTab = 0
+                } label: {
+                    Text("简介")
+                        .font(.subheadline.weight(infoTab == 0 ? .bold : .medium))
+                        .foregroundStyle(infoTab == 0 ? DS.Palette.brass : DS.Palette.text3)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .overlay(alignment: .bottom) {
+                            if infoTab == 0 { Rectangle().fill(DS.Palette.brass).frame(height: 2) }
                         }
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(DS.Palette.text3)
+                }
+                .buttonStyle(.plain)
 
-                        if let desc = detail?.desc, !desc.isEmpty {
-                            Divider()
-                            Text(desc)
-                                .font(.caption)
-                                .foregroundStyle(DS.Palette.text2)
-                                .lineSpacing(4)
+                Button {
+                    DSHaptics.tap(); infoTab = 1
+                    if comments.isEmpty, let aid = detail?.aid, aid > 0 {
+                        Task { await loadComments(aid: aid) }
+                    }
+                } label: {
+                    Text(comments.isEmpty ? "评论区" : "评论区 (\(comments.count))")
+                        .font(.subheadline.weight(infoTab == 1 ? .bold : .medium))
+                        .foregroundStyle(infoTab == 1 ? DS.Palette.brass : DS.Palette.text3)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .overlay(alignment: .bottom) {
+                            if infoTab == 1 { Rectangle().fill(DS.Palette.brass).frame(height: 2) }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+            .background(DS.Palette.card)
+            .overlay(alignment: .bottom) { Rectangle().fill(DS.Palette.separator).frame(height: 0.8) }
+
+            if infoTab == 1 {
+                commentsScroll
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        // 标题与 UP 主信息
+                        DSCard(padding: 14) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(detail?.title ?? fallbackTitle)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(DS.Palette.text1)
+                                HStack(spacing: 10) {
+                                    Label(detail?.author ?? fallbackAuthor, systemImage: "person.circle.fill")
+                                        .foregroundStyle(DS.Palette.brass)
+                                    if let d = detail {
+                                        Label("\(d.views)", systemImage: "play.circle")
+                                        Label("\(d.likes)", systemImage: "hand.thumbsup")
+                                    }
+                                    Spacer()
+                                    if biliAuth.isLoggedIn {
+                                        Button {
+                                            DSHaptics.tap()
+                                            Task {
+                                                if await biliAuth.likeVideo(bvid: bvid) {
+                                                    likedState = true
+                                                }
+                                            }
+                                        } label: {
+                                            Label(likedState ? "已赞" : "点赞", systemImage: likedState ? "hand.thumbsup.fill" : "hand.thumbsup")
+                                                .foregroundStyle(likedState ? DS.Palette.accent : DS.Palette.brass)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                    Text("弹幕 \(danmakuList.count)")
+                                        .foregroundStyle(DS.Palette.cold)
+                                }
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(DS.Palette.text3)
+
+                                if let desc = detail?.desc, !desc.isEmpty {
+                                    Divider()
+                                    Text(desc)
+                                        .font(.caption)
+                                        .foregroundStyle(DS.Palette.text2)
+                                        .lineSpacing(4)
+                                }
+                            }
+                        }
+
+                        // 多 P 分集切换
+                        if let pages = detail?.pages, pages.count > 1 {
+                            LSSection(index: "01", title: "分集选集", trailing: "共 \(pages.count) P")
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(pages) { ep in
+                                        let active = (selectedEpisode?.cid == ep.cid)
+                                        Button {
+                                            DSHaptics.tap()
+                                            selectedEpisode = ep
+                                            Task { await switchEpisode(ep) }
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text("P\(ep.page)")
+                                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                                    .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text3)
+                                                Text(ep.part)
+                                                    .font(.caption.weight(.medium))
+                                                    .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
+                                                    .lineLimit(1)
+                                            }
+                                            .frame(maxWidth: 140, alignment: .leading)
+                                            .padding(.horizontal, 10).padding(.vertical, 8)
+                                            .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
+                                            .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
                         }
                     }
+                    .padding(.horizontal, DS.Spacing.page)
+                    .padding(.vertical, 14)
                 }
+            }
+        }
+    }
 
-                // 多 P 分集切换
-                if let pages = detail?.pages, pages.count > 1 {
-                    LSSection(index: "01", title: "分集选集", trailing: "共 \(pages.count) P")
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(pages) { ep in
-                                let active = (selectedEpisode?.cid == ep.cid)
-                                Button {
-                                    DSHaptics.tap()
-                                    selectedEpisode = ep
-                                    Task { await switchEpisode(ep) }
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("P\(ep.page)")
-                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text3)
-                                        Text(ep.part)
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
-                                            .lineLimit(1)
+    private var commentsScroll: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                if loadingComments && comments.isEmpty {
+                    HStack {
+                        Spacer()
+                        ProgressView("正在加载热门评论…").font(.caption).foregroundStyle(DS.Palette.text3)
+                        Spacer()
+                    }
+                    .padding(.vertical, 30)
+                } else if comments.isEmpty {
+                    VStack(spacing: 8) {
+                        Text("暂无评论或接口限流")
+                            .font(.caption)
+                            .foregroundStyle(DS.Palette.text3)
+                        if let aid = detail?.aid, aid > 0 {
+                            Button("重新加载评论") {
+                                Task { await loadComments(aid: aid) }
+                            }
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(DS.Palette.brass)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
+                } else {
+                    ForEach(comments) { c in
+                        DSCard(padding: 11) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 8) {
+                                    AsyncImage(url: c.avatarURL) { phase in
+                                        if case .success(let img) = phase {
+                                            img.resizable().scaledToFill()
+                                        } else {
+                                            DS.Palette.card3
+                                        }
                                     }
-                                    .frame(maxWidth: 140, alignment: .leading)
-                                    .padding(.horizontal, 10).padding(.vertical, 8)
-                                    .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
-                                    .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                                    .frame(width: 26, height: 26)
+                                    .clipShape(Circle())
+
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(c.author)
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(DS.Palette.brass)
+                                        HStack(spacing: 6) {
+                                            Text(c.timeText)
+                                            if !c.location.isEmpty { Text(c.location) }
+                                        }
+                                        .font(.system(size: 9.5))
+                                        .foregroundStyle(DS.Palette.text4)
+                                    }
+                                    Spacer()
+                                    Label("\(c.likes)", systemImage: "hand.thumbsup")
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(DS.Palette.text3)
                                 }
-                                .buttonStyle(.plain)
+
+                                Text(c.content)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(DS.Palette.text1)
+                                    .lineSpacing(4)
+
+                                if !c.subReplies.isEmpty {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        ForEach(c.subReplies, id: \.self) { sub in
+                                            Text(sub)
+                                                .font(.system(size: 11.5))
+                                                .foregroundStyle(DS.Palette.text2)
+                                                .lineLimit(2)
+                                        }
+                                    }
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(DS.Palette.card3)
+                                }
                             }
                         }
                     }
                 }
             }
             .padding(.horizontal, DS.Spacing.page)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12)
         }
+    }
+
+    private func loadComments(aid: Int64) async {
+        loadingComments = true
+        comments = await BiliNativeStreamClient.fetchComments(aid: aid, cookie: biliAuth.cookieHeader)
+        loadingComments = false
+    }
+
+    private func configureAudioSessionForPlayback() {
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playback, mode: .moviePlayback, options: [.allowAirPlay])
+        try? audio.setActive(true)
     }
 
     // MARK: - 播放器控制逻辑
@@ -843,6 +1054,9 @@ struct BiliLocalPlayerView: View {
             return
         }
         selectedEpisode = ep
+        if let aid = info?.aid, aid > 0 {
+            Task { await loadComments(aid: aid) }
+        }
         await startEpisodePlayback(cid: ep.cid, qn: currentQN, seekTo: seconds)
     }
 
