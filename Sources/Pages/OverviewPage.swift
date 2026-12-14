@@ -213,6 +213,7 @@ struct OverviewPage: View {
 
             homeBalanceAndQuickAppsBar
             topStatusAndActionsBar
+            DailyQuoteCard()
 
             // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
             switch mode {
