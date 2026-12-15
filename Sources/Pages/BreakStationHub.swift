@@ -162,7 +162,7 @@ struct BreakStationHub: View {
                 .studyToneColorScheme()
         }
         .sheet(item: $readingArticle) { art in
-            NewsArticleReader(article: art)
+            NewsArticleReaderView(article: art)
                 .studyToneColorScheme()
         }
         .onReceive(rechargeTicker) { _ in

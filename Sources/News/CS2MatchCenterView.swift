@@ -408,9 +408,10 @@ final class CS2MatchStore: ObservableObject {
                                     id: abs(mid.hashValue) % 1_000_000 + idx,
                                     number: idx + 1,
                                     mapName: mName,
+                                    status: "finished",
                                     winnerName: winName,
-                                    loserName: loseName,
                                     winnerScore: wScore,
+                                    loserName: loseName,
                                     loserScore: lScore
                                 ))
                             }
@@ -421,14 +422,14 @@ final class CS2MatchStore: ObservableObject {
                         name: n1.isEmpty ? "TBD" : n1,
                         shortName: n1.isEmpty ? "TBD" : n1,
                         logoURL: l1.contains("null.png") ? nil : URL(string: l1),
-                        score: (isFinished || isLive) ? s1 : nil,
+                        score: (isFinished || isLive) ? (s1.map(String.init) ?? "") : "",
                         isWinner: isFinished && (s1 ?? 0) > (s2 ?? 0)
                     )
                     let rightSide = CS2TeamSide(
                         name: n2.isEmpty ? "TBD" : n2,
                         shortName: n2.isEmpty ? "TBD" : n2,
                         logoURL: l2.contains("null.png") ? nil : URL(string: l2),
-                        score: (isFinished || isLive) ? s2 : nil,
+                        score: (isFinished || isLive) ? (s2.map(String.init) ?? "") : "",
                         isWinner: isFinished && (s2 ?? 0) > (s1 ?? 0)
                     )
 
@@ -491,14 +492,14 @@ final class CS2MatchStore: ObservableObject {
                         name: hName.isEmpty ? "待定" : hName,
                         shortName: hName.isEmpty ? "TBD" : hName,
                         logoURL: URL(string: hLogo),
-                        score: isFinished || isLive ? hScore : nil,
+                        score: (isFinished || isLive) ? (hScore.map(String.init) ?? "") : "",
                         isWinner: isFinished && (hScore ?? 0) > (aScore ?? 0)
                     )
                     let rightSide = CS2TeamSide(
                         name: aName.isEmpty ? "待定" : aName,
                         shortName: aName.isEmpty ? "TBD" : aName,
                         logoURL: URL(string: aLogo),
-                        score: isFinished || isLive ? aScore : nil,
+                        score: (isFinished || isLive) ? (aScore.map(String.init) ?? "") : "",
                         isWinner: isFinished && (aScore ?? 0) > (hScore ?? 0)
                     )
                     all.append(CS2MatchItem(
