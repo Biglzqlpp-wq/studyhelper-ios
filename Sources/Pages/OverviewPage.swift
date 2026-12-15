@@ -222,6 +222,7 @@ struct OverviewPage: View {
             topStatusAndActionsBar
 
             // 深层次跨模块联动条：心流就绪度 + 跨端上下文接力（电脑推送/拉伸恢复/自律存钱）
+            HandoffContinuityStrip()
             VStack(spacing: 6) {
                 HStack(spacing: 8) {
                     Text("心流 \(deepEngine.readiness.score)")
@@ -348,7 +349,10 @@ struct OverviewPage: View {
             Task { await core.refreshCoreStatus(sync: sync) }
             ledgerSummary.reload(spaceID: store.spaceID)
             deepEngine.recompute(store: store)
-            Task { await deepEngine.probePushedBooks(sync: sync) }
+            Task {
+                await deepEngine.probePushedBooks(sync: sync)
+                await TodayHandoffManager.shared.syncBrainAndPull(store: store, sync: sync)
+            }
             if !onboardingDone {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     if !onboardingDone { showOnboardingSheet = true }
