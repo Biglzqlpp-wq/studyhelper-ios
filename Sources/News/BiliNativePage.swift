@@ -228,6 +228,8 @@ struct BiliNativePage: View {
     @State private var playingTarget: BiliPlayTarget? = nil
     @State private var nativePlayingVideo: BiliFeedVideo? = nil
     @State private var showQRLogin: Bool = false
+    @State private var showProfilePage: Bool = false
+    @State private var extraSection: BiliExtraSection? = nil
     @State private var officialStartURL: URL
 
     init(initialURL: URL = BiliLink.home, showCloseButton: Bool = false) {
@@ -268,8 +270,22 @@ struct BiliNativePage: View {
             BiliQRLoginSheet()
                 .studyToneColorScheme()
         }
+        .sheet(isPresented: $showProfilePage) {
+            BiliProfilePage()
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+        .sheet(item: $extraSection) { sec in
+            BiliExtraModuleSheet(section: sec)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
         .onAppear {
             biliAuth.activate(spaceID: store.spaceID)
+            BiliUsageTracker.shared.beginSession()
+        }
+        .onDisappear {
+            BiliUsageTracker.shared.endSession()
         }
         .task(id: channel) {
             await feedStore.refresh(channel)
@@ -330,20 +346,41 @@ struct BiliNativePage: View {
 
             Button {
                 DSHaptics.tap()
-                showQRLogin = true
-            } label: {
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(biliAuth.isLoggedIn ? DS.Palette.success : DS.Palette.text4)
-                        .frame(width: 6, height: 6)
-                    Text(biliAuth.isLoggedIn ? "已登录" : "登录")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(biliAuth.isLoggedIn ? DS.Palette.success : DS.Palette.text1)
+                if biliAuth.isLoggedIn {
+                    showProfilePage = true
+                } else {
+                    showQRLogin = true
                 }
-                .padding(.horizontal, 9)
+            } label: {
+                HStack(spacing: 5) {
+                    if biliAuth.isLoggedIn, let face = biliAuth.credentials?.faceURL, let url = URL(string: face) {
+                        AsyncImage(url: url) { ph in
+                            if case .success(let im) = ph { im.resizable().scaledToFill() }
+                            else { Circle().fill(DS.Palette.success) }
+                        }
+                        .frame(width: 20, height: 20)
+                        .clipShape(Circle())
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Lv\(biliAuth.level)")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.accent)
+                            Text(String(format: "🪙%.0f", biliAuth.coinCount))
+                                .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                    } else {
+                        Circle()
+                            .fill(DS.Palette.text4)
+                            .frame(width: 6, height: 6)
+                        Text("登录")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DS.Palette.text1)
+                    }
+                }
+                .padding(.horizontal, 8)
                 .frame(height: 36)
                 .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(biliAuth.isLoggedIn ? DS.Palette.success.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
+                .overlay(Rectangle().stroke(biliAuth.isLoggedIn ? DS.Palette.brass.opacity(0.55) : DS.Palette.separator, lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
@@ -368,6 +405,20 @@ struct BiliNativePage: View {
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
                             .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                ForEach([BiliExtraSection.dynamic, .live, .dm, .shorts]) { sec in
+                    Button {
+                        DSHaptics.tap()
+                        extraSection = sec
+                    } label: {
+                        Text(sec.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(DS.Palette.cold)
+                            .padding(.horizontal, 11).padding(.vertical, 7)
+                            .background(DS.Palette.card)
+                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                 }

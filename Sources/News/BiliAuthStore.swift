@@ -26,6 +26,9 @@ final class BiliAuthStore: ObservableObject {
     static let shared = BiliAuthStore()
 
     @Published private(set) var credentials: BiliSessionCredentials?
+    @Published private(set) var coinCount: Double = 0
+    @Published private(set) var level: Int = 0
+    @Published private(set) var savedAccounts: [BiliSessionCredentials] = []
     @Published var qrImage: UIImage?
     @Published var qrStatusText: String = "点击生成 B 站登录二维码"
     @Published var qrURLString: String = ""
@@ -55,9 +58,51 @@ final class BiliAuthStore: ObservableObject {
 
     func activate(spaceID: String) {
         let key = spaceID.isEmpty ? "default" : spaceID
-        guard key != activeSpace else { return }
-        activeSpace = key
-        load(spaceID: key)
+        if key != activeSpace {
+            activeSpace = key
+            load(spaceID: key)
+        }
+        loadAccountPool()
+        Task { await refreshNavMeta() }
+    }
+
+    func switchAccount(to target: BiliSessionCredentials) {
+        credentials = target
+        save(target, spaceID: activeSpace)
+        Task { await refreshNavMeta() }
+    }
+
+    func refreshNavMeta() async {
+        guard isLoggedIn else { return }
+        if let meta = await Self.fetchNavMeta(cookie: cookieHeader) {
+            coinCount = meta.coins
+            level = meta.level
+            if var c = credentials {
+                c.username = meta.name
+                c.faceURL = meta.face
+                c.isVIP = meta.vip
+                credentials = c
+                save(c, spaceID: activeSpace)
+                upsertAccountPool(c)
+            }
+        }
+    }
+
+    private func loadAccountPool() {
+        if let d = UserDefaults.standard.data(forKey: "todayos.bili.accountPool.v1"),
+           let arr = try? JSONDecoder().decode([BiliSessionCredentials].self, from: d) {
+            savedAccounts = arr
+        }
+    }
+
+    private func upsertAccountPool(_ c: BiliSessionCredentials) {
+        guard !c.dedeUserID.isEmpty else { return }
+        savedAccounts.removeAll { $0.dedeUserID == c.dedeUserID }
+        savedAccounts.insert(c, at: 0)
+        if savedAccounts.count > 5 { savedAccounts = Array(savedAccounts.prefix(5)) }
+        if let d = try? JSONEncoder().encode(savedAccounts) {
+            UserDefaults.standard.set(d, forKey: "todayos.bili.accountPool.v1")
+        }
     }
 
     func logout() {
@@ -247,6 +292,11 @@ final class BiliAuthStore: ObservableObject {
     }
 
     private static func fetchNavProfile(cookie: String) async -> (name: String, face: String, vip: Bool)? {
+        guard let meta = await fetchNavMeta(cookie: cookie) else { return nil }
+        return (meta.name, meta.face, meta.vip)
+    }
+
+    private static func fetchNavMeta(cookie: String) async -> (name: String, face: String, vip: Bool, coins: Double, level: Int)? {
         guard let url = URL(string: "https://api.bilibili.com/x/web-interface/nav") else { return nil }
         var req = URLRequest(url: url)
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
@@ -259,7 +309,10 @@ final class BiliAuthStore: ObservableObject {
             let uname = (d["uname"] as? String) ?? "B 站用户"
             let face = ((d["face"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
             let vipStatus = (d["vipStatus"] as? Int ?? 0) == 1
-            return (uname, face, vipStatus)
+            let coins = (d["money"] as? Double) ?? Double(d["money"] as? Int ?? 0)
+            let lvInfo = d["level_info"] as? [String: Any]
+            let lv = (lvInfo?["current_level"] as? Int) ?? 0
+            return (uname, face, vipStatus, coins, lv)
         } catch {
             return nil
         }

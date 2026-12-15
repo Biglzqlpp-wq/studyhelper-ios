@@ -14,6 +14,7 @@ struct LearningHub: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var auth: AuthStore
+    @State private var activeBand: String = "all"
 
     private var mathServerURL: String {
         let addr = sync.activeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -34,27 +35,47 @@ struct LearningHub: View {
                sideTop: todayList.isEmpty ? "READY" : "\(doneCount)/\(todayList.count)",
                sideBottom: "STUDY", back: false) {
 
+            SectionTopBar(
+                scopeKey: "learning_hub",
+                items: [
+                    SectionTopBarItem(id: "all", title: "全部", icon: "square.grid.2x2.fill"),
+                    SectionTopBarItem(id: "drill", title: "刷题错题", icon: "exclamationmark.bubble.fill"),
+                    SectionTopBarItem(id: "knowledge", title: "知识专题", icon: "book.closed.fill"),
+                    SectionTopBarItem(id: "language", title: "语言学习", icon: "character.book.closed.fill"),
+                    SectionTopBarItem(id: "materials", title: "资料工具", icon: "folder.fill")
+                ],
+                selectedID: $activeBand
+            )
+
             todayHeroCard
             subjectQuickRail
 
-            LSSection(index: "00", title: "专项刷题与错题闭环", trailing: "DRILL")
-            HStack(spacing: DS.Spacing.sm) {
-                LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺") {
-                    ExamAndSprintWorkbench()
-                }
-                LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习") {
-                    MistakeAndReviewWorkbench()
+            if activeBand == "all" || activeBand == "drill" {
+                LSSection(index: "00", title: "专项刷题与错题闭环", trailing: "DRILL")
+                HStack(spacing: DS.Spacing.sm) {
+                    LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺") {
+                        ExamAndSprintWorkbench()
+                    }
+                    LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习") {
+                        MistakeAndReviewWorkbench()
+                    }
                 }
             }
 
-            LSSection(index: "01", title: "知识与专题", trailing: "05")
-            knowledgeSection
+            if activeBand == "all" || activeBand == "knowledge" {
+                LSSection(index: "01", title: "知识与专题", trailing: "05")
+                knowledgeSection
+            }
 
-            LSSection(index: "02", title: "语言学习", trailing: "02")
-            languageSection
+            if activeBand == "all" || activeBand == "language" {
+                LSSection(index: "02", title: "语言学习", trailing: "02")
+                languageSection
+            }
 
-            LSSection(index: "03", title: "资料与工具", trailing: "ALL")
-            materialsSection
+            if activeBand == "all" || activeBand == "materials" {
+                LSSection(index: "03", title: "资料与工具", trailing: "ALL")
+                materialsSection
+            }
         }
     }
 
@@ -442,11 +463,35 @@ struct PracticeHub: View {
 
 struct GrowthHub: View {
     @State private var showWeeklyPoster = false
+    @State private var growthBand: String = "all"
 
     var body: some View {
         LSPage(no: "04", en: "GROW", title: "成长与坐标",
 
                sideTop: "8 CHARTS", sideBottom: "GROW", back: false) {
+
+            SectionTopBar(
+                scopeKey: "growth_hub",
+                items: [
+                    SectionTopBarItem(id: "all", title: "全景坐标", icon: "chart.xyaxis.line"),
+                    SectionTopBarItem(id: "exam", title: "成绩备考", icon: "camera.viewfinder"),
+                    SectionTopBarItem(id: "sports", title: "Do Sports", icon: "figure.run"),
+                    SectionTopBarItem(id: "report", title: "每周周报", icon: "doc.text.magnifyingglass")
+                ],
+                selectedID: Binding(
+                    get: { growthBand },
+                    set: { val in
+                        if val == "sports" {
+                            IndustrialNavState.shared.sidebarRoute = .doSports
+                        } else if val == "report" {
+                            showWeeklyPoster = true
+                        } else {
+                            growthBand = val
+                        }
+                    }
+                )
+            )
+
             StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 220)
 
             LSSection(index: "01", title: "成绩与备考", trailing: "03")
@@ -521,8 +566,37 @@ typealias BoostHub = GrowthHub
 // MARK: - 我的 Tab（直接呈现朋友圈样式；设备/同步/护眼/桌宠/设置收纳进右上角设置工作台）
 
 struct MePage: View {
+    @State private var meTab: String = "moments"
     var body: some View {
-        MomentsFeedPage(embeddedInMeTab: true)
+        VStack(spacing: 0) {
+            SectionTopBar(
+                scopeKey: "me_hub",
+                items: [
+                    SectionTopBarItem(id: "moments", title: "朋友圈", icon: "person.2.fill"),
+                    SectionTopBarItem(id: "ledger", title: "记账本", icon: "yensign.circle.fill"),
+                    SectionTopBarItem(id: "sports", title: "Do Sports", icon: "figure.run"),
+                    SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
+                    SectionTopBarItem(id: "settings", title: "设置", icon: "gearshape.fill")
+                ],
+                selectedID: Binding(
+                    get: { meTab },
+                    set: { val in
+                        switch val {
+                        case "ledger": IndustrialNavState.shared.sidebarRoute = .ledger
+                        case "sports": IndustrialNavState.shared.sidebarRoute = .doSports
+                        case "bookshelf": IndustrialNavState.shared.sidebarRoute = .bookshelf
+                        case "settings": IndustrialNavState.shared.sidebarRoute = .settings
+                        default: meTab = "moments"
+                        }
+                    }
+                )
+            )
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .background(DS.Palette.canvas)
+
+            MomentsFeedPage(embeddedInMeTab: true)
+        }
     }
 }
 

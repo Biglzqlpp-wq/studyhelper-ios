@@ -1,0 +1,792 @@
+import SwiftUI
+
+// MARK: - B 站使用时长统计与双端 E2EE 加密同步
+
+struct BiliUsageSyncRecord: E2EESyncable, Equatable {
+    let id: String          // yyyy-MM-dd
+    var seconds: Int
+    var updatedAt: String
+}
+
+@MainActor
+final class BiliUsageTracker: ObservableObject {
+    static let shared = BiliUsageTracker()
+    @Published private(set) var dailySeconds: [String: Int] = [:]
+    private var sessionStart: Date? = nil
+    private let key = "todayos.bili.usage.v1"
+
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: key),
+           let map = try? JSONDecoder().decode([String: Int].self, from: d) {
+            dailySeconds = map
+        }
+    }
+
+    var todayKey: String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: Date())
+    }
+
+    var todayMinutes: Int { (dailySeconds[todayKey] ?? 0) / 60 }
+
+    var weekMinutes: Int {
+        let cal = Calendar.current
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        var total = 0
+        for offset in 0..<7 {
+            if let d = cal.date(byAdding: .day, value: -offset, to: Date()) {
+                total += dailySeconds[f.string(from: d)] ?? 0
+            }
+        }
+        return total / 60
+    }
+
+    func beginSession() {
+        if sessionStart == nil { sessionStart = Date() }
+    }
+
+    func endSession(sync: SyncEngine? = nil) {
+        guard let st = sessionStart else { return }
+        sessionStart = nil
+        let delta = max(1, Int(Date().timeIntervalSince(st)))
+        dailySeconds[todayKey, default: 0] += delta
+        persist()
+        if let sync {
+            Task { await syncWithCloud(sync: sync) }
+        }
+    }
+
+    private func persist() {
+        if let d = try? JSONEncoder().encode(dailySeconds) {
+            UserDefaults.standard.set(d, forKey: key)
+        }
+    }
+
+    func syncWithCloud(sync: SyncEngine) async {
+        let iso = ISO8601DateFormatter().string(from: Date())
+        let local = dailySeconds.map { BiliUsageSyncRecord(id: $0.key, seconds: $0.value, updatedAt: iso) }
+        if let merged = await TodayE2EESyncClient.shared.syncNamespace("bili_usage", local: local, using: sync) {
+            for rec in merged {
+                dailySeconds[rec.id] = max(dailySeconds[rec.id] ?? 0, rec.seconds)
+            }
+            persist()
+        }
+    }
+}
+
+// MARK: - 本地自编译 B 站个人主页
+
+struct BiliProfilePage: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: LocalStore
+    @ObservedObject private var auth = BiliAuthStore.shared
+    @ObservedObject private var usage = BiliUsageTracker.shared
+    @ObservedObject private var feedStore = BiliNativeStore.shared
+
+    @State private var activeTab: Int = 0
+    @State private var myVideos: [BiliFeedVideo] = []
+    @State private var playingVideo: BiliFeedVideo? = nil
+    @State private var showQRLogin = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    DSCard {
+                        HStack(spacing: 14) {
+                            AsyncImage(url: URL(string: auth.credentials?.faceURL ?? "")) { phase in
+                                if case .success(let img) = phase {
+                                    img.resizable().scaledToFill()
+                                } else {
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .resizable().foregroundStyle(DS.Palette.text3)
+                                }
+                            }
+                            .frame(width: 58, height: 58)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(DS.Palette.brass, lineWidth: 1.5))
+
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 6) {
+                                    Text(auth.username)
+                                        .font(.system(size: 17, weight: .bold))
+                                        .foregroundStyle(DS.Palette.text1)
+                                    Text("Lv\(auth.level)")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background(DS.Palette.accent)
+                                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                                }
+                                HStack(spacing: 12) {
+                                    Label(String(format: "硬币 %.1f", auth.coinCount), systemImage: "bitcoinsign.circle.fill")
+                                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(DS.Palette.brass)
+                                    Text("UID \(auth.credentials?.dedeUserID ?? "--")")
+                                        .font(.system(size: 11, design: .monospaced))
+                                        .foregroundStyle(DS.Palette.text4)
+                                }
+                            }
+                            Spacer()
+                        }
+                    }
+
+                    DSCard(padding: 12) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("B 站使用时长（已开启 E2EE 双端同步）")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text4)
+                                Text("今日 \(usage.todayMinutes) 分钟 · 近 7 天 \(usage.weekMinutes) 分钟")
+                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(DS.Palette.text1)
+                            }
+                            Spacer()
+                            Image(systemName: "clock.badge.checkmark")
+                                .foregroundStyle(DS.Palette.success)
+                        }
+                    }
+
+                    DSCard(padding: 12) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("账号管理与多账号切换")
+                                    .font(.system(size: 12.5, weight: .bold))
+                                    .foregroundStyle(DS.Palette.text2)
+                                Spacer()
+                                Button("+ 扫码添加/切换") { showQRLogin = true }
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(DS.Palette.accent)
+                            }
+                            if !auth.savedAccounts.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(auth.savedAccounts, id: \.dedeUserID) { acc in
+                                            let isCur = acc.dedeUserID == auth.credentials?.dedeUserID
+                                            Button {
+                                                DSHaptics.tap()
+                                                auth.switchAccount(to: acc)
+                                            } label: {
+                                                Text(acc.username.isEmpty ? acc.dedeUserID : acc.username)
+                                                    .font(.system(size: 11.5, weight: isCur ? .bold : .medium))
+                                                    .foregroundStyle(isCur ? .white : DS.Palette.text2)
+                                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                                    .background(isCur ? DS.Palette.accent : DS.Palette.card3)
+                                                    .clipShape(Capsule())
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                }
+                            }
+                            if auth.isLoggedIn {
+                                Button("退出当前 B 站账号", role: .destructive) {
+                                    auth.logout()
+                                }
+                                .font(.system(size: 12))
+                            }
+                        }
+                    }
+
+                    Picker("栏目", selection: $activeTab) {
+                        Text("观看历史").tag(0)
+                        Text("稍后再看").tag(1)
+                        Text("个人投稿").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+
+                    let list: [BiliFeedVideo] = {
+                        switch activeTab {
+                        case 0: return feedStore.feeds[.history] ?? []
+                        case 1: return feedStore.feeds[.watchLater] ?? []
+                        default: return myVideos
+                        }
+                    }()
+
+                    if list.isEmpty {
+                        IndustrialEmptyStateView(
+                            code: "BILI PROFILE / EMPTY",
+                            icon: "film.stack",
+                            title: activeTab == 2 ? "暂无个人投稿记录" : "暂无该栏目记录",
+                            guidance: "登录后会自动同步你的观看历史、稍后再看与个人投稿；下拉或切换栏目可刷新。"
+                        )
+                    } else {
+                        VStack(spacing: 8) {
+                            ForEach(list) { v in
+                                Button {
+                                    playingVideo = v
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        AsyncImage(url: v.coverURL) { ph in
+                                            if case .success(let im) = ph { im.resizable().scaledToFill() }
+                                            else { DS.Palette.card3 }
+                                        }
+                                        .frame(width: 96, height: 60)
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(v.title)
+                                                .font(.system(size: 13, weight: .semibold))
+                                                .foregroundStyle(DS.Palette.text1)
+                                                .lineLimit(2)
+                                            Text("\(v.author) · \(v.durationText)")
+                                                .font(.system(size: 11))
+                                                .foregroundStyle(DS.Palette.text4)
+                                        }
+                                        Spacer()
+                                    }
+                                    .padding(9)
+                                    .background(DS.Palette.card)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("我的 B 站主页")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+        .task {
+            await auth.refreshNavMeta()
+            await feedStore.refresh(.history)
+            await feedStore.refresh(.watchLater)
+            if let uid = auth.credentials?.dedeUserID, !uid.isEmpty {
+                myVideos = await BiliExtraAPI.fetchUserVideos(mid: uid, cookie: auth.cookieHeader)
+            }
+        }
+        .sheet(isPresented: $showQRLogin) {
+            BiliQRLoginSheet().studyToneColorScheme()
+        }
+        .fullScreenCover(item: $playingVideo) { v in
+            BiliLocalPlayerView(bvid: v.bvid, fallbackTitle: v.title, fallbackAuthor: v.author)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+    }
+}
+
+// MARK: - 他人主页
+
+struct BiliUserSpacePage: View {
+    let authorName: String
+    var mid: String = ""
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: LocalStore
+    @State private var videos: [BiliFeedVideo] = []
+    @State private var loading = true
+    @State private var playingVideo: BiliFeedVideo? = nil
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    DSCard {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.crop.circle.badge.checkmark")
+                                .font(.system(size: 36))
+                                .foregroundStyle(DS.Palette.brass)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(authorName)
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundStyle(DS.Palette.text1)
+                                Text(mid.isEmpty ? "UP 主投稿检索" : "UID: \(mid)")
+                                    .font(DS.Typography.small)
+                                    .foregroundStyle(DS.Palette.text4)
+                            }
+                            Spacer()
+                        }
+                    }
+
+                    if loading {
+                        ProgressView("正在加载 UP 主投稿...").frame(maxWidth: .infinity).padding(.top, 30)
+                    } else if videos.isEmpty {
+                        IndustrialEmptyStateView(
+                            code: "SPACE / EMPTY",
+                            icon: "video.slash",
+                            title: "暂未拉取到该 UP 主投稿",
+                            guidance: "可能是网络波动或风控限制，可登录后重试。"
+                        )
+                    } else {
+                        ForEach(videos) { v in
+                            Button { playingVideo = v } label: {
+                                HStack(spacing: 10) {
+                                    AsyncImage(url: v.coverURL) { ph in
+                                        if case .success(let im) = ph { im.resizable().scaledToFill() }
+                                        else { DS.Palette.card3 }
+                                    }
+                                    .frame(width: 104, height: 64)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(v.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.Palette.text1).lineLimit(2)
+                                        Text("\(v.viewsText) 播放 · \(v.durationText)").font(.system(size: 11)).foregroundStyle(DS.Palette.text4)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(9)
+                                .background(DS.Palette.card)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(DS.Palette.canvas.ignoresSafeArea())
+            .navigationTitle("UP 主主页")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("关闭") { dismiss() } }
+            }
+        }
+        .task {
+            loading = true
+            let cookie = BiliAuthStore.shared.cookieHeader
+            if !mid.isEmpty {
+                videos = await BiliExtraAPI.fetchUserVideos(mid: mid, cookie: cookie)
+            }
+            if videos.isEmpty {
+                videos = await BiliExtraAPI.searchVideosByAuthor(author: authorName, cookie: cookie)
+            }
+            loading = false
+        }
+        .fullScreenCover(item: $playingVideo) { v in
+            BiliLocalPlayerView(bvid: v.bvid, fallbackTitle: v.title, fallbackAuthor: v.author)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+    }
+}
+
+// MARK: - 动态 / 直播 / 私信 / 竖屏短视频 一体化扩展页
+
+enum BiliExtraSection: String, Identifiable {
+    case dynamic = "动态"
+    case live    = "直播"
+    case dm      = "私信"
+    case shorts  = "竖屏短视频"
+    var id: String { rawValue }
+}
+
+struct BiliDynamicItem: Identifiable {
+    let id: String
+    let author: String
+    let text: String
+    let videoBvid: String?
+    let videoTitle: String?
+    let coverURL: URL?
+}
+
+struct BiliLiveRoom: Identifiable {
+    let id: String
+    let title: String
+    let uname: String
+    let online: Int
+    let coverURL: URL?
+    let roomURL: URL
+}
+
+struct BiliDMSession: Identifiable {
+    let id: String
+    let talkerID: Int64
+    let preview: String
+    let detectedBvid: String?
+}
+
+struct BiliExtraModuleSheet: View {
+    let section: BiliExtraSection
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: LocalStore
+    @ObservedObject private var auth = BiliAuthStore.shared
+    @ObservedObject private var feedStore = BiliNativeStore.shared
+
+    @State private var dynamics: [BiliDynamicItem] = []
+    @State private var lives: [BiliLiveRoom] = []
+    @State private var dms: [BiliDMSession] = []
+    @State private var loading = true
+    @State private var playingVideo: BiliFeedVideo? = nil
+    @State private var openingLiveURL: URL? = nil
+    @State private var selectedAuthor: String? = nil
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if section == .shorts {
+                    shortsBody
+                } else {
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            if loading {
+                                ProgressView("正在加载 \(section.rawValue)...").padding(.top, 40)
+                            } else {
+                                switch section {
+                                case .dynamic: dynamicListBody
+                                case .live:    liveListBody
+                                case .dm:      dmListBody
+                                case .shorts:  EmptyView()
+                                }
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .background(DS.Palette.canvas.ignoresSafeArea())
+                }
+            }
+            .navigationTitle("B 站 · \(section.rawValue)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("关闭") { dismiss() } }
+            }
+        }
+        .task {
+            loading = true
+            switch section {
+            case .dynamic:
+                dynamics = await BiliExtraAPI.fetchDynamics(cookie: auth.cookieHeader)
+            case .live:
+                lives = await BiliExtraAPI.fetchHotLives()
+            case .dm:
+                dms = await BiliExtraAPI.fetchDMSessions(cookie: auth.cookieHeader)
+            case .shorts:
+                if (feedStore.feeds[.recommended] ?? []).isEmpty {
+                    await feedStore.refresh(.recommended)
+                }
+            }
+            loading = false
+        }
+        .fullScreenCover(item: $playingVideo) { v in
+            BiliLocalPlayerView(bvid: v.bvid, fallbackTitle: v.title, fallbackAuthor: v.author)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+        .fullScreenCover(item: Binding(
+            get: { openingLiveURL.map { BiliLiveTarget(url: $0) } },
+            set: { if $0 == nil { openingLiveURL = nil } }
+        )) { target in
+            BiliPlayer(space: store.spaceID, start: target.url)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+        .sheet(item: Binding(
+            get: { selectedAuthor.map { BiliAuthorTarget(name: $0) } },
+            set: { if $0 == nil { selectedAuthor = nil } }
+        )) { target in
+            BiliUserSpacePage(authorName: target.name)
+                .environmentObject(store)
+                .studyToneColorScheme()
+        }
+    }
+
+    @ViewBuilder private var dynamicListBody: some View {
+        if dynamics.isEmpty {
+            IndustrialEmptyStateView(
+                code: "BILI DYNAMIC",
+                icon: "sparkles.rectangle.stack",
+                title: auth.isLoggedIn ? "暂无最新关注动态" : "请先登录 B 站查看动态",
+                guidance: "在 B 站主界面右上角登录账号后，即可原生态刷关注 UP 主的视频与图文动态。"
+            )
+        } else {
+            ForEach(dynamics) { d in
+                DSCard(padding: 12) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            selectedAuthor = d.author
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "person.circle.fill").foregroundStyle(DS.Palette.brass)
+                                Text(d.author).font(.system(size: 13.5, weight: .bold)).foregroundStyle(DS.Palette.text1)
+                                Spacer()
+                                Text("TA的主页 ›").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text4)
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        if !d.text.isEmpty {
+                            Text(d.text).font(DS.Typography.body).foregroundStyle(DS.Palette.text2).lineLimit(4)
+                        }
+                        if let bvid = d.videoBvid {
+                            Button {
+                                playingVideo = BiliFeedVideo(bvid: bvid, title: d.videoTitle ?? bvid, coverURL: d.coverURL, author: d.author, durationSec: 0, views: 0, likes: 0, tag: "动态")
+                            } label: {
+                                HStack(spacing: 10) {
+                                    AsyncImage(url: d.coverURL) { ph in
+                                        if case .success(let im) = ph { im.resizable().scaledToFill() }
+                                        else { DS.Palette.card3 }
+                                    }
+                                    .frame(width: 96, height: 60).clipShape(RoundedRectangle(cornerRadius: 6))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(d.videoTitle ?? bvid).font(.system(size: 12.5, weight: .bold)).foregroundStyle(DS.Palette.text1).lineLimit(2)
+                                        Label("点击直接本地播放", systemImage: "play.fill").font(.system(size: 10.5)).foregroundStyle(DS.Palette.accent)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(8).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: 8))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var liveListBody: some View {
+        if lives.isEmpty {
+            IndustrialEmptyStateView(code: "BILI LIVE", icon: "dot.radiowaves.left.and.right", title: "暂无热门直播数据", guidance: "请检查网络后稍后重试。")
+        } else {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(lives) { room in
+                    Button {
+                        openingLiveURL = room.roomURL
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            AsyncImage(url: room.coverURL) { ph in
+                                if case .success(let im) = ph { im.resizable().scaledToFill() }
+                                else { DS.Palette.card3 }
+                            }
+                            .frame(height: 98).clipped().clipShape(RoundedRectangle(cornerRadius: 7))
+                            Text(room.title).font(.system(size: 12.5, weight: .bold)).foregroundStyle(DS.Palette.text1).lineLimit(1)
+                            HStack {
+                                Text(room.uname).font(.system(size: 10.5)).foregroundStyle(DS.Palette.text4).lineLimit(1)
+                                Spacer()
+                                Text("LIVE").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(DS.Palette.danger)
+                            }
+                        }
+                        .padding(8).background(DS.Palette.card).clipShape(RoundedRectangle(cornerRadius: 9))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var dmListBody: some View {
+        if dms.isEmpty {
+            IndustrialEmptyStateView(
+                code: "BILI DM",
+                icon: "envelope.fill",
+                title: auth.isLoggedIn ? "暂无近期私信会话" : "请先登录 B 站查看私信",
+                guidance: "登录后可查看近期私信；若消息中包含 BV 号或分享的视频卡片，点击即可直接唤起本地播放器播放。"
+            )
+        } else {
+            ForEach(dms) { s in
+                DSCard(padding: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("会话 UID \(s.talkerID)")
+                                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.text1)
+                            Spacer()
+                            if let bv = s.detectedBvid {
+                                Button {
+                                    playingVideo = BiliFeedVideo(bvid: bv, title: "私信分享视频 \(bv)", coverURL: nil, author: "私信分享", durationSec: 0, views: 0, likes: 0, tag: "私信")
+                                } label: {
+                                    Label("播 \(bv)", systemImage: "play.circle.fill")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 9).padding(.vertical, 4)
+                                        .background(DS.Palette.accent)
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Text(s.preview)
+                            .font(DS.Typography.caption)
+                            .foregroundStyle(DS.Palette.text3)
+                            .lineLimit(3)
+                    }
+                }
+            }
+        }
+    }
+
+    private var shortsBody: some View {
+        let items = feedStore.feeds[.recommended] ?? feedStore.feeds[.popular] ?? []
+        return Group {
+            if items.isEmpty {
+                IndustrialEmptyStateView(code: "BILI SHORTS", icon: "play.rectangle.on.rectangle", title: "正在准备竖屏短视频流", guidance: "请稍候或先在推荐页刷新一次。")
+                    .padding(20)
+            } else {
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(items) { v in
+                            ZStack(alignment: .bottomLeading) {
+                                AsyncImage(url: v.coverURL) { ph in
+                                    if case .success(let im) = ph { im.resizable().scaledToFill() }
+                                    else { Color.black }
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .clipped()
+                                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .center, endPoint: .bottom))
+
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Button {
+                                        selectedAuthor = v.author
+                                    } label: {
+                                        Label("@\(v.author)", systemImage: "person.circle.fill")
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(DS.Palette.brass)
+                                    }
+                                    .buttonStyle(.plain)
+                                    Text(v.title)
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(3)
+                                    HStack(spacing: 12) {
+                                        Button {
+                                            playingVideo = v
+                                        } label: {
+                                            Label("全屏播放 (\(v.durationText))", systemImage: "play.fill")
+                                                .font(.system(size: 13.5, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 16).padding(.vertical, 10)
+                                                .background(DS.Palette.accent)
+                                                .clipShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                        Text("\(v.viewsText) 播放")
+                                            .font(.system(size: 12, design: .monospaced))
+                                            .foregroundStyle(.white.opacity(0.8))
+                                    }
+                                }
+                                .padding(20)
+                            }
+                            .containerRelativeFrame(.vertical)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.paging)
+                .background(Color.black.ignoresSafeArea())
+            }
+        }
+    }
+}
+
+private struct BiliLiveTarget: Identifiable { let id = UUID(); let url: URL }
+private struct BiliAuthorTarget: Identifiable { let id = UUID(); let name: String }
+
+// MARK: - B 站扩展接口客户端
+
+enum BiliExtraAPI {
+    private static let ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    private static func request(_ urlString: String, cookie: String = "") async -> [String: Any]? {
+        guard let url = URL(string: urlString) else { return nil }
+        var req = URLRequest(url: url)
+        req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        if !cookie.isEmpty { req.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        do {
+            let (data, _) = try await URLSession.shared.data(for: req)
+            return try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        } catch { return nil }
+    }
+
+    static func fetchDynamics(cookie: String) async -> [BiliDynamicItem] {
+        guard !cookie.isEmpty,
+              let root = await request("https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/all?type=all", cookie: cookie),
+              let data = root["data"] as? [String: Any],
+              let items = data["items"] as? [[String: Any]] else { return [] }
+        return items.prefix(20).compactMap { it in
+            let id = (it["id_str"] as? String) ?? UUID().uuidString
+            let mods = it["modules"] as? [String: Any]
+            let author = ((mods?["module_author"] as? [String: Any])?["name"] as? String) ?? "UP主"
+            let dyn = mods?["module_dynamic"] as? [String: Any]
+            let desc = ((dyn?["desc"] as? [String: Any])?["text"] as? String) ?? ""
+            let major = dyn?["major"] as? [String: Any]
+            let archive = major?["archive"] as? [String: Any]
+            let bvid = archive?["bvid"] as? String
+            let title = archive?["title"] as? String
+            let cover = (archive?["cover"] as? String)?.replacingOccurrences(of: "http://", with: "https://")
+            return BiliDynamicItem(id: id, author: author, text: desc, videoBvid: bvid, videoTitle: title, coverURL: cover.flatMap(URL.init))
+        }
+    }
+
+    static func fetchHotLives() async -> [BiliLiveRoom] {
+        guard let root = await request("https://api.live.bilibili.com/xlive/web-interface/v1/second/getList?platform=web&parent_area_id=2&page=1"),
+              let data = root["data"] as? [String: Any],
+              let list = data["list"] as? [[String: Any]] else { return [] }
+        return list.prefix(16).compactMap { r in
+            guard let roomid = r["roomid"] as? Int else { return nil }
+            let title = (r["title"] as? String) ?? "B 站直播间"
+            let uname = (r["uname"] as? String) ?? "主播"
+            let online = (r["online"] as? Int) ?? 0
+            let cover = ((r["cover"] as? String) ?? (r["user_cover"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+            let url = URL(string: "https://live.bilibili.com/\(roomid)") ?? BiliLink.home
+            return BiliLiveRoom(id: "\(roomid)", title: title, uname: uname, online: online, coverURL: URL(string: cover), roomURL: url)
+        }
+    }
+
+    static func fetchDMSessions(cookie: String) async -> [BiliDMSession] {
+        guard !cookie.isEmpty,
+              let root = await request("https://api.vc.bilibili.com/session_svr/v1/session_svr/get_sessions?session_type=1&group_fold=1&unfollow_fold=0&sort_rule=2", cookie: cookie),
+              let data = root["data"] as? [String: Any],
+              let list = data["session_list"] as? [[String: Any]] else { return [] }
+        return list.prefix(20).compactMap { s in
+            let tid = (s["talker_id"] as? Int64) ?? Int64(s["talker_id"] as? Int ?? 0)
+            let lastMsg = s["last_msg"] as? [String: Any]
+            let content = (lastMsg?["content"] as? String) ?? "（暂无文本预览）"
+            let bvid = extractBV(from: content)
+            return BiliDMSession(id: "\(tid)", talkerID: tid, preview: content, detectedBvid: bvid)
+        }
+    }
+
+    static func fetchUserVideos(mid: String, cookie: String) async -> [BiliFeedVideo] {
+        guard let root = await request("https://api.bilibili.com/x/space/arc/search?mid=\(mid)&ps=12&pn=1", cookie: cookie),
+              let data = root["data"] as? [String: Any],
+              let list = (data["list"] as? [String: Any])?["vlist"] as? [[String: Any]] else { return [] }
+        return list.compactMap { v in
+            guard let bvid = v["bvid"] as? String else { return nil }
+            let pic = ((v["pic"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+            return BiliFeedVideo(
+                bvid: bvid,
+                title: (v["title"] as? String) ?? bvid,
+                coverURL: URL(string: pic),
+                author: (v["author"] as? String) ?? "UP主",
+                durationSec: 0,
+                views: (v["play"] as? Int) ?? 0,
+                likes: 0,
+                tag: "投稿"
+            )
+        }
+    }
+
+    static func searchVideosByAuthor(author: String, cookie: String) async -> [BiliFeedVideo] {
+        guard let enc = author.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let root = await request("https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=\(enc)", cookie: cookie),
+              let data = root["data"] as? [String: Any],
+              let list = data["result"] as? [[String: Any]] else { return [] }
+        return list.prefix(12).compactMap { v in
+            guard let bvid = v["bvid"] as? String else { return nil }
+            var pic = (v["pic"] as? String) ?? ""
+            if pic.hasPrefix("//") { pic = "https:" + pic }
+            let rawTitle = (v["title"] as? String) ?? bvid
+            let cleanTitle = rawTitle.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            return BiliFeedVideo(
+                bvid: bvid,
+                title: cleanTitle,
+                coverURL: URL(string: pic),
+                author: (v["author"] as? String) ?? author,
+                durationSec: 0,
+                views: (v["play"] as? Int) ?? 0,
+                likes: (v["like"] as? Int) ?? 0,
+                tag: "投稿"
+            )
+        }
+    }
+
+    static func extractBV(from text: String) -> String? {
+        guard let range = text.range(of: "BV[0-9A-Za-z]{10}", options: .regularExpression) else { return nil }
+        return String(text[range])
+    }
+}
