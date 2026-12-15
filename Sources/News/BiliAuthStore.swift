@@ -68,7 +68,7 @@ final class BiliAuthStore: ObservableObject {
 
     func switchAccount(to target: BiliSessionCredentials) {
         credentials = target
-        save(target, spaceID: activeSpace)
+        saveKeychain(target, account: activeSpace)
         Task { await refreshNavMeta() }
     }
 
@@ -82,7 +82,7 @@ final class BiliAuthStore: ObservableObject {
                 c.faceURL = meta.face
                 c.isVIP = meta.vip
                 credentials = c
-                save(c, spaceID: activeSpace)
+                saveKeychain(c, account: activeSpace)
                 upsertAccountPool(c)
             }
         }

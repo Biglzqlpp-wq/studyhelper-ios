@@ -123,7 +123,10 @@ final class TodayHandoffManager: ObservableObject {
     }
 
     private func syncPackets(sync: SyncEngine) async {
-        if let merged = await TodayE2EESyncClient.shared.syncNamespace("handoff_v2", local: localPackets, using: sync) {
+        guard let client = await sync.activeClient() else { return }
+        let pass = E2EEKeychain.load(user: client.user)
+        guard !pass.isEmpty else { return }
+        if let merged = try? await E2EEVaultClient.syncNamespace("handoff_v2", localItems: localPackets, client: client, passphrase: pass) {
             applyMerged(merged)
         }
     }

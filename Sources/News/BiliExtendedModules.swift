@@ -115,9 +115,12 @@ final class BiliUsageTracker: ObservableObject {
     }
 
     func syncWithCloud(sync: SyncEngine) async {
+        guard let client = await sync.activeClient() else { return }
+        let pass = E2EEKeychain.load(user: client.user)
+        guard !pass.isEmpty else { return }
         let iso = ISO8601DateFormatter().string(from: Date())
         let local = dailySeconds.map { BiliUsageSyncRecord(id: $0.key, seconds: $0.value, updatedAt: iso) }
-        if let merged = await TodayE2EESyncClient.shared.syncNamespace("bili_usage", local: local, using: sync) {
+        if let merged = try? await E2EEVaultClient.syncNamespace("bili_usage", localItems: local, client: client, passphrase: pass) {
             for rec in merged {
                 dailySeconds[rec.id] = max(dailySeconds[rec.id] ?? 0, rec.seconds)
             }
