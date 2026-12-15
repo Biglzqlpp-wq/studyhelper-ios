@@ -140,6 +140,7 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
     let games: [CS2GameSummary]
     let hasParsedStats: Bool
     let stars: Int
+    let biliLiveRoomID: Int?
 
     init(
         id: String,
@@ -156,7 +157,8 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
         isMarkedLive: Bool = false,
         games: [CS2GameSummary] = [],
         hasParsedStats: Bool = false,
-        stars: Int = 0
+        stars: Int = 0,
+        biliLiveRoomID: Int? = nil
     ) {
         self.id = id
         self.bo3MatchID = bo3MatchID
@@ -173,6 +175,7 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
         self.games = games
         self.hasParsedStats = hasParsedStats
         self.stars = stars
+        self.biliLiveRoomID = biliLiveRoomID
     }
 
     func status(at now: Date) -> CS2MatchStatus {
@@ -253,11 +256,34 @@ final class CS2MatchStore: ObservableObject {
         errorMessage = nil
         defer { loading = false }
 
-        // 1. 优先直连 bo3.gg 官方公开 JSON API（含完整单图与选手 Rating/KD/ADR/KAST 数据）
-        if let parsed = await fetchFromBo3(), !parsed.isEmpty {
-            matches = parsed
+        // 1. 并发拉取：国内免 VPN 主源（B站官方电竞中心 gid=7，2页共60+场完整赛程+官方直播间）+ bo3.gg（有梯子自动补全5v5 Rating/BP）
+        async let biliTask = fetchFromBiliEsports()
+        async let bo3Task = fetchFromBo3()
+        let (biliMatches, bo3Matches) = await (biliTask, bo3Task)
+
+        var merged: [CS2MatchItem] = []
+        var seen = Set<String>()
+        for m in (bo3Matches ?? []) + biliMatches {
+            let sig = "\(m.left.name.lowercased())|\(m.right.name.lowercased())|\(Int(m.timestamp.timeIntervalSince1970 / 3600))"
+            if seen.insert(sig).inserted {
+                merged.append(m)
+            }
+        }
+        if !merged.isEmpty {
+            merged.sort { a, b in
+                let sa = a.status(at: now), sb = b.status(at: now)
+                if sa != sb {
+                    if sa == .live { return true }
+                    if sb == .live { return false }
+                    if sa == .upcoming { return true }
+                    if sb == .upcoming { return false }
+                }
+                if sa == .upcoming { return a.timestamp < b.timestamp }
+                return a.timestamp > b.timestamp
+            }
+            matches = merged
             lastUpdated = Date()
-            if let enc = try? JSONEncoder().encode(CachedMatches(matches: parsed, updated: Date())) {
+            if let enc = try? JSONEncoder().encode(CachedMatches(matches: merged, updated: Date())) {
                 try? enc.write(to: cacheURL, options: .atomic)
             }
             return
@@ -313,6 +339,75 @@ final class CS2MatchStore: ObservableObject {
             }
         }
         return result
+    }
+
+    /// 国内免 VPN 完整 CS2 赛程源：B 站官方电竞中心（gid=7，自带战队队徽、实时比分与官方直播间 roomID）
+    private func fetchFromBiliEsports() async -> [CS2MatchItem] {
+        var all: [CS2MatchItem] = []
+        for page in 1...2 {
+            guard let url = URL(string: "https://api.bilibili.com/x/esports/matchs/list?pn=\(page)&ps=35&gid=7&sort=1") else { continue }
+            var req = URLRequest(url: url)
+            req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
+            req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+            do {
+                let (data, resp) = try await Self.session.data(for: req)
+                guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let d = root["data"] as? [String: Any],
+                      let list = d["list"] as? [[String: Any]] else { continue }
+                for x in list {
+                    let cid = (x["id"] as? Int) ?? 0
+                    let stime = (x["stime"] as? Int) ?? 0
+                    guard cid > 0, stime > 0 else { continue }
+                    let ts = Date(timeIntervalSince1970: TimeInterval(stime))
+                    let ht = x["home_team"] as? [String: Any]
+                    let at = x["away_team"] as? [String: Any]
+                    let hName = (ht?["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "待定"
+                    let aName = (at?["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "待定"
+                    let hLogo = ((ht?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                    let aLogo = ((at?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                    let hScore = x["home_score"] as? Int
+                    let aScore = x["away_score"] as? Int
+                    let cStatus = (x["contest_status"] as? Int) ?? 1 // 1 未开始, 2 进行中, 3 已结束
+                    let season = (x["season"] as? [String: Any])?["title"] as? String ?? "CS2 官方赛事"
+                    let stage = (x["game_stage"] as? String) ?? ""
+                    let liveRoom = x["live_room"] as? Int
+                    let isFinished = (cStatus == 3)
+                    let isLive = (cStatus == 2)
+                    let leftSide = CS2TeamSide(
+                        name: hName.isEmpty ? "待定" : hName,
+                        shortName: hName.isEmpty ? "TBD" : hName,
+                        logoURL: URL(string: hLogo),
+                        score: isFinished || isLive ? hScore : nil,
+                        isWinner: isFinished && (hScore ?? 0) > (aScore ?? 0)
+                    )
+                    let rightSide = CS2TeamSide(
+                        name: aName.isEmpty ? "待定" : aName,
+                        shortName: aName.isEmpty ? "TBD" : aName,
+                        logoURL: URL(string: aLogo),
+                        score: isFinished || isLive ? aScore : nil,
+                        isWinner: isFinished && (aScore ?? 0) > (hScore ?? 0)
+                    )
+                    all.append(CS2MatchItem(
+                        id: "bili-esports-\(cid)",
+                        timestamp: ts,
+                        format: "BO3",
+                        stage: stage.isEmpty ? "正赛" : stage,
+                        tournament: season,
+                        isHighlighted: true,
+                        left: leftSide,
+                        right: rightSide,
+                        isMarkedFinished: isFinished,
+                        isMarkedLive: isLive,
+                        stars: 2,
+                        biliLiveRoomID: (liveRoom ?? 0) > 0 ? liveRoom : nil
+                    ))
+                }
+            } catch {
+                continue
+            }
+        }
+        return all
     }
 
     private func fetchFromBo3() async -> [CS2MatchItem]? {
@@ -1271,6 +1366,20 @@ private struct CS2MatchDetailSheet: View {
                         }
                         .buttonStyle(.plain)
 
+                        if let roomID = match.biliLiveRoomID, let liveURL = URL(string: "https://live.bilibili.com/\(roomID)") {
+                            Button {
+                                DSHaptics.tap()
+                                openingLiveTarget = CS2LiveRoomTarget(url: liveURL)
+                            } label: {
+                                Label("进入本场 B 站官方直播间（房间 \(roomID) · 免梯子）", systemImage: "dot.radiowaves.left.and.right")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, minHeight: 46)
+                                    .background(DS.Palette.danger, in: CutCornerShape(cut: 7))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
                         Button {
                             onOpenBiliSearch(match.biliSearchKeyword)
                         } label: {
@@ -1281,6 +1390,30 @@ private struct CS2MatchDetailSheet: View {
                                 .background(DS.Palette.brass, in: CutCornerShape(cut: 7))
                         }
                         .buttonStyle(.plain)
+
+                        // 免 VPN 国内专业 CS2 数据站直连（5EPlay + 完美世界电竞）
+                        HStack(spacing: 8) {
+                            if let u5e = URL(string: "https://event.5eplay.com/") {
+                                Link(destination: u5e) {
+                                    Label("5EPlay 赛事数据", systemImage: "chart.bar.fill")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(DS.Palette.text1)
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .background(DS.Palette.card)
+                                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 1))
+                                }
+                            }
+                            if let uwm = URL(string: "https://esports.wanmei.com/") {
+                                Link(destination: uwm) {
+                                    Label("完美世界电竞", systemImage: "trophy.fill")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(DS.Palette.text1)
+                                        .frame(maxWidth: .infinity, minHeight: 40)
+                                        .background(DS.Palette.card)
+                                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 1))
+                                }
+                            }
+                        }
 
                         if !cs2LiveRooms.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {

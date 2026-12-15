@@ -168,7 +168,7 @@ struct HandoffContinuityStrip: View {
                         Image(systemName: "laptopcomputer.and.iphone")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(DS.Palette.success)
-                        Text("电脑接力")
+                        Text("从电脑继续")
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.black)
                             .padding(.horizontal, 5).padding(.vertical, 2)

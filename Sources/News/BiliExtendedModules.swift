@@ -771,11 +771,25 @@ enum BiliExtraAPI {
         await fetchLiveArea(parentAreaID: 2, areaID: 0)
     }
 
-    /// 专门拉取 B 站 CS2 分区（网游 parent=2, CSGO/CS2 area=89）正在开播的官方赛事台与热门解说间
+    /// 专门拉取 B 站 CS2 正在开播的官方赛事台与热门解说间（免 VPN 免登录稳定 HTTP 200）
     static func fetchCS2LiveRooms() async -> [BiliLiveRoom] {
-        let rooms = await fetchLiveArea(parentAreaID: 2, areaID: 89)
-        if !rooms.isEmpty { return rooms }
-        return await fetchLiveArea(parentAreaID: 2, areaID: 0)
+        guard let root = await request("https://api.bilibili.com/x/web-interface/search/type?search_type=live_room&keyword=CS2"),
+              let data = root["data"] as? [String: Any],
+              let list = data["result"] as? [[String: Any]] else {
+            return await fetchLiveArea(parentAreaID: 2, areaID: 0)
+        }
+        return list.prefix(16).compactMap { r in
+            guard let roomid = r["roomid"] as? Int else { return nil }
+            let rawTitle = (r["title"] as? String) ?? "CS2 直播间"
+            let title = rawTitle.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+            let uname = (r["uname"] as? String) ?? "解说"
+            let online = (r["online"] as? Int) ?? 0
+            var cover = (r["uface"] as? String) ?? (r["cover"] as? String) ?? ""
+            if cover.hasPrefix("//") { cover = "https:" + cover }
+            cover = cover.replacingOccurrences(of: "http://", with: "https://")
+            let url = URL(string: "https://live.bilibili.com/\(roomid)") ?? BiliLink.home
+            return BiliLiveRoom(id: "\(roomid)", title: title, uname: uname, online: online, coverURL: URL(string: cover), roomURL: url)
+        }
     }
 
     private static func fetchLiveArea(parentAreaID: Int, areaID: Int) async -> [BiliLiveRoom] {

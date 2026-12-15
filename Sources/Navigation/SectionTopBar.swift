@@ -184,7 +184,7 @@ struct SectionTopBar: View {
     }
 }
 
-/// 全局工业风左侧抽屉侧边栏
+/// 全局工业风左侧抽屉侧边栏（完整适配安全区、支持左滑关闭、滚动不裁切、清晰易懂的分组命名）
 struct IndustrialSidebarOverlay: View {
     @ObservedObject private var nav = IndustrialNavState.shared
     @ObservedObject private var flow = AppFlowCoordinator.shared
@@ -194,105 +194,117 @@ struct IndustrialSidebarOverlay: View {
     var body: some View {
         ZStack(alignment: .leading) {
             if nav.sidebarOpen {
-                Color.black.opacity(0.48)
+                Color.black.opacity(0.52)
                     .ignoresSafeArea()
                     .onTapGesture { nav.closeSidebar() }
                     .transition(.opacity)
 
-                VStack(alignment: .leading, spacing: 14) {
-                    // 顶部工业标识
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("TODAY OS · V2")
-                                .font(DS.Typography.label)
+                VStack(alignment: .leading, spacing: 0) {
+                    // 顶部标题栏（自动处于安全区内，不被灵动岛遮挡）
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TODAY OS")
+                                .font(DS.Typography.tag)
                                 .tracking(2.0)
                                 .foregroundStyle(DS.Palette.accent)
-                            Text("工业导航终端")
-                                .font(.system(size: 18, weight: .bold))
+                            Text("快捷导航")
+                                .font(.system(size: 19, weight: .bold))
                                 .foregroundStyle(DS.Palette.text1)
                         }
                         Spacer()
                         Button { nav.closeSidebar() } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(DS.Palette.text3)
-                                .frame(width: 30, height: 30)
+                                .foregroundStyle(DS.Palette.text2)
+                                .frame(width: 34, height: 34)
                                 .background(DS.Palette.card3)
                                 .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
                     }
-                    .padding(.top, 8)
+                    .padding(.horizontal, 18)
+                    .padding(.top, 14)
+                    .padding(.bottom, 12)
 
                     Divider().overlay(DS.Palette.separator)
 
-                    // 核心主板块
-                    Text("CORE MODULES")
-                        .font(DS.Typography.tag)
-                        .tracking(1.6)
-                        .foregroundStyle(DS.Palette.text4)
-
-                    VStack(spacing: 5) {
-                        sidebarTabRow(index: 0, title: "今天 · 指挥台", icon: "scope")
-                        sidebarTabRow(index: 1, title: "学习 · 计划与复盘", icon: "book.closed")
-                        sidebarTabRow(index: 2, title: "休息区 · 快讯/CS2/B站", icon: "sparkles.tv")
-                        sidebarTabRow(index: 3, title: "成长 · 数据与曲线", icon: "chart.xyaxis.line")
-                        sidebarTabRow(index: 4, title: "我的 · 朋友圈与档案", icon: "person.crop.circle")
-                    }
-
-                    Divider().overlay(DS.Palette.separator)
-
-                    // 专属高频功能直达
-                    Text("DIRECT ACCESS")
-                        .font(DS.Typography.tag)
-                        .tracking(1.6)
-                        .foregroundStyle(DS.Palette.text4)
-
-                    VStack(spacing: 5) {
-                        sidebarRouteRow(.ledger, title: "记账本 & 存钱目标", icon: "yensign.circle.fill", tint: DS.Palette.brass)
-                        sidebarRouteRow(.bookshelf, title: "电子书 & 漫画馆", icon: "books.vertical.fill", tint: DS.Palette.cold)
-                        sidebarRouteRow(.doSports, title: "Do Sports · 运动馆", icon: "figure.run", tint: DS.Palette.success)
-                        sidebarRouteRow(.weeklyReport, title: "每周学情周报", icon: "doc.text.magnifyingglass", tint: DS.Palette.accent)
-                        sidebarRouteRow(.onboarding, title: "重新查看新手引导", icon: "hand.wave.fill", tint: DS.Palette.text3)
-                        sidebarRouteRow(.settings, title: "系统设置", icon: "gearshape.fill", tint: DS.Palette.text3)
-                    }
-
-                    Spacer(minLength: 8)
-
-                    // 底部快速配色切换
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("INDUSTRIAL PALETTE")
-                            .font(DS.Typography.tag)
-                            .tracking(1.4)
-                            .foregroundStyle(DS.Palette.text4)
-                        HStack(spacing: 6) {
-                            quickThemePill("白瓷日间", active: tone == .day, hex: 0x1B4D89) {
-                                tone = .day
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("主页面")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(DS.Palette.text4)
+                                    .padding(.leading, 4)
+                                sidebarTabRow(index: 0, title: "今天 · 首页", icon: "house.fill")
+                                sidebarTabRow(index: 1, title: "学习 · 计划与错题", icon: "book.closed.fill")
+                                sidebarTabRow(index: 2, title: "休息区 · B站/CS2/快讯", icon: "sparkles.tv")
+                                sidebarTabRow(index: 3, title: "成长 · 成绩与曲线", icon: "chart.xyaxis.line")
+                                sidebarTabRow(index: 4, title: "我的 · 朋友圈", icon: "person.crop.circle.fill")
                             }
-                            quickThemePill("黑金", active: tone != .day && industrialTheme.nightTheme == .blackGold, hex: 0xE3BF73) {
-                                tone = .night
-                                industrialTheme.nightTheme = .blackGold
+
+                            Divider().overlay(DS.Palette.separator)
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("常用功能")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(DS.Palette.text4)
+                                    .padding(.leading, 4)
+                                sidebarRouteRow(.ledger, title: "记账本 & 存钱目标", icon: "yensign.circle.fill", tint: DS.Palette.brass)
+                                sidebarRouteRow(.bookshelf, title: "电子书与漫画馆", icon: "books.vertical.fill", tint: DS.Palette.cold)
+                                sidebarRouteRow(.doSports, title: "运动打卡（Do Sports）", icon: "figure.run", tint: DS.Palette.success)
+                                sidebarRouteRow(.weeklyReport, title: "每周学习周报", icon: "doc.text.magnifyingglass", tint: DS.Palette.accent)
+                                sidebarRouteRow(.onboarding, title: "功能使用引导", icon: "questionmark.circle.fill", tint: DS.Palette.text3)
+                                sidebarRouteRow(.settings, title: "软件设置", icon: "gearshape.fill", tint: DS.Palette.text3)
                             }
-                            quickThemePill("黑红", active: tone != .day && industrialTheme.nightTheme == .blackRed, hex: 0xD81938) {
-                                tone = .night
-                                industrialTheme.nightTheme = .blackRed
+
+                            Divider().overlay(DS.Palette.separator)
+
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("一键切换主题")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(DS.Palette.text4)
+                                    .padding(.leading, 4)
+                                HStack(spacing: 6) {
+                                    quickThemePill("日间白瓷", active: tone == .day, hex: 0x1B4D89) {
+                                        tone = .day
+                                    }
+                                    quickThemePill("夜间黑金", active: tone != .day && industrialTheme.nightTheme == .blackGold, hex: 0xE3BF73) {
+                                        tone = .night
+                                        industrialTheme.nightTheme = .blackGold
+                                    }
+                                    quickThemePill("夜间黑红", active: tone != .day && industrialTheme.nightTheme == .blackRed, hex: 0xD81938) {
+                                        tone = .night
+                                        industrialTheme.nightTheme = .blackRed
+                                    }
+                                }
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
                     }
-                    .padding(.bottom, 10)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .frame(width: 276)
+                .frame(width: 282)
                 .frame(maxHeight: .infinity)
-                .background(DS.Palette.canvas)
+                .background(
+                    DS.Palette.canvas
+                        .ignoresSafeArea()
+                )
                 .overlay(alignment: .trailing) {
-                    Rectangle().fill(DS.Palette.accent.opacity(0.35)).frame(width: 1)
+                    Rectangle().fill(DS.Palette.accent.opacity(0.32)).frame(width: 1).ignoresSafeArea()
                 }
-                .shadow(color: .black.opacity(0.45), radius: 22, x: 6, y: 0)
+                .shadow(color: .black.opacity(0.42), radius: 24, x: 8, y: 0)
+                .gesture(
+                    DragGesture(minimumDistance: 24)
+                        .onEnded { val in
+                            if val.translation.width < -50 {
+                                nav.closeSidebar()
+                            }
+                        }
+                )
                 .transition(.move(edge: .leading))
             }
         }
+        .zIndex(999)
         .animation(.spring(response: 0.28, dampingFraction: 0.88), value: nav.sidebarOpen)
     }
 

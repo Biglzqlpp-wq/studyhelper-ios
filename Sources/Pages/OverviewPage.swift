@@ -21,10 +21,10 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .nightStudy:        return "沉浸自习室"
-        case .drillReview:       return "提分攻坚台"
-        case .dataBoard:         return "战情数据舱"
-        case .morningRecite:     return "早读背诵馆"
+        case .nightStudy:        return "专注自习"
+        case .drillReview:       return "提分攻坚"
+        case .dataBoard:         return "数据看板"
+        case .morningRecite:     return "早读背诵"
         }
     }
 
