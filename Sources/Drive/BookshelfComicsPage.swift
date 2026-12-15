@@ -392,9 +392,11 @@ struct BookshelfComicsPage: View {
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
+                    .allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1) }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             SectionTopBar(
                 scopeKey: "bookshelf_tabs",

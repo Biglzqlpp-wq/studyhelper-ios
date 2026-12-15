@@ -786,9 +786,11 @@ struct PersonalLedgerPage: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 }
+                .allowsHitTesting(false)
         }
         .clipShape(CutCornerShape(cut: 12))
-        .overlay { CutCornerShape(cut: 12).stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1) }
+        .contentShape(CutCornerShape(cut: 12))
+        .overlay { CutCornerShape(cut: 12).stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1).allowsHitTesting(false) }
     }
 
     private var budgetAndCategoryCard: some View {

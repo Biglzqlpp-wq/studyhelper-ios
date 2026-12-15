@@ -212,9 +212,11 @@ struct PocketStudySheet: View {
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
+                    .allowsHitTesting(false)
             }
             .clipShape(CutCornerShape(cut: 10))
-            .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1) }
+            .contentShape(CutCornerShape(cut: 10))
+            .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             // 智能快捷指令胶囊条
             if mode != .settings {

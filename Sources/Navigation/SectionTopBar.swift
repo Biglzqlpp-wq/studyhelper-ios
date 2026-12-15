@@ -154,6 +154,7 @@ struct SectionTopBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel("自定义顶部导航选项")
         }
+        .zIndex(50)
         .sheet(isPresented: $showCustomize) {
             NavigationStack {
                 List {

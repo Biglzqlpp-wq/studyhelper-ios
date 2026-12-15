@@ -33,6 +33,7 @@ struct HealthView: View {
                     Image("StarWolfHealthBanner")
                         .resizable()
                         .scaledToFill()
+                        .allowsHitTesting(false)
                 }
                 .clipped()
                 .overlay {
@@ -41,6 +42,7 @@ struct HealthView: View {
                         startPoint: .leading,
                         endPoint: .trailing
                     )
+                    .allowsHitTesting(false)
                 }
                 .frame(height: 88)
                 .overlay(alignment: .leading) {

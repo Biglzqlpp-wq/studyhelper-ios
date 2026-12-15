@@ -68,9 +68,11 @@ struct SettingsPage: View {
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
+                    .allowsHitTesting(false)
             }
             .clipShape(CutCornerShape(cut: 11))
-            .overlay { CutCornerShape(cut: 11).stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1) }
+            .contentShape(CutCornerShape(cut: 11))
+            .overlay { CutCornerShape(cut: 11).stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1).allowsHitTesting(false) }
 
             LSSection(index: "00", title: "账号与同步身份", trailing: "ACCOUNT")
 

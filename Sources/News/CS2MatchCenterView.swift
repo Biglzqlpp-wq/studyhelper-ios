@@ -1039,9 +1039,11 @@ struct CS2MatchCenterView: View {
                 }
                 .clipped()
                 .opacity(colorScheme == .light ? 0.22 : 0.24)
+                .allowsHitTesting(false)
         }
         .clipShape(CutCornerShape(cut: 10))
-        .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1) }
+        .contentShape(CutCornerShape(cut: 10))
+        .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1).allowsHitTesting(false) }
     }
 
     private func statCell(label: String, value: String, accent: Color) -> some View {

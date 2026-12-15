@@ -89,9 +89,11 @@ struct BreakStationHub: View {
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
+                    .allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1) }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             // B 站纯娱乐超时柔性分流条（学习视频免计）
             if biliUsage.todayLeisureMinutes >= TodayDeepIntelligenceEngine.shared.biliLeisureLimitMin {

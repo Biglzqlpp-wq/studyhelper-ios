@@ -63,11 +63,13 @@ struct DataPage: View {
                             Image("StarWolfHealthBanner")
                                 .resizable()
                                 .scaledToFill()
+                                .allowsHitTesting(false)
                         }
                         .clipped()
                         .overlay {
                             LinearGradient(colors: [Color(hex: 0x0B131E, opacity: 0.88), Color(hex: 0x0B131E, opacity: 0.30)],
                                            startPoint: .leading, endPoint: .trailing)
+                                .allowsHitTesting(false)
                         }
                         .frame(height: 64)
                         .overlay(alignment: .leading) {

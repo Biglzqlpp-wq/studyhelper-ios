@@ -164,9 +164,11 @@ struct DoSportsHubView: View {
                             startPoint: .leading, endPoint: .trailing
                         )
                     }
+                    .allowsHitTesting(false)
             }
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 1) }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             SectionTopBar(
                 scopeKey: "dosports_tabs",

@@ -497,11 +497,14 @@ struct OverviewPage: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 }
+                .allowsHitTesting(false)
         }
         .clipShape(CutCornerShape(cut: DS.Radius.cut))
+        .contentShape(CutCornerShape(cut: DS.Radius.cut))
         .overlay {
             CutCornerShape(cut: DS.Radius.cut)
                 .stroke(DS.Palette.cold.opacity(isDay ? 0.28 : 0.32), lineWidth: 1)
+                .allowsHitTesting(false)
         }
         .overlay(alignment: .topLeading) { CornerTick() }
         .shadow(color: isDay ? Color(hex: 0x0F1C2E, opacity: 0.08) : Color.black.opacity(0.28), radius: 10, x: 0, y: 4)
