@@ -123,6 +123,7 @@ final class DoSportsStore: ObservableObject {
 }
 
 struct DoSportsHubView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var sports = DoSportsStore.shared
     @State private var selectedSection: String = "plan"
     @State private var activeWorkout: KeepCoursePreset? = nil
@@ -131,6 +132,41 @@ struct DoSportsHubView: View {
         LSPage(no: "07", en: "DO SPORTS · KEEP", title: "运动与训练馆",
                subtitle: "对标 Keep 节奏 · 体测专项、课间拉伸与实时燃脂计时。",
                sideTop: "\(sports.todayMinutes)/\(sports.dailyGoalMinutes)m", sideBottom: "ACTIVE", back: true) {
+
+            // Do Sports 工业动能视觉头卡
+            let isDay = (colorScheme == .light)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("DO SPORTS · KEEP ENGINE")
+                    .font(DS.Typography.tag)
+                    .foregroundStyle(isDay ? Color(hex: 0x8A5E0A) : DS.Palette.accent)
+                Text("高中生体测专项 · 课间唤醒 & 燃脂计时")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                Text("今日已运动 \(sports.todayMinutes) 分钟 · 消耗 \(sports.todayCalories) 千卡")
+                    .font(.system(size: 11))
+                    .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.80))
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+            .background {
+                Color.clear
+                    .overlay {
+                        Image(isDay ? "StarWolfSettingsBannerDay" : "IndustrialSportsBanner")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+                    .overlay {
+                        LinearGradient(
+                            colors: isDay
+                                ? [Color.white.opacity(0.92), Color.white.opacity(0.55), Color.white.opacity(0.10)]
+                                : [Color(hex: 0x090C10, opacity: 0.88), Color(hex: 0x090C10, opacity: 0.50), Color(hex: 0x090C10, opacity: 0.12)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 1) }
 
             SectionTopBar(
                 scopeKey: "dosports_tabs",

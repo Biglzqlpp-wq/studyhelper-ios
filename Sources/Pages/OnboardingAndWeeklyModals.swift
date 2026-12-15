@@ -237,6 +237,8 @@ struct WeeklyDigestModalView: View {
     let balanceText: String
     let onOpenDetail: () -> Void
     let onDismiss: () -> Void
+    @ObservedObject private var deep = TodayDeepIntelligenceEngine.shared
+    @State private var strategyApplied = false
 
     var body: some View {
         ZStack {
@@ -244,14 +246,14 @@ struct WeeklyDigestModalView: View {
                 .ignoresSafeArea()
                 .onTapGesture { onDismiss() }
 
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("WEEKLY BRIEF · \(WeeklyDigestTracker.currentWeekKey)")
+                        Text("WEEKLY INSIGHT · \(WeeklyDigestTracker.currentWeekKey)")
                             .font(DS.Typography.tag)
                             .tracking(1.8)
                             .foregroundStyle(DS.Palette.accent)
-                        Text("本周学情与生活周报已生成")
+                        Text("本周多维因果归因周报")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(DS.Palette.text1)
                     }
@@ -267,15 +269,49 @@ struct WeeklyDigestModalView: View {
                     .buttonStyle(.plain)
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     digestStat(title: "今日完成", value: "\(completedCount)/\(max(1, totalCount))", tint: DS.Palette.success)
+                    digestStat(title: "心流就绪", value: "\(deep.readiness.score)分", tint: DS.Palette.accent)
                     digestStat(title: "当前余额", value: balanceText, tint: DS.Palette.brass)
                 }
 
-                Text("每周首次进入主页会自动为你汇总本周节奏、专注轨迹与复盘亮点，点击下方即可查看完整周报海报与明细。")
-                    .font(DS.Typography.caption)
-                    .foregroundStyle(DS.Palette.text3)
-                    .lineSpacing(4)
+                if !deep.weeklyInsights.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(deep.weeklyInsights.prefix(3)) { ins in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("✦ \(ins.tag) · \(ins.headline)")
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(ins.isPositive ? DS.Palette.success : DS.Palette.warning)
+                                Text(ins.detail)
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(DS.Palette.text3)
+                                    .lineLimit(2)
+                            }
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(DS.Palette.card3)
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                        }
+                    }
+                }
+
+                Button {
+                    deep.applyWeeklyOptimizationStrategy()
+                    strategyApplied = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: strategyApplied ? "checkmark.seal.fill" : "wand.and.stars")
+                        Text(strategyApplied ? "已将调优策略写入下周算法权重" : "一键采纳下周自适应调优策略")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                    .foregroundStyle(strategyApplied ? DS.Palette.success : DS.Palette.brass)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(DS.Palette.card3)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.brass.opacity(0.45), lineWidth: 0.9))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
 
                 HStack(spacing: 10) {
                     Button {
@@ -306,8 +342,8 @@ struct WeeklyDigestModalView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(20)
-            .frame(maxWidth: 340)
+            .padding(18)
+            .frame(maxWidth: 356)
             .background(DS.Palette.card)
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
@@ -315,7 +351,7 @@ struct WeeklyDigestModalView: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .shadow(color: .black.opacity(0.45), radius: 26, x: 0, y: 12)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
         }
     }
 

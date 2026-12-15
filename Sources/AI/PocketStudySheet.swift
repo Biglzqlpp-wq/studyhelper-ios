@@ -51,12 +51,13 @@ struct PocketStudySheet: View {
     }
     private var prompt: String {
         var text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty { text = "给出今天一个具体可验证的学习行动。" }
+        if text.isEmpty { text = "请结合我现在的全系统状态，给我一份详细到分时段、执行步骤和验收标准的今晚作战安排。" }
+        text += "\n\n" + TodaySystemContextBuilder.buildSnapshot(store: store, budgetMinutes: budget)
         if share {
             let lines = tasks.prefix(6).enumerated().map { index, t in
-                "\(index + 1) / \(QuickWeekEngine.subject(t.name)) / \(max(0,min(t.plannedMinutes ?? 0,1440)))"
+                "\(index + 1) / \(t.name) / \(QuickWeekEngine.subject(t.name)) / \(max(0,min(t.plannedMinutes ?? 0,1440)))m"
             }
-            text += "\n今日任务（编号 / 科目 / 预计分钟）\n" + (lines.isEmpty ? "无" : lines.joined(separator: "\n"))
+            text += "\n今日待办（编号 / 任务 / 科目 / 预计分钟）\n" + (lines.isEmpty ? "无" : lines.joined(separator: "\n"))
         }
         return text
     }
@@ -82,7 +83,10 @@ struct PocketStudySheet: View {
                     else {
                         input
                         if mode == .send { cloud }
-                        else { advice }
+                        else {
+                            advice
+                            detailedBlueprintSection
+                        }
                     }
                     if !message.isEmpty {
                         Text(message).font(.footnote).foregroundStyle(DS.Palette.brass)
@@ -565,6 +569,15 @@ struct PocketStudySheet: View {
                 case "mistake": next.route = .mistakes; next.button = "打开错题本"
                 case "exam": next.route = .desk; next.button = "打开试卷"
                 case "drive": next.route = .drive; next.button = "查看资料"
+                case "sports":
+                    next.route = nil; next.button = "去 Do Sports 拉伸"
+                    next.exec = { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { IndustrialNavState.shared.sidebarRoute = .doSports } }
+                case "bookshelf":
+                    next.route = nil; next.button = "打开电子书书架"
+                    next.exec = { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { IndustrialNavState.shared.sidebarRoute = .bookshelf } }
+                case "ledger":
+                    next.route = nil; next.button = "打开记账心愿目标"
+                    next.exec = { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { IndustrialNavState.shared.sidebarRoute = .ledger } }
                 case "rest": next.route = nil; next.button = "收起助手"
                 default: break
                 }
@@ -573,6 +586,102 @@ struct PocketStudySheet: View {
                 guard requestID == ticket, !Task.isCancelled else { return }
                 mode = .advice; choice = localChoice(); stamp = signature
                 message = (error as? PocketAdvisor.Failure)?.message ?? "暂时连不上服务，已切回本机。请求送出后可能保留预扣。"
+            }
+        }
+    }
+
+    // MARK: - Today OS 详细分时段可执行作战蓝图（离线本地 & DeepSeek 全系统联动）
+
+    private var detailedBlueprintSection: some View {
+        let bp = LocalDetailedBlueprintEngine.generate(store: store, budgetMinutes: budget, light: light)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("COMMANDER BLUEPRINT · 详细分时段作战安排")
+                        .font(DS.Typography.tag)
+                        .tracking(1.4)
+                        .foregroundStyle(DS.Palette.accent)
+                    Text(bp.diagnosis)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(DS.Palette.text3)
+                }
+                Spacer()
+            }
+
+            ForEach(bp.blocks) { blk in
+                DSCard(padding: 12) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack {
+                            Text(blk.timeRange)
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.brass)
+                            Text(blk.badge)
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(DS.Palette.accent)
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                            Spacer()
+                            Button {
+                                DSHaptics.tap()
+                                executeBlueprintAction(blk.actionKind)
+                            } label: {
+                                Text(blk.actionLabel)
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(DS.Palette.accent)
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .background(DS.Palette.accentSoft)
+                                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Text(blk.title)
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(DS.Palette.text1)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(blk.steps, id: \.self) { st in
+                                Text("• \(st)")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(DS.Palette.text2)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+
+                        Text("✓ 验收标准：\(blk.verifyRule)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(DS.Palette.success)
+                    }
+                }
+            }
+        }
+    }
+
+    private func executeBlueprintAction(_ kind: BlueprintActionKind) {
+        switch kind {
+        case .focus:
+            paths.append(.focus)
+        case .doSports:
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                IndustrialNavState.shared.sidebarRoute = .doSports
+            }
+        case .bookshelf:
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                IndustrialNavState.shared.sidebarRoute = .bookshelf
+            }
+        case .ledgerDeposit:
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                IndustrialNavState.shared.sidebarRoute = .ledger
+            }
+        case .biliStudy(let kw):
+            BiliUsageTracker.shared.recordVideoClassification(title: kw, tag: "知识")
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                AppFlowCoordinator.shared.selectedTab = 2
             }
         }
     }

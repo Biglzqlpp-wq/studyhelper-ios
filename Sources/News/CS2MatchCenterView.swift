@@ -1052,13 +1052,74 @@ struct CS2MatchCenterView: View {
 
 // MARK: - 仿 5E / 完美世界 比赛完整战绩页（全场总计 + 单图切换 + 选手 Rating/KD/ADR/KAST/HS%）
 
+// MARK: - CS2 预约看赛状态（联动首页倒计时与学习助手晚自习自动前移）
+
+struct CS2WatchBooking: Codable, Equatable {
+    let matchID: String
+    let title: String
+    let tournament: String
+    let startTimeCST: String
+    let startDate: Date?
+    let biliKeyword: String
+}
+
+@MainActor
+final class CS2WatchBookingStore: ObservableObject {
+    static let shared = CS2WatchBookingStore()
+    @Published private(set) var booking: CS2WatchBooking? = nil
+    private let key = "todayos.cs2.watchBooking.v1"
+
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: key),
+           let b = try? JSONDecoder().decode(CS2WatchBooking.self, from: d) {
+            booking = b
+        }
+    }
+
+    func toggle(match: CS2MatchItem) {
+        if booking?.matchID == match.id {
+            booking = nil
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            let fmt = DateFormatter()
+            fmt.timeZone = TimeZone(identifier: "Asia/Shanghai")
+            fmt.dateFormat = "MM月dd日 HH:mm"
+            let b = CS2WatchBooking(
+                matchID: match.id,
+                title: "\(match.left.name) vs \(match.right.name)",
+                tournament: match.tournament,
+                startTimeCST: fmt.string(from: match.timestamp),
+                startDate: match.timestamp,
+                biliKeyword: match.biliSearchKeyword
+            )
+            booking = b
+            if let d = try? JSONEncoder().encode(b) {
+                UserDefaults.standard.set(d, forKey: key)
+            }
+        }
+    }
+
+    func isBooked(_ matchID: String) -> Bool {
+        booking?.matchID == matchID
+    }
+}
+
+private struct CS2LiveRoomTarget: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
 private struct CS2MatchDetailSheet: View {
     let match: CS2MatchItem
     let onOpenBiliSearch: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: LocalStore
+    @ObservedObject private var watchBooking = CS2WatchBookingStore.shared
 
     @State private var gameStats: [Int: [CS2PlayerStat]] = [:]
     @State private var loadingStats = false
+    @State private var cs2LiveRooms: [BiliLiveRoom] = []
+    @State private var openingLiveTarget: CS2LiveRoomTarget? = nil
     /// nil 表示「全场总计」，否则为指定 game.id
     @State private var selectedGameID: Int? = nil
 
@@ -1182,21 +1243,82 @@ private struct CS2MatchDetailSheet: View {
                             .foregroundStyle(DS.Palette.text3)
                     }
 
-                    // 快捷观赛与外部复盘
+                    // 快捷观赛、B 站实时直播间与预约联动
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("快捷观赛与复盘")
+                        Text("客户端内观赛 · 预约联动与复盘")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
+
+                        let booked = watchBooking.isBooked(match.id)
+                        Button {
+                            DSHaptics.tap()
+                            watchBooking.toggle(match: match)
+                            TodayDeepIntelligenceEngine.shared.recompute(store: store)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: booked ? "bell.badge.fill" : "calendar.badge.clock")
+                                Text(booked ? "已预约看赛 · 学习助手已自动前移晚自习（点此取消）" : "预约看这场 · 自动通知学习助手前移今晚计划")
+                                    .font(.system(size: 12.5, weight: .bold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            .foregroundStyle(booked ? .white : DS.Palette.accent)
+                            .frame(maxWidth: .infinity, minHeight: 42)
+                            .padding(.horizontal, 10)
+                            .background(booked ? DS.Palette.accent : DS.Palette.accentSoft)
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                        }
+                        .buttonStyle(.plain)
+
                         Button {
                             onOpenBiliSearch(match.biliSearchKeyword)
                         } label: {
-                            Label("在内置 B 站搜索本场直播 / 集锦", systemImage: "play.rectangle.fill")
+                            Label("在客户端内 B 站直看本场直播 / 集锦", systemImage: "play.rectangle.fill")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.black)
                                 .frame(maxWidth: .infinity, minHeight: 46)
                                 .background(DS.Palette.brass, in: CutCornerShape(cut: 7))
                         }
                         .buttonStyle(.plain)
+
+                        if !cs2LiveRooms.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("B 站 CS2 分区正在直播（点此直接在客户端内观看）")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(DS.Palette.success)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(cs2LiveRooms.prefix(6)) { room in
+                                            Button {
+                                                DSHaptics.tap()
+                                                openingLiveTarget = CS2LiveRoomTarget(url: room.roomURL)
+                                            } label: {
+                                                VStack(alignment: .leading, spacing: 3) {
+                                                    HStack(spacing: 4) {
+                                                        Circle().fill(DS.Palette.danger).frame(width: 6, height: 6)
+                                                        Text(room.uname)
+                                                            .font(.system(size: 11.5, weight: .bold))
+                                                            .foregroundStyle(DS.Palette.text1)
+                                                            .lineLimit(1)
+                                                    }
+                                                    Text(room.title)
+                                                        .font(.system(size: 10))
+                                                        .foregroundStyle(DS.Palette.text3)
+                                                        .lineLimit(1)
+                                                }
+                                                .frame(width: 146, alignment: .leading)
+                                                .padding(8)
+                                                .background(DS.Palette.card)
+                                                .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 0.9))
+                                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         if let slug = match.bo3Slug, let url = URL(string: "https://bo3.gg/matches/\(slug)") {
                             Link(destination: url) {
@@ -1208,6 +1330,16 @@ private struct CS2MatchDetailSheet: View {
                                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
                         }
+                    }
+                    .task {
+                        if cs2LiveRooms.isEmpty {
+                            cs2LiveRooms = await BiliExtraAPI.fetchCS2LiveRooms()
+                        }
+                    }
+                    .fullScreenCover(item: $openingLiveTarget) { target in
+                        BiliPlayer(space: store.spaceID, start: target.url)
+                            .environmentObject(store)
+                            .studyToneColorScheme()
                     }
                 }
                 .padding(.horizontal, DS.Spacing.page)

@@ -200,9 +200,11 @@ enum SmartTaskRecommender {
         let pending = tasks.filter { !["done", "已完成"].contains(store.status(for: $0.id)) }
         guard !pending.isEmpty else { return [] }
 
-        let factor = energyFactor ?? BodyConditionStore.shared.recommendationEnergyFactor
+        let deepEngine = TodayDeepIntelligenceEngine.shared
+        let factor = energyFactor ?? (BodyConditionStore.shared.recommendationEnergyFactor * 0.5 + deepEngine.readiness.energyMultiplier * 0.5)
         let isLowEnergy = factor < 0.88
         let isHighEnergy = factor > 1.04
+        let weakSubjects = deepEngine.weakSubjectKeywords
         let cal = Calendar.current
         let hour = cal.component(.hour, from: now)
         let doneCount = tasks.count - pending.count
@@ -242,10 +244,14 @@ enum SmartTaskRecommender {
                 }
             }
 
-            // 4. 艾宾浩斯隔夜错题/复盘黄金窗口加权
+            // 4. 艾宾浩斯隔夜错题/复盘黄金窗口加权 + 成绩薄弱科知识图谱加权
             if name.range(of: "错题|复盘|回顾|二刷|订正", options: .regularExpression) != nil {
                 score += 13
                 reasons.append("错题黄金巩固期")
+            }
+            if let hitWeak = weakSubjects.first(where: { name.contains($0) }) {
+                score += 16
+                reasons.append("薄弱科「\(hitWeak)」重点提分")
             }
 
             // 5. 防拖延破冰：今日0完成且已入夜时，优先推荐≤20分钟微任务启动心流

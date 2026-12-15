@@ -13,17 +13,22 @@ struct BreakStationHub: View {
     @State private var biliURL: URL = BiliLink.home
     @State private var showFullNews = false
     @State private var breakMinutes = 0
+    @State private var rechargeActive = false
+    @State private var rechargeRemainSec = 900
+    @ObservedObject private var biliUsage = BiliUsageTracker.shared
+    private let rechargeTicker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     enum Segment: String, CaseIterable, Identifiable {
-        case bili = "B 站"
-        case cs2  = "CS2 赛程"
-        case news = "全球快讯"
+        case bili     = "B 站"
+        case cs2      = "CS2 赛程"
+        case news     = "全球快讯"
+        case recovery = "护航放松仓"
         var id: String { rawValue }
     }
 
     var body: some View {
-        LSPage(no: "03", en: "BREAK STATION", title: "课间驿站",
-               subtitle: "学习与课余物理分区 · 放松不破防，回来更专注。",
+        LSPage(no: "03", en: "BREAK & RECOVERY", title: "休息区 · 护航驿站",
+               subtitle: "原休整护航站与课间驿站合一 · B站/CS2/书架/运动/15分钟充电。",
                sideTop: breakMinutes >= 15 ? "该收心了" : "RELAX",
                sideBottom: "BREAK", back: false) {
 
@@ -34,6 +39,7 @@ struct BreakStationHub: View {
                     SectionTopBarItem(id: Segment.bili.rawValue, title: "B 站", icon: "play.tv.fill"),
                     SectionTopBarItem(id: Segment.cs2.rawValue, title: "CS2 赛程", icon: "scope"),
                     SectionTopBarItem(id: Segment.news.rawValue, title: "全球快讯", icon: "newspaper.fill"),
+                    SectionTopBarItem(id: Segment.recovery.rawValue, title: "护航放松仓", icon: "leaf.fill"),
                     SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
                     SectionTopBarItem(id: "dosports", title: "Do Sports", icon: "figure.run")
                 ],
@@ -177,6 +183,100 @@ struct BreakStationHub: View {
                     .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.accent).frame(width: 3) }
                 }
                 .buttonStyle(.plain)
+            }
+
+            // B 站纯娱乐超时柔性三选一分流条（知识区学习视频不触发）
+            if biliUsage.todayLeisureMinutes >= TodayDeepIntelligenceEngine.shared.biliLeisureLimitMin {
+                DSCard(padding: 12) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("今日 B 站纯娱乐已达 \(biliUsage.todayLeisureMinutes) 分钟（学习视频 \(biliUsage.todayStudyMinutes) 分钟已豁免）", systemImage: "sparkles")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(DS.Palette.brass)
+                            Spacer()
+                        }
+                        HStack(spacing: 8) {
+                            Button("5m 学习破冰") {
+                                DSHaptics.tap()
+                                AppFlowCoordinator.shared.selectedTab = 0
+                            }
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(DS.Palette.accent)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                            Button("5m 拉伸唤醒") {
+                                DSHaptics.tap()
+                                IndustrialNavState.shared.sidebarRoute = .doSports
+                            }
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DS.Palette.success)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(DS.Palette.success.opacity(0.15))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                            Button("看电子书") {
+                                DSHaptics.tap()
+                                IndustrialNavState.shared.sidebarRoute = .bookshelf
+                            }
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DS.Palette.cold)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(DS.Palette.card3)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            // 合并自原「休整护航站」的 15 分钟温柔充电闹钟（护航放松仓）
+            DSCard(padding: 13) {
+                HStack(spacing: 12) {
+                    Image(systemName: "leaf.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(DS.Palette.success)
+                        .frame(width: 40, height: 40)
+                        .background(DS.Palette.success.opacity(0.14))
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("护航放松仓 · 15 分钟温柔充电闹钟")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(DS.Palette.text1)
+                        Text(rechargeActive
+                             ? String(format: "剩余 %02d:%02d · 安心闭眼放空或听首轻音乐", rechargeRemainSec / 60, rechargeRemainSec % 60)
+                             : "合并原休整护航站：到点轻震提醒收心，不焦虑不超时")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DS.Palette.text3)
+                    }
+                    Spacer()
+                    Button {
+                        DSHaptics.tap()
+                        if rechargeActive {
+                            rechargeActive = false
+                        } else {
+                            rechargeRemainSec = 900
+                            rechargeActive = true
+                        }
+                    } label: {
+                        Text(rechargeActive ? "停止" : "开始 15m")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 11).padding(.vertical, 7)
+                            .background(rechargeActive ? DS.Palette.warning : DS.Palette.success)
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .onReceive(rechargeTicker) { _ in
+                guard rechargeActive else { return }
+                if rechargeRemainSec > 0 { rechargeRemainSec -= 1 }
+                else {
+                    rechargeActive = false
+                    DSHaptics.success()
+                }
             }
 
             // 快讯与 CS2 实时赛程聚合架

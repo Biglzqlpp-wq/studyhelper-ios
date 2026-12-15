@@ -12,13 +12,33 @@ struct BiliUsageSyncRecord: E2EESyncable, Equatable {
 final class BiliUsageTracker: ObservableObject {
     static let shared = BiliUsageTracker()
     @Published private(set) var dailySeconds: [String: Int] = [:]
+    @Published private(set) var studyDailySeconds: [String: Int] = [:]
+    @Published private(set) var leisureDailySeconds: [String: Int] = [:]
     private var sessionStart: Date? = nil
+    private var sessionIsStudy: Bool = false
     private let key = "todayos.bili.usage.v1"
+    private let studyKey = "todayos.bili.usage.study.v1"
+    private let leisureKey = "todayos.bili.usage.leisure.v1"
+
+    private static let studyKeywords = [
+        "数学", "物理", "化学", "生物", "语文", "英语", "地理", "历史", "政治",
+        "高考", "一轮", "二轮", "复习", "真题", "押题", "压轴", "导数", "圆锥曲线",
+        "电磁", "力学", "有机", "古诗", "作文", "听力", "单词", "网课", "讲解",
+        "知识", "科普", "纪录片", "教程", "公开课", "提分", "高中"
+    ]
 
     private init() {
         if let d = UserDefaults.standard.data(forKey: key),
            let map = try? JSONDecoder().decode([String: Int].self, from: d) {
             dailySeconds = map
+        }
+        if let d = UserDefaults.standard.data(forKey: studyKey),
+           let map = try? JSONDecoder().decode([String: Int].self, from: d) {
+            studyDailySeconds = map
+        }
+        if let d = UserDefaults.standard.data(forKey: leisureKey),
+           let map = try? JSONDecoder().decode([String: Int].self, from: d) {
+            leisureDailySeconds = map
         }
     }
 
@@ -28,6 +48,8 @@ final class BiliUsageTracker: ObservableObject {
     }
 
     var todayMinutes: Int { (dailySeconds[todayKey] ?? 0) / 60 }
+    var todayStudyMinutes: Int { (studyDailySeconds[todayKey] ?? 0) / 60 }
+    var todayLeisureMinutes: Int { (leisureDailySeconds[todayKey] ?? 0) / 60 }
 
     var weekMinutes: Int {
         let cal = Calendar.current
@@ -41,8 +63,32 @@ final class BiliUsageTracker: ObservableObject {
         return total / 60
     }
 
-    func beginSession() {
-        if sessionStart == nil { sessionStart = Date() }
+    var weekStudyMinutes: Int {
+        let cal = Calendar.current
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        var total = 0
+        for offset in 0..<7 {
+            if let d = cal.date(byAdding: .day, value: -offset, to: Date()) {
+                total += studyDailySeconds[f.string(from: d)] ?? 0
+            }
+        }
+        return total / 60
+    }
+
+    static func isStudyContent(title: String, tag: String = "") -> Bool {
+        let hay = (title + " " + tag).lowercased()
+        return studyKeywords.contains { hay.contains($0.lowercased()) }
+    }
+
+    func beginSession(isStudy: Bool = false) {
+        if sessionStart == nil {
+            sessionStart = Date()
+            sessionIsStudy = isStudy
+        }
+    }
+
+    func recordVideoClassification(title: String, tag: String = "") {
+        sessionIsStudy = Self.isStudyContent(title: title, tag: tag)
     }
 
     func endSession(sync: SyncEngine? = nil) {
@@ -50,6 +96,12 @@ final class BiliUsageTracker: ObservableObject {
         sessionStart = nil
         let delta = max(1, Int(Date().timeIntervalSince(st)))
         dailySeconds[todayKey, default: 0] += delta
+        if sessionIsStudy {
+            studyDailySeconds[todayKey, default: 0] += delta
+        } else {
+            leisureDailySeconds[todayKey, default: 0] += delta
+        }
+        sessionIsStudy = false
         persist()
         if let sync {
             Task { await syncWithCloud(sync: sync) }
@@ -57,9 +109,9 @@ final class BiliUsageTracker: ObservableObject {
     }
 
     private func persist() {
-        if let d = try? JSONEncoder().encode(dailySeconds) {
-            UserDefaults.standard.set(d, forKey: key)
-        }
+        if let d = try? JSONEncoder().encode(dailySeconds) { UserDefaults.standard.set(d, forKey: key) }
+        if let d = try? JSONEncoder().encode(studyDailySeconds) { UserDefaults.standard.set(d, forKey: studyKey) }
+        if let d = try? JSONEncoder().encode(leisureDailySeconds) { UserDefaults.standard.set(d, forKey: leisureKey) }
     }
 
     func syncWithCloud(sync: SyncEngine) async {
@@ -713,7 +765,19 @@ enum BiliExtraAPI {
     }
 
     static func fetchHotLives() async -> [BiliLiveRoom] {
-        guard let root = await request("https://api.live.bilibili.com/xlive/web-interface/v1/second/getList?platform=web&parent_area_id=2&page=1"),
+        await fetchLiveArea(parentAreaID: 2, areaID: 0)
+    }
+
+    /// 专门拉取 B 站 CS2 分区（网游 parent=2, CSGO/CS2 area=89）正在开播的官方赛事台与热门解说间
+    static func fetchCS2LiveRooms() async -> [BiliLiveRoom] {
+        let rooms = await fetchLiveArea(parentAreaID: 2, areaID: 89)
+        if !rooms.isEmpty { return rooms }
+        return await fetchLiveArea(parentAreaID: 2, areaID: 0)
+    }
+
+    private static func fetchLiveArea(parentAreaID: Int, areaID: Int) async -> [BiliLiveRoom] {
+        let q = areaID > 0 ? "platform=web&parent_area_id=\(parentAreaID)&area_id=\(areaID)&page=1" : "platform=web&parent_area_id=\(parentAreaID)&page=1"
+        guard let root = await request("https://api.live.bilibili.com/xlive/web-interface/v1/second/getList?\(q)"),
               let data = root["data"] as? [String: Any],
               let list = data["list"] as? [[String: Any]] else { return [] }
         return list.prefix(16).compactMap { r in

@@ -7,7 +7,6 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
     case drillReview       = "drill"     // 提分攻坚台：顶部固定攻关目标台 + 2×3 提分工具矩阵 + 横滑复盘带
     case dataBoard         = "data"      // 战情数据舱：首屏全宽 8 视图高清坐标 + 态势条 + 隐性滑坡预警
     case morningRecite     = "recite"    // 早读背诵馆：暖纸琥珀护眼大字排版 + 挖空/生词/语音复盘
-    case recoverySanctuary = "recovery"  // 休整护航站：柔绿静谧零红字 · 番剧/音乐/阅读内置去广告观影仓 + 灵感墙
 
     var id: String { rawValue }
 
@@ -17,7 +16,6 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "DRILL"
         case .dataBoard:         return "TELEMETRY"
         case .morningRecite:     return "RECITE"
-        case .recoverySanctuary: return "RECOVERY"
         }
     }
 
@@ -27,7 +25,6 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "提分攻坚台"
         case .dataBoard:         return "战情数据舱"
         case .morningRecite:     return "早读背诵馆"
-        case .recoverySanctuary: return "休整护航站"
         }
     }
 
@@ -37,7 +34,6 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "target"
         case .dataBoard:         return "chart.xyaxis.line"
         case .morningRecite:     return "book.pages.fill"
-        case .recoverySanctuary: return "leaf.fill"
         }
     }
 
@@ -47,7 +43,6 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return DS.Palette.brass
         case .dataBoard:         return Color(hex: 0x5BA4E6)
         case .morningRecite:     return Color(hex: 0xE8B058)
-        case .recoverySanctuary: return DS.Palette.success
         }
     }
 
@@ -57,7 +52,6 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "主攻考点 · 练习工具"
         case .dataBoard:         return "学科趋势 · 成绩变化"
         case .morningRecite:     return "拍书挖空 · 真题生词"
-        case .recoverySanctuary: return "影音 · 阅读 · 灵感"
         }
     }
 }
@@ -77,6 +71,7 @@ struct OverviewPage: View {
     @ObservedObject private var ideaStore = IdeaSparkStore.shared
     @ObservedObject private var relaxStore = RelaxSanctuaryStore.shared
     @ObservedObject private var ledgerSummary = PersonalLedgerSummaryStore.shared
+    @ObservedObject private var deepEngine = TodayDeepIntelligenceEngine.shared
 
     @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
     @AppStorage(AppSettingKey.studyTone) private var studyTone = StudyTone.night
@@ -225,6 +220,76 @@ struct OverviewPage: View {
 
             homeBalanceAndQuickAppsBar
             topStatusAndActionsBar
+
+            // 深层次跨模块联动条：心流就绪度 + 跨端上下文接力（电脑推送/拉伸恢复/自律存钱）
+            VStack(spacing: 6) {
+                HStack(spacing: 8) {
+                    Text("心流 \(deepEngine.readiness.score)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(deepEngine.readiness.score >= 70 ? DS.Palette.success : DS.Palette.warning)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                    Text(deepEngine.readiness.band)
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(DS.Palette.text1)
+                    Text(deepEngine.readiness.recommendationHint)
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.text3)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 11).padding(.vertical, 8)
+                .background(DS.Palette.card)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.separator, lineWidth: 0.9))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                if let relay = deepEngine.continuityRelay {
+                    Button {
+                        DSHaptics.light()
+                        IndustrialNavState.shared.sidebarRoute = relay.route
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(relay.badge)
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.black)
+                                .padding(.horizontal, 6).padding(.vertical, 2.5)
+                                .background(DS.Palette.brass)
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                            Text(relay.title)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(DS.Palette.text1)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text("\(relay.actionLabel) ›")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(DS.Palette.accent)
+                        }
+                        .padding(.horizontal, 11).padding(.vertical, 8)
+                        .background(DS.Palette.accentSoft)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 0.9))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if let warn = deepEngine.impulseSpendWarning {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(DS.Palette.warning)
+                        Text(warn)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(DS.Palette.text2)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(DS.Palette.warning.opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                }
+            }
+
             DailyQuoteCard()
 
             // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
@@ -237,8 +302,6 @@ struct OverviewPage: View {
                 dataBoardLayout(pendingCount: max(pendingTasks.count, pacer.pendingItems.count), pendingMinutes: pendingMinutes)
             case .morningRecite:
                 morningReciteLayout(heroTask: heroTask)
-            case .recoverySanctuary:
-                recoverySanctuaryLayout()
             }
         }
         .overlay {
@@ -284,6 +347,8 @@ struct OverviewPage: View {
             if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
             Task { await core.refreshCoreStatus(sync: sync) }
             ledgerSummary.reload(spaceID: store.spaceID)
+            deepEngine.recompute(store: store)
+            Task { await deepEngine.probePushedBooks(sync: sync) }
             if !onboardingDone {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     if !onboardingDone { showOnboardingSheet = true }

@@ -260,6 +260,9 @@ struct BiliNativePage: View {
             BiliLocalPlayerView(bvid: video.bvid, fallbackTitle: video.title, fallbackAuthor: video.author)
                 .environmentObject(store)
                 .studyToneColorScheme()
+                .onAppear {
+                    BiliUsageTracker.shared.recordVideoClassification(title: video.title, tag: video.tag)
+                }
         }
         .fullScreenCover(item: $playingTarget) { target in
             BiliPlayer(space: store.spaceID, start: target.url)
