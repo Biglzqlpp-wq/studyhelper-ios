@@ -478,6 +478,9 @@ struct BiliLocalPlayerView: View {
     @State private var isFullscreen = false
     @State private var fillMode: AVLayerVideoGravity = .resizeAspect
     @State private var showWebFallback = false
+    @ObservedObject private var offlineCache = BiliOfflineCacheStore.shared
+    @State private var activeStreamURL: URL? = nil
+    @State private var activeStreamHeaders: [String: String] = [:]
     @State private var activeBVID: String = ""
     @State private var activeFallbackTitle: String = ""
     @State private var activeFallbackAuthor: String = ""
@@ -583,6 +586,46 @@ struct BiliLocalPlayerView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
+
+            // B 站视频离线缓存下载按钮
+            Button {
+                DSHaptics.tap()
+                let bv = curBVID
+                if offlineCache.isCached(bv) {
+                    offlineCache.delete(bvid: bv)
+                } else if let sURL = activeStreamURL {
+                    Task {
+                        await offlineCache.download(
+                            bvid: bv,
+                            title: detail?.title ?? activeFallbackTitle,
+                            author: detail?.author ?? activeFallbackAuthor,
+                            streamURL: sURL,
+                            headers: activeStreamHeaders
+                        )
+                    }
+                }
+            } label: {
+                let bv = curBVID
+                HStack(spacing: 4) {
+                    if offlineCache.downloadingBvid == bv {
+                        ProgressView().scaleEffect(0.65)
+                        Text("缓存中")
+                    } else if offlineCache.isCached(bv) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(DS.Palette.success)
+                        Text("已缓存")
+                    } else {
+                        Image(systemName: "arrow.down.circle")
+                        Text("下载")
+                    }
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(offlineCache.isCached(bv) ? DS.Palette.success : DS.Palette.brass)
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .background(DS.Palette.card3)
+                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(activeStreamURL == nil && !offlineCache.isCached(curBVID))
 
             Button {
                 player.pause()
@@ -1322,7 +1365,14 @@ struct BiliLocalPlayerView: View {
             "User-Agent": BiliNativeStreamClient.safariUA
         ]
         if !cookie.isEmpty { headers["Cookie"] = cookie }
-        let asset = AVURLAsset(url: streamRes.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+        activeStreamURL = streamRes.url
+        activeStreamHeaders = headers
+        let asset: AVURLAsset
+        if let localURL = offlineCache.localFileURL(for: targetBV) {
+            asset = AVURLAsset(url: localURL)
+        } else {
+            asset = AVURLAsset(url: streamRes.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+        }
         let item = AVPlayerItem(asset: asset)
         player.replaceCurrentItem(with: item)
         if seconds > 1 {

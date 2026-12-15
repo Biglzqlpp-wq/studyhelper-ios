@@ -256,14 +256,15 @@ final class CS2MatchStore: ObservableObject {
         errorMessage = nil
         defer { loading = false }
 
-        // 1. 并发拉取：国内免 VPN 主源（B站官方电竞中心 gid=7，2页共60+场完整赛程+官方直播间）+ bo3.gg（有梯子自动补全5v5 Rating/BP）
+        // 1. 并发拉取：5EPlay 官方实时 JSON 主源（国内免 VPN，全球完整赛程/赛果/单图地图）+ B站官方电竞（带官方直播间）+ bo3.gg（可选增强）
+        async let fiveETask = fetchFrom5EPlay()
         async let biliTask = fetchFromBiliEsports()
         async let bo3Task = fetchFromBo3()
-        let (biliMatches, bo3Matches) = await (biliTask, bo3Task)
+        let (fiveEMatches, biliMatches, bo3Matches) = await (fiveETask, biliTask, bo3Task)
 
         var merged: [CS2MatchItem] = []
         var seen = Set<String>()
-        for m in (bo3Matches ?? []) + biliMatches {
+        for m in fiveEMatches + (bo3Matches ?? []) + biliMatches {
             let sig = "\(m.left.name.lowercased())|\(m.right.name.lowercased())|\(Int(m.timestamp.timeIntervalSince1970 / 3600))"
             if seen.insert(sig).inserted {
                 merged.append(m)
@@ -339,6 +340,118 @@ final class CS2MatchStore: ObservableObject {
             }
         }
         return result
+    }
+
+    /// 国内免 VPN 全球完整 CS2 赛程/赛果主源：5EPlay 官方赛事数据中心（含单图地图名、半场比分、战队高清队徽与赛事分级）
+    private func fetchFrom5EPlay() async -> [CS2MatchItem] {
+        let endpoints = [
+            "https://app.5eplay.com/api/tournament/session_list?page=1&limit=35",
+            "https://app.5eplay.com/api/tournament/session_result_list?page=1&limit=35"
+        ]
+        var all: [CS2MatchItem] = []
+        for ep in endpoints {
+            guard let url = URL(string: ep) else { continue }
+            var req = URLRequest(url: url)
+            req.setValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+            req.setValue("https://event.5eplay.com/", forHTTPHeaderField: "Referer")
+            req.setValue("https://event.5eplay.com", forHTTPHeaderField: "Origin")
+            do {
+                let (data, resp) = try await Self.session.data(for: req)
+                guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let d = root["data"] as? [String: Any],
+                      let list = d["matches"] as? [[String: Any]] else { continue }
+                for item in list {
+                    guard let mc = item["mc_info"] as? [String: Any],
+                          let mid = mc["id"] as? String else { continue }
+                    let tsStr = "\(mc["plan_ts"] ?? "0")"
+                    let tsSec = Double(tsStr) ?? 0
+                    guard tsSec > 0 else { continue }
+                    let ts = Date(timeIntervalSince1970: tsSec)
+
+                    let t1 = mc["t1_info"] as? [String: Any]
+                    let t2 = mc["t2_info"] as? [String: Any]
+                    let n1 = (t1?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "TBD"
+                    let n2 = (t2?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "TBD"
+                    let l1 = ((t1?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                    let l2 = ((t2?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+
+                    let st = item["state"] as? [String: Any]
+                    let stCode = "\(st?["status"] ?? "0")" // 0 未开始, 1 进行中, 2 已结束
+                    let isLive = (stCode == "1") || ((st?["live_status"] as? Int) == 1)
+                    let isFinished = (stCode == "2") || ep.contains("session_result_list")
+                    let s1 = Int("\(st?["t1_score"] ?? "")")
+                    let s2 = Int("\(st?["t2_score"] ?? "")")
+
+                    let tt = item["tt_info"] as? [String: Any]
+                    let tourName = (tt?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "5EPlay CS2 赛事"
+                    let gradeLabel = (tt?["grade_label"] as? String) ?? ""
+                    let stageDesc = (mc["tt_stage_desc"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? (mc["tt_stage"] as? String) ?? ""
+                    let fmtNum = "\(mc["format"] ?? "3")"
+                    let boFmt = "BO\(fmtNum.isEmpty ? "3" : fmtNum)"
+                    let stars = Int("\(mc["star"] ?? "0")") ?? 0
+                    let isHigh = gradeLabel.contains("S") || gradeLabel.contains("A") || stars >= 1
+
+                    // 解析 5EPlay 单图地图与比分明细
+                    var games: [CS2GameSummary] = []
+                    if let bouts = st?["bout_states"] as? [[String: Any]] {
+                        for (idx, b) in bouts.enumerated() {
+                            let mName = (b["map_name"] as? String) ?? "Map \(idx + 1)"
+                            let b1 = Int("\(b["t1_score"] ?? "0")") ?? 0
+                            let b2 = Int("\(b["t2_score"] ?? "0")") ?? 0
+                            let wScore = max(b1, b2)
+                            let lScore = min(b1, b2)
+                            let winName = b1 >= b2 ? n1 : n2
+                            let loseName = b1 >= b2 ? n2 : n1
+                            if !mName.isEmpty {
+                                games.append(CS2GameSummary(
+                                    id: abs(mid.hashValue) % 1_000_000 + idx,
+                                    number: idx + 1,
+                                    mapName: mName,
+                                    winnerName: winName,
+                                    loserName: loseName,
+                                    winnerScore: wScore,
+                                    loserScore: lScore
+                                ))
+                            }
+                        }
+                    }
+
+                    let leftSide = CS2TeamSide(
+                        name: n1.isEmpty ? "TBD" : n1,
+                        shortName: n1.isEmpty ? "TBD" : n1,
+                        logoURL: l1.contains("null.png") ? nil : URL(string: l1),
+                        score: (isFinished || isLive) ? s1 : nil,
+                        isWinner: isFinished && (s1 ?? 0) > (s2 ?? 0)
+                    )
+                    let rightSide = CS2TeamSide(
+                        name: n2.isEmpty ? "TBD" : n2,
+                        shortName: n2.isEmpty ? "TBD" : n2,
+                        logoURL: l2.contains("null.png") ? nil : URL(string: l2),
+                        score: (isFinished || isLive) ? s2 : nil,
+                        isWinner: isFinished && (s2 ?? 0) > (s1 ?? 0)
+                    )
+
+                    all.append(CS2MatchItem(
+                        id: "5e-\(mid)",
+                        timestamp: ts,
+                        format: boFmt,
+                        stage: stageDesc.isEmpty ? gradeLabel : stageDesc,
+                        tournament: tourName,
+                        isHighlighted: isHigh,
+                        left: leftSide,
+                        right: rightSide,
+                        isMarkedFinished: isFinished,
+                        isMarkedLive: isLive,
+                        games: games,
+                        stars: max(stars, isHigh ? 2 : 0)
+                    ))
+                }
+            } catch {
+                continue
+            }
+        }
+        return all
     }
 
     /// 国内免 VPN 完整 CS2 赛程源：B 站官方电竞中心（gid=7，自带战队队徽、实时比分与官方直播间 roomID）

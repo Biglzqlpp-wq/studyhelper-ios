@@ -74,7 +74,7 @@ struct SectionTopBar: View {
     var body: some View {
         HStack(spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
                     ForEach(visibleItems) { item in
                         let active = (selectedID == item.id)
                         Button {
@@ -88,7 +88,7 @@ struct SectionTopBar: View {
                                     .font(.system(size: 11.5, weight: .semibold))
                                 if !nav.topBarCompact {
                                     Text(item.title)
-                                        .font(.system(size: 12, weight: active ? .bold : .medium))
+                                        .font(.system(size: 12.5, weight: active ? .bold : .medium))
                                         .lineLimit(1)
                                 }
                                 if let b = item.badge, !b.isEmpty, !nav.topBarCompact {
@@ -99,21 +99,26 @@ struct SectionTopBar: View {
                                         .clipShape(Capsule())
                                 }
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(active ? Color.white : DS.Palette.text2)
-                            .padding(.horizontal, nav.topBarCompact ? 10 : 11)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, nav.topBarCompact ? 11 : 12)
+                            .frame(minHeight: 34)
                             .background(active ? DS.Palette.accent : DS.Palette.card3)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 7)
-                                    .stroke(active ? DS.Palette.accentBright.opacity(0.7) : DS.Palette.separator, lineWidth: 0.8)
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(active ? DS.Palette.accentBright.opacity(0.75) : DS.Palette.separator, lineWidth: 0.9)
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .contentShape(RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(.vertical, 2)
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
 
             // 简略模式切换
             Button {
@@ -304,6 +309,7 @@ struct IndustrialSidebarOverlay: View {
                 .transition(.move(edge: .leading))
             }
         }
+        .allowsHitTesting(nav.sidebarOpen)
         .zIndex(999)
         .animation(.spring(response: 0.28, dampingFraction: 0.88), value: nav.sidebarOpen)
     }

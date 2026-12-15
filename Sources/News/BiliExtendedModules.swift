@@ -1,4 +1,99 @@
 import SwiftUI
+import AVKit
+import AVFoundation
+
+// MARK: - B 站视频离线缓存下载管理器
+
+struct BiliCachedVideoItem: Identifiable, Codable, Equatable {
+    var id: String { bvid }
+    let bvid: String
+    let title: String
+    let author: String
+    let fileName: String
+    let fileSize: Int64
+    let cachedAt: Date
+}
+
+@MainActor
+final class BiliOfflineCacheStore: ObservableObject {
+    static let shared = BiliOfflineCacheStore()
+    @Published private(set) var items: [BiliCachedVideoItem] = []
+    @Published private(set) var downloadingBvid: String? = nil
+    @Published private(set) var downloadProgress: Double = 0
+    @Published var lastError: String? = nil
+
+    private let metaKey = "todayos.bili.offline.v1"
+
+    private var cacheDir: URL {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("BiliOfflineVideos", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private init() {
+        if let d = UserDefaults.standard.data(forKey: metaKey),
+           let arr = try? JSONDecoder().decode([BiliCachedVideoItem].self, from: d) {
+            items = arr.filter { FileManager.default.fileExists(atPath: cacheDir.appendingPathComponent($0.fileName).path) }
+        }
+    }
+
+    private func save() {
+        if let d = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(d, forKey: metaKey)
+        }
+    }
+
+    func localFileURL(for bvid: String) -> URL? {
+        guard let it = items.first(where: { $0.bvid == bvid }) else { return nil }
+        let url = cacheDir.appendingPathComponent(it.fileName)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    func isCached(_ bvid: String) -> Bool {
+        localFileURL(for: bvid) != nil
+    }
+
+    func download(bvid: String, title: String, author: String, streamURL: URL, headers: [String: String]) async {
+        guard downloadingBvid == nil else { return }
+        downloadingBvid = bvid
+        downloadProgress = 0.05
+        lastError = nil
+        defer { downloadingBvid = nil }
+
+        var req = URLRequest(url: streamURL)
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        do {
+            let (tmpURL, resp) = try await URLSession.shared.download(for: req)
+            if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                lastError = "下载失败（HTTP \(http.statusCode)）"
+                return
+            }
+            let fn = "\(bvid).mp4"
+            let dst = cacheDir.appendingPathComponent(fn)
+            try? FileManager.default.removeItem(at: dst)
+            try FileManager.default.moveItem(at: tmpURL, to: dst)
+            let attrs = try? FileManager.default.attributesOfItem(atPath: dst.path)
+            let size = (attrs?[.size] as? Int64) ?? 0
+            let entry = BiliCachedVideoItem(bvid: bvid, title: title, author: author, fileName: fn, fileSize: size, cachedAt: Date())
+            items.removeAll { $0.bvid == bvid }
+            items.insert(entry, at: 0)
+            save()
+            downloadProgress = 1.0
+            DSHaptics.success()
+        } catch {
+            lastError = "缓存失败：\(error.localizedDescription)"
+        }
+    }
+
+    func delete(bvid: String) {
+        if let it = items.first(where: { $0.bvid == bvid }) {
+            try? FileManager.default.removeItem(at: cacheDir.appendingPathComponent(it.fileName))
+        }
+        items.removeAll { $0.bvid == bvid }
+        save()
+    }
+}
 
 // MARK: - B 站使用时长统计与双端 E2EE 加密同步
 
@@ -247,6 +342,7 @@ struct BiliProfilePage: View {
                         Text("观看历史").tag(0)
                         Text("稍后再看").tag(1)
                         Text("个人投稿").tag(2)
+                        Text("离线缓存").tag(3)
                     }
                     .pickerStyle(.segmented)
 
@@ -254,7 +350,11 @@ struct BiliProfilePage: View {
                         switch activeTab {
                         case 0: return feedStore.feeds[.history] ?? []
                         case 1: return feedStore.feeds[.watchLater] ?? []
-                        default: return myVideos
+                        case 2: return myVideos
+                        default:
+                            return BiliOfflineCacheStore.shared.items.map {
+                                BiliFeedVideo(bvid: $0.bvid, title: $0.title, coverURL: nil, author: $0.author, durationSec: 0, views: 0, likes: 0, tag: ByteCountFormatter.string(fromByteCount: $0.fileSize, countStyle: .file))
+                            }
                         }
                     }()
 
@@ -470,6 +570,7 @@ struct BiliExtraModuleSheet: View {
     @State private var playingVideo: BiliFeedVideo? = nil
     @State private var openingLiveURL: URL? = nil
     @State private var selectedAuthor: String? = nil
+    @State private var activeShortID: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -668,60 +769,214 @@ struct BiliExtraModuleSheet: View {
         let items = feedStore.feeds[.recommended] ?? feedStore.feeds[.popular] ?? []
         return Group {
             if items.isEmpty {
-                IndustrialEmptyStateView(code: "BILI SHORTS", icon: "play.rectangle.on.rectangle", title: "正在准备竖屏短视频流", guidance: "请稍候或先在推荐页刷新一次。")
+                IndustrialEmptyStateView(code: "BILI SHORTS", icon: "play.rectangle.on.rectangle", title: "正在加载竖屏短视频流", guidance: "请稍候，系统正在拉取 B 站竖屏推荐视频。")
                     .padding(20)
             } else {
                 ScrollView(.vertical) {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { v in
-                            ZStack(alignment: .bottomLeading) {
-                                AsyncImage(url: v.coverURL) { ph in
-                                    if case .success(let im) = ph { im.resizable().scaledToFill() }
-                                    else { Color.black }
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .clipped()
-                                .overlay(LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .center, endPoint: .bottom))
-
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Button {
-                                        selectedAuthor = v.author
-                                    } label: {
-                                        Label("@\(v.author)", systemImage: "person.circle.fill")
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundStyle(DS.Palette.brass)
-                                    }
-                                    .buttonStyle(.plain)
-                                    Text(v.title)
-                                        .font(.system(size: 16, weight: .bold))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(3)
-                                    HStack(spacing: 12) {
-                                        Button {
-                                            playingVideo = v
-                                        } label: {
-                                            Label("全屏播放 (\(v.durationText))", systemImage: "play.fill")
-                                                .font(.system(size: 13.5, weight: .bold))
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 16).padding(.vertical, 10)
-                                                .background(DS.Palette.accent)
-                                                .clipShape(Capsule())
-                                        }
-                                        .buttonStyle(.plain)
-                                        Text("\(v.viewsText) 播放")
-                                            .font(.system(size: 12, design: .monospaced))
-                                            .foregroundStyle(.white.opacity(0.8))
-                                    }
-                                }
-                                .padding(20)
-                            }
+                            BiliShortVideoCard(
+                                video: v,
+                                isActive: (activeShortID ?? items.first?.bvid) == v.bvid,
+                                onOpenAuthor: { selectedAuthor = v.author },
+                                onOpenFullPlayer: { playingVideo = v }
+                            )
                             .containerRelativeFrame(.vertical)
+                            .id(v.bvid)
                         }
                     }
                     .scrollTargetLayout()
                 }
+                .scrollPosition(id: $activeShortID)
                 .scrollTargetBehavior(.paging)
+                .scrollIndicators(.hidden)
                 .background(Color.black.ignoresSafeArea())
+                .onAppear {
+                    if activeShortID == nil { activeShortID = items.first?.bvid }
+                }
+            }
+        }
+    }
+}
+
+/// 真正的竖屏自动播放短视频卡片（滑到即自动解析播放，划走自动暂停不串音，支持单击暂停/点赞/下载/进UP主主页）
+private struct BiliShortVideoCard: View {
+    let video: BiliFeedVideo
+    let isActive: Bool
+    let onOpenAuthor: () -> Void
+    let onOpenFullPlayer: () -> Void
+
+    @State private var player = AVPlayer()
+    @State private var isPlaying = false
+    @State private var isLoading = false
+    @State private var liked = false
+    @State private var streamURL: URL? = nil
+    @State private var streamHeaders: [String: String] = [:]
+    @ObservedObject private var offlineCache = BiliOfflineCacheStore.shared
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color.black.ignoresSafeArea()
+
+            // 封面兜底 + 真正 AVPlayer 视频层
+            if let cover = video.coverURL {
+                AsyncImage(url: cover) { ph in
+                    if case .success(let im) = ph { im.resizable().scaledToFill() }
+                    else { Color.black }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .opacity(isPlaying ? 0.0 : 0.85)
+            }
+
+            VideoPlayer(player: player)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .disabled(true)
+                .opacity(isPlaying ? 1.0 : 0.01)
+
+            // 点击手势层：单击暂停/继续，双击点赞
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    DSHaptics.success()
+                    liked = true
+                    Task { _ = await BiliAuthStore.shared.likeVideo(bvid: video.bvid) }
+                }
+                .onTapGesture(count: 1) {
+                    if player.timeControlStatus == .playing {
+                        player.pause()
+                    } else {
+                        player.play()
+                    }
+                }
+
+            LinearGradient(colors: [.clear, .clear, .black.opacity(0.84)], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
+
+            if isLoading {
+                ProgressView()
+                    .tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+            }
+
+            // 底部信息 + 右侧互动栏
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Button(action: onOpenAuthor) {
+                        Label("@\(video.author)", systemImage: "person.circle.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                    }
+                    .buttonStyle(.plain)
+
+                    Text(video.title)
+                        .font(.system(size: 15.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(3)
+
+                    Text("\(video.viewsText) 播放 · \(video.durationText) · 上下滑切换")
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.75))
+                }
+
+                Spacer(minLength: 8)
+
+                VStack(spacing: 16) {
+                    Button {
+                        DSHaptics.tap()
+                        liked.toggle()
+                        Task { _ = await BiliAuthStore.shared.likeVideo(bvid: video.bvid) }
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: liked ? "heart.fill" : "heart")
+                                .font(.system(size: 24))
+                                .foregroundStyle(liked ? DS.Palette.danger : .white)
+                            Text("点赞").font(.system(size: 10)).foregroundStyle(.white)
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        DSHaptics.tap()
+                        if let u = streamURL {
+                            Task {
+                                await offlineCache.download(bvid: video.bvid, title: video.title, author: video.author, streamURL: u, headers: streamHeaders)
+                            }
+                        }
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: offlineCache.isCached(video.bvid) ? "checkmark.circle.fill" : "arrow.down.circle.fill")
+                                .font(.system(size: 24))
+                                .foregroundStyle(offlineCache.isCached(video.bvid) ? DS.Palette.success : .white)
+                            Text(offlineCache.isCached(video.bvid) ? "已缓存" : "下载").font(.system(size: 10)).foregroundStyle(.white)
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        player.pause()
+                        onOpenFullPlayer()
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 22))
+                                .foregroundStyle(DS.Palette.brass)
+                            Text("详情/弹幕").font(.system(size: 10)).foregroundStyle(.white)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 28)
+        }
+        .onChange(of: isActive, initial: true) { _, active in
+            if active {
+                Task { await startAutoPlay() }
+            } else {
+                player.pause()
+                isPlaying = false
+            }
+        }
+        .onDisappear {
+            player.pause()
+        }
+    }
+
+    private func startAutoPlay() async {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        BiliUsageTracker.shared.recordVideoClassification(title: video.title, tag: video.tag)
+        if let localURL = offlineCache.localFileURL(for: video.bvid) {
+            player.replaceCurrentItem(with: AVPlayerItem(url: localURL))
+            player.play()
+            isPlaying = true
+            return
+        }
+        if streamURL != nil {
+            player.play()
+            isPlaying = true
+            return
+        }
+        isLoading = true
+        defer { isLoading = false }
+        let cookie = BiliAuthStore.shared.cookieHeader
+        if let detail = await BiliNativeStreamClient.fetchVideoDetail(bvid: video.bvid),
+           let cid = detail.pages.first?.cid,
+           let stream = await BiliNativeStreamClient.fetchPlayStream(bvid: video.bvid, cid: cid, qn: 64, cookie: cookie) {
+            var hdrs = [
+                "Referer": "https://www.bilibili.com/video/\(video.bvid)",
+                "User-Agent": BiliNativeStreamClient.safariUA
+            ]
+            if !cookie.isEmpty { hdrs["Cookie"] = cookie }
+            streamURL = stream.url
+            streamHeaders = hdrs
+            let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": hdrs])
+            player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+            if isActive {
+                player.play()
+                isPlaying = true
             }
         }
     }

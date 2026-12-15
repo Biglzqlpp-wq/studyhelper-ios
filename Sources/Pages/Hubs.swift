@@ -492,7 +492,9 @@ struct GrowthHub: View {
                 )
             )
 
-            StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 220)
+            if growthBand == "all" {
+                StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 220)
+            }
 
             LSSection(index: "01", title: "成绩与备考", trailing: "03")
 
@@ -568,35 +570,34 @@ typealias BoostHub = GrowthHub
 struct MePage: View {
     @State private var meTab: String = "moments"
     var body: some View {
-        VStack(spacing: 0) {
-            SectionTopBar(
-                scopeKey: "me_hub",
-                items: [
-                    SectionTopBarItem(id: "moments", title: "朋友圈", icon: "person.2.fill"),
-                    SectionTopBarItem(id: "ledger", title: "记账本", icon: "yensign.circle.fill"),
-                    SectionTopBarItem(id: "sports", title: "Do Sports", icon: "figure.run"),
-                    SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
-                    SectionTopBarItem(id: "settings", title: "设置", icon: "gearshape.fill")
-                ],
-                selectedID: Binding(
-                    get: { meTab },
-                    set: { val in
-                        switch val {
-                        case "ledger": IndustrialNavState.shared.sidebarRoute = .ledger
-                        case "sports": IndustrialNavState.shared.sidebarRoute = .doSports
-                        case "bookshelf": IndustrialNavState.shared.sidebarRoute = .bookshelf
-                        case "settings": IndustrialNavState.shared.sidebarRoute = .settings
-                        default: meTab = "moments"
+        MomentsFeedPage(embeddedInMeTab: true)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SectionTopBar(
+                    scopeKey: "me_hub",
+                    items: [
+                        SectionTopBarItem(id: "moments", title: "朋友圈", icon: "person.2.fill"),
+                        SectionTopBarItem(id: "ledger", title: "记账本", icon: "yensign.circle.fill"),
+                        SectionTopBarItem(id: "sports", title: "运动", icon: "figure.run"),
+                        SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
+                        SectionTopBarItem(id: "settings", title: "设置", icon: "gearshape.fill")
+                    ],
+                    selectedID: Binding(
+                        get: { meTab },
+                        set: { val in
+                            switch val {
+                            case "ledger": IndustrialNavState.shared.sidebarRoute = .ledger
+                            case "sports": IndustrialNavState.shared.sidebarRoute = .doSports
+                            case "bookshelf": IndustrialNavState.shared.sidebarRoute = .bookshelf
+                            case "settings": IndustrialNavState.shared.sidebarRoute = .settings
+                            default: meTab = "moments"
+                            }
                         }
-                    }
+                    )
                 )
-            )
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .background(DS.Palette.canvas)
-
-            MomentsFeedPage(embeddedInMeTab: true)
-        }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(DS.Palette.canvas.opacity(0.96))
+            }
     }
 }
 
