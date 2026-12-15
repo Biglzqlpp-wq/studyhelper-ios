@@ -27,6 +27,30 @@ struct BreakStationHub: View {
                sideTop: breakMinutes >= 15 ? "该收心了" : "RELAX",
                sideBottom: "BREAK", back: false) {
 
+            // 顶部可横向拖动工业导航栏（支持简略模式/隐藏选项；B站原风格完全不动）
+            SectionTopBar(
+                scopeKey: "break_station_top",
+                items: [
+                    SectionTopBarItem(id: Segment.bili.rawValue, title: "B 站", icon: "play.tv.fill"),
+                    SectionTopBarItem(id: Segment.cs2.rawValue, title: "CS2 赛程", icon: "scope"),
+                    SectionTopBarItem(id: Segment.news.rawValue, title: "全球快讯", icon: "newspaper.fill"),
+                    SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
+                    SectionTopBarItem(id: "dosports", title: "Do Sports", icon: "figure.run")
+                ],
+                selectedID: Binding(
+                    get: { segment.rawValue },
+                    set: { val in
+                        if val == "bookshelf" {
+                            IndustrialNavState.shared.sidebarRoute = .bookshelf
+                        } else if val == "dosports" {
+                            IndustrialNavState.shared.sidebarRoute = .doSports
+                        } else if let s = Segment(rawValue: val) {
+                            segment = s
+                        }
+                    }
+                )
+            )
+
             // 课间治愈星狐热茶视觉头卡
             let isDay = (colorScheme == .light)
             VStack(alignment: .leading, spacing: 4) {

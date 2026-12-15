@@ -81,8 +81,11 @@ struct OverviewPage: View {
     @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
     @AppStorage(AppSettingKey.studyTone) private var studyTone = StudyTone.night
     @AppStorage("todayos.ios.hideHomeBalance") private var hideHomeBalance = false
+    @AppStorage("todayos.v2.onboarding.done") private var onboardingDone = false
 
     @State private var showStandaloneBili: Bool = false
+    @State private var showOnboardingSheet: Bool = false
+    @State private var showWeeklyDigestModal: Bool = false
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
@@ -181,6 +184,15 @@ struct OverviewPage: View {
         LSPage(no: "01", en: mode.code, title: greeting,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
+            // 板块顶部可横向拖动工业导航栏（支持简略模式 & 隐藏部分工作空间）
+            SectionTopBar(
+                scopeKey: "home_workspace",
+                items: HomeLayoutMode.allCases.map {
+                    SectionTopBarItem(id: $0.rawValue, title: $0.title, icon: $0.icon)
+                },
+                selectedID: $homeModeRaw
+            )
+
             starWolfHeroBannerCard
 
             CoachMarkBanner(
@@ -234,6 +246,28 @@ struct OverviewPage: View {
                 workspaceReloadVeil(target: target)
                     .transition(.opacity)
             }
+            if showWeeklyDigestModal {
+                WeeklyDigestModalView(
+                    completedCount: doneTasks.count,
+                    totalCount: tasks.count,
+                    balanceText: hideHomeBalance ? "••••" : String(format: "¥%.2f", Double(ledgerSummary.totalCents) / 100.0),
+                    onOpenDetail: {
+                        showWeeklyDigestModal = false
+                        showWeeklyPoster = true
+                    },
+                    onDismiss: {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            showWeeklyDigestModal = false
+                        }
+                    }
+                )
+                .transition(.opacity)
+                .zIndex(50)
+            }
+        }
+        .fullScreenCover(isPresented: $showOnboardingSheet) {
+            OnboardingFlowView()
+                .studyToneColorScheme()
         }
         .task(id: localAdviceKey) { swapIndex = 0; refreshQuickFirst() }
         .onChange(of: quickFlow.activeSheet) { _, sheet in
@@ -250,6 +284,18 @@ struct OverviewPage: View {
             if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
             Task { await core.refreshCoreStatus(sync: sync) }
             ledgerSummary.reload(spaceID: store.spaceID)
+            if !onboardingDone {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    if !onboardingDone { showOnboardingSheet = true }
+                }
+            } else if WeeklyDigestTracker.shouldShowThisWeek() {
+                WeeklyDigestTracker.markShown()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                        showWeeklyDigestModal = true
+                    }
+                }
+            }
         }
         .onChange(of: store.spaceID) { _, newSpace in
             ledgerSummary.reload(spaceID: newSpace)

@@ -205,6 +205,10 @@ enum SmartTaskRecommender {
         let isHighEnergy = factor > 1.04
         let cal = Calendar.current
         let hour = cal.component(.hour, from: now)
+        let doneCount = tasks.count - pending.count
+        let countdown = ExamCountdownStore.shared
+        let examDays = countdown.daysRemaining
+        let examTitle = countdown.examName
 
         return pending.map { task -> Recommendation in
             var score = 50.0
@@ -219,17 +223,38 @@ enum SmartTaskRecommender {
 
             // 1. 进行中/已启动延续加权，防止半途而废
             if timer.isRunning || ["running", "paused", "doing"].contains(timer.status) || elapsedMin > 0 {
-                score += 42
+                score += 44
                 reasons.append("已启动优先收尾")
             }
 
             // 2. 必交/作业/考试紧急度加权
             if kind.contains("作业") || name.range(of: "必交|考试|周测|月考|联考|明天交", options: .regularExpression) != nil {
-                score += 28
+                score += 30
                 reasons.append("必交/考试紧急")
             }
 
-            // 3. 身体状况与精力自适应匹配（三端联动）
+            // 3. 临近大考倒计时联动加权（≤14天冲刺加权）
+            if examDays <= 14 {
+                let urgencyBoost = examDays <= 3 ? 22.0 : 14.0
+                if name.contains(examTitle) || kind.contains("套卷") || name.range(of: "模拟|真题|押题|核心|压轴", options: .regularExpression) != nil {
+                    score += urgencyBoost
+                    reasons.append("距\(examTitle)仅\(examDays)天")
+                }
+            }
+
+            // 4. 艾宾浩斯隔夜错题/复盘黄金窗口加权
+            if name.range(of: "错题|复盘|回顾|二刷|订正", options: .regularExpression) != nil {
+                score += 13
+                reasons.append("错题黄金巩固期")
+            }
+
+            // 5. 防拖延破冰：今日0完成且已入夜时，优先推荐≤20分钟微任务启动心流
+            if doneCount == 0 && hour >= 19 && remainMin <= 20 {
+                score += 18
+                reasons.append("20分钟快速破冰")
+            }
+
+            // 6. 身体状况与精力自适应匹配（三端联动）
             let isHeavy = remainMin >= 45 || kind.contains("整卷") || name.range(of: "压轴|套卷|模拟卷", options: .regularExpression) != nil
             let isLight = remainMin <= 25 || name.range(of: "背诵|词汇|听写|古诗|错题|复习|整理", options: .regularExpression) != nil
 

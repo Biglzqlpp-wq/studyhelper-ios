@@ -4,6 +4,7 @@ import UIKit
 struct SettingsPage: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
+    @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var syncV2: SyncV2Engine
@@ -233,15 +234,60 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "02", title: "外观", trailing: "APPEARANCE")
+            LSSection(index: "02", title: "外观与工业配色", trailing: "INDUSTRIAL THEME")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: 11) {
                     Picker("学习界面",selection:$tone) {
-                        Text("夜间").tag(StudyTone.night)
-                        Text("日间").tag(StudyTone.day)
+                        Text("夜间 · 工业").tag(StudyTone.night)
+                        Text("日间 · 白瓷").tag(StudyTone.day)
                         Text("跟随系统").tag(StudyTone.system)
                     }.pickerStyle(.segmented)
+
+                    if tone != .day {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("夜间工业艺术配色方案")
+                                .font(DS.Typography.caption.weight(.semibold))
+                                .foregroundStyle(DS.Palette.text2)
+                            HStack(spacing: 8) {
+                                ForEach(IndustrialNightTheme.allCases) { item in
+                                    let active = (industrialTheme.nightTheme == item)
+                                    Button {
+                                        DSHaptics.light()
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            industrialTheme.nightTheme = item
+                                        }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 6) {
+                                                Circle()
+                                                    .fill(Color(hex: item.swatchHex))
+                                                    .frame(width: 10, height: 10)
+                                                Text(item.title)
+                                                    .font(.system(size: 11.5, weight: .bold))
+                                                    .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text3)
+                                                    .lineLimit(1)
+                                            }
+                                            Text(item.subtitle)
+                                                .font(.system(size: 9.5))
+                                                .foregroundStyle(DS.Palette.text4)
+                                                .lineLimit(1)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 9).padding(.vertical, 8)
+                                        .background(active ? Color(hex: item.swatchHex, opacity: 0.16) : DS.Palette.card3)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 6)
+                                                .stroke(active ? Color(hex: item.swatchHex, opacity: 0.78) : DS.Palette.separator, lineWidth: active ? 1.2 : 0.8)
+                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
                     Picker("底部导航栏", selection: $tabBarAppearanceRaw) {
                         ForEach(TabBarAppearance.allCases) { style in
                             Text(style.title).tag(style.rawValue)

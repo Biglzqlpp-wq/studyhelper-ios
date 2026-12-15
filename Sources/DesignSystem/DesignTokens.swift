@@ -7,41 +7,105 @@ import UIKit
 // 规则：页面只引用 DS 里的颜色/字号/间距/组件，不写裸值。
 // =========================================================
 
+/// 夜间工业艺术配色方案（黑金 / 黑红 / 钛银）
+enum IndustrialNightTheme: String, CaseIterable, Identifiable {
+    case blackGold = "black_gold"
+    case blackRed  = "black_red"
+    case titanium  = "titanium"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .blackGold: return "黑金 · 鎏曜"
+        case .blackRed:  return "黑红 · 战术"
+        case .titanium:  return "钛银 · 航宇"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .blackGold: return "哑光炭黑 × 缎面香槟金"
+        case .blackRed:  return "曜石暗夜 × 绯红工业"
+        case .titanium:  return "深空钛灰 × 冰蓝精钢"
+        }
+    }
+
+    var swatchHex: UInt32 {
+        switch self {
+        case .blackGold: return 0xE3BF73
+        case .blackRed:  return 0xD81938
+        case .titanium:  return 0x6BB5F5
+        }
+    }
+
+    static var current: IndustrialNightTheme {
+        let raw = UserDefaults.standard.string(forKey: "todayos.industrial.nightTheme") ?? IndustrialNightTheme.blackGold.rawValue
+        return IndustrialNightTheme(rawValue: raw) ?? .blackGold
+    }
+}
+
+@MainActor
+final class IndustrialThemeStore: ObservableObject {
+    static let shared = IndustrialThemeStore()
+    @Published var nightTheme: IndustrialNightTheme {
+        didSet {
+            UserDefaults.standard.set(nightTheme.rawValue, forKey: "todayos.industrial.nightTheme")
+        }
+    }
+    private init() {
+        self.nightTheme = IndustrialNightTheme.current
+    }
+}
+
 enum DS {
     enum Palette {
-        private static func pair(_ night: UInt32, _ day: UInt32, nightAlpha: CGFloat = 1, dayAlpha: CGFloat = 1) -> Color {
+        private static func dynamic(_ nightGold: UInt32, _ nightRed: UInt32, _ nightTi: UInt32, _ day: UInt32,
+                                    nightAlpha: CGFloat = 1, dayAlpha: CGFloat = 1) -> Color {
             Color(uiColor: UIColor { trait in
                 let isLight = trait.userInterfaceStyle == .light
-                let hex = isLight ? day : night
+                let hex: UInt32
+                if isLight {
+                    hex = day
+                } else {
+                    switch IndustrialNightTheme.current {
+                    case .blackGold: hex = nightGold
+                    case .blackRed:  hex = nightRed
+                    case .titanium:  hex = nightTi
+                    }
+                }
                 let a = isLight ? dayAlpha : nightAlpha
                 return UIColor(red: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
                                blue: CGFloat(hex & 255) / 255, alpha: a)
             })
         }
-        static let void = pair(0x05080E,0xDDE5EE)
-        static let canvas = pair(0x0A0F18,0xE7EEF5)
-        static let card = pair(0x131B28,0xFFFFFF, nightAlpha: 0.86)
-        static let card3 = pair(0x1B2536,0xF1F5FA, nightAlpha: 0.88)
-        static let raised = pair(0x243146,0xE2EAF2, nightAlpha: 0.90)
+        private static func pair(_ night: UInt32, _ day: UInt32, nightAlpha: CGFloat = 1, dayAlpha: CGFloat = 1) -> Color {
+            dynamic(night, night, night, day, nightAlpha: nightAlpha, dayAlpha: dayAlpha)
+        }
+        static let void = dynamic(0x060709, 0x05080E, 0x070B12, 0xE2E8F0)
+        static let canvas = dynamic(0x0B0D11, 0x0A0E16, 0x0C121C, 0xEFF3F7)
+        static let card = dynamic(0x14171E, 0x131A26, 0x151E2D, 0xFFFFFF, nightAlpha: 0.90, dayAlpha: 0.96)
+        static let card3 = dynamic(0x1C2029, 0x1B2434, 0x1D283A, 0xF4F7FA, nightAlpha: 0.92, dayAlpha: 0.96)
+        static let raised = dynamic(0x252A36, 0x243044, 0x26344B, 0xE7EEF5, nightAlpha: 0.94, dayAlpha: 0.96)
 
-        static let accent = Color(hex: 0xC8102E)
-        static let accentDeep = Color(hex: 0x7C0A1C)
-        static let accentBright = pair(0xFF3352,0xB80F2C)
-        static let accentSoft = Color(hex: 0xC8102E, opacity: 0.12)
-        static let rust = Color(hex: 0xA8492F)
-        static let rustSoft = Color(hex: 0xA8492F, opacity: 0.14)
-        static let brass = pair(0xDFC286,0x9A6B12)
+        static let accent = dynamic(0xE3BF73, 0xD81938, 0x6BB5F5, 0x1B4D89)
+        static let accentDeep = dynamic(0x9E7B34, 0x7C0A1C, 0x2B5E94, 0x123663)
+        static let accentBright = dynamic(0xF5DA9A, 0xFF3B5C, 0x9AD0FF, 0x2463AD)
+        static let accentSoft = dynamic(0xE3BF73, 0xD81938, 0x6BB5F5, 0x1B4D89, nightAlpha: 0.15, dayAlpha: 0.10)
+        static let rust = dynamic(0xC98D4B, 0xA8492F, 0x5E88B5, 0x8F5B16)
+        static let rustSoft = dynamic(0xC98D4B, 0xA8492F, 0x5E88B5, 0x8F5B16, nightAlpha: 0.14, dayAlpha: 0.10)
+        static let brass = dynamic(0xE8C882, 0xDFC286, 0xA7C7E7, 0x9A6B12)
 
-        static let success = pair(0x56D492,0x136648)
-        static let warning = pair(0xE0A33E,0x894E00)
-        static let danger = pair(0xE2504B,0xAD2131)
-        static let cold = pair(0x9AB4D0,0x3C5D7A)
+        static let success = pair(0x56D492,0x116E4C)
+        static let warning = pair(0xE5AA42,0x945500)
+        static let danger = pair(0xEA5550,0xB51F30)
+        static let cold = dynamic(0xB8B0A0, 0x9AB4D0, 0xA6C4E6, 0x3A5875)
 
-        static let text1 = pair(0xF2F6FC,0x101926)
-        static let text2 = pair(0xC9D4E3,0x243648)
-        static let text3 = pair(0x93A3B8,0x3B5066)
-        static let text4 = pair(0x6E7F96,0x506478)
-        static let text5 = pair(0x4F5E73,0x5B6E80)
+        static let text1 = pair(0xF4F6FA,0x0F1824)
+        static let text2 = pair(0xCFD7E4,0x223346)
+        static let text3 = pair(0x99A6B8,0x3C5066)
+        static let text4 = pair(0x738399,0x52657A)
+        static let text5 = pair(0x536275,0x607388)
 
         static let separator = Color.primary.opacity(0.11)
         static let hairline = Color.primary.opacity(0.20)
@@ -81,23 +145,23 @@ enum DS {
     }
 
     enum Typography {
-        static let pageTitle = Font.system(size: 24, weight: .bold)
-        static let cardTitle = Font.system(size: 15, weight: .bold)
-        static let heroTitle = Font.system(size: 16.5, weight: .bold)
-        static let sectionTitle = Font.system(size: 12.5, weight: .bold)
-        /// 题干、解析、古诗文等长阅读正文（15pt 紧凑清晰）
-        static let reading = Font.system(size: 15, weight: .regular)
-        /// 卡片摘要与常规正文（13.5pt）
-        static let body = Font.system(size: 13.5, weight: .regular)
-        static let bodyStrong = Font.system(size: 13.5, weight: .medium)
-        /// 次要元信息（12pt）
-        static let caption = Font.system(size: 12, weight: .regular)
-        static let small = Font.system(size: 11, weight: .regular)
-        static let label = Font.system(size: 9.5, weight: .semibold, design: .monospaced)
-        static let tag = Font.system(size: 8.5, weight: .bold, design: .monospaced)
-        static let numeric = Font.system(size: 24, weight: .semibold, design: .monospaced).monospacedDigit()
-        static let numericLarge = Font.system(size: 34, weight: .semibold, design: .monospaced).monospacedDigit()
-        static let numericSmall = Font.system(size: 16, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let pageTitle = Font.system(size: 26, weight: .bold)
+        static let cardTitle = Font.system(size: 15.5, weight: .bold)
+        static let heroTitle = Font.system(size: 17.5, weight: .bold)
+        static let sectionTitle = Font.system(size: 13, weight: .bold)
+        /// 题干、解析、古诗文等长阅读正文（15.5pt 舒展清晰）
+        static let reading = Font.system(size: 15.5, weight: .regular)
+        /// 卡片摘要与常规正文（14pt）
+        static let body = Font.system(size: 14, weight: .regular)
+        static let bodyStrong = Font.system(size: 14, weight: .semibold)
+        /// 次要元信息（12.5pt）
+        static let caption = Font.system(size: 12.5, weight: .regular)
+        static let small = Font.system(size: 11.5, weight: .regular)
+        static let label = Font.system(size: 10, weight: .semibold, design: .monospaced)
+        static let tag = Font.system(size: 9, weight: .bold, design: .monospaced)
+        static let numeric = Font.system(size: 26, weight: .semibold, design: .monospaced).monospacedDigit()
+        static let numericLarge = Font.system(size: 36, weight: .bold, design: .monospaced).monospacedDigit()
+        static let numericSmall = Font.system(size: 16.5, weight: .semibold, design: .monospaced).monospacedDigit()
     }
 }
 
@@ -283,7 +347,21 @@ struct LSPageHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Button {
+                    IndustrialNavState.shared.openSidebar()
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(DS.Palette.text2)
+                        .frame(width: 28, height: 26)
+                        .background(DS.Palette.card3)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(DS.Palette.separator, lineWidth: 0.8))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("打开侧边栏")
+
                 FourPointStarShape()
                     .fill(DS.Palette.accent)
                     .frame(width: 9, height: 9)
@@ -416,58 +494,68 @@ struct LSWrapped<Content: View>: View {
 struct DSCard<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
     @State private var appeared = false
     var padding: CGFloat = 15
     var cut: CGFloat = DS.Radius.cut
     @ViewBuilder var content: Content
 
     var body: some View {
+        let isDay = (scheme == .light)
+        let effectiveCut: CGFloat = isDay ? 6 : cut
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 ZStack {
-                    CutCornerShape(cut: cut).fill(DS.Palette.card)
-                    // 图标同款 45° 冰银折面微光
-                    CutCornerShape(cut: cut).fill(
-                        LinearGradient(
-                            colors: scheme == .dark
-                                ? [DS.Palette.cold.opacity(0.08), Color.white.opacity(0.015), .clear]
-                                : [Color.white.opacity(0.85), DS.Palette.cold.opacity(0.03), .clear],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
+                    if isDay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.Palette.card)
+                    } else {
+                        CutCornerShape(cut: effectiveCut).fill(DS.Palette.card)
+                        // 工业金属 45° 哑光折面微光（随黑金/黑红/钛银自动变色）
+                        CutCornerShape(cut: effectiveCut).fill(
+                            LinearGradient(
+                                colors: [DS.Palette.accent.opacity(0.08), DS.Palette.cold.opacity(0.04), .clear],
+                                startPoint: .topLeading, endPoint: .bottomTrailing
+                            )
                         )
-                    )
+                    }
                 }
             }
             .overlay {
-                CutCornerShape(cut: cut)
-                    .stroke(
-                        LinearGradient(
-                            colors: scheme == .dark
-                                ? [DS.Palette.cold.opacity(0.28), DS.Palette.separator, Color.white.opacity(0.05)]
-                                : [DS.Palette.cold.opacity(0.26), DS.Palette.separator, Color.black.opacity(0.06)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
+                if isDay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(DS.Palette.hairline.opacity(0.65), lineWidth: 0.9)
+                } else {
+                    CutCornerShape(cut: effectiveCut)
+                        .stroke(
+                            LinearGradient(
+                                colors: [DS.Palette.accent.opacity(0.38), DS.Palette.separator, Color.white.opacity(0.06)],
+                                startPoint: .topLeading, endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                }
             }
             .overlay(alignment: .topLeading) {
-                CornerTick()
+                if !isDay {
+                    CornerTick()
+                }
             }
-            .clipShape(CutCornerShape(cut: cut))
+            .clipShape(isDay ? AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous)) : AnyShape(CutCornerShape(cut: effectiveCut)))
             .shadow(
-                color: scheme == .dark ? Color.black.opacity(0.46) : Color(hex: 0x0F1C2E, opacity: 0.09),
-                radius: scheme == .dark ? 11 : 9,
+                color: isDay ? Color(hex: 0x0F1C2E, opacity: 0.065) : Color.black.opacity(0.50),
+                radius: isDay ? 8 : 12,
                 x: 0,
-                y: scheme == .dark ? 5 : 3
+                y: isDay ? 3 : 5
             )
             .opacity(reduceMotion || appeared ? 1 : 0)
-            .offset(y: reduceMotion || appeared ? 0 : 6)
+            .offset(y: reduceMotion || appeared ? 0 : 5)
             .onAppear {
                 guard !appeared else { return }
                 if reduceMotion { appeared = true }
                 else {
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
                         appeared = true
                     }
                 }
@@ -1412,6 +1500,10 @@ enum DSHaptics {
         #if canImport(UIKit)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         #endif
+    }
+
+    static func light() {
+        tap()
     }
 
     static func success() {

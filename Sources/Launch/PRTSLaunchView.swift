@@ -30,15 +30,38 @@ enum PRTS {
     static let markCenterY: CGFloat = 343.33    // 1030px / 3
 }
 
+/// 启动初始化同步协调器：让启动页真正等待核心数据同步与资源预热完成后再进入主页（附弱网超时兜底）。
+@MainActor
+final class AppBootstrapCoordinator: ObservableObject {
+    static let shared = AppBootstrapCoordinator()
+
+    @Published var progress: Double = 0.08
+    @Published var statusText: String = "正在唤醒本地档案..."
+    @Published var isReady: Bool = false
+
+    func update(progress: Double, status: String) {
+        self.progress = min(1.0, max(self.progress, progress))
+        self.statusText = status
+    }
+
+    func markReady() {
+        self.progress = 1.0
+        self.statusText = "同步就绪 · 进入终端"
+        self.isReady = true
+    }
+}
+
 // MARK: - 入口
 
 struct PRTSLaunchView: View {
     var onFinish: () -> Void
 
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
+    @ObservedObject private var bootstrap = AppBootstrapCoordinator.shared
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
+    @State private var didFinish = false
 
     private var isDay: Bool {
         switch tone {
@@ -72,18 +95,57 @@ struct PRTSLaunchView: View {
                 center: .center, startRadius: 150, endRadius: 560
             )
             .allowsHitTesting(false)
+
+            // 底部实时同步状态条
+            VStack {
+                Spacer()
+                VStack(spacing: 8) {
+                    HStack {
+                        Text(bootstrap.statusText)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle((isDay ? PRTS.dayInk : PRTS.bone).opacity(0.82))
+                        Spacer()
+                        Text("\(Int(bootstrap.progress * 100))%")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isDay ? PRTS.dayGold : DS.Palette.accent)
+                    }
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill((isDay ? PRTS.dayInk : Color.white).opacity(0.12))
+                            Capsule()
+                                .fill(isDay ? PRTS.dayGold : DS.Palette.accent)
+                                .frame(width: max(8, g.size.width * bootstrap.progress))
+                                .animation(.easeOut(duration: 0.28), value: bootstrap.progress)
+                        }
+                    }
+                    .frame(height: 3.5)
+                }
+                .padding(.horizontal, 36)
+                .padding(.bottom, 52)
+            }
         }
         .background(isDay ? PRTS.dayPaper : PRTS.ink)
         .contentShape(Rectangle())
-        .onTapGesture { finish() }
+        .onTapGesture {
+            if bootstrap.isReady || Date().timeIntervalSince(start) > 3.5 {
+                finish()
+            }
+        }
         .task {
-            let delay = reduceMotion ? 0.4 : PRTS.duration
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            let minDelay = reduceMotion ? 0.5 : 1.65
+            try? await Task.sleep(nanoseconds: UInt64(minDelay * 1_000_000_000))
+            // 等待全模块数据同步与资源预热完成，最长兜底 9 秒防止断网卡死
+            let deadline = Date().addingTimeInterval(9.0)
+            while !bootstrap.isReady && Date() < deadline {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
             finish()
         }
     }
 
     private func finish() {
+        guard !didFinish else { return }
+        didFinish = true
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) { onFinish() }

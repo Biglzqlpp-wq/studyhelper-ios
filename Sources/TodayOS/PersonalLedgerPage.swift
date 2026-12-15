@@ -190,6 +190,85 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         return remainBudget / leftDays
     }
 
+    /// 近 7 天每日收支趋势数据（用于多维度工业柱状图）
+    var recent7DayTrend: [(label: String, inCents: Int, outCents: Int)] {
+        let cal = Calendar.current
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        let shortFmt = DateFormatter()
+        shortFmt.dateFormat = "MM/dd"
+        var result: [(String, Int, Int)] = []
+        for offset in stride(from: -6, through: 0, by: 1) {
+            guard let d = cal.date(byAdding: .day, value: offset, to: Date()) else { continue }
+            let key = fmt.string(from: d)
+            let dayIn = rows.filter { $0.day == key && $0.kind == "in" }.reduce(0) { $0 + $1.amount }
+            let dayOut = rows.filter { $0.day == key && $0.kind == "out" }.reduce(0) { $0 + $1.amount }
+            result.append((shortFmt.string(from: d), dayIn, dayOut))
+        }
+        return result
+    }
+
+    struct GoalFeasibility {
+        let statusTag: String
+        let detailText: String
+        let isHealthy: Bool
+        let estimatedDays: Int?
+    }
+
+    /// 根据当前月收入/支出净储蓄速率，实时动态评估存钱目标预计达成时间与可行性
+    func evaluateGoalFeasibility(_ goal: SavingsGoalItem) -> GoalFeasibility {
+        let remain = max(0, goal.targetCents - goal.savedCents)
+        if remain == 0 {
+            return GoalFeasibility(statusTag: "已达成", detailText: "心愿资金已全部到位 ✦", isHealthy: true, estimatedDays: 0)
+        }
+        let cal = Calendar.current
+        let dayOfMonth = max(1, cal.component(.day, from: Date()))
+        // 本月日均净储蓄（分/天）；若无收入则结合本月预算余量做保守估算
+        let netMonth = monthInCents - monthOutCents
+        var dailySaveRate: Double = Double(netMonth) / Double(dayOfMonth)
+        if dailySaveRate <= 0, monthlyBudgetCents > 0 {
+            let budgetLeft = monthlyBudgetCents - monthOutCents
+            if budgetLeft > 0 {
+                dailySaveRate = Double(budgetLeft) / Double(max(1, 30 - dayOfMonth + 1)) * 0.35
+            }
+        }
+        if dailySaveRate <= 50 { // 低于 0.5 元/天
+            let suggestCut = max(5, Int((Double(remain) / 6000.0).rounded(.up)))
+            return GoalFeasibility(
+                statusTag: "偏紧 · 需调整",
+                detailText: "当前净储蓄偏低，建议先录入本月生活费/收入或日均缩减约 ¥\(suggestCut) 非必要开支",
+                isHealthy: false,
+                estimatedDays: nil
+            )
+        }
+        let estDays = max(1, Int((Double(remain) / dailySaveRate).rounded(.up)))
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        let etaDate = cal.date(byAdding: .day, value: min(estDays, 1800), to: Date()).map { fmt.string(from: $0) } ?? ""
+        if estDays <= 45 {
+            return GoalFeasibility(
+                statusTag: "充裕 · 可轻松达成",
+                detailText: "按当前日均净存 \(Self.formatYuan(Int(dailySaveRate))) 测算，约 \(estDays) 天（\(etaDate)）达成",
+                isHealthy: true,
+                estimatedDays: estDays
+            )
+        } else if estDays <= 120 {
+            return GoalFeasibility(
+                statusTag: "稳健 · 节奏良好",
+                detailText: "按当前储蓄速率测算，约 \(estDays) 天（\(etaDate)）达成，保持预算即可",
+                isHealthy: true,
+                estimatedDays: estDays
+            )
+        } else {
+            return GoalFeasibility(
+                statusTag: "长线 · 建议提速",
+                detailText: "按当前速率需约 \(estDays) 天，建议适当提高单次存入或控制日均开支",
+                isHealthy: false,
+                estimatedDays: estDays
+            )
+        }
+    }
+
     /// 本月消费分类占比排行
     var monthCategoryBreakdown: [(category: String, cents: Int, ratio: Double)] {
         let mp = Self.monthPrefix()
@@ -777,6 +856,42 @@ struct PersonalLedgerPage: View {
                         }
                     }
                 }
+
+                // 近 7 日收支双柱迷你工业图表
+                let trend = ledger.recent7DayTrend
+                let maxVal = max(100, trend.map { max($0.inCents, $0.outCents) }.max() ?? 100)
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("近 7 日收支节奏")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DS.Palette.text2)
+                        Spacer()
+                        HStack(spacing: 8) {
+                            Label("收", systemImage: "circle.fill").font(.system(size: 9.5)).foregroundStyle(DS.Palette.success)
+                            Label("支", systemImage: "circle.fill").font(.system(size: 9.5)).foregroundStyle(DS.Palette.danger)
+                        }
+                    }
+                    HStack(alignment: .bottom, spacing: 6) {
+                        ForEach(trend, id: \.label) { pt in
+                            VStack(spacing: 3) {
+                                HStack(alignment: .bottom, spacing: 2) {
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(DS.Palette.success.opacity(pt.inCents > 0 ? 0.88 : 0.16))
+                                        .frame(width: 6, height: max(4, CGFloat(pt.inCents) / CGFloat(maxVal) * 38))
+                                    RoundedRectangle(cornerRadius: 2)
+                                        .fill(DS.Palette.danger.opacity(pt.outCents > 0 ? 0.88 : 0.16))
+                                        .frame(width: 6, height: max(4, CGFloat(pt.outCents) / CGFloat(maxVal) * 38))
+                                }
+                                .frame(height: 40, alignment: .bottom)
+                                Text(pt.label.suffix(2))
+                                    .font(.system(size: 9, design: .monospaced))
+                                    .foregroundStyle(DS.Palette.text4)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
             }
         }
     }
@@ -842,6 +957,20 @@ struct PersonalLedgerPage: View {
                             .foregroundStyle(DS.Palette.text3)
                             .lineLimit(1)
                     }
+                    let eval = ledger.evaluateGoalFeasibility(goal)
+                    HStack(spacing: 5) {
+                        Text(eval.statusTag)
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(eval.isHealthy ? DS.Palette.success : DS.Palette.warning)
+                            .padding(.horizontal, 5).padding(.vertical, 1.5)
+                            .background((eval.isHealthy ? DS.Palette.success : DS.Palette.warning).opacity(0.14))
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                        Text(eval.detailText)
+                            .font(.system(size: 10))
+                            .foregroundStyle(DS.Palette.text4)
+                            .lineLimit(2)
+                    }
+                    .padding(.top, 2)
                 }
                 Spacer(minLength: 4)
                 Button {

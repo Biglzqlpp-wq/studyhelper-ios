@@ -74,9 +74,12 @@ struct StudyHelperApp: App {
                         WidgetSnapshotPublisher.publish(store: store)
                     }
                     .task {
+                        let boot = AppBootstrapCoordinator.shared
+                        boot.update(progress: 0.14, status: "加载本地学习主档...")
                         store.bootstrap()
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         // 先探测 v2：可用时由它接管实体同步，并让旧引擎停写整份快照。
+                        boot.update(progress: 0.30, status: "同步云端学习数据...")
                         await syncV2.bootstrap()
                         await sync.bootstrap()
                         if let client = await sync.activeClient() {
@@ -86,23 +89,22 @@ struct StudyHelperApp: App {
                         LocalBackupManager.shared.prepare(spaceID: store.spaceID)
                         LocalBackupManager.shared.autoCaptureIfNeeded(store: store)
                         // 冷启动校验登录态；只有服务端明确 401 才清，断网时保留。
+                        boot.update(progress: 0.50, status: "校验账号与安全加密通道...")
                         await auth.restoreAndVerify()
-                        // 管理员身份也由服务端判定；失败按非管理员处理，只影响入口显隐。
                         await auth.refreshAdminStatus()
-                        // 强制对齐一次云端头像，避免换账号后仍显示上一张。
                         await auth.refreshAvatar(force: true)
-                        // 冷启动时 token 可能还没就绪，登录态确认后再探一次 v2。
                         if !syncV2.available {
                             await syncV2.retryNow()
                         }
-                        // 复习计划与成绩档案都落主存档；登录态确认后再同步与补录提示。
+                        boot.update(progress: 0.68, status: "同步复习日程与记账档案...")
                         review.prepare(store: store)
                         review.materialize()
                         placement.prepare(store: store, sync: sync, auth: auth)
                         await placement.bootstrap()
-                        // 内容热更新：只拉纯数据，失败自动回退内置内容，不阻塞启动。
+                        PersonalLedgerSummaryStore.shared.reload(spaceID: store.spaceID)
                         await content.bootstrap()
-                        // 冷启动：恢复计时会话并按最新任务重排提醒。
+                        boot.update(progress: 0.86, status: "预热快讯与首屏资源...")
+                        await NewsStore.shared.refresh(NewsStore.front, manual: false)
                         FocusSessionEngine.shared.reconcile(store: store)
                         await ReminderScheduler.shared.reschedule(store: store)
                         ScheduledTaskActivity.shared.reschedule(store: store)
@@ -112,6 +114,7 @@ struct StudyHelperApp: App {
                         SystemIntegrationCoordinator.shared.activate(store: store, review: review)
                         await TodayOSCoreMonitor.shared.refreshCoreStatus(sync: sync)
                         StudySpotlightIndexer.refreshPublicIndex()
+                        boot.markReady()
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in

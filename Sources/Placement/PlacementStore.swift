@@ -252,10 +252,13 @@ final class PlacementStore: ObservableObject {
     // MARK: - 提示
 
     func maybePrompt() {
-        guard auth?.isSignedIn == true, shouldPrompt else { return }
-        doc.lastPromptAt = ReviewDate.now()
-        write()
-        showOnboarding = true
+        // v2.0 修复：不再在冷启动/重装时强制弹全屏填写成绩，避免反复打扰；
+        // 已有记录或曾关闭过则永久静默，用户可随时在「成长 → 成绩档案」主动录入。
+        if !doc.records.isEmpty || doc.onboardedAt != nil {
+            showOnboarding = false
+            return
+        }
+        showOnboarding = false
     }
 
     func snooze(days: Int = 7) {
@@ -266,8 +269,7 @@ final class PlacementStore: ObservableObject {
 
     func markOnboarded() {
         doc.onboardedAt = ReviewDate.now()
-        // 已填过但仍不满足出攻略条件时，给 7 天缓冲，避免反复弹窗。
-        doc.snoozeUntil = ReviewDate.add(ReviewDate.key(), days: 7)
+        doc.snoozeUntil = ReviewDate.add(ReviewDate.key(), days: 30)
         write()
         showOnboarding = false
     }
@@ -276,8 +278,8 @@ final class PlacementStore: ObservableObject {
 
     func bootstrap() async {
         reload()
-        maybePrompt()
         await syncNow()
+        maybePrompt()
     }
 
     func syncNow() async {

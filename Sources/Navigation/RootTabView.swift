@@ -61,25 +61,52 @@ struct RootTabView: View {
     @EnvironmentObject private var sync: SyncEngine
     @ObservedObject private var flow = AppFlowCoordinator.shared
     @ObservedObject private var appearance = TodayOSAppearanceStore.shared
+    @ObservedObject private var navState = IndustrialNavState.shared
+    @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
     @AppStorage(AppSettingKey.tabBarAppearance) private var appearanceRaw = TabBarAppearance.glass.rawValue
+    /// 懒加载保活集合：已访问过的 Tab 常驻内存不销毁，彻底根治切换导航栏卡顿
+    @State private var mountedTabs: Set<Int> = [0]
 
     private var appearanceMode: TabBarAppearance {
         TabBarAppearance(rawValue: appearanceRaw) ?? .glass
     }
 
     var body: some View {
-        Group {
-            switch flow.selectedTab {
-            case 0:
+        ZStack {
+            if mountedTabs.contains(0) {
                 NavigationStack { OverviewPage() }
-            case 1:
+                    .opacity(flow.selectedTab == 0 ? 1 : 0)
+                    .allowsHitTesting(flow.selectedTab == 0)
+                    .zIndex(flow.selectedTab == 0 ? 1 : 0)
+            }
+            if mountedTabs.contains(1) {
                 NavigationStack { LearningHub() }
-            case 2:
+                    .opacity(flow.selectedTab == 1 ? 1 : 0)
+                    .allowsHitTesting(flow.selectedTab == 1)
+                    .zIndex(flow.selectedTab == 1 ? 1 : 0)
+            }
+            if mountedTabs.contains(2) {
                 NavigationStack { BreakStationHub() }
-            case 3:
+                    .opacity(flow.selectedTab == 2 ? 1 : 0)
+                    .allowsHitTesting(flow.selectedTab == 2)
+                    .zIndex(flow.selectedTab == 2 ? 1 : 0)
+            }
+            if mountedTabs.contains(3) {
                 NavigationStack { GrowthHub() }
-            default:
+                    .opacity(flow.selectedTab == 3 ? 1 : 0)
+                    .allowsHitTesting(flow.selectedTab == 3)
+                    .zIndex(flow.selectedTab == 3 ? 1 : 0)
+            }
+            if mountedTabs.contains(4) {
                 NavigationStack { MePage() }
+                    .opacity(flow.selectedTab == 4 ? 1 : 0)
+                    .allowsHitTesting(flow.selectedTab == 4)
+                    .zIndex(flow.selectedTab == 4 ? 1 : 0)
+            }
+        }
+        .onChange(of: flow.selectedTab, initial: true) { _, newTab in
+            if !mountedTabs.contains(newTab) {
+                mountedTabs.insert(newTab)
             }
         }
         // safeAreaInset 会把页面可滚动区域让出导航栏高度；
@@ -97,8 +124,17 @@ struct RootTabView: View {
         .overlay {
             GlobalToastOverlay()
         }
+        .overlay {
+            IndustrialSidebarOverlay()
+        }
         .preferredColorScheme(tone.scheme)
         .tint(DS.Palette.accent)
+        .sheet(item: $navState.sidebarRoute) { route in
+            sidebarRouteSheet(route)
+                .environmentObject(store)
+                .environmentObject(sync)
+                .preferredColorScheme(tone.scheme)
+        }
         .sheet(isPresented: $placement.showOnboarding) {
             PlacementOnboardingView()
                 .environmentObject(placement)
@@ -159,6 +195,24 @@ struct RootTabView: View {
             ServerQRScannerSheet()
         case .audioReview:
             AudioMistakeBriefSheet()
+        }
+    }
+
+    @ViewBuilder
+    private func sidebarRouteSheet(_ route: SidebarQuickRoute) -> some View {
+        switch route {
+        case .ledger:
+            NavigationStack { PersonalLedgerPage(quick: false) }
+        case .bookshelf:
+            NavigationStack { BookshelfComicsPage() }
+        case .doSports:
+            NavigationStack { DoSportsHubView() }
+        case .weeklyReport:
+            WeeklyEvidencePosterSheet()
+        case .settings:
+            NavigationStack { SettingsPage() }
+        case .onboarding:
+            OnboardingFlowView()
         }
     }
 }
