@@ -1052,7 +1052,8 @@ private struct BiliShortVideoCard: View {
         }
         guard !Task.isCancelled, generation == ticket, wantsPlayback else { return }
         if ended {
-            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            _ = await player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            guard !Task.isCancelled, generation == ticket, wantsPlayback else { return }
             ended = false
         }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
