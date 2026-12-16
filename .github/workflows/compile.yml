@@ -20,6 +20,11 @@ jobs:
           fi
           xcodebuild -version
 
+      - name: 运行学习管家独立自测
+        run: |
+          swiftc Sources/AI/TodayButlerPlanner.swift Tests/Standalone/TodayButlerPlannerSelfTest.swift -o /tmp/todayos-butler-test
+          /tmp/todayos-butler-test
+
       - name: 安装 XcodeGen
         run: brew install xcodegen
 

@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import AVFoundation
+import Combine
 
 // MARK: - B 站视频离线缓存下载管理器
 
@@ -559,6 +560,7 @@ struct BiliDMSession: Identifiable {
 struct BiliExtraModuleSheet: View {
     let section: BiliExtraSection
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var store: LocalStore
     @ObservedObject private var auth = BiliAuthStore.shared
     @ObservedObject private var feedStore = BiliNativeStore.shared
@@ -571,6 +573,7 @@ struct BiliExtraModuleSheet: View {
     @State private var openingLiveURL: URL? = nil
     @State private var selectedAuthor: String? = nil
     @State private var activeShortID: String? = nil
+    @State private var shortReload = 0
 
     var body: some View {
         NavigationStack {
@@ -602,7 +605,7 @@ struct BiliExtraModuleSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("关闭") { dismiss() } }
             }
         }
-        .task {
+        .task(id: shortReload) {
             loading = true
             switch section {
             case .dynamic:
@@ -612,7 +615,7 @@ struct BiliExtraModuleSheet: View {
             case .dm:
                 dms = await BiliExtraAPI.fetchDMSessions(cookie: auth.cookieHeader)
             case .shorts:
-                if (feedStore.feeds[.recommended] ?? []).isEmpty {
+                if shortReload > 0 || (feedStore.feeds[.recommended] ?? []).isEmpty {
                     await feedStore.refresh(.recommended)
                 }
             }
@@ -766,18 +769,27 @@ struct BiliExtraModuleSheet: View {
     }
 
     private var shortsBody: some View {
-        let items = feedStore.feeds[.recommended] ?? feedStore.feeds[.popular] ?? []
+        let recommended = feedStore.feeds[.recommended] ?? []
+        let rawItems = recommended.isEmpty ? (feedStore.feeds[.popular] ?? []) : recommended
+        var seen = Set<String>()
+        let items = rawItems.filter { seen.insert($0.bvid).inserted }
+        let selected = items.first(where: { $0.bvid == activeShortID })?.bvid ?? items.first?.bvid
         return Group {
             if items.isEmpty {
-                IndustrialEmptyStateView(code: "BILI SHORTS", icon: "play.rectangle.on.rectangle", title: "正在加载竖屏短视频流", guidance: "请稍候，系统正在拉取 B 站竖屏推荐视频。")
-                    .padding(20)
+                VStack(spacing: 12) {
+                    IndustrialEmptyStateView(code: "BILI SHORTS", icon: "play.rectangle.on.rectangle",
+                        title: loading ? "正在加载竖屏短视频流" : "暂时没有可播放的视频",
+                        guidance: loading ? "正在拉取推荐视频。" : "推荐列表可能暂时不可用，可以重试。")
+                    if !loading { Button("重新加载") { shortReload += 1 }.buttonStyle(.borderedProminent) }
+                }
+                .padding(20)
             } else {
                 ScrollView(.vertical) {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { v in
                             BiliShortVideoCard(
                                 video: v,
-                                isActive: (activeShortID ?? items.first?.bvid) == v.bvid,
+                                isActive: selected == v.bvid && scenePhase == .active && playingVideo == nil && selectedAuthor == nil,
                                 onOpenAuthor: { selectedAuthor = v.author },
                                 onOpenFullPlayer: { playingVideo = v }
                             )
@@ -791,8 +803,9 @@ struct BiliExtraModuleSheet: View {
                 .scrollTargetBehavior(.paging)
                 .scrollIndicators(.hidden)
                 .background(Color.black.ignoresSafeArea())
-                .onAppear {
-                    if activeShortID == nil { activeShortID = items.first?.bvid }
+                .onChange(of: items.map(\.bvid), initial: true) { _, ids in
+                    if let activeShortID, ids.contains(activeShortID) { return }
+                    activeShortID = ids.first
                 }
             }
         }
@@ -800,6 +813,7 @@ struct BiliExtraModuleSheet: View {
 }
 
 /// 真正的竖屏自动播放短视频卡片（滑到即自动解析播放，划走自动暂停不串音，支持单击暂停/点赞/下载/进UP主主页）
+@MainActor
 private struct BiliShortVideoCard: View {
     let video: BiliFeedVideo
     let isActive: Bool
@@ -809,10 +823,17 @@ private struct BiliShortVideoCard: View {
     @State private var player = AVPlayer()
     @State private var isPlaying = false
     @State private var isLoading = false
+    @State private var failed = false
+    @State private var wantsPlayback = true
+    @State private var ended = false
+    @State private var generation = UUID()
+    @State private var retry = 0
     @State private var liked = false
     @State private var streamURL: URL? = nil
     @State private var streamHeaders: [String: String] = [:]
     @ObservedObject private var offlineCache = BiliOfflineCacheStore.shared
+
+    private struct LoadKey: Equatable { let active: Bool; let wantsPlayback: Bool; let retry: Int }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -842,19 +863,31 @@ private struct BiliShortVideoCard: View {
                     liked = true
                     Task { _ = await BiliAuthStore.shared.likeVideo(bvid: video.bvid) }
                 }
-                .onTapGesture(count: 1) {
-                    if player.timeControlStatus == .playing {
-                        player.pause()
-                    } else {
-                        player.play()
-                    }
-                }
+                .onTapGesture(count: 1, perform: togglePlayback)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("短视频播放控制")
+                .accessibilityValue(transportLabel)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { togglePlayback() }
 
             LinearGradient(colors: [.clear, .clear, .black.opacity(0.84)], startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
 
-            if isLoading {
-                ProgressView()
+            if isActive && failed {
+                Button("播放失败，点此重试") { wantsPlayback = true; retry += 1 }
+                    .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isActive && !wantsPlayback {
+                Label(transportLabel, systemImage: ended ? "arrow.counterclockwise.circle.fill" : "play.circle.fill")
+                    .font(.headline)
+                    .padding(14)
+                    .foregroundStyle(.white)
+                    .background(.black.opacity(0.72), in: Capsule())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else if isActive && isLoading {
+                ProgressView("正在缓冲")
                     .tint(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
@@ -931,54 +964,119 @@ private struct BiliShortVideoCard: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 28)
         }
-        .onChange(of: isActive, initial: true) { _, active in
-            if active {
-                Task { await startAutoPlay() }
-            } else {
-                player.pause()
-                isPlaying = false
+        .onChange(of: isActive) { _, active in
+            if !active { suspendPlayback() }
+        }
+        .onReceive(player.publisher(for: \.timeControlStatus).receive(on: RunLoop.main)) { status in
+            guard isActive, wantsPlayback, !failed else { return }
+            if status == .playing {
+                isPlaying = true
+                isLoading = false
+            } else if status == .waitingToPlayAtSpecifiedRate {
+                isLoading = true
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: RunLoop.main)) { notification in
+            guard isActive, let item = notification.object as? AVPlayerItem, item === player.currentItem else { return }
+            ended = true
+            wantsPlayback = false
+            suspendPlayback(keepFrame: true)
+        }
+        .task(id: LoadKey(active: isActive, wantsPlayback: wantsPlayback, retry: retry)) {
+            guard isActive && wantsPlayback else { return }
+            await startAutoPlay()
+        }
         .onDisappear {
-            player.pause()
+            suspendPlayback()
+            player.replaceCurrentItem(with: nil)
+            ended = false
         }
     }
 
+    private var transportLabel: String {
+        if ended { return "点按重播" }
+        return wantsPlayback ? "点按暂停" : "点按继续播放"
+    }
+
+    private func togglePlayback() {
+        guard isActive, !failed else { return }
+        if wantsPlayback {
+            wantsPlayback = false
+            suspendPlayback(keepFrame: true)
+        } else {
+            // Use the same lifecycle-bound start path for pause, resume and replay.
+            wantsPlayback = true
+        }
+    }
+
+    private func suspendPlayback(keepFrame: Bool = false) {
+        generation = UUID()
+        player.currentItem?.cancelPendingSeeks()
+        player.pause()
+        if !keepFrame { isPlaying = false }
+        isLoading = false
+    }
+
     private func startAutoPlay() async {
+        let ticket = UUID()
+        generation = ticket
+        failed = false
+        isLoading = wantsPlayback
+        do {
+            // Do not dispatch two resolver requests for cards swiped past before paging settles.
+            try await Task.sleep(for: .milliseconds(180))
+        } catch { return }
+        guard !Task.isCancelled, generation == ticket else { return }
+
+        if player.currentItem == nil {
+            if let localURL = offlineCache.localFileURL(for: video.bvid) {
+                player.replaceCurrentItem(with: AVPlayerItem(url: localURL))
+            } else {
+                let cookie = BiliAuthStore.shared.cookieHeader
+                let detail = await BiliNativeStreamClient.fetchVideoDetail(bvid: video.bvid)
+                guard !Task.isCancelled, generation == ticket else { return }
+                guard let cid = detail?.pages.first?.cid else { failPlayback(); return }
+                let stream = await BiliNativeStreamClient.fetchPlayStream(bvid: video.bvid, cid: cid, qn: 64, cookie: cookie)
+                guard !Task.isCancelled, generation == ticket else { return }
+                guard let stream else { failPlayback(); return }
+                var headers = [
+                    "Referer": "https://www.bilibili.com/video/\(video.bvid)",
+                    "User-Agent": BiliNativeStreamClient.safariUA
+                ]
+                if !cookie.isEmpty { headers["Cookie"] = cookie }
+                streamURL = stream.url
+                streamHeaders = headers
+                let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+                player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+            }
+        }
+        guard !Task.isCancelled, generation == ticket, wantsPlayback else { return }
+        if ended {
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            ended = false
+        }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         BiliUsageTracker.shared.recordVideoClassification(title: video.title, tag: video.tag)
-        if let localURL = offlineCache.localFileURL(for: video.bvid) {
-            player.replaceCurrentItem(with: AVPlayerItem(url: localURL))
-            player.play()
-            isPlaying = true
-            return
+        player.play()
+
+        for _ in 0..<24 {
+            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+            guard !Task.isCancelled, generation == ticket, wantsPlayback else { return }
+            if player.currentItem?.status == .failed { failPlayback(); return }
+            if player.timeControlStatus == .playing { return }
         }
-        if streamURL != nil {
-            player.play()
-            isPlaying = true
-            return
+        if generation == ticket, !Task.isCancelled, wantsPlayback, player.timeControlStatus != .playing {
+            failPlayback()
         }
-        isLoading = true
-        defer { isLoading = false }
-        let cookie = BiliAuthStore.shared.cookieHeader
-        if let detail = await BiliNativeStreamClient.fetchVideoDetail(bvid: video.bvid),
-           let cid = detail.pages.first?.cid,
-           let stream = await BiliNativeStreamClient.fetchPlayStream(bvid: video.bvid, cid: cid, qn: 64, cookie: cookie) {
-            var hdrs = [
-                "Referer": "https://www.bilibili.com/video/\(video.bvid)",
-                "User-Agent": BiliNativeStreamClient.safariUA
-            ]
-            if !cookie.isEmpty { hdrs["Cookie"] = cookie }
-            streamURL = stream.url
-            streamHeaders = hdrs
-            let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": hdrs])
-            player.replaceCurrentItem(with: AVPlayerItem(asset: asset))
-            if isActive {
-                player.play()
-                isPlaying = true
-            }
-        }
+    }
+
+    private func failPlayback() {
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        isLoading = false
+        isPlaying = false
+        failed = true
     }
 }
 

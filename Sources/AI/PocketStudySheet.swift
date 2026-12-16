@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 struct PocketStudySheet: View {
-    enum Route: Hashable { case plan, focus, timer, mistakes, desk, drive, week, ask }
+    enum Route: Hashable { case plan, focus, timer, mistakes, review, lesson, geography, desk, drive, week, ask }
     enum Mode { case advice, send, settings }
     struct Choice {
         var tag: String
@@ -32,7 +32,7 @@ struct PocketStudySheet: View {
     @State private var stamp = ""
     @State private var message = ""
     @State private var model: PocketAdvisor.Model = .flash
-    @State private var share = false
+    @State private var cloudReply = ""
     @State private var limit = 15
     @State private var pending: Task<Void, Never>?
     @State private var requestID = UUID()
@@ -49,17 +49,29 @@ struct PocketStudySheet: View {
                         planner.energy.rawValue, String(QuickWeekEngine.isRest()), String(Int(Date().timeIntervalSince1970 / 60))]
         return settings.joined(separator: "|") + planner.lockedTaskIDs.sorted().joined(separator: "|")
     }
-    private var prompt: String {
-        var text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty { text = "请结合我现在的全系统状态，给我一份详细到分时段、执行步骤和验收标准的今晚作战安排。" }
-        text += "\n\n" + TodaySystemContextBuilder.buildSnapshot(store: store, budgetMinutes: budget)
-        if share {
-            let lines = tasks.prefix(6).enumerated().map { index, t in
-                "\(index + 1) / \(t.name) / \(QuickWeekEngine.subject(t.name)) / \(max(0,min(t.plannedMinutes ?? 0,1440)))m"
-            }
-            text += "\n今日待办（编号 / 任务 / 科目 / 预计分钟）\n" + (lines.isEmpty ? "无" : lines.joined(separator: "\n"))
+    private var prompt: String { TodayButlerPlanner.questionOnly(query) }
+    private var decision: TodayButlerPlanner.Snapshot {
+        let now = Date()
+        let calendar = Calendar.current
+        let clock = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        let subject = QuickWeekEngine.subject(query)
+        let options = tasks.map { task in
+            let estimate = task.plannedMinutes.flatMap { (1...1440).contains($0) ? $0 : nil }
+            let fallback = task.floor?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let required = ["作业", "考试", "学校", "校内", "必做"].contains(task.type ?? "")
+            return TodayButlerPlanner.Candidate(id: task.stableId, title: task.name, subject: QuickWeekEngine.subject(task.name),
+                isLocked: planner.isLocked(task.id), isRequired: required,
+                scheduledMinute: TodayButlerPlanner.scheduledMinute(task.time),
+                estimate: estimate, floor: fallback.flatMap { $0.isEmpty ? nil : $0 })
         }
-        return text
+        return TodayButlerPlanner.recommend(options, budget: light ? min(5, budget) : budget,
+                   nowMinute: clock, preferredSubject: subject == "其他" ? nil : subject)
+    }
+    private var dueCount: Int? {
+        guard let raw = store.rawValue(forKey: "ios.review"), JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw),
+              let doc = try? JSONDecoder().decode(ReviewDocument.self, from: data) else { return nil }
+        return ReviewEngine.dueTargets(doc, today: ReviewDate.key()).count
     }
     private var light: Bool { matches("累|疲|压力|低负荷|轻量") }
     private func matches(_ pattern: String) -> Bool { query.range(of: pattern, options: .regularExpression) != nil }
@@ -82,10 +94,18 @@ struct PocketStudySheet: View {
                     if mode == .settings { settings }
                     else {
                         input
-                        if mode == .send { cloud }
+                        if mode == .send {
+                            if let suggestion = choice {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("本机建议").font(.caption).foregroundStyle(DS.Palette.brass)
+                                    Text(suggestion.title).font(.headline)
+                                }
+                            }
+                            cloud
+                        }
                         else {
                             advice
-                            detailedBlueprintSection
+                            evidenceSection
                         }
                     }
                     if !message.isEmpty {
@@ -103,6 +123,9 @@ struct PocketStudySheet: View {
                 case .focus: FocusView()
                 case .timer: TimerPage()
                 case .mistakes: MistakeBookPage()
+                case .review: ReviewPage()
+                case .lesson: TodayNextLessonView()
+                case .geography: GeoMapPage()
                 case .desk: ExamWorkshopPage()
                 case .drive: DrivePage()
                 case .ask: AskAIPage(initialQuestion:query)
@@ -130,10 +153,9 @@ struct PocketStudySheet: View {
         .onChange(of: paths) { _, value in if value.isEmpty { analyse() } }
         .onChange(of: query) { _, value in
             if value.count > 180 { query = String(value.prefix(180)) }
-            cancel(); mode = .advice; message = ""; choice = nil
+            cancel(); mode = .advice; message = ""; choice = nil; cloudReply = ""
             if quickSelection == value { quickSelection = nil; analyse() }
         }
-        .onChange(of: share) { _, _ in preview = prompt }
         .confirmationDialog("将「\(choice?.task?.name ?? "")」记为完成？", isPresented: $confirmDone, titleVisibility: .visible) {
             Button("确认完成") { act(confirmed: true) }
             Button("取消", role: .cancel) {}
@@ -159,10 +181,10 @@ struct PocketStudySheet: View {
                             .font(DS.Typography.tag)
                             .foregroundStyle(isLight ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
                     }
-                    Text("Today OS 学习助手")
+                    Text("Today OS 学习管家")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
-                    Text(mode == .send ? "核对发送至 DeepSeek" : mode == .settings ? "直连密钥与月度限额" : "结合身体状态与任务紧迫度实时排程")
+                    Text(mode == .send ? "核对发送至 DeepSeek" : mode == .settings ? "直连密钥与月度限额" : "用本机记录解释下一步，并直达对应工具")
                         .font(.system(size: 11))
                         .foregroundStyle(isLight ? Color(hex: 0x3B5066) : Color.white.opacity(0.75))
                 }
@@ -223,7 +245,7 @@ struct PocketStudySheet: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         assistantQuickChip("今晚最优安排", prompt: "帮我安排今晚最合理的学习任务")
-                        assistantQuickChip("5 分钟轻启动", prompt: "我有点累，给我一个 15 分钟轻量启动")
+                        assistantQuickChip("5 分钟轻启动", prompt: "我有点累，给我一个 5 分钟轻量启动")
                         assistantQuickChip("30 分钟冲刺", prompt: "给我安排 30 分钟高效冲刺")
                         assistantQuickChip("去错题复盘", prompt: "我想复习错题")
                     }
@@ -287,6 +309,12 @@ struct PocketStudySheet: View {
             } else {
                 Button("本机分析") { analyse() }.buttonStyle(PocketActionStyle())
             }
+            if !cloudReply.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("DeepSeek 补充思路").font(.caption).foregroundStyle(DS.Palette.brass)
+                    Text(cloudReply).font(.subheadline).textSelection(.enabled)
+                }
+            }
             Button("转到学科问答") { show(.ask) }.font(.subheadline)
             Button { lessonOpen = true } label: {
                 Label("学科微课与公式推导",systemImage:"function").font(.subheadline)
@@ -297,12 +325,12 @@ struct PocketStudySheet: View {
                 mode = .send; message = ""; height = .large
             } label: {
                 HStack {
-                    Text("DeepSeek 分析").font(.subheadline)
+                    Text("补充问 DeepSeek").font(.subheadline)
                     Text("确认后才发送").font(.caption).foregroundStyle(DS.Palette.text3)
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
                 }.frame(minHeight: 40)
-            }.foregroundStyle(DS.Palette.text1)
+            }.foregroundStyle(DS.Palette.text1).disabled(prompt.isEmpty)
         }
     }
 
@@ -334,11 +362,11 @@ struct PocketStudySheet: View {
                 Text("Flash · 日常").tag(PocketAdvisor.Model.flash)
                 Text("Pro · 深度").tag(PocketAdvisor.Model.pro)
             }.pickerStyle(.segmented).disabled(pending != nil)
-            Toggle("附科目和预计时长，最多 6 项", isOn: $share).font(.subheadline).disabled(pending != nil)
+            Text("仅发送下方文字，不附计划、成绩、健康、记账、书单或历史记录。").font(.footnote).foregroundStyle(DS.Palette.text2)
             let direct = (try? DeepSeekKeychain.key(for: store.spaceID)) != nil
             Text(direct
                  ? "将由本机直接发送至 DeepSeek 官方接口（无需连接电脑）。请先检查隐私信息。"
-                 : "未填本机 Key，将经已连接的电脑发送。也可点击右上角设置填入 Key 实现手机独立直连。")
+                 : "未配置本机 DeepSeek Key，仍可使用完整的本机建议。要补充问答，可以在右上角设置。")
                 .font(.footnote).foregroundStyle(DS.Palette.text2)
             Text(verbatim: preview).font(.subheadline).textSelection(.enabled)
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(DS.Palette.card)
@@ -346,14 +374,14 @@ struct PocketStudySheet: View {
                 ProgressView("正在分析，停止等待仍可能计费")
                 Button("停止等待") { cancel(); mode = .advice; analyse(); message = "已停止等待，可能已产生费用。" }
             } else {
-                let needLogin = !direct && owner == LocalStore.anonymousSpace
+                let needKey = !direct
                 Text(PocketAdvisor.blocked(preview) ? "含敏感内容或过长，已阻止发送" :
-                        limit == 0 ? "本机云端已关闭" : needLogin ? "请先登录账号，或在右上角设置填入本机 DeepSeek Key" :
+                        limit == 0 ? "本机云端已关闭" : needKey ? "未配置本机 DeepSeek Key" :
                         "\(model.label) · 预扣不超过 \(model == .flash ? "¥0.02" : "¥0.08")")
                     .font(.footnote).foregroundStyle(DS.Palette.brass)
                 HStack(spacing: 16) {
                     Button("确认发送") { send() }.buttonStyle(PocketActionStyle())
-                        .disabled(limit == 0 || needLogin || PocketAdvisor.blocked(preview))
+                        .disabled(preview.isEmpty || limit == 0 || needKey || PocketAdvisor.blocked(preview))
                     Button("返回本机") { mode = .advice; analyse() }
                 }
             }
@@ -420,7 +448,13 @@ struct PocketStudySheet: View {
                 dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { AppFlowCoordinator.shared.activeSheet = .audioReview }
             })
         }
-        if matches("微课|公式") {
+        if matches("地理地图|地理 3[dD]|3[dD] 地图|地球仪") {
+            return Choice(tag: "应用入口", title: "地理 3D 地图", note: "打开本机的地理工具。", button: "打开地图", route: .geography)
+        }
+        if matches("微课|通勤课") {
+            return Choice(tag: "应用入口", title: "互动微课", note: "打开本机课堂，不假定有保存进度。", button: "打开微课", route: .lesson)
+        }
+        if matches("公式") {
             return Choice(tag: "全局统管", title: "学科微课与公式推导", note: "24 课交互式推导与错题再练。", button: "打开微课", exec: {
                 lessonOpen = true
             })
@@ -469,6 +503,19 @@ struct PocketStudySheet: View {
         if matches("错题|复做|订正") {
             return Choice(tag: "独立复做", title: "先遮住答案做一遍", note: "完成后再看关键步骤。", button: "打开错题本", route: .mistakes)
         }
+        if matches("到期|复习|复盘") {
+            let note = dueCount.map { "本机考点复习 · 今日到期 \($0) 项。" } ?? "本机还没有可读取的复习档案。"
+            return Choice(tag: "考点复习", title: "看今天该复习什么", note: note, button: "打开考点复习", route: .review)
+        }
+        if matches("继续|接力") {
+            if FocusSessionEngine.shared.snapshot != nil {
+                return Choice(tag: "本机专注", title: "查看当前专注", note: "本机有专注会话记录。", button: "打开专注", route: .focus)
+            }
+            return Choice(tag: "没有本机专注会话", title: "选择继续哪一项", note: "不猜测书页、视频或微课断点。", button: "查看计划", route: .plan)
+        }
+        if matches("怎么|为什么|解释|讲解|是什么|[?？]") && !matches("先做|安排|计划|下一步") {
+            return Choice(tag: "学科提问", title: "先看看学科工具", note: "需要进一步解释，可以补充问 DeepSeek。", button: "打开学科问答", route: .ask)
+        }
         if matches("试卷|组卷|打印") {
             return Choice(tag: "练习", title: "试卷工坊", note: "从现有试卷中选择一份。", button: "打开试卷", route: .desk)
         }
@@ -478,33 +525,23 @@ struct PocketStudySheet: View {
         if QuickWeekEngine.isRest() {
             return Choice(tag: "休整模式", title: "留出休息时间", note: "今天不主动追加练习。", button: "收起助手")
         }
-        guard let p = QuickWeekEngine.run(store: store, minutes: budget, light: light, options: .read(store.spaceFileToken)),
-              let day = p.week.days.first else {
-            return Choice(tag: "今日安排", title: "请先核对可用时间和作息", note: "暂时无法计算今天的空档。",
-                          button: "预览七天", route: .week)
+        if matches("七天|周计划|下周") {
+            return Choice(tag: "计划预览", title: "核对接下来七天", note: "先预览，不改变现有任务。", button: "预览七天", route: .week)
         }
-        if let block = day.plan.first, let task = p.task(block) {
-            let note = "\(QuickWeekEngine.clock(block.start)) 开始　·　\(block.minutes) 分钟　·　净可用 \(day.capacity) 分钟"
-            if matches("安排|重排|多久|分钟|计划|轻量|预算|剩下|只剩") || (!names.isEmpty && !names.contains(task)) {
-                return Choice(tag: "建议安排", title: task.name, note: note, button: "预览七天", route: .week)
+        let snapshot = decision
+        guard let winning = snapshot.recommendation,
+              let task = list.first(where: { $0.stableId == winning.candidate.id }) else {
+            if let dueCount, dueCount > 0 {
+                return Choice(tag: "本机复习", title: "先看今天到期的考点", note: "复习档案有 \(dueCount) 项到期，今日没有可推荐的待办。", button: "打开考点复习", route: .review)
             }
-            return Choice(tag: "下一步", title: task.name, note: note, button: "开始专注", task: task, minutes: block.minutes)
+            return Choice(tag: "本机计划", title: "今日没有合适的已记录待办", note: "没有可用任务或可用时间。未自动新增任务。", button: "查看计划", route: .plan)
         }
-        let available = min(budget, day.capacity)
-        guard available >= 3 else {
-            return Choice(tag: "今日安排", title: "今天可以收工了", note: "空档不足 3 分钟，待办保留在计划里。",
-                          button: "查看计划", route: .plan)
+        let detail = winning.reasons.joined(separator: " · ")
+        guard let duration = winning.minutes else {
+            return Choice(tag: "先核对预算", title: task.name, note: detail, button: "核对任务时长", route: .plan)
         }
-        let runMin = min(45, available)
-        let warm = min(5, max(1, runMin / 4)), end = min(3, max(1, runMin / 5))
-        let main = runMin - warm - end
-        if let fallbackTask = list.first {
-            let planNote = "① \(warm) 分钟审题列框架 · ② \(main) 分钟做核心题 · ③ \(end) 分钟记下卡点"
-            return Choice(tag: "本机安排 · \(runMin) 分钟", title: fallbackTask.name, note: planNote, button: "查看计划", route: .plan)
-        }
-        return Choice(tag: "本机安排 · \(runMin) 分钟", title: "选一道旧错题复做",
-                      note: "① \(warm) 分钟回忆思路 · ② \(main) 分钟独立复做 · ③ \(end) 分钟核对并记录错因",
-                      button: "打开错题本", route: .mistakes)
+        let step = winning.floor.map { "保底：\($0) · " } ?? ""
+        return Choice(tag: "本机建议 · \(duration) 分钟", title: task.name, note: step + detail, button: "开始 \(duration) 分钟专注", task: task, minutes: duration)
     }
 
     private func act(confirmed: Bool) {
@@ -527,9 +564,10 @@ struct PocketStudySheet: View {
         guard engine.snapshot == nil else { show(.focus); return }
         guard !tasks.contains(where: { store.timer(for: $0.id).isRunning }) else { show(.timer); return }
         guard action.minutes > 0, !QuickWeekEngine.isRest(), budget > 0,
-              let fresh = QuickWeekEngine.run(store: store, minutes: budget, light: light, options: .read(store.spaceFileToken)),
-              let first = fresh.week.days.first?.plan.first, fresh.task(first)?.id == task.id,
-              first.minutes == action.minutes else { show(.week); return }
+              let current = decision.recommendation,
+              current.candidate.id == task.stableId, current.minutes == action.minutes else {
+            analyse(); message = "推荐条件已变，请核对新的建议。"; return
+        }
         store.writeTimer(id: task.id, status: "running", elapsedMs: timer.elapsedMs, lastStart: Int(Date().timeIntervalSince1970 * 1000))
         engine.start(title: task.name, subject: QuickWeekEngine.subject(task.name), minutes: action.minutes, taskID: task.id)
         show(.focus)
@@ -539,57 +577,70 @@ struct PocketStudySheet: View {
         requestID = UUID(); pending?.cancel(); pending = nil
     }
     private func send() {
-        guard pending == nil, owner == store.spaceID else { return }
+        guard pending == nil, owner == store.spaceID, !preview.isEmpty else { return }
         guard preview == prompt, stamp == signature else {
             preview = prompt; stamp = signature; message = "计划已更新，请重新核对发送内容。"; return
         }
         let ticket = UUID()
         requestID = ticket
-        let key = stamp, version = store.dataVersion, text = preview, ids = share ? Array(tasks.prefix(6)) : []
-        let available = budget
+        let key = stamp, version = store.dataVersion, text = preview
         message = ""
         pending = Task { @MainActor in
             defer { if requestID == ticket { pending = nil } }
             do {
-                let answer = try await advisor.ask(text, model: model, sync: sync, store: store, space: owner, version: version, signature: key, confirmed: true)
+                let answer = try await advisor.ask(text, model: model, sync: sync, store: store, space: owner, version: version, signature: key, confirmed: true, directQuestionOnly: true)
                 guard requestID == ticket, !Task.isCancelled else { return }
                 mode = .advice
                 guard key == signature else { choice = nil; message = "时间或计划有变化，请重新分析。"; return }
-                let r = answer.reply
-                var next = Choice(tag: answer.cache ? "缓存 · 本次免费" : "DeepSeek · 估算 " + PocketAdvisor.yuan(answer.fee),
-                                  title: r.summary, note: "核对后再执行。", button: "预览安排", route: .week)
-                switch r.action {
-                case "focus":
-                    if ids.indices.contains(r.task - 1), available > 0, !QuickWeekEngine.isRest() {
-                        let task = ids[r.task - 1]
-                        let result = QuickWeekEngine.run(store: store, minutes: available, light: light, options: .read(store.spaceFileToken))
-                        if let result, let block = result.week.days.first?.plan.first, result.task(block)?.id == task.id {
-                            next.task = task; next.route = nil; next.minutes = block.minutes
-                            next.note = "\(task.name) · \(block.minutes) 分钟"; next.button = "开始专注"
-                        }
-                    }
-                case "mistake": next.route = .mistakes; next.button = "打开错题本"
-                case "exam": next.route = .desk; next.button = "打开试卷"
-                case "drive": next.route = .drive; next.button = "查看资料"
-                case "sports":
-                    next.route = nil; next.button = "去 Do Sports 拉伸"
-                    next.exec = { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { IndustrialNavState.shared.sidebarRoute = .doSports } }
-                case "bookshelf":
-                    next.route = nil; next.button = "打开电子书书架"
-                    next.exec = { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { IndustrialNavState.shared.sidebarRoute = .bookshelf } }
-                case "ledger":
-                    next.route = nil; next.button = "打开记账心愿目标"
-                    next.exec = { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { IndustrialNavState.shared.sidebarRoute = .ledger } }
-                case "rest": next.route = nil; next.button = "收起助手"
-                default: break
-                }
-                choice = next
+                // Provider output is a second opinion, not an action or permission.
+                choice = localChoice()
+                cloudReply = answer.reply.summary.trimmingCharacters(in: .whitespacesAndNewlines)
             } catch {
                 guard requestID == ticket, !Task.isCancelled else { return }
                 mode = .advice; choice = localChoice(); stamp = signature
-                message = (error as? PocketAdvisor.Failure)?.message ?? "暂时连不上服务，已切回本机。请求送出后可能保留预扣。"
+                cloudReply = ""
+                message = "本机建议不受影响。云端用量可在设置查看。"
             }
         }
+    }
+
+    // Measured counts and plan estimates. Do not display estimates as completed study time.
+    private var evidenceSection: some View {
+        let snapshot = decision
+        let total = store.todayTasks().count
+        let done = total - snapshot.pending
+        return VStack(alignment: .leading, spacing: 9) {
+            Text("判断依据").font(.headline)
+            Text("来源：本机今日计划 · 核对 \(Date().formatted(date: .abbreviated, time: .shortened))")
+                .font(.caption).foregroundStyle(DS.Palette.text3)
+            if total > 0 {
+                ProgressView(value: Double(done), total: Double(total)) { Text("任务完成：\(done) / \(total)") }
+                  .accessibilityValue("\(done) 项完成，共 \(total) 项")
+            } else {
+                Text("任务：今日计划未记录").font(.subheadline)
+            }
+            if snapshot.pending > snapshot.unknownEstimates && snapshot.budget > 0 {
+                ProgressView(value: Double(min(snapshot.knownMinutes, snapshot.budget)), total: Double(snapshot.budget)) {
+                    Text("已估待办 \(snapshot.knownMinutes) 分钟 / 本轮预算 \(snapshot.budget) 分钟")
+                }
+                .tint(snapshot.knownMinutes > snapshot.budget ? DS.Palette.warning : DS.Palette.brass)
+                .accessibilityValue("已估 \(snapshot.knownMinutes) 分钟，预算 \(snapshot.budget) 分钟")
+                if snapshot.knownMinutes > snapshot.budget {
+                    Text("已估部分超出 \(snapshot.knownMinutes - snapshot.budget) 分钟，不自动挪动任务。")
+                        .font(.caption).foregroundStyle(DS.Palette.warning)
+                }
+            } else {
+                Text("本轮预算 \(snapshot.budget) 分钟").font(.subheadline)
+            }
+            if snapshot.unknownEstimates > 0 {
+                Text("\(snapshot.unknownEstimates) 项缺少估时，未计入总量。").font(.caption).foregroundStyle(DS.Palette.text3)
+            }
+            Text(dueCount.map { "本机考点复习 · 今日到期 \($0) 项" } ?? "本机考点复习 · 无可读档案")
+                .font(.subheadline)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DS.Palette.card)
     }
 
     // MARK: - Today OS 详细分时段可执行作战蓝图（离线本地 & DeepSeek 全系统联动）

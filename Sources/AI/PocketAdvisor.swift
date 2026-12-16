@@ -93,19 +93,22 @@ final class PocketAdvisor {
         return Reply(summary: String(plain), action: "plan", task: 0)
     }
 
+    private let questionOnlyInstruction = #"只针对用户本次输入提供简体中文的学习建议或解释。你看不到任何真实任务、账本、健康、进度或其他系统状态，不能声称看到了，也不能声称已执行任何操作。只输出一行 JSON，例如 {"summary":"先自己尝试，再对照验证。","action":"plan","task":0}。summary 不超过 360 字。"#
+
     func ask(_ prompt: String, model: Model, sync: SyncEngine, store: LocalStore,
-             space: String, version: Int, signature: String, confirmed: Bool) async throws -> Result {
+             space: String, version: Int, signature: String, confirmed: Bool, directQuestionOnly: Bool = false) async throws -> Result {
         guard confirmed, !Self.blocked(prompt), !prompt.isEmpty else { throw Failure("请检查发送内容与隐私信息。") }
         guard !busy else { throw Failure("上一条请求仍在处理中。") }
         guard store.spaceID == space, version == store.dataVersion else {
             throw Failure("先核对当前计划后再发送。")
         }
         let directKey = try DeepSeekKeychain.key(for: space) ?? ""
+        if directQuestionOnly && directKey.isEmpty { throw Failure("未配置本机 DeepSeek Key。") }
         if directKey.isEmpty && space == LocalStore.anonymousSpace {
             throw Failure("请先登录账号，或在助手设置中填写本机 DeepSeek API Key 即可独立直连。")
         }
         guard limit(space) > 0 else { throw Failure("本机助手的云端额度已关闭。") }
-        let id = digest([space, String(version), signature, model.rawValue, digest(directKey), prompt].joined(separator: "\n"))
+        let id = digest([space, String(version), signature, String(directQuestionOnly), model.rawValue, digest(directKey), prompt].joined(separator: "\n"))
         if let item = cached, item.key == id, item.until > ProcessInfo.processInfo.systemUptime {
             return Result(reply: item.value, fee: 0, cache: true)
         }
@@ -131,7 +134,7 @@ final class PocketAdvisor {
                 "model": model.identifier,
                 "max_tokens": model.cap,
                 "messages": [
-                    ["role": "system", "content": instruction],
+                    ["role": "system", "content": directQuestionOnly ? questionOnlyInstruction : instruction],
                     ["role": "user", "content": prompt]
                 ]
             ]
@@ -149,7 +152,7 @@ final class PocketAdvisor {
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.httpBody = data
-            request.timeoutInterval = 40
+            request.timeoutInterval = directQuestionOnly ? 20 : 40
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(directKey)", forHTTPHeaderField: "Authorization")
             defaults.set(total + deposit, forKey: monthKey)
