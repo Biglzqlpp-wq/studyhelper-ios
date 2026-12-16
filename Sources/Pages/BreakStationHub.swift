@@ -26,12 +26,12 @@ struct BreakStationHub: View {
     }
 
     var body: some View {
-        LSPage(no: "03", en: "BREAK STATION", title: "休息区",
-               subtitle: "B 站 · CS2 赛程 · 快讯 · 电子书 · 运动 · 15 分钟充电",
+        LSPage(no: "03", en: "BREAK STATION", title: "课间",
+               subtitle: "B 站 · CS2 赛程 · 快讯 · 电子书 · 运动",
                sideTop: segment.rawValue,
                sideBottom: "RELAX", back: false) {
 
-            // 顶部可横向拖动导航栏（真正切换下方主内容，零重复入口）
+            // 顶部可横向拖动导航栏（真正切换下方主内容，外弹项带 ↗ 标识）
             SectionTopBar(
                 scopeKey: "break_station_top",
                 items: [
@@ -39,8 +39,8 @@ struct BreakStationHub: View {
                     SectionTopBarItem(id: Segment.cs2.rawValue, title: "CS2 赛程", icon: "scope"),
                     SectionTopBarItem(id: Segment.news.rawValue, title: "快讯", icon: "newspaper.fill"),
                     SectionTopBarItem(id: Segment.recovery.rawValue, title: "休息充电", icon: "leaf.fill"),
-                    SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
-                    SectionTopBarItem(id: "dosports", title: "运动", icon: "figure.run")
+                    SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill", isExternal: true),
+                    SectionTopBarItem(id: "dosports", title: "运动", icon: "figure.run", isExternal: true)
                 ],
                 selectedID: Binding(
                     get: { segment.rawValue },
@@ -58,21 +58,22 @@ struct BreakStationHub: View {
                 )
             )
 
-            // 视觉头卡
+            // 紧凑视觉头卡（压薄高度让首屏立刻露出主内容）
             let isDay = (colorScheme == .light)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("BREAK STATION · 休息区")
-                    .font(DS.Typography.tag)
-                    .foregroundStyle(isDay ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
-                Text("当前板块：\(segment.rawValue)")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
-                Text("点击上方横滑栏随时切换 · 与首页学习主战场隔离")
-                    .font(.system(size: 11))
-                    .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.76))
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("课间 · \(segment.rawValue)")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                    Text("与首页学习主战场隔离 · 轻松充电不迷路")
+                        .font(.system(size: 11))
+                        .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.76))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+            .padding(.horizontal, 13).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
             .background {
                 Color.clear
                     .overlay {

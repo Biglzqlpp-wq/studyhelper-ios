@@ -466,7 +466,7 @@ struct GrowthHub: View {
     @State private var growthBand: String = "all"
 
     var body: some View {
-        LSPage(no: "04", en: "GROW", title: "成长与坐标",
+        LSPage(no: "04", en: "GROW", title: "数据与成长",
 
                sideTop: "8 CHARTS", sideBottom: "GROW", back: false) {
 
@@ -475,8 +475,8 @@ struct GrowthHub: View {
                 items: [
                     SectionTopBarItem(id: "all", title: "全景坐标", icon: "chart.xyaxis.line"),
                     SectionTopBarItem(id: "exam", title: "成绩备考", icon: "camera.viewfinder"),
-                    SectionTopBarItem(id: "sports", title: "Do Sports", icon: "figure.run"),
-                    SectionTopBarItem(id: "report", title: "每周周报", icon: "doc.text.magnifyingglass")
+                    SectionTopBarItem(id: "sports", title: "运动", icon: "figure.run", isExternal: true),
+                    SectionTopBarItem(id: "report", title: "每周周报", icon: "doc.text.magnifyingglass", isExternal: true)
                 ],
                 selectedID: Binding(
                     get: { growthBand },
@@ -530,7 +530,8 @@ struct GrowthHub: View {
                     }
                     .padding(12)
                     .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.separator, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -576,10 +577,10 @@ struct MePage: View {
                     scopeKey: "me_hub",
                     items: [
                         SectionTopBarItem(id: "moments", title: "朋友圈", icon: "person.2.fill"),
-                        SectionTopBarItem(id: "ledger", title: "记账本", icon: "yensign.circle.fill"),
-                        SectionTopBarItem(id: "sports", title: "运动", icon: "figure.run"),
-                        SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill"),
-                        SectionTopBarItem(id: "settings", title: "设置", icon: "gearshape.fill")
+                        SectionTopBarItem(id: "ledger", title: "记账本", icon: "yensign.circle.fill", isExternal: true),
+                        SectionTopBarItem(id: "sports", title: "运动", icon: "figure.run", isExternal: true),
+                        SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill", isExternal: true),
+                        SectionTopBarItem(id: "settings", title: "设置", icon: "gearshape.fill", isExternal: true)
                     ],
                     selectedID: Binding(
                         get: { meTab },

@@ -400,7 +400,7 @@ struct LSPageHeader: View {
                     .padding(.bottom, 2)
                 }
             }
-            .padding(.top, 9)
+            .padding(.top, 6)
             HStack(spacing: 0) {
                 Rectangle()
                     .fill(DS.Palette.accent)
@@ -410,9 +410,9 @@ struct LSPageHeader: View {
                                          startPoint: .leading, endPoint: .trailing))
                     .frame(height: 1)
             }
-            .padding(.top, 14)
+            .padding(.top, 10)
         }
-        .padding(.bottom, 14)
+        .padding(.bottom, 10)
     }
 }
 

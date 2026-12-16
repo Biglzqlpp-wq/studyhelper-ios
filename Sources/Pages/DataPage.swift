@@ -3,6 +3,7 @@ import SwiftUI
 /// 数据页：睡眠与科目用时都来自主存档（随 `/api/save` 同步到云端）。
 /// 任务热力、成绩曲线、错题分布按 P3 逐项补。
 struct DataPage: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var review: ReviewStore
@@ -58,6 +59,7 @@ struct DataPage: View {
 
             DSCard(padding: 14) {
                 VStack(alignment: .leading, spacing: 12) {
+                    let isDay = (colorScheme == .light)
                     Color.clear
                         .overlay {
                             Image("StarWolfHealthBanner")
@@ -67,9 +69,13 @@ struct DataPage: View {
                         }
                         .clipped()
                         .overlay {
-                            LinearGradient(colors: [Color(hex: 0x0B131E, opacity: 0.88), Color(hex: 0x0B131E, opacity: 0.30)],
-                                           startPoint: .leading, endPoint: .trailing)
-                                .allowsHitTesting(false)
+                            LinearGradient(
+                                colors: isDay
+                                    ? [Color.white.opacity(0.92), Color.white.opacity(0.64)]
+                                    : [Color(hex: 0x0B131E, opacity: 0.88), Color(hex: 0x0B131E, opacity: 0.30)],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                            .allowsHitTesting(false)
                         }
                         .frame(height: 64)
                         .overlay(alignment: .leading) {
@@ -80,7 +86,7 @@ struct DataPage: View {
                                         .foregroundStyle(DS.Palette.success)
                                     Text(bodyStore.latestEntry.map { "当前：\($0.status.rawValue) · 精力 \($0.energyLevel)/10" } ?? "尚未记录今日身体状况")
                                         .font(DS.Typography.bodyStrong)
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
                                 }
                                 Spacer()
                                 NavigationLink { HealthView() } label: {

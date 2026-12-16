@@ -81,6 +81,7 @@ struct OverviewPage: View {
     @State private var showStandaloneBili: Bool = false
     @State private var showOnboardingSheet: Bool = false
     @State private var showWeeklyDigestModal: Bool = false
+    @State private var lastHomeAppearSyncAt: Date = .distantPast
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
@@ -179,7 +180,101 @@ struct OverviewPage: View {
         LSPage(no: "01", en: mode.code, title: greeting,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
-            // 板块顶部可横向拖动工业导航栏（支持简略模式 & 隐藏部分工作空间）
+            // 1. 每日名句紧贴「晚上好 / 上午好」正下方
+            DailyQuoteCard(compact: true)
+
+            // 2. 核心数据总览卡（今日进度 + 心流就绪度 + 我的总余额，融合星狼氛围底纹）
+            homeDataDashboardCard(pendingMinutes: pendingMinutes)
+
+            // 3. 首选行动引导与高频快捷栏（精简重复入口，只在需要时展示接力/预警）
+            if !quickReason.isEmpty, let hero = heroTask {
+                Button {
+                    DSHaptics.tap()
+                    quickFlow.activeSheet = .pocketAdvisor
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("此刻首选：\(hero.name)")
+                                .font(.system(size: 12.5, weight: .bold))
+                                .foregroundStyle(DS.Palette.text1)
+                                .lineLimit(1)
+                            Text(quickReason)
+                                .font(.system(size: 11))
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Text("开干 ›")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(DS.Palette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(DS.Palette.brass.opacity(0.34), lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+
+            topStatusAndActionsBar
+
+            // 按需浮现：跨端接力 / 连续引导 / 消费提醒（无事不占位）
+            HandoffContinuityStrip()
+            if let relay = deepEngine.continuityRelay {
+                Button {
+                    DSHaptics.light()
+                    IndustrialNavState.shared.sidebarRoute = relay.route
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(relay.badge)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 6).padding(.vertical, 2.5)
+                            .background(DS.Palette.brass)
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                        Text(relay.title)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("\(relay.actionLabel) ›")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(DS.Palette.accent)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(DS.Palette.accentSoft)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(DS.Palette.accent.opacity(0.35), lineWidth: 0.9)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let warn = deepEngine.impulseSpendWarning {
+                HStack(spacing: 7) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.Palette.warning)
+                    Text(warn)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.Palette.text2)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(DS.Palette.warning.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+
+            // 4. 工作视图横滑切换栏（唯一入口，与下方主内容无缝联动）
             SectionTopBar(
                 scopeKey: "home_workspace",
                 items: HomeLayoutMode.allCases.map {
@@ -187,111 +282,6 @@ struct OverviewPage: View {
                 },
                 selectedID: $homeModeRaw
             )
-
-            starWolfHeroBannerCard
-
-            CoachMarkBanner(
-                key: "home_flow_v13",
-                icon: "scope",
-                title: "心流首页已为你清空干扰",
-                message: "这里只保留今日核心任务、余额与学习助手；快讯、CS2 与 B 站已移至底部「课间」Tab，学习时不再分心。"
-            )
-
-            if !quickReason.isEmpty, let hero = heroTask {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DS.Palette.brass)
-                    Text("首选建议：\(hero.name)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(DS.Palette.text1)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(quickReason)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(DS.Palette.brass)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.32), lineWidth: 1))
-                .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 2.5) }
-            }
-
-            homeBalanceAndQuickAppsBar
-            topStatusAndActionsBar
-
-            // 深层次跨模块联动条：心流就绪度 + 跨端上下文接力（电脑推送/拉伸恢复/自律存钱）
-            HandoffContinuityStrip()
-            VStack(spacing: 6) {
-                HStack(spacing: 8) {
-                    Text("心流 \(deepEngine.readiness.score)")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7).padding(.vertical, 3)
-                        .background(deepEngine.readiness.score >= 70 ? DS.Palette.success : DS.Palette.warning)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                    Text(deepEngine.readiness.band)
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundStyle(DS.Palette.text1)
-                    Text(deepEngine.readiness.recommendationHint)
-                        .font(.system(size: 11))
-                        .foregroundStyle(DS.Palette.text3)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 11).padding(.vertical, 8)
-                .background(DS.Palette.card)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.separator, lineWidth: 0.9))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                if let relay = deepEngine.continuityRelay {
-                    Button {
-                        DSHaptics.light()
-                        IndustrialNavState.shared.sidebarRoute = relay.route
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text(relay.badge)
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.black)
-                                .padding(.horizontal, 6).padding(.vertical, 2.5)
-                                .background(DS.Palette.brass)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                            Text(relay.title)
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(DS.Palette.text1)
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            Text("\(relay.actionLabel) ›")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(DS.Palette.accent)
-                        }
-                        .padding(.horizontal, 11).padding(.vertical, 8)
-                        .background(DS.Palette.accentSoft)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 0.9))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if let warn = deepEngine.impulseSpendWarning {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(DS.Palette.warning)
-                        Text(warn)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(DS.Palette.text2)
-                            .lineLimit(2)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(DS.Palette.warning.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-                }
-            }
-
-            DailyQuoteCard()
 
             // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
             switch mode {
@@ -345,13 +335,17 @@ struct OverviewPage: View {
             await core.refreshCoreStatus(sync: sync)
         }
         .onAppear {
-            if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
-            Task { await core.refreshCoreStatus(sync: sync) }
             ledgerSummary.reload(spaceID: store.spaceID)
             deepEngine.recompute(store: store)
-            Task {
-                await deepEngine.probePushedBooks(sync: sync)
-                await TodayHandoffManager.shared.syncBrainAndPull(store: store, sync: sync)
+            let now = Date()
+            if now.timeIntervalSince(lastHomeAppearSyncAt) >= 30 {
+                lastHomeAppearSyncAt = now
+                if store.hasData { Task { await sync.syncNow(reason: "home-appear") } }
+                Task { await core.refreshCoreStatus(sync: sync) }
+                Task {
+                    await deepEngine.probePushedBooks(sync: sync)
+                    await TodayHandoffManager.shared.syncBrainAndPull(store: store, sync: sync)
+                }
             }
             if !onboardingDone {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
@@ -616,6 +610,135 @@ struct OverviewPage: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// 首页合并式核心数据仪表卡（今日完成度 + 心流就绪度 + 我的总余额，融合星狼氛围底纹）
+    private func homeDataDashboardCard(pendingMinutes: Int) -> some View {
+        let isDay = (colorScheme == .light)
+        let total = tasks.count
+        let done = doneTasks.count
+        let ratio = total > 0 ? Double(done) / Double(total) : 0
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                // 左：今日任务进度与心流状态
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text("心流 \(deepEngine.readiness.score)")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(deepEngine.readiness.score >= 70 ? DS.Palette.success : DS.Palette.warning)
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                        Text(deepEngine.readiness.band)
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                            .lineLimit(1)
+                    }
+
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(total == 0 ? "0/0" : "\(done)/\(total)")
+                            .font(.system(size: 20, weight: .bold, design: .monospaced).monospacedDigit())
+                            .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                        Text(pendingMinutes > 0 ? "剩约 \(pendingMinutes) 分" : "今日已清零")
+                            .font(.system(size: 11))
+                            .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.75))
+                            .lineLimit(1)
+                    }
+
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill((isDay ? Color.black : Color.white).opacity(0.12))
+                            Capsule()
+                                .fill(DS.Palette.accent)
+                                .frame(width: max(6, g.size.width * ratio))
+                        }
+                    }
+                    .frame(height: 5)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Rectangle()
+                    .fill(DS.Palette.separator)
+                    .frame(width: 1, height: 52)
+
+                // 右：我的总余额（带隐私眼，点击直达独立记账本）
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "yensign.circle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                        Text("总余额")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.78))
+                        Spacer(minLength: 2)
+                        Button {
+                            DSHaptics.tap()
+                            hideHomeBalance.toggle()
+                        } label: {
+                            Image(systemName: hideHomeBalance ? "eye.slash" : "eye")
+                                .font(.system(size: 11))
+                                .foregroundStyle(DS.Palette.text3)
+                                .frame(width: 24, height: 22)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    NavigationLink {
+                        PersonalLedgerPage()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(hideHomeBalance ? "¥ ****" : PersonalLedgerSummaryStore.formatYuan(ledgerSummary.totalCents))
+                                .font(.system(size: 18, weight: .bold, design: .monospaced).monospacedDigit())
+                                .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Text("记账本 ›")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .frame(width: 124, alignment: .leading)
+            }
+
+            if !deepEngine.readiness.recommendationHint.isEmpty {
+                Text(deepEngine.readiness.recommendationHint)
+                    .font(.system(size: 11))
+                    .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.76))
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 13).padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            Color.clear
+                .overlay {
+                    Image(isDay ? "StarWolfHeroBannerDay" : "StarWolfHeroBanner")
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipped()
+                .overlay {
+                    LinearGradient(
+                        colors: isDay
+                            ? [Color(hex: 0xF7FAFD, opacity: 0.94), Color(hex: 0xF7FAFD, opacity: 0.84), Color(hex: 0xF7FAFD, opacity: 0.68)]
+                            : [Color(hex: 0x0A0F18, opacity: 0.92), Color(hex: 0x0A0F18, opacity: 0.78), Color(hex: 0x0A0F18, opacity: 0.60)],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                }
+                .allowsHitTesting(false)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(DS.Palette.cold.opacity(isDay ? 0.28 : 0.34), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
     private var topStatusAndActionsBar: some View {
         HStack(spacing: 4) {
             Button {
@@ -624,36 +747,22 @@ struct OverviewPage: View {
             } label: {
                 Label("学习助手", systemImage: "location.north.circle")
                     .foregroundStyle(DS.Palette.brass)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 42)
             }
             Button {
                 DSHaptics.tap()
                 quickFlow.activeSheet = .schoolCheckIn
             } label: {
                 Label("在校完成", systemImage: "checklist")
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 42)
             }
-            Menu {
-                ForEach(HomeLayoutMode.allCases) { item in
-                    Button { triggerWorkspaceSwitch(item) } label: {
-                        Label(item.title, systemImage: mode == item ? "checkmark" : item.icon)
-                    }
-                }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: mode.icon)
-                    Image(systemName: "chevron.down").font(.caption2)
-                }
-                .frame(minWidth: 48, minHeight: 44)
-            }
-            .accessibilityLabel("切换工作区，当前\(mode.title)")
             Button {
                 DSHaptics.tap()
                 studyTone = studyTone == .day ? .night : .day
             } label: {
                 Image(systemName: studyTone == .day ? "sun.max.fill" : "moon.stars.fill")
                     .foregroundStyle(studyTone == .day ? DS.Palette.brass : DS.Palette.text2)
-                    .frame(minWidth: 40, minHeight: 44)
+                    .frame(minWidth: 42, minHeight: 42)
             }
             .accessibilityLabel(studyTone == .day ? "当前日间模式，点按切换夜间" : "当前夜间模式，点按切换日间")
             Menu {
@@ -671,7 +780,7 @@ struct OverviewPage: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: 42, minHeight: 42)
                     .overlay(alignment: .topTrailing) {
                         Circle().fill(core.status.isNodeV3 ? DS.Palette.success : DS.Palette.text3)
                             .frame(width: 6, height: 6).padding(7)
@@ -683,8 +792,8 @@ struct OverviewPage: View {
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(DS.Palette.text1)
         .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.10), radius: 6, x: 0, y: 2)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.separator, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func triggerWorkspaceSwitch(_ target: HomeLayoutMode) {

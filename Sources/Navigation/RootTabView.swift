@@ -291,24 +291,16 @@ struct LSTabBar: View {
         }
         .padding(.horizontal, 8)
         .background {
-            ZStack {
-                (scheme == .dark ? Color(hex: 0x0D1420, opacity: 0.95) : Color(hex: 0xF9FBFD, opacity: 0.96))
-                Color.clear
-                    .overlay {
-                        Image(scheme == .dark ? "StarWolfNavAura" : "StarWolfNavAuraDay")
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .clipped()
-                    .opacity(scheme == .dark ? 0.26 : 0.18)
-            }
-            .ignoresSafeArea(edges: .bottom)
+            TabBarBackground(appearance: appearance)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
         }
         .overlay(alignment: .top) {
             Rectangle()
                 .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.25), DS.Palette.separator, DS.Palette.accent.opacity(0.22)],
                                      startPoint: .leading, endPoint: .trailing))
                 .frame(height: 0.8)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -336,9 +328,11 @@ private struct TabBarBackground: View {
                         Image(scheme == .dark ? "StarWolfNavAura" : "StarWolfNavAuraDay")
                             .resizable()
                             .scaledToFill()
+                            .allowsHitTesting(false)
                     }
                     .clipped()
                     .opacity(scheme == .dark ? 0.36 : 0.26)
+                    .allowsHitTesting(false)
                 Color.clear
                     .glassEffect(.regular.tint(DS.Palette.card.opacity(0.32)), in: Rectangle())
                 LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.18 : 0.06)],
@@ -357,9 +351,11 @@ private struct TabBarBackground: View {
                     Image(scheme == .dark ? "StarWolfNavAura" : "StarWolfNavAuraDay")
                         .resizable()
                         .scaledToFill()
+                        .allowsHitTesting(false)
                 }
                 .clipped()
                 .opacity(scheme == .dark ? 0.34 : 0.24)
+                .allowsHitTesting(false)
             LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.35 : 0.06)],
                            startPoint: .top, endPoint: .bottom)
         }

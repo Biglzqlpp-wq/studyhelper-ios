@@ -5,37 +5,76 @@ import UIKit
 ///
 /// 句子来源见 `QuoteLibrary`：服务端内容更新优先，内置古诗文兜底。
 struct DailyQuoteCard: View {
+    var compact: Bool = false
     @State private var quote: DailyQuote = QuoteLibrary.today()
     @State private var showDetail = false
     @State private var copied = false
     @State private var lastLongPress: Date?
 
     var body: some View {
-        DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                LSCardHeader(kicker: "QUOTE / 每日名句",
-                             tag: quote.fromServer ? "在线更新" : "内置")
+        Group {
+            if compact {
+                HStack(alignment: .top, spacing: 10) {
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(DS.Palette.brass)
+                        .frame(width: 2.5)
+                        .padding(.vertical, 2)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("“\(quote.text)”")
+                            .font(.system(size: 14.5, weight: .medium, design: .serif))
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineSpacing(3.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 8) {
+                            Text(quote.sourceLine.isEmpty ? "每日名句" : "—— \(quote.sourceLine)")
+                                .font(.system(size: 11))
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(copied ? "已复制" : "轻点看出处 · 长按复制")
+                                .font(.system(size: 11))
+                                .foregroundStyle(copied ? DS.Palette.success : DS.Palette.text4)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DS.Palette.card.opacity(0.92))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(DS.Palette.brass.opacity(0.28), lineWidth: 0.9)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                DSCard {
+                    VStack(alignment: .leading, spacing: 10) {
+                        LSCardHeader(kicker: "QUOTE / 每日名句",
+                                     tag: quote.fromServer ? "在线更新" : "内置")
 
-                Text("“\(quote.text)”")
-                    .font(.system(size: 17, weight: .medium, design: .serif))
-                    .foregroundStyle(DS.Palette.text1)
-                    .lineSpacing(5)
-                    .fixedSize(horizontal: false, vertical: true)
+                        Text("“\(quote.text)”")
+                            .font(.system(size: 17, weight: .medium, design: .serif))
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                HStack(alignment: .bottom, spacing: 8) {
-                    Text("—— \(quote.sourceLine)")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text4)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        HStack(alignment: .bottom, spacing: 8) {
+                            Text("—— \(quote.sourceLine)")
+                                .font(DS.Typography.small)
+                                .foregroundStyle(DS.Palette.text4)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
 
-                    Spacer(minLength: 0)
+                            Spacer(minLength: 0)
 
-                    Text(copied ? "已复制" : "轻点看出处 · 长按复制")
-                        .font(DS.Typography.label)
-                        .foregroundStyle(copied ? DS.Palette.success : DS.Palette.text5)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                            Text(copied ? "已复制" : "轻点看出处 · 长按复制")
+                                .font(DS.Typography.label)
+                                .foregroundStyle(copied ? DS.Palette.success : DS.Palette.text5)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
                 }
             }
         }

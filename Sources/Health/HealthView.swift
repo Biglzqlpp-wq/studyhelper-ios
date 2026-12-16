@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// 健康页：授权入口 + 最近 7 天睡眠 + 健康 App 导出 XML 的兜底导入。
 /// 这里不写 Fxerly.json，睡眠只落独立文件 `sleep-Fxerly.json`。
 struct HealthView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var health: HealthStore
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -27,7 +28,8 @@ struct HealthView: View {
                sideTop: bodyStore.latestEntry?.status.rawValue ?? (health.isAvailable ? "HK READY" : "LOCAL"),
                sideBottom: "\(bodyStore.entries.count) 条") {
 
-            // Nano Banana 3 翡翠星轨健康视觉头图
+            // 翡翠星轨健康视觉头图（昼夜自适应）
+            let isDay = (colorScheme == .light)
             Color.clear
                 .overlay {
                     Image("StarWolfHealthBanner")
@@ -38,13 +40,15 @@ struct HealthView: View {
                 .clipped()
                 .overlay {
                     LinearGradient(
-                        colors: [Color(hex: 0x0B131E, opacity: 0.86), Color(hex: 0x0B131E, opacity: 0.32)],
+                        colors: isDay
+                            ? [Color.white.opacity(0.92), Color.white.opacity(0.62)]
+                            : [Color(hex: 0x0B131E, opacity: 0.86), Color(hex: 0x0B131E, opacity: 0.32)],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
                     .allowsHitTesting(false)
                 }
-                .frame(height: 88)
+                .frame(height: 80)
                 .overlay(alignment: .leading) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("BODY TELEMETRY · 三端联动")
@@ -52,13 +56,13 @@ struct HealthView: View {
                             .foregroundStyle(DS.Palette.success)
                         Text(bodyStore.latestEntry.map { "最新：\($0.status.rawValue) · 精力 \($0.energyLevel)/10" } ?? "记录此刻身体状态，动态调节今日学习负荷")
                             .font(DS.Typography.bodyStrong)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
                             .lineLimit(2)
                     }
                     .padding(.horizontal, 14)
                 }
-                .clipShape(CutCornerShape(cut: 10))
-                .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.success.opacity(0.35), lineWidth: 1) }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.success.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             LSSection(index: "00", title: "记录当前身体状况", trailing: "同步朋友圈")
 

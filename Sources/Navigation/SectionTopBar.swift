@@ -56,6 +56,7 @@ struct SectionTopBarItem: Identifiable, Hashable {
     let title: String
     let icon: String
     var badge: String? = nil
+    var isExternal: Bool = false
 }
 
 /// 每个板块页顶部的可横向拖动工业导航栏（支持切换“简略模式”与自定义隐藏部分选项）
@@ -90,6 +91,11 @@ struct SectionTopBar: View {
                                     Text(item.title)
                                         .font(.system(size: 12.5, weight: active ? .bold : .medium))
                                         .lineLimit(1)
+                                    if item.isExternal {
+                                        Image(systemName: "arrow.up.right")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .opacity(0.65)
+                                    }
                                 }
                                 if let b = item.badge, !b.isEmpty, !nav.topBarCompact {
                                     Text(b)

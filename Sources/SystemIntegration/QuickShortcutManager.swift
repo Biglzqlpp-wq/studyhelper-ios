@@ -162,9 +162,15 @@ final class StudyHelperSceneDelegate: NSObject, UIWindowSceneDelegate {
 struct ThumbQuickDockOverlay: View {
     @ObservedObject private var flow = AppFlowCoordinator.shared
     @ObservedObject private var appearance = TodayOSAppearanceStore.shared
+    @ObservedObject private var pet = GeminiPetStore.shared
+    @ObservedObject private var nav = IndustrialNavState.shared
+
+    private var shouldHideForAvoidance: Bool {
+        flow.activeSheet != nil || nav.sidebarOpen || (pet.visible && !pet.collapsed)
+    }
 
     var body: some View {
-        if appearance.showThumbDock {
+        if appearance.showThumbDock && !shouldHideForAvoidance {
             VStack {
                 Spacer()
                 HStack {
