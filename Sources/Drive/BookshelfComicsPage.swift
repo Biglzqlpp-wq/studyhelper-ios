@@ -200,36 +200,99 @@ final class BookshelfComicsStore: ObservableObject {
             let imageExts: Set<String> = ["jpg", "jpeg", "png", "webp", "gif", "heic"]
             let textExts: Set<String> = ["txt", "md", "html", "xhtml", "htm"]
 
-            let imgEntries = entries.filter { e in
+            let allImgEntries = entries.filter { e in
                 let pe = (e.name as NSString).pathExtension.lowercased()
                 return imageExts.contains(pe)
             }
+            // 过滤 EPUB 中极小装饰图标（< 6KB），避免误把纯文字小说里的图标当漫画
+            let substantialImgs = allImgEntries.filter { $0.data.count >= 6 * 1024 }
+            let imgEntries = substantialImgs.isEmpty ? allImgEntries : substantialImgs
+
             let textEntries = entries.filter { e in
                 let pe = (e.name as NSString).pathExtension.lowercased()
-                return textExts.contains(pe)
+                let base = (e.name as NSString).lastPathComponent.lowercased()
+                return textExts.contains(pe) && base != "nav.xhtml" && base != "toc.xhtml" && base != "toc.ncx"
             }
 
-            if ext != "epub" && !imgEntries.isEmpty {
+            // 预解析文本长度 + 提取 HTML/XHTML 中的图片引用顺序（修复固定版面漫画 EPUB 识别与排序）
+            var combined: [String] = []
+            var referencedImgOrder: [String] = []
+            var totalTextChars = 0
+            for ent in textEntries {
+                let pe = (ent.name as NSString).pathExtension.lowercased()
+                let rawStr = decodeText(ent.data)
+                if pe == "html" || pe == "xhtml" || pe == "htm" {
+                    let srcs = Self.extractImageSrcs(from: rawStr)
+                    for src in srcs {
+                        let base = ((src as NSString).lastPathComponent.removingPercentEncoding ?? (src as NSString).lastPathComponent).lowercased()
+                        if !base.isEmpty && !referencedImgOrder.contains(base) {
+                            referencedImgOrder.append(base)
+                        }
+                    }
+                    let clean = MiniZipReader.stripHTML(rawStr)
+                    if !clean.isEmpty {
+                        combined.append(clean)
+                        let nonSpace = clean.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) && !CharacterSet.decimalDigits.contains($0) }
+                        totalTextChars += nonSpace.count
+                    }
+                } else {
+                    let clean = rawStr.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !clean.isEmpty {
+                        combined.append(clean)
+                        totalTextChars += clean.count
+                    }
+                }
+            }
+
+            // 智能判定：ZIP/CBZ 有图即漫画；EPUB 当有效大图 >= 4 且人均正文极少（典型漫画/画集 EPUB）自动识别为漫画！
+            let isComicEPUB: Bool = {
+                guard ext == "epub", !imgEntries.isEmpty else { return false }
+                let imgCount = imgEntries.count
+                let avgCharsPerImg = totalTextChars / max(1, imgCount)
+                if imgCount >= 4 && (totalTextChars < 600 || avgCharsPerImg < 120) { return true }
+                if imgCount >= 12 && avgCharsPerImg < 200 { return true }
+                return false
+            }()
+
+            if (ext != "epub" && !imgEntries.isEmpty) || isComicEPUB {
+                // 优先按 EPUB XHTML 内引用顺序排序，未引用的大图按自然数字序追加
+                let orderedImgs: [MiniZipReader.Entry]
+                if !referencedImgOrder.isEmpty {
+                    var used = Set<String>()
+                    var byBase: [String: [MiniZipReader.Entry]] = [:]
+                    for im in imgEntries {
+                        let b = (im.name as NSString).lastPathComponent.lowercased()
+                        byBase[b, default: []].append(im)
+                    }
+                    var ordered: [MiniZipReader.Entry] = []
+                    for ref in referencedImgOrder {
+                        if let list = byBase[ref] {
+                            for im in list where used.insert(im.name).inserted {
+                                ordered.append(im)
+                            }
+                        }
+                    }
+                    for im in imgEntries where used.insert(im.name).inserted {
+                        ordered.append(im)
+                    }
+                    orderedImgs = ordered
+                } else {
+                    orderedImgs = imgEntries
+                }
+
                 var saved: [String] = []
                 let prefix = "zipcomic-\(UUID().uuidString.prefix(6))"
-                for (idx, ent) in imgEntries.prefix(300).enumerated() {
+                for (idx, ent) in orderedImgs.prefix(2000).enumerated() {
                     let pe = (ent.name as NSString).pathExtension.lowercased()
                     let fn = "\(prefix)-\(String(format: "%04d", idx)).\(pe.isEmpty ? "jpg" : pe)"
                     try ent.data.write(to: shelfDir.appendingPathComponent(fn), options: .atomic)
                     saved.append(fn)
                 }
-                let item = LocalShelfItem(id: UUID().uuidString, title: title, kind: .comic, fileNames: saved, progress: 0, addedAt: Date(), sourceTag: "\(sourceTag)·压缩包")
+                let item = LocalShelfItem(id: UUID().uuidString, title: title, kind: .comic, fileNames: saved, progress: 0, addedAt: Date(), sourceTag: ext == "epub" ? "\(sourceTag)·EPUB漫画" : "\(sourceTag)·压缩包")
                 items.insert(item, at: 0)
                 save()
                 return item
-            } else if !textEntries.isEmpty {
-                var combined: [String] = []
-                for ent in textEntries {
-                    let pe = (ent.name as NSString).pathExtension.lowercased()
-                    let rawStr = decodeText(ent.data)
-                    let clean = (pe == "html" || pe == "xhtml" || pe == "htm") ? MiniZipReader.stripHTML(rawStr) : rawStr
-                    if !clean.isEmpty { combined.append(clean) }
-                }
+            } else if !combined.isEmpty {
                 let mergedText = combined.joined(separator: "\n\n────────────\n\n")
                 let fn = "ebook-\(UUID().uuidString.prefix(8)).txt"
                 try Data(mergedText.utf8).write(to: shelfDir.appendingPathComponent(fn), options: .atomic)
@@ -319,6 +382,19 @@ final class BookshelfComicsStore: ObservableObject {
         if let s = String(data: data, encoding: gbk) { return s }
         if let s = String(data: data, encoding: .utf16) { return s }
         return "（无法以 UTF-8/GBK 解码该文本，建议使用 .txt / .md / .epub / .pdf / .zip / .cbz 格式）"
+    }
+
+    /// 从 EPUB 的 HTML/XHTML 提取 <img src> 与 SVG <image xlink:href / href> 图片引用顺序
+    private static func extractImageSrcs(from html: String) -> [String] {
+        let pattern = #"(?:<img[^>]+src|<image[^>]+(?:xlink:href|href))\s*=\s*["']([^"']+)["']"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return [] }
+        let ns = html as NSString
+        let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
+        return matches.compactMap { m in
+            guard m.numberOfRanges > 1 else { return nil }
+            let r = m.range(at: 1)
+            return r.location != NSNotFound ? ns.substring(with: r) : nil
+        }
     }
 }
 
@@ -817,49 +893,453 @@ private struct URLBookImportSheet: View {
     }
 }
 
-// MARK: - 护眼电子书 / 条漫 / PDF 阅读器
+// MARK: - 专业级电子书 / 漫画 / PDF 阅读器
+
+private enum ReaderLineSpacingMode: String, CaseIterable, Identifiable {
+    case compact = "紧凑"
+    case comfort = "舒适"
+    case loose = "宽松"
+    var id: String { rawValue }
+    var value: CGFloat {
+        switch self {
+        case .compact: return 5
+        case .comfort: return 9
+        case .loose: return 14
+        }
+    }
+}
+
+private struct EbookChapter: Identifiable {
+    let id: Int
+    let title: String
+    let body: String
+}
 
 private struct LocalEbookReaderView: View {
     let item: LocalShelfItem
     @Environment(\.dismiss) private var dismiss
-    @State private var theme: DriveReaderTheme = .night
-    @State private var fontSize: CGFloat = 17
-    @State private var contentText: String = ""
+    @AppStorage("todayos.reader.theme.v2") private var themeRaw: String = DriveReaderTheme.night.rawValue
+    @AppStorage("todayos.reader.fontSize.v2") private var fontSize: Double = 18
+    @AppStorage("todayos.reader.lineSpacing.v2") private var spacingRaw: String = ReaderLineSpacingMode.comfort.rawValue
+
+    @State private var chapters: [EbookChapter] = []
+    @State private var chapterIndex: Int = 0
+    @State private var showControls: Bool = true
+    @State private var showTOC: Bool = false
+    @State private var showSettingsPanel: Bool = false
+
+    private var theme: DriveReaderTheme {
+        DriveReaderTheme(rawValue: themeRaw) ?? .night
+    }
+    private var spacingMode: ReaderLineSpacingMode {
+        ReaderLineSpacingMode(rawValue: spacingRaw) ?? .comfort
+    }
 
     var body: some View {
         ZStack {
             theme.background.ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack {
-                    Button { dismiss() } label: { Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold)) }
-                    Text(item.title).font(.system(size: 15, weight: .bold)).lineLimit(1)
-                    Spacer()
-                    HStack(spacing: 10) {
-                        Button("A-") { fontSize = max(13, fontSize - 1) }
-                        Button("A+") { fontSize = min(26, fontSize + 1) }
-                        Menu {
-                            ForEach(DriveReaderTheme.allCases) { t in Button(t.title) { theme = t } }
-                        } label: { Image(systemName: "paintpalette") }
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundStyle(theme.textColor)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(theme.background.opacity(0.95))
 
+            // 主阅读区域（按章节轻量渲染，支持单击沉浸显隐工具栏）
+            ScrollViewReader { proxy in
                 ScrollView {
-                    Text(contentText)
-                        .font(.system(size: fontSize, design: .serif))
+                    VStack(alignment: .leading, spacing: 14) {
+                        Color.clear.frame(height: 1).id("chapterTop")
+
+                        if chapters.indices.contains(chapterIndex) {
+                            let ch = chapters[chapterIndex]
+                            Text(ch.title)
+                                .font(.system(size: CGFloat(fontSize) + 3, weight: .bold, design: .serif))
+                                .foregroundStyle(theme.textColor)
+                                .padding(.top, 12)
+
+                            Text(ch.body)
+                                .font(.system(size: CGFloat(fontSize), design: .serif))
+                                .foregroundStyle(theme.textColor)
+                                .lineSpacing(spacingMode.value)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+
+                            // 章节底部快速翻章区
+                            HStack(spacing: 12) {
+                                Button {
+                                    if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
+                                } label: {
+                                    Text("上一章")
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .frame(maxWidth: .infinity, minHeight: 42)
+                                        .background(theme.textColor.opacity(0.08))
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                                .disabled(chapterIndex == 0)
+
+                                Button {
+                                    if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
+                                } label: {
+                                    Text(chapterIndex + 1 < chapters.count ? "下一章" : "已是末章")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .frame(maxWidth: .infinity, minHeight: 42)
+                                        .background(DS.Palette.accent.opacity(chapterIndex + 1 < chapters.count ? 0.18 : 0.06))
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                                .disabled(chapterIndex + 1 >= chapters.count)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(theme.textColor)
+                            .padding(.top, 18)
+                            .padding(.bottom, 84)
+                        } else {
+                            ProgressView("正在整理章节…")
+                                .tint(theme.textColor)
+                                .frame(maxWidth: .infinity, minHeight: 240)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.top, 52)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showControls.toggle()
+                        if !showControls { showSettingsPanel = false }
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if showControls {
+                        HStack(spacing: 10) {
+                            Button { dismiss() } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .frame(width: 34, height: 34)
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title)
+                                    .font(.system(size: 14, weight: .bold))
+                                    .lineLimit(1)
+                                Text(chapters.isEmpty ? "加载中" : "第 \(chapterIndex + 1) / \(chapters.count) 章 · \(Int(round(Double(chapterIndex + 1) / Double(max(1, chapters.count)) * 100)))%")
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .opacity(0.68)
+                            }
+                            Spacer()
+                            Button { showTOC = true } label: {
+                                Image(systemName: "list.bullet")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .frame(width: 34, height: 34)
+                            }
+                        }
                         .foregroundStyle(theme.textColor)
-                        .lineSpacing(8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20).padding(.vertical, 16)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(theme.background.opacity(0.96))
+                        .overlay(alignment: .bottom) { Divider().opacity(0.25) }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if showControls {
+                        VStack(spacing: 10) {
+                            if showSettingsPanel {
+                                VStack(spacing: 10) {
+                                    HStack(spacing: 10) {
+                                        Text("字号 \(Int(fontSize))").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+                                        Slider(value: $fontSize, in: 14...28, step: 1).tint(DS.Palette.accent)
+                                    }
+                                    HStack(spacing: 8) {
+                                        Text("行距").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+                                        ForEach(ReaderLineSpacingMode.allCases) { m in
+                                            Button(m.rawValue) { spacingRaw = m.rawValue }
+                                                .font(.system(size: 12, weight: spacingMode == m ? .bold : .medium))
+                                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                                .background(spacingMode == m ? DS.Palette.accent : theme.textColor.opacity(0.10))
+                                                .foregroundStyle(spacingMode == m ? .white : theme.textColor)
+                                                .clipShape(Capsule())
+                                        }
+                                        Spacer()
+                                    }
+                                    HStack(spacing: 8) {
+                                        Text("主题").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+                                        ForEach(DriveReaderTheme.allCases) { t in
+                                            Button(t.title) { themeRaw = t.rawValue }
+                                                .font(.system(size: 11.5, weight: theme == t ? .bold : .medium))
+                                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                                .background(t.background)
+                                                .foregroundStyle(t.textColor)
+                                                .overlay(Capsule().stroke(theme == t ? DS.Palette.accent : theme.textColor.opacity(0.25), lineWidth: theme == t ? 1.8 : 0.8))
+                                                .clipShape(Capsule())
+                                        }
+                                        Spacer()
+                                    }
+                                }
+                                .padding(12)
+                                .background(theme.background.opacity(0.98))
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.textColor.opacity(0.14), lineWidth: 0.8))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                            }
+
+                            if chapters.count > 1 {
+                                HStack(spacing: 10) {
+                                    Button {
+                                        if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
+                                    } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
+                                    .disabled(chapterIndex == 0)
+
+                                    Slider(
+                                        value: Binding(
+                                            get: { Double(chapterIndex) },
+                                            set: { switchChapter(to: Int($0.rounded()), proxy: proxy) }
+                                        ),
+                                        in: 0...Double(max(1, chapters.count - 1)),
+                                        step: 1
+                                    )
+                                    .tint(DS.Palette.accent)
+
+                                    Button {
+                                        if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
+                                    } label: { Image(systemName: "chevron.right").frame(width: 28, height: 28) }
+                                    .disabled(chapterIndex + 1 >= chapters.count)
+                                }
+                            }
+
+                            HStack {
+                                Button { showTOC = true } label: { Label("目录", systemImage: "list.bullet").font(.system(size: 12.5, weight: .semibold)) }
+                                Spacer()
+                                Button { withAnimation(.easeInOut(duration: 0.18)) { showSettingsPanel.toggle() } } label: {
+                                    Label("排版与护眼", systemImage: "textformat.size").font(.system(size: 12.5, weight: .semibold))
+                                }
+                                Spacer()
+                                Button {
+                                    themeRaw = (theme == .night ? DriveReaderTheme.parchment.rawValue : DriveReaderTheme.night.rawValue)
+                                } label: {
+                                    Label(theme == .night ? "日间" : "夜间", systemImage: theme == .night ? "sun.max.fill" : "moon.fill")
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .foregroundStyle(theme.textColor)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(theme.background.opacity(0.96))
+                        .overlay(alignment: .top) { Divider().opacity(0.25) }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .sheet(isPresented: $showTOC) {
+                    NavigationStack {
+                        List(chapters) { ch in
+                            Button {
+                                showTOC = false
+                                switchChapter(to: ch.id, proxy: proxy)
+                            } label: {
+                                HStack {
+                                    Text(ch.title)
+                                        .font(.system(size: 14, weight: ch.id == chapterIndex ? .bold : .regular))
+                                        .foregroundStyle(ch.id == chapterIndex ? DS.Palette.accent : DS.Palette.text1)
+                                    Spacer()
+                                    if ch.id == chapterIndex {
+                                        Image(systemName: "checkmark").foregroundStyle(DS.Palette.accent)
+                                    }
+                                }
+                            }
+                        }
+                        .navigationTitle("目录（\(chapters.count) 章）")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("关闭") { showTOC = false } }
+                        }
+                    }
+                    .presentationDetents([.medium, .large])
                 }
             }
         }
+        .statusBarHidden(!showControls)
         .onAppear {
-            contentText = BookshelfComicsStore.shared.readText(for: item)
-            BookshelfComicsStore.shared.updateProgress(id: item.id, progress: max(item.progress, 0.25))
+            let raw = BookshelfComicsStore.shared.readText(for: item)
+            let parsed = Self.splitChapters(from: raw, fallbackTitle: item.title)
+            chapters = parsed
+            if parsed.count > 1 && item.progress > 0 {
+                let restored = Int(round(item.progress * Double(parsed.count - 1)))
+                chapterIndex = min(parsed.count - 1, max(0, restored))
+            } else {
+                chapterIndex = 0
+            }
+            saveChapterProgress()
+        }
+    }
+
+    private func switchChapter(to idx: Int, proxy: ScrollViewProxy) {
+        guard chapters.indices.contains(idx) else { return }
+        chapterIndex = idx
+        saveChapterProgress()
+        withAnimation(.easeOut(duration: 0.15)) {
+            proxy.scrollTo("chapterTop", anchor: .top)
+        }
+    }
+
+    private func saveChapterProgress() {
+        let p = chapters.count <= 1 ? 1.0 : Double(chapterIndex) / Double(max(1, chapters.count - 1))
+        BookshelfComicsStore.shared.updateProgress(id: item.id, progress: max(0.01, p))
+    }
+
+    private static func splitChapters(from text: String, fallbackTitle: String) -> [EbookChapter] {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return [EbookChapter(id: 0, title: fallbackTitle, body: "（此文件暂无可显示的文本内容）")]
+        }
+        // 1. 优先按 EPUB 章节分隔符切分
+        if trimmed.contains("────────────") {
+            let parts = trimmed.components(separatedBy: "────────────")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if parts.count > 1 {
+                return parts.enumerated().map { idx, part in
+                    let firstLine = part.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? "第 \(idx + 1) 节"
+                    let title = firstLine.count <= 32 ? firstLine : "第 \(idx + 1) 节"
+                    return EbookChapter(id: idx, title: title, body: part)
+                }
+            }
+        }
+        // 2. 按常见中文章节标题切分（第X章 / 第X回 / Chapter X）
+        let lines = trimmed.components(separatedBy: .newlines)
+        let chapterRegex = try? NSRegularExpression(pattern: #"^\s*(第[零一二三四五六七八九十百千万0-9]+[章节回卷集部篇]|Chapter\s+[0-9]+)"#, options: [.caseInsensitive])
+        var buckets: [(String, [String])] = []
+        var curTitle = fallbackTitle
+        var curLines: [String] = []
+        for ln in lines {
+            let ns = ln as NSString
+            if ln.count <= 42, let m = chapterRegex?.firstMatch(in: ln, range: NSRange(location: 0, length: ns.length)), m.range.location != NSNotFound {
+                if !curLines.isEmpty {
+                    buckets.append((curTitle, curLines))
+                    curLines = []
+                }
+                curTitle = ln.trimmingCharacters(in: .whitespaces)
+            } else {
+                curLines.append(ln)
+            }
+        }
+        if !curLines.isEmpty { buckets.append((curTitle, curLines)) }
+        if buckets.count > 1 {
+            return buckets.enumerated().map { i, b in
+                EbookChapter(id: i, title: b.0, body: b.1.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+        }
+        // 3. 无显式章节的超长文本，每 4000 字自动分段防单 Text 卡顿
+        if trimmed.count > 4500 {
+            var res: [EbookChapter] = []
+            var idx = trimmed.startIndex
+            var partNo = 1
+            while idx < trimmed.endIndex {
+                let end = trimmed.index(idx, offsetBy: 4000, limitedBy: trimmed.endIndex) ?? trimmed.endIndex
+                res.append(EbookChapter(id: partNo - 1, title: "\(fallbackTitle) · 第 \(partNo) 段", body: String(trimmed[idx..<end])))
+                idx = end
+                partNo += 1
+            }
+            return res
+        }
+        return [EbookChapter(id: 0, title: fallbackTitle, body: trimmed)]
+    }
+}
+
+private enum ComicReadDirection: String, CaseIterable, Identifiable {
+    case webtoon = "条漫竖滑"
+    case pagedLTR = "左右翻页"
+    case pagedRTL = "日漫右翻"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .webtoon: return "arrow.up.and.down.text.horizontal"
+        case .pagedLTR: return "book.pages"
+        case .pagedRTL: return "arrow.left.to.line"
+        }
+    }
+}
+
+private final class ComicImageMemoryCache {
+    static let shared = ComicImageMemoryCache()
+    private let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 24
+        return c
+    }()
+    func image(at path: String) -> UIImage? {
+        if let hit = cache.object(forKey: path as NSString) { return hit }
+        guard let img = UIImage(contentsOfFile: path) else { return nil }
+        cache.setObject(img, forKey: path as NSString)
+        return img
+    }
+}
+
+/// 基于 UIScrollView 的专业可缩放漫画单页（支持双指 1x~4x 缩放、双击 2.2x 放大/还原、自由拖拽分镜、单击透传）
+private struct ZoomableComicPageView: UIViewRepresentable {
+    let imagePath: String
+    let onSingleTap: (CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onSingleTap: onSingleTap) }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.backgroundColor = .black
+        scroll.minimumZoomScale = 1.0
+        scroll.maximumZoomScale = 4.0
+        scroll.bouncesZoom = true
+        scroll.showsVerticalScrollIndicator = false
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.delegate = context.coordinator
+
+        let iv = UIImageView()
+        iv.contentMode = .scaleAspectFit
+        iv.backgroundColor = .black
+        iv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        iv.frame = scroll.bounds
+        scroll.addSubview(iv)
+        context.coordinator.imageView = iv
+        context.coordinator.scrollView = scroll
+
+        let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        scroll.addGestureRecognizer(doubleTap)
+
+        let singleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleSingleTap(_:)))
+        singleTap.numberOfTapsRequired = 1
+        singleTap.require(toFail: doubleTap)
+        scroll.addGestureRecognizer(singleTap)
+
+        iv.image = ComicImageMemoryCache.shared.image(at: imagePath)
+        return scroll
+    }
+
+    func updateUIView(_ scroll: UIScrollView, context: Context) {
+        context.coordinator.onSingleTap = onSingleTap
+        if context.coordinator.currentPath != imagePath {
+            context.coordinator.currentPath = imagePath
+            scroll.setZoomScale(1.0, animated: false)
+            context.coordinator.imageView?.image = ComicImageMemoryCache.shared.image(at: imagePath)
+        }
+    }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        var onSingleTap: (CGFloat) -> Void
+        weak var imageView: UIImageView?
+        weak var scrollView: UIScrollView?
+        var currentPath: String = ""
+
+        init(onSingleTap: @escaping (CGFloat) -> Void) { self.onSingleTap = onSingleTap }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        @objc func handleSingleTap(_ g: UITapGestureRecognizer) {
+            guard let sv = scrollView, sv.bounds.width > 0 else { return }
+            let ratio = g.location(in: sv).x / sv.bounds.width
+            onSingleTap(ratio)
+        }
+
+        @objc func handleDoubleTap(_ g: UITapGestureRecognizer) {
+            guard let sv = scrollView else { return }
+            if sv.zoomScale > 1.1 {
+                sv.setZoomScale(1.0, animated: true)
+            } else {
+                let pt = g.location(in: imageView)
+                let w = sv.bounds.width / 2.2
+                let h = sv.bounds.height / 2.2
+                sv.zoom(to: CGRect(x: pt.x - w / 2, y: pt.y - h / 2, width: w, height: h), animated: true)
+            }
         }
     }
 }
@@ -867,42 +1347,207 @@ private struct LocalEbookReaderView: View {
 private struct LocalComicStripReaderView: View {
     let item: LocalShelfItem
     @Environment(\.dismiss) private var dismiss
-    @State private var zoom: CGFloat = 1.0
+    @AppStorage("todayos.comic.direction.v2") private var directionRaw: String = ComicReadDirection.webtoon.rawValue
+    @State private var currentPage: Int = 0
+    @State private var showChrome: Bool = true
+    @State private var webtoonJumpID: Int? = nil
+
+    private var direction: ComicReadDirection {
+        ComicReadDirection(rawValue: directionRaw) ?? .webtoon
+    }
+    private var totalPages: Int { max(1, item.fileNames.count) }
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             Color.black.ignoresSafeArea()
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(item.fileNames, id: \.self) { fn in
-                        if let img = UIImage(contentsOfFile: BookshelfComicsStore.shared.fileURL(for: fn).path) {
-                            Image(uiImage: img).resizable().scaledToFit().frame(maxWidth: .infinity)
+
+            if direction == .webtoon {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(item.fileNames.enumerated()), id: \.offset) { idx, fn in
+                                let path = BookshelfComicsStore.shared.fileURL(for: fn).path
+                                Group {
+                                    if let img = ComicImageMemoryCache.shared.image(at: path) {
+                                        Image(uiImage: img)
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(maxWidth: .infinity)
+                                    } else {
+                                        Color.black.frame(height: 360)
+                                    }
+                                }
+                                .id(idx)
+                                .onAppear {
+                                    currentPage = idx
+                                    persistProgress(page: idx)
+                                }
+                            }
                         }
                     }
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.18)) { showChrome.toggle() }
+                    }
+                    .onAppear {
+                        let start = restoredPageIndex()
+                        currentPage = start
+                        if start > 0 {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                                proxy.scrollTo(start, anchor: .top)
+                            }
+                        }
+                    }
+                    .onChange(of: webtoonJumpID) { _, target in
+                        guard let target else { return }
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            proxy.scrollTo(target, anchor: .top)
+                        }
+                        webtoonJumpID = nil
+                    }
                 }
-                .scaleEffect(zoom)
-                .gesture(MagnificationGesture().onChanged { val in zoom = min(2.5, max(1.0, val)) })
+            } else {
+                TabView(selection: $currentPage) {
+                    ForEach(Array(item.fileNames.enumerated()), id: \.offset) { idx, fn in
+                        let path = BookshelfComicsStore.shared.fileURL(for: fn).path
+                        ZoomableComicPageView(imagePath: path) { xRatio in
+                            handlePagedTap(xRatio: xRatio)
+                        }
+                        .tag(idx)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .environment(\.layoutDirection, direction == .pagedRTL ? .rightToLeft : .leftToRight)
+                .ignoresSafeArea()
+                .onAppear {
+                    currentPage = restoredPageIndex()
+                }
+                .onChange(of: currentPage) { _, newPage in
+                    persistProgress(page: newPage)
+                }
             }
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Color.black.opacity(0.65))
-                        .clipShape(Circle())
+
+            // 顶部悬浮栏（单击屏幕中央可隐藏）
+            VStack {
+                if showChrome {
+                    HStack(spacing: 10) {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 36, height: 36)
+                                .background(Color.black.opacity(0.68))
+                                .clipShape(Circle())
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.title)
+                                .font(.system(size: 13.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text("\(currentPage + 1) / \(totalPages) 页 · \(direction.rawValue)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Color.white.opacity(0.75))
+                        }
+                        Spacer()
+                        Menu {
+                            ForEach(ComicReadDirection.allCases) { d in
+                                Button {
+                                    directionRaw = d.rawValue
+                                } label: {
+                                    Label(d.rawValue, systemImage: direction == d ? "checkmark" : d.icon)
+                                }
+                            }
+                        } label: {
+                            Label(direction.rawValue, systemImage: direction.icon)
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(Color.black.opacity(0.68))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(LinearGradient(colors: [Color.black.opacity(0.82), .clear], startPoint: .top, endPoint: .bottom))
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
+
                 Spacer()
-                Text("\(item.title) · \(item.fileNames.count)P")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+
+                // 底部进度滑块与快捷翻页栏
+                if showChrome {
+                    VStack(spacing: 8) {
+                        if totalPages > 1 {
+                            HStack(spacing: 10) {
+                                Button { jumpToPage(currentPage - 1) } label: {
+                                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)).frame(width: 30, height: 30)
+                                }
+                                .disabled(currentPage <= 0)
+
+                                Slider(
+                                    value: Binding(
+                                        get: { Double(currentPage) },
+                                        set: { jumpToPage(Int($0.rounded())) }
+                                    ),
+                                    in: 0...Double(max(1, totalPages - 1)),
+                                    step: 1
+                                )
+                                .tint(DS.Palette.brass)
+
+                                Button { jumpToPage(currentPage + 1) } label: {
+                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).frame(width: 30, height: 30)
+                                }
+                                .disabled(currentPage >= totalPages - 1)
+                            }
+                        }
+                        HStack {
+                            Text(direction == .webtoon ? "单击显隐菜单 · 竖向无接缝滚屏" : "点左右边缘翻页 · 双击放大 · 捏合缩放")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Color.white.opacity(0.72))
+                            Spacer()
+                            Text("\(Int(round(Double(currentPage + 1) / Double(totalPages) * 100)))%")
+                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(DS.Palette.brass)
+                        }
+                    }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Color.black.opacity(0.65))
-                    .clipShape(Capsule())
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .background(Color.black.opacity(0.84))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
-            .padding(.horizontal, 16).padding(.top, 12)
         }
-        .onAppear { BookshelfComicsStore.shared.updateProgress(id: item.id, progress: 1.0) }
+        .statusBarHidden(!showChrome)
+    }
+
+    private func restoredPageIndex() -> Int {
+        guard item.fileNames.count > 1, item.progress > 0 else { return 0 }
+        return min(item.fileNames.count - 1, max(0, Int(round(item.progress * Double(item.fileNames.count - 1)))))
+    }
+
+    private func persistProgress(page: Int) {
+        let p = totalPages <= 1 ? 1.0 : Double(page) / Double(max(1, totalPages - 1))
+        BookshelfComicsStore.shared.updateProgress(id: item.id, progress: max(0.01, p))
+    }
+
+    private func jumpToPage(_ target: Int) {
+        let clamped = min(totalPages - 1, max(0, target))
+        currentPage = clamped
+        persistProgress(page: clamped)
+        if direction == .webtoon {
+            webtoonJumpID = clamped
+        }
+    }
+
+    private func handlePagedTap(xRatio: CGFloat) {
+        if xRatio < 0.26 {
+            let delta = (direction == .pagedRTL) ? 1 : -1
+            withAnimation(.easeOut(duration: 0.16)) { jumpToPage(currentPage + delta) }
+        } else if xRatio > 0.74 {
+            let delta = (direction == .pagedRTL) ? -1 : 1
+            withAnimation(.easeOut(duration: 0.16)) { jumpToPage(currentPage + delta) }
+        } else {
+            withAnimation(.easeInOut(duration: 0.18)) { showChrome.toggle() }
+        }
     }
 }
 
