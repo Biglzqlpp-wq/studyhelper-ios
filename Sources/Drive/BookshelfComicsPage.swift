@@ -939,214 +939,30 @@ private struct LocalEbookReaderView: View {
         ZStack {
             theme.background.ignoresSafeArea()
 
-            // 主阅读区域（按章节轻量渲染，支持单击沉浸显隐工具栏）
             ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Color.clear.frame(height: 1).id("chapterTop")
-
-                        if chapters.indices.contains(chapterIndex) {
-                            let ch = chapters[chapterIndex]
-                            Text(ch.title)
-                                .font(.system(size: CGFloat(fontSize) + 3, weight: .bold, design: .serif))
-                                .foregroundStyle(theme.textColor)
-                                .padding(.top, 12)
-
-                            Text(ch.body)
-                                .font(.system(size: CGFloat(fontSize), design: .serif))
-                                .foregroundStyle(theme.textColor)
-                                .lineSpacing(spacingMode.value)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled)
-
-                            // 章节底部快速翻章区
-                            HStack(spacing: 12) {
-                                Button {
-                                    if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
-                                } label: {
-                                    Text("上一章")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .frame(maxWidth: .infinity, minHeight: 42)
-                                        .background(theme.textColor.opacity(0.08))
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                                .disabled(chapterIndex == 0)
-
-                                Button {
-                                    if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
-                                } label: {
-                                    Text(chapterIndex + 1 < chapters.count ? "下一章" : "已是末章")
-                                        .font(.system(size: 13, weight: .bold))
-                                        .frame(maxWidth: .infinity, minHeight: 42)
-                                        .background(DS.Palette.accent.opacity(chapterIndex + 1 < chapters.count ? 0.18 : 0.06))
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                                .disabled(chapterIndex + 1 >= chapters.count)
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(theme.textColor)
-                            .padding(.top, 18)
-                            .padding(.bottom, 84)
-                        } else {
-                            ProgressView("正在整理章节…")
-                                .tint(theme.textColor)
-                                .frame(maxWidth: .infinity, minHeight: 240)
+                chapterContentView(proxy: proxy)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showControls.toggle()
+                            if !showControls { showSettingsPanel = false }
                         }
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 52)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        showControls.toggle()
-                        if !showControls { showSettingsPanel = false }
-                    }
-                }
-                .overlay(alignment: .top) {
-                    if showControls {
-                        HStack(spacing: 10) {
-                            Button { dismiss() } label: {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .frame(width: 34, height: 34)
-                            }
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title)
-                                    .font(.system(size: 14, weight: .bold))
-                                    .lineLimit(1)
-                                Text(chapters.isEmpty ? "加载中" : "第 \(chapterIndex + 1) / \(chapters.count) 章 · \(Int(round(Double(chapterIndex + 1) / Double(max(1, chapters.count)) * 100)))%")
-                                    .font(.system(size: 11, design: .monospaced))
-                                    .opacity(0.68)
-                            }
-                            Spacer()
-                            Button { showTOC = true } label: {
-                                Image(systemName: "list.bullet")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .frame(width: 34, height: 34)
-                            }
-                        }
-                        .foregroundStyle(theme.textColor)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(theme.background.opacity(0.96))
-                        .overlay(alignment: .bottom) { Divider().opacity(0.25) }
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    if showControls {
-                        VStack(spacing: 10) {
-                            if showSettingsPanel {
-                                VStack(spacing: 10) {
-                                    HStack(spacing: 10) {
-                                        Text("字号 \(Int(fontSize))").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
-                                        Slider(value: $fontSize, in: 14...28, step: 1).tint(DS.Palette.accent)
-                                    }
-                                    HStack(spacing: 8) {
-                                        Text("行距").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
-                                        ForEach(ReaderLineSpacingMode.allCases) { m in
-                                            Button(m.rawValue) { spacingRaw = m.rawValue }
-                                                .font(.system(size: 12, weight: spacingMode == m ? .bold : .medium))
-                                                .padding(.horizontal, 12).padding(.vertical, 6)
-                                                .background(spacingMode == m ? DS.Palette.accent : theme.textColor.opacity(0.10))
-                                                .foregroundStyle(spacingMode == m ? .white : theme.textColor)
-                                                .clipShape(Capsule())
-                                        }
-                                        Spacer()
-                                    }
-                                    HStack(spacing: 8) {
-                                        Text("主题").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
-                                        ForEach(DriveReaderTheme.allCases) { t in
-                                            Button(t.title) { themeRaw = t.rawValue }
-                                                .font(.system(size: 11.5, weight: theme == t ? .bold : .medium))
-                                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                                .background(t.background)
-                                                .foregroundStyle(t.textColor)
-                                                .overlay(Capsule().stroke(theme == t ? DS.Palette.accent : theme.textColor.opacity(0.25), lineWidth: theme == t ? 1.8 : 0.8))
-                                                .clipShape(Capsule())
-                                        }
-                                        Spacer()
-                                    }
-                                }
-                                .padding(12)
-                                .background(theme.background.opacity(0.98))
-                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.textColor.opacity(0.14), lineWidth: 0.8))
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                            }
-
-                            if chapters.count > 1 {
-                                HStack(spacing: 10) {
-                                    Button {
-                                        if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
-                                    } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
-                                    .disabled(chapterIndex == 0)
-
-                                    Slider(
-                                        value: Binding(
-                                            get: { Double(chapterIndex) },
-                                            set: { switchChapter(to: Int($0.rounded()), proxy: proxy) }
-                                        ),
-                                        in: 0...Double(max(1, chapters.count - 1)),
-                                        step: 1
-                                    )
-                                    .tint(DS.Palette.accent)
-
-                                    Button {
-                                        if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
-                                    } label: { Image(systemName: "chevron.right").frame(width: 28, height: 28) }
-                                    .disabled(chapterIndex + 1 >= chapters.count)
-                                }
-                            }
-
-                            HStack {
-                                Button { showTOC = true } label: { Label("目录", systemImage: "list.bullet").font(.system(size: 12.5, weight: .semibold)) }
-                                Spacer()
-                                Button { withAnimation(.easeInOut(duration: 0.18)) { showSettingsPanel.toggle() } } label: {
-                                    Label("排版与护眼", systemImage: "textformat.size").font(.system(size: 12.5, weight: .semibold))
-                                }
-                                Spacer()
-                                Button {
-                                    themeRaw = (theme == .night ? DriveReaderTheme.parchment.rawValue : DriveReaderTheme.night.rawValue)
-                                } label: {
-                                    Label(theme == .night ? "日间" : "夜间", systemImage: theme == .night ? "sun.max.fill" : "moon.fill")
-                                        .font(.system(size: 12.5, weight: .semibold))
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .foregroundStyle(theme.textColor)
-                        .padding(.horizontal, 16).padding(.vertical, 12)
-                        .background(theme.background.opacity(0.96))
-                        .overlay(alignment: .top) { Divider().opacity(0.25) }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
-                .sheet(isPresented: $showTOC) {
-                    NavigationStack {
-                        List(chapters) { ch in
-                            Button {
-                                showTOC = false
-                                switchChapter(to: ch.id, proxy: proxy)
-                            } label: {
-                                HStack {
-                                    Text(ch.title)
-                                        .font(.system(size: 14, weight: ch.id == chapterIndex ? .bold : .regular))
-                                        .foregroundStyle(ch.id == chapterIndex ? DS.Palette.accent : DS.Palette.text1)
-                                    Spacer()
-                                    if ch.id == chapterIndex {
-                                        Image(systemName: "checkmark").foregroundStyle(DS.Palette.accent)
-                                    }
-                                }
-                            }
-                        }
-                        .navigationTitle("目录（\(chapters.count) 章）")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("关闭") { showTOC = false } }
+                    .overlay(alignment: .top) {
+                        if showControls {
+                            readerTopBar
+                                .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
-                    .presentationDetents([.medium, .large])
-                }
+                    .overlay(alignment: .bottom) {
+                        if showControls {
+                            readerBottomBar(proxy: proxy)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                    }
+                    .sheet(isPresented: $showTOC) {
+                        tocSheetView(proxy: proxy)
+                    }
             }
         }
         .statusBarHidden(!showControls)
@@ -1162,6 +978,207 @@ private struct LocalEbookReaderView: View {
             }
             saveChapterProgress()
         }
+    }
+
+    private func chapterContentView(proxy: ScrollViewProxy) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Color.clear.frame(height: 1).id("chapterTop")
+
+                if chapters.indices.contains(chapterIndex) {
+                    let ch = chapters[chapterIndex]
+                    Text(ch.title)
+                        .font(.system(size: CGFloat(fontSize) + 3, weight: .bold, design: .serif))
+                        .foregroundStyle(theme.textColor)
+                        .padding(.top, 12)
+
+                    Text(ch.body)
+                        .font(.system(size: CGFloat(fontSize), design: .serif))
+                        .foregroundStyle(theme.textColor)
+                        .lineSpacing(spacingMode.value)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+
+                    HStack(spacing: 12) {
+                        Button {
+                            if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
+                        } label: {
+                            Text("上一章")
+                                .font(.system(size: 13, weight: .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(theme.textColor.opacity(0.08))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .disabled(chapterIndex == 0)
+
+                        Button {
+                            if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
+                        } label: {
+                            Text(chapterIndex + 1 < chapters.count ? "下一章" : "已是末章")
+                                .font(.system(size: 13, weight: .bold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(DS.Palette.accent.opacity(chapterIndex + 1 < chapters.count ? 0.18 : 0.06))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .disabled(chapterIndex + 1 >= chapters.count)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme.textColor)
+                    .padding(.top, 18)
+                    .padding(.bottom, 84)
+                } else {
+                    ProgressView("正在整理章节…")
+                        .tint(theme.textColor)
+                        .frame(maxWidth: .infinity, minHeight: 240)
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 52)
+        }
+    }
+
+    private var readerTopBar: some View {
+        let pct = Int(round(Double(chapterIndex + 1) / Double(max(1, chapters.count)) * 100))
+        return HStack(spacing: 10) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 34, height: 34)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title)
+                    .font(.system(size: 14, weight: .bold))
+                    .lineLimit(1)
+                Text(chapters.isEmpty ? "加载中" : "第 \(chapterIndex + 1) / \(chapters.count) 章 · \(pct)%")
+                    .font(.system(size: 11, design: .monospaced))
+                    .opacity(0.68)
+            }
+            Spacer()
+            Button { showTOC = true } label: {
+                Image(systemName: "list.bullet")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 34, height: 34)
+            }
+        }
+        .foregroundStyle(theme.textColor)
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(theme.background.opacity(0.96))
+        .overlay(alignment: .bottom) { Divider().opacity(0.25) }
+    }
+
+    private var readerSettingsPanel: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Text("字号 \(Int(fontSize))").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+                Slider(value: $fontSize, in: 14...28, step: 1).tint(DS.Palette.accent)
+            }
+            HStack(spacing: 8) {
+                Text("行距").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+                ForEach(ReaderLineSpacingMode.allCases) { m in
+                    Button(m.rawValue) { spacingRaw = m.rawValue }
+                        .font(.system(size: 12, weight: spacingMode == m ? .bold : .medium))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(spacingMode == m ? DS.Palette.accent : theme.textColor.opacity(0.10))
+                        .foregroundStyle(spacingMode == m ? .white : theme.textColor)
+                        .clipShape(Capsule())
+                }
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                Text("主题").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+                ForEach(DriveReaderTheme.allCases) { t in
+                    Button(t.title) { themeRaw = t.rawValue }
+                        .font(.system(size: 11.5, weight: theme == t ? .bold : .medium))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(t.background)
+                        .foregroundStyle(t.textColor)
+                        .overlay(Capsule().stroke(theme == t ? DS.Palette.accent : theme.textColor.opacity(0.25), lineWidth: theme == t ? 1.8 : 0.8))
+                        .clipShape(Capsule())
+                }
+                Spacer()
+            }
+        }
+        .padding(12)
+        .background(theme.background.opacity(0.98))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.textColor.opacity(0.14), lineWidth: 0.8))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func readerBottomBar(proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 10) {
+            if showSettingsPanel {
+                readerSettingsPanel
+            }
+            if chapters.count > 1 {
+                HStack(spacing: 10) {
+                    Button {
+                        if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
+                    } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
+                    .disabled(chapterIndex == 0)
+
+                    Slider(
+                        value: Binding(
+                            get: { Double(chapterIndex) },
+                            set: { switchChapter(to: Int($0.rounded()), proxy: proxy) }
+                        ),
+                        in: 0...Double(max(1, chapters.count - 1)),
+                        step: 1
+                    )
+                    .tint(DS.Palette.accent)
+
+                    Button {
+                        if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
+                    } label: { Image(systemName: "chevron.right").frame(width: 28, height: 28) }
+                    .disabled(chapterIndex + 1 >= chapters.count)
+                }
+            }
+            HStack {
+                Button { showTOC = true } label: { Label("目录", systemImage: "list.bullet").font(.system(size: 12.5, weight: .semibold)) }
+                Spacer()
+                Button { withAnimation(.easeInOut(duration: 0.18)) { showSettingsPanel.toggle() } } label: {
+                    Label("排版与护眼", systemImage: "textformat.size").font(.system(size: 12.5, weight: .semibold))
+                }
+                Spacer()
+                Button {
+                    themeRaw = (theme == .night ? DriveReaderTheme.parchment.rawValue : DriveReaderTheme.night.rawValue)
+                } label: {
+                    Label(theme == .night ? "日间" : "夜间", systemImage: theme == .night ? "sun.max.fill" : "moon.fill")
+                        .font(.system(size: 12.5, weight: .semibold))
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(theme.textColor)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(theme.background.opacity(0.96))
+        .overlay(alignment: .top) { Divider().opacity(0.25) }
+    }
+
+    private func tocSheetView(proxy: ScrollViewProxy) -> some View {
+        NavigationStack {
+            List(chapters) { ch in
+                Button {
+                    showTOC = false
+                    switchChapter(to: ch.id, proxy: proxy)
+                } label: {
+                    HStack {
+                        Text(ch.title)
+                            .font(.system(size: 14, weight: ch.id == chapterIndex ? .bold : .regular))
+                            .foregroundStyle(ch.id == chapterIndex ? DS.Palette.accent : DS.Palette.text1)
+                        Spacer()
+                        if ch.id == chapterIndex {
+                            Image(systemName: "checkmark").foregroundStyle(DS.Palette.accent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("目录（\(chapters.count) 章）")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("关闭") { showTOC = false } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private func switchChapter(to idx: Int, proxy: ScrollViewProxy) {
