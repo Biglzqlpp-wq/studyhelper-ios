@@ -932,9 +932,9 @@ struct OverviewPage: View {
                         }
                     } else {
                         NavigationLink {
-                            HomeworkPacerPage()
+                            AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date()))
                         } label: {
-                            Label("15 秒录入今晚作业（自动算几点写完）", systemImage: "plus.circle.fill")
+                            Label("安排任务、长期目标或作业", systemImage: "plus.circle.fill")
                                 .font(DS.Typography.bodyStrong)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                         }
@@ -1617,9 +1617,9 @@ struct OverviewPage: View {
                         .foregroundStyle(DS.Palette.text1)
                     Spacer()
                     NavigationLink {
-                        HomeworkPacerPage()
+                        AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date()))
                     } label: {
-                        Text("+ 录作业")
+                        Text("+ 加任务")
                             .font(DS.Typography.small.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
                     }
@@ -1627,7 +1627,7 @@ struct OverviewPage: View {
                 }
 
                 if tasks.isEmpty {
-                    Text("今天还没安排任务，点「录作业」添加。")
+                    Text("今天还没安排任务，点「加任务」添加。")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
                 } else {

@@ -344,5 +344,57 @@ function guide(input){
  return result('add','先收一件待办','今天还没有计划，记下要交的作业和预计用时。');
 }
 
-root.SHStudySchedule=Object.freeze({plan,estimate,pace,subject,paper,habitRows,guide});
+// Local dates count whole school days. No timezone offset or system clock in scheduling.
+function phases(input) {
+ const {start,due,minutes,daily,load={}}=input, day=86400000;
+ function parse(s) {
+  if(!/^\d{4}-\d\d-\d\d$/.test(s))throw Error('请选择起止日期。');
+  const ms=Date.parse(s+'T00:00:00Z');
+  if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==s)throw Error('日期无效。');
+  return ms;
+ }
+ const a=parse(start),b=parse(due),days=1+(b-a)/day;
+ if(days<1||days>366)throw Error('截止日不能早于开始日，最多安排 366 天。');
+ if(!Number.isInteger(minutes)||minutes<2||!Number.isInteger(daily)||daily<5||daily>240)throw Error('请填写总分钟和每天可用的 5 到 240 分钟。');
+ let free=0;
+ const slots=Array.from({length:days},(_,i)=>{
+  const date=new Date(a+i*day).toISOString().slice(0,10);
+  const capacity=clamp(daily-Math.ceil(+load[date]||0),0,daily);
+  free+=capacity;
+  return {date,capacity,minutes:0};
+ }).filter(x=>x.capacity);
+ if(minutes>free)throw Error('已扣除待办，能排 '+free+' 分钟，还差 '+(minutes-free)+' 分钟。延后截止或调高每天可用时间。');
+ // Prefer a few spaced sessions over a daily scatter of very short tasks. Avoid the deadline when slack permits.
+ const needed=Math.ceil(minutes/Math.min(daily,35));
+ const target=Math.min(slots.length,Math.max(needed,minutes>=20?2:1));
+ const cutoff=slots.length>target && slots.slice(0,-1).reduce((n,s)=>n+s.capacity,0)>=minutes?slots.length-1:slots.length;
+ const pool=slots.slice(0,cutoff);
+ const picked=[];
+ for(let i=0;i<target;i++){
+  const l=Math.floor(i*cutoff/target),r=Math.floor((i+1)*cutoff/target);
+  const best=pool.slice(l,r).sort((x,y)=>Math.min(y.capacity,Math.ceil(minutes/target))-Math.min(x.capacity,Math.ceil(minutes/target)))[0];
+  picked.push(best);
+ }
+ let total=picked.reduce((n,x)=>n+x.capacity,0);
+ for(const s of pool.filter(x=>!picked.includes(x)).sort((x,y)=>y.capacity-x.capacity)){
+  if(total>=minutes)break;
+  total+=s.capacity;picked.push(s);
+ }
+ let remaining=minutes;
+ picked.sort((x,y)=>x.capacity-y.capacity).forEach((s,i)=>{
+  s.minutes=Math.min(s.capacity,Math.ceil(remaining/(picked.length-i)));remaining-=s.minutes;
+ });
+ const parts=[];
+ for(const s of slots){
+  let left=s.minutes;
+  while(left>0) {
+   const n=Math.ceil(left/Math.ceil(left/45));
+   parts.push({date:s.date,minutes:n});left-=n;
+  }
+ }
+ if(parts.length>120)throw Error('一次最多 120 段，请先安排最近的里程碑。');
+ return parts.map((p,i)=>({...p,label:(i+1)+'/'+parts.length+' · '+(parts.length===1?'完成':i===0?'起步':i===parts.length-1?'验收':'推进')}));
+}
+
+root.SHStudySchedule=Object.freeze({phases,plan,estimate,pace,subject,paper,habitRows,guide});
 })(typeof globalThis!=='undefined'?globalThis:this);

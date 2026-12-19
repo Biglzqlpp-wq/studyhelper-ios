@@ -101,7 +101,7 @@ enum GeographyPractice {
     static func key(_ scope: String) -> String { "today.geo.answers.v2." + scope }
     static func keys(_ value: Any?) -> [String] {
         guard let items = value as? [String] else { return [] }
-        return Set(items.prefix(21).filter { $0.count == 3 && $0.range(of: "^[0-6]-[0-2]$", options: .regularExpression) != nil }).sorted()
+        return Set(items.prefix(27).filter { $0.count == 3 && $0.range(of: "^[0-8]-[0-2]$", options: .regularExpression) != nil }).sorted()
     }
     static func grade(_ id: String, correct: Bool, scope: String) {
         guard !keys([id]).isEmpty else { return }
@@ -204,13 +204,13 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
                 var payload: [String: Any] = ["missed": GeographyPractice.keys(data["missed"]),
                                              "solved": GeographyPractice.keys(data["solved"]),
                                              "light": parent.light, "review": parent.review]
-                if let topic = parent.topic, (0...6).contains(topic) { payload["topic"] = topic }
+                if let topic = parent.topic, (0...8).contains(topic) { payload["topic"] = topic }
                 if let question = parent.question, (0...2).contains(question) { payload["question"] = question }
                 guard let bytes = try? JSONSerialization.data(withJSONObject: payload),
                       let json = String(data: bytes, encoding: .utf8) else { return }
                 message.webView?.evaluateJavaScript("window.geoRestore(\(json))")
             case "geo-drill":
-                if let i = body["topic"] as? Int, (0...6).contains(i) { parent.onTimed(i) }
+                if let i = body["topic"] as? Int, (0...8).contains(i) { parent.onTimed(i) }
             case "geo-result":
                 let item = ["missed": GeographyPractice.keys(body["missed"]), "solved": GeographyPractice.keys(body["solved"])]
                 UserDefaults.standard.set(item, forKey: key)

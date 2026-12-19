@@ -47,3 +47,21 @@ doAt('sync',975000);a.equal(s.phase,'due');a.equal(s.bank,600000);
 a.equal(JSON.parse(invoke('frame',JSON.stringify({session:s,at:t+990000}))).elapsed,600000);
 a.equal(frame(start({mode:'free',style:'up'},t,'fifth'),t+24*3600000).elapsed,6*3600000);
 console.log('Clock PASS. Pause, midnight, breaks, countdown, extend, laps, undo, retry, dashboard, native task exclusion, JSON.');
+// Shared iOS/Windows deadline allocation, including year rollover, scarce evenings and stale input.
+{
+ const check=require('node:assert/strict');
+ const build=(args)=>JSON.parse(globalThis.SHStudyClock.invoke('phases',JSON.stringify({start:'2026-12-30',due:'2027-01-03',daily:60,minutes:116,...args})));
+ const taken={'2026-12-30':60,'2027-01-01':42};
+ for(let i=2;i<=198;i++){
+  const stages=build({load:taken,minutes:i}), sum={};
+  check.equal(stages.reduce((x,s)=>x+s.minutes,0),i);
+  for(const row of stages){
+   check.ok(row.date>='2026-12-30'&&row.date<='2027-01-03'&&row.minutes>0&&row.minutes<=45);
+   sum[row.date]=(sum[row.date]||0)+row.minutes;
+   check.ok(sum[row.date]+(taken[row.date]||0)<=60);
+  }
+ }
+ check.throws(()=>build({minutes:199,load:taken}),/还差 1/);
+ check.throws(()=>build({due:'2027-02-29'}),/日期/);
+ check.throws(()=>build({due:'2026-12-29'}),/截止/);
+}

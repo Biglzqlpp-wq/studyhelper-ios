@@ -48,7 +48,7 @@ struct StudioQuestion: Identifiable, Codable, Equatable {
     var topic: Int?
 
     var atlasKey: String? {
-        guard id.range(of: #"^atlas-[0-6]-[0-2]$"#, options: .regularExpression) != nil else { return nil }
+        guard id.range(of: #"^atlas-[0-8]-[0-2]$"#, options: .regularExpression) != nil else { return nil }
         return String(id.suffix(3))
     }
 }

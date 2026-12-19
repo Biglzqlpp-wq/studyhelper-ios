@@ -121,6 +121,7 @@ struct OverviewSummary: View {
     @Environment(\.scenePhase) private var scene
     @State private var week: StudioWeek?
     @State private var showAssistant = false
+    @State private var adding = false
     @State private var nextFixed = ""
     private var list: [PlanTask] { store.todayTasks() }
     private var pending: [PlanTask] { list.filter { !["stopped","done","已完成","已终止"].contains(store.status(for:$0.id)) } }
@@ -133,6 +134,7 @@ struct OverviewSummary: View {
                 .font(.headline).fixedSize(horizontal:false,vertical:true)
             if !nextFixed.isEmpty { Text(nextFixed).foregroundStyle(DS.Palette.text2).font(.subheadline) }
             GuideSentence(before:"", link:"不知道该干什么", after:"？按剩余时间和你的习惯选一步。") { showAssistant = true }
+            GuideSentence(before:"要安排新事情？",link:"添加任务",after:"，可选短期、长期或作业。") { adding = true }
             LSStatStrip(items:[
                 .init(value:ms.map { StudioSession.shortTime($0) } ?? "—",label:"今日有效"),
                 .init(value:"\(done)/\(list.count)",label:"完成任务"),
@@ -167,6 +169,7 @@ struct OverviewSummary: View {
         .onReceive(Timer.publish(every:60,on:.main,in:.common).autoconnect()) { _ in
             if AppFlowCoordinator.shared.selectedTab == 0 && scene == .active { update() }
         }
+        .sheet(isPresented:$adding) { AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date())) }
         .sheet(isPresented:$showAssistant) { PocketStudySheet() }
     }
     private func update() {

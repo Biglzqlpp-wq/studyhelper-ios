@@ -26,6 +26,7 @@ struct TimerPage: View {
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var tasks: [PlanTask] {
         var list = store.todayTasks()
+        if let id = initialTaskID, !list.contains(where: { $0.id == id }), let linked = store.allTasks().first(where: { $0.id == id }) { list.append(linked) }
         // 跨过午夜也要能暂停昨天开始的任务。
         if let active = store.allTasks().first(where: { store.timer(for: $0.id).isRunning || $0.id == focus.snapshot?.taskID }),
            !list.contains(where: { $0.id == active.id }) { list.insert(active, at: 0) }

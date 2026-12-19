@@ -61,6 +61,7 @@ struct PlanPage: View {
                sideTop: selectedDate.replacingOccurrences(of: ".", with: " / "),
                sideBottom: "\(items.count) 项") {
 
+            StageProgress()
             planActions
             dateStrip
 
@@ -124,7 +125,7 @@ struct PlanPage: View {
             }
         }
         .sheet(isPresented: $showAddSheet) {
-            AddTaskSheet(defaultDate: selectedDate)
+            AddTaskSheet(defaultDate: selectedDate, onSaved: { selectedDate = $0 })
                 .environmentObject(store)
                 .studyToneColorScheme()
         }
@@ -377,17 +378,44 @@ struct PlanPage: View {
 
 // MARK: - 新增任务
 
-private struct AddTaskSheet: View {
+struct AddTaskSheet: View {
     @EnvironmentObject private var store: LocalStore
     @Environment(\.dismiss) private var dismiss
 
     let defaultDate: String
+    var onSaved: ((String) -> Void)? = nil
+    @State private var mode = "短期任务"
+    @State private var start = Date()
+    @State private var due = Calendar.current.date(byAdding: .day, value: 6, to: Date()) ?? Date()
+    @State private var daily = "60"
+    @State private var total = "120"
+    @State private var issue = ""
+    private var isGoal: Bool { mode == "长期目标" }
+    private var preview: Result<[StagePlan],Error> {
+        Result { try StagePlan.preview(store, start:start, due:due, total:Int(total) ?? 0, daily:Int(daily) ?? 0) }
+    }
+    @ViewBuilder private var goalEditor: some View {
+        DatePicker("截止",selection:$due,displayedComponents:.date)
+        HStack {
+            field("总共要做几分钟",text:$total,placeholder:"120",keyboard:.numberPad)
+            field("每天可用分钟",text:$daily,placeholder:"60",keyboard:.numberPad)
+        }
+        switch preview {
+        case .success(let parts):
+            Text("扣除已有任务，分成 " + String(parts.count) + " 段。每段单独计时，完成后再打勾。").font(.subheadline)
+            ForEach(parts.indices,id:\.self) { i in
+                let p = parts[i]
+                HStack { Text(p.date); Text(p.label); Spacer(); Text("\(p.minutes) 分") }.font(.footnote.monospacedDigit())
+            }
+        case .failure(let error): Text(error.localizedDescription).foregroundStyle(DS.Palette.accent)
+        }
+    }
 
     @State private var date: String = ""
-    @State private var slot: String = "上午"
+    @State private var slot: String = "晚上"
     @State private var name: String = ""
-    @State private var type: String = "作业"
-    @State private var minutes: String = ""
+    @State private var type: String = "自主学习"
+    @State private var minutes: String = "25"
     @State private var floor: String = ""
     @State private var time: String = ""
     @State private var reminderEnabled = true
@@ -424,7 +452,11 @@ private struct AddTaskSheet: View {
                     Rectangle().fill(DS.Palette.separator).frame(height: 1)
 
                     field("名称", text: $name, placeholder: "例：数学 · 导数压轴题整理")
-                    field("日期（MM.dd）", text: $date, placeholder: defaultDate)
+                    Picker("任务种类",selection:$mode) {
+                        ForEach(["短期任务","长期目标","作业"],id:\.self) { Text($0) }
+                    }.pickerStyle(.segmented)
+                    DatePicker(isGoal ? "从哪天开始" : "日期",selection:$start,displayedComponents:.date)
+                    if isGoal { goalEditor }
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("时段")
@@ -453,12 +485,15 @@ private struct AddTaskSheet: View {
                         }
                     }
 
-                    field("类型（作业 / 教辅）", text: $type, placeholder: "作业")
+                    if !isGoal {
+                    if mode == "短期任务" { field("类型", text: $type, placeholder: "自主学习 / 教辅 / 生活") }
                     HStack(spacing: 10) {
                         field("预计分钟", text: $minutes, placeholder: "45", keyboard: .numberPad)
                         field("时间（HH:mm）", text: $time, placeholder: "18:30")
                     }
-                    field("保底", text: $floor, placeholder: "至少完成前 5 题")
+                    }
+                    field(isGoal ? "每段验收标准" : "保底", text: $floor, placeholder: "至少独立做完 5 题")
+                    if !isGoal {
 
                     VStack(alignment: .leading, spacing: 9) {
                         Toggle(isOn: $reminderEnabled) {
@@ -489,6 +524,8 @@ private struct AddTaskSheet: View {
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
+                    }
+                    if !issue.isEmpty { Text(issue).foregroundStyle(DS.Palette.accent) }
                     HStack(spacing: 8) {
                         Button {
                             dismiss()
@@ -500,7 +537,7 @@ private struct AddTaskSheet: View {
                         Button {
                             save()
                         } label: {
-                            Text("保存任务").frame(maxWidth: .infinity)
+                            Text(isGoal ? "保存各阶段" : "保存任务").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(LSButtonStyle())
                         .disabled(!isValid)
@@ -514,7 +551,14 @@ private struct AddTaskSheet: View {
             .scrollIndicators(.hidden)
         }
         .onAppear {
-            if date.isEmpty { date = defaultDate }
+            if date.isEmpty {
+                date = defaultDate
+                let bits = defaultDate.split(separator:".").compactMap { Int($0) }
+                if bits.count == 2 {
+                    start = Calendar.current.date(from: DateComponents(year:Calendar.current.component(.year,from:Date()),month:bits[0],day:bits[1])) ?? start
+                } else { start = TaskDate.dayFormatter.date(from: defaultDate) ?? start }
+                due = Calendar.current.date(byAdding:.day,value:6,to:start) ?? start
+            }
             if reminderTime.isEmpty {
                 reminderTime = Self.normalizedTime(ReminderSettingsKey.lastReminderTimeValue)
                     ?? Self.defaultReminderTime
@@ -558,19 +602,37 @@ private struct AddTaskSheet: View {
     }
 
     private func save() {
+        let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !title.contains("|"), title.utf16.count <= (isGoal ? 96 : 120), !title.isEmpty,
+              title.rangeOfCharacter(from:.controlCharacters) == nil else { issue = "请缩短名称，并去掉竖线和换行。"; return }
+        if isGoal {
+            do {
+                let first = try StagePlan.save(store,parts:preview.get(),name:title,slot:slot,due:due,floor:floor)
+                onSaved?(first)
+                dismiss()
+            } catch { issue = error.localizedDescription }
+            return
+        }
+        let key = TaskDate.dayKey(for:start)
+        let localDate = Calendar.current.isDate(start,equalTo:Date(),toGranularity:.year) ? TaskDate.taskKey(for:start) : key
+        guard !store.allTasks().contains(where:{ $0.matchesDay(start) && $0.slot == slot && $0.name == title }) else {
+            issue = "当天同一时段已有这项任务。"; return
+        }
+        guard (1...1440).contains(Int(minutes) ?? 0), time.isEmpty || Self.normalizedTime(time) != nil else { issue = "填入 1 到 1440 分钟，时间使用 24 小时制。"; return }
         let normalized = Self.normalizedTime(reminderTime)
         if reminderEnabled, let normalized {
             ReminderSettingsKey.defaults().set(normalized, forKey: ReminderSettingsKey.lastReminderTime)
         }
-        store.addTask(date: date.isEmpty ? defaultDate : date,
+        store.addTask(date: localDate,
                       slot: slot,
                       name: name,
-                      type: type,
+                      type: mode == "作业" ? "作业" : type,
                       minutes: Int(minutes),
                       floor: floor,
-                      time: time,
+                      time: Self.normalizedTime(time) ?? "",
                       reminderEnabled: reminderEnabled,
                       reminderTime: normalized ?? "")
+        onSaved?(localDate)
         dismiss()
     }
 }

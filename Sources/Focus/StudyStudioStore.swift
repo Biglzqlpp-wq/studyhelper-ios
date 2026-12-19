@@ -6,7 +6,7 @@ import UIKit
 @MainActor
 final class StudyStudioStore: ObservableObject {
     static let shared = StudyStudioStore()
-    static let layers = ["洋流","气压带","季风","气候","降水","日照","地形"]
+    static let layers = ["洋流","气压带","季风","气候","降水","日照","地形","交通","人文"]
     static let subjects = ["数学","语文","英语","物理","化学","生物","地理","历史","政治","其他"]
     static let modes = ["task": "任务", "free": "自由计时", "drill": "逐题练习", "evening": "晚自习"]
 

@@ -490,7 +490,7 @@ struct PocketStudySheet: View {
         if matches("云盘|文件|资料下载|同步资料") {
             return Choice(tag: "资料", title: "查找学习资料", note: "打开云盘查看上传和下载。", button: "打开云盘", route: .drive)
         }
-        if matches("地理地图|地理 *3[dD]|3[dD] *地图|地球仪|地形剖面|海拔|洋流|季风|太阳直射|晨昏线|昼长|日照图|地形图|气压带|气候类型|降水分布|读图练习|地理.*错题|地图.*错题") {
+        if matches("地理地图|地理 *3[dD]|3[dD] *地图|地球仪|地形剖面|海拔|洋流|季风|太阳直射|晨昏线|昼长|日照图|地形图|气压带|气候类型|交通线|人文地理|川渝|成渝|降水分布|读图练习|地理.*错题|地图.*错题") {
             let count = GeographyPractice.missed(store.spaceFileToken)
             if count > 0 && matches("错题|再练|复做") {
                 return Choice(tag: "地理 · 读图练习", title: "还有 \(count) 道读图题要复做",

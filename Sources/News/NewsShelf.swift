@@ -255,7 +255,7 @@ struct NewsShelf: View {
                 let sa = a.status(at: now), sb = b.status(at: now)
                 let ord: [CS2MatchStatus: Int] = [.live: 0, .upcoming: 1, .finished: 2]
                 if sa != sb { return (ord[sa] ?? 9) < (ord[sb] ?? 9) }
-                return a.timestamp < b.timestamp
+                return sa == .finished ? a.timestamp > b.timestamp : a.timestamp < b.timestamp
             }.prefix(2))
 
             if topTwo.isEmpty {
@@ -266,6 +266,10 @@ struct NewsShelf: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             } else {
                 VStack(spacing: 8) {
+                    if let updated = cs2.lastUpdated {
+                        Text("赛况快照 · \(updated.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption2).foregroundStyle(DS.Palette.text3).frame(maxWidth:.infinity,alignment:.leading)
+                    }
                     ForEach(topTwo) { m in
                         Button {
                             hubTab = .cs2
@@ -283,7 +287,7 @@ struct NewsShelf: View {
                                     .lineLimit(1)
                                 Spacer(minLength: 4)
                                 if !m.left.score.isEmpty || !m.right.score.isEmpty {
-                                    Text("\(m.left.score.isEmpty ? "0" : m.left.score):\(m.right.score.isEmpty ? "0" : m.right.score)")
+                                    Text("\(m.left.score.isEmpty ? "—" : m.left.score):\(m.right.score.isEmpty ? "—" : m.right.score)")
                                         .font(.caption.bold().monospacedDigit())
                                         .foregroundStyle(DS.Palette.brass)
                                 } else {

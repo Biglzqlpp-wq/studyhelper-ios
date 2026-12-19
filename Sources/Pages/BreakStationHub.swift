@@ -25,11 +25,58 @@ struct BreakStationHub: View {
         var id: String { rawValue }
     }
 
+    private var breakSummary: String {
+        let now = Date()
+        if let game = cs2.matches.first(where: { $0.isMarkedLive || $0.timestamp > now }) {
+            let lead = game.isMarkedLive ? "赛况快照" : CS2ChinaTime.shortLabel(for: game.timestamp)
+            let versus = game.left.score.isEmpty || game.right.score.isEmpty ? "VS" : "\(game.left.score) : \(game.right.score)"
+            return "\(lead)  \(game.left.name)  \(versus)  \(game.right.name)"
+        }
+        return cs2.loading ? "正在更新赛程" : "休息几分钟，回到上次的学习进度"
+    }
     var body: some View {
         LSPage(no: "03", en: "BREAK STATION", title: "课间",
-               subtitle: "B 站 · CS2 赛程 · 快讯 · 电子书 · 运动",
+               subtitle: "已休闲观看 \(biliUsage.todayLeisureMinutes) 分钟",
                sideTop: segment.rawValue,
                sideBottom: "RELAX", back: false) {
+
+            // 紧凑视觉头卡（压薄高度让首屏立刻露出主内容）
+            let isDay = (colorScheme == .light)
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("课间 · \(segment.rawValue)")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
+                    Text(breakSummary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.76))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 13).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+            .background {
+                Color.clear
+                    .overlay {
+                        Image(isDay ? "StarWolfBreakBannerDay" : "StarWolfBreakBanner")
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    .clipped()
+                    .overlay {
+                        LinearGradient(
+                            colors: isDay
+                                ? [Color.white.opacity(0.92), Color.white.opacity(0.62), Color.white.opacity(0.10)]
+                                : [Color(hex: 0x0B121E, opacity: 0.90), Color(hex: 0x0B121E, opacity: 0.56), Color(hex: 0x0B121E, opacity: 0.14)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    }
+                    .allowsHitTesting(false)
+            }
+            .clipShape(CutCornerShape(cut: 6))
+            .contentShape(CutCornerShape(cut: 6))
+            .overlay { CutCornerShape(cut: 6).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             // 顶部可横向拖动导航栏（真正切换下方主内容，外弹项带 ↗ 标识）
             SectionTopBar(
@@ -58,44 +105,6 @@ struct BreakStationHub: View {
                 )
             )
 
-            // 紧凑视觉头卡（压薄高度让首屏立刻露出主内容）
-            let isDay = (colorScheme == .light)
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("课间 · \(segment.rawValue)")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
-                    Text("与首页学习主战场隔离 · 轻松充电不迷路")
-                        .font(.system(size: 11))
-                        .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.76))
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 4)
-            }
-            .padding(.horizontal, 13).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-            .background {
-                Color.clear
-                    .overlay {
-                        Image(isDay ? "StarWolfBreakBannerDay" : "StarWolfBreakBanner")
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .clipped()
-                    .overlay {
-                        LinearGradient(
-                            colors: isDay
-                                ? [Color.white.opacity(0.92), Color.white.opacity(0.62), Color.white.opacity(0.10)]
-                                : [Color(hex: 0x0B121E, opacity: 0.90), Color(hex: 0x0B121E, opacity: 0.56), Color(hex: 0x0B121E, opacity: 0.14)],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    }
-                    .allowsHitTesting(false)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
-
             // B 站纯娱乐超时柔性分流条（学习视频免计）
             if biliUsage.todayLeisureMinutes >= TodayDeepIntelligenceEngine.shared.biliLeisureLimitMin {
                 DSCard(padding: 12) {
@@ -112,7 +121,7 @@ struct BreakStationHub: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(DS.Palette.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .clipShape(CutCornerShape(cut: 6))
 
                             Button("拉伸 5 分钟") {
                                 DSHaptics.tap()
@@ -122,7 +131,7 @@ struct BreakStationHub: View {
                             .foregroundStyle(DS.Palette.success)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(DS.Palette.success.opacity(0.15))
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .clipShape(CutCornerShape(cut: 6))
 
                             Button("看电子书") {
                                 DSHaptics.tap()
@@ -132,7 +141,7 @@ struct BreakStationHub: View {
                             .foregroundStyle(DS.Palette.cold)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .clipShape(CutCornerShape(cut: 6))
                         }
                         .buttonStyle(.plain)
                     }
@@ -178,6 +187,8 @@ struct BreakStationHub: View {
         }
         .task {
             await cs2.refresh(manual: false)
+        }
+        .task {
             await news.refresh(NewsStore.front, manual: false)
         }
     }
@@ -198,7 +209,7 @@ struct BreakStationHub: View {
                             .foregroundStyle(DS.Palette.accent)
                             .frame(width: 48, height: 48)
                             .background(DS.Palette.accentSoft)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .clipShape(CutCornerShape(cut: 6))
                         VStack(alignment: .leading, spacing: 4) {
                             Text("打开 B 站本地客户端")
                                 .font(.system(size: 16, weight: .bold))
@@ -305,7 +316,7 @@ struct BreakStationHub: View {
                         .foregroundStyle(DS.Palette.success)
                         .frame(width: 44, height: 44)
                         .background(DS.Palette.success.opacity(0.14))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(CutCornerShape(cut: 6))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("15 分钟休息充电闹钟")
                             .font(.system(size: 15, weight: .bold))
@@ -327,7 +338,7 @@ struct BreakStationHub: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .background(rechargeActive ? DS.Palette.warning : DS.Palette.success)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .clipShape(CutCornerShape(cut: 6))
                     }
                     .buttonStyle(.plain)
                 }

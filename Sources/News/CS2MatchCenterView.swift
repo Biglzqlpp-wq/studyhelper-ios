@@ -95,7 +95,10 @@ struct CS2GameSummary: Identifiable, Codable, Sendable, Hashable {
     let winnerScore: Int
     let loserName: String
     let loserScore: Int
-
+    var periods: String? = nil
+    func scoreline(left: String) -> String {
+        loserName == left ? "\(loserScore) : \(winnerScore)" : "\(winnerScore) : \(loserScore)"
+    }
     var cleanMapName: String {
         let stripped = mapName.replacingOccurrences(of: "de_", with: "")
         guard !stripped.isEmpty else { return "Map \(number)" }
@@ -181,7 +184,6 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
     func status(at now: Date) -> CS2MatchStatus {
         if isMarkedFinished || left.isWinner || right.isWinner { return .finished }
         if isMarkedLive { return .live }
-        if now >= timestamp { return .live }
         return .upcoming
     }
 
@@ -192,7 +194,7 @@ struct CS2MatchItem: Identifiable, Codable, Sendable, Hashable {
     }
 }
 
-// MARK: - CS2 实时赛程与单图战绩仓库（主源 bo3.gg，兜底 Liquipedia）
+// MARK: - 赛程先读国内数据，按需加载单图选手战绩
 
 @MainActor
 final class CS2MatchStore: ObservableObject {
@@ -206,26 +208,16 @@ final class CS2MatchStore: ObservableObject {
     private var lastAttempt: Date?
     private var gameStatsCache: [Int: (stats: [CS2PlayerStat], fetchedAt: Date)] = [:]
 
-    private static let bo3TopTierURL = URL(
-        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=25&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&filter[matches.tier][in]=s,a&with=teams,tournament,games"
-    )!
-    private static let bo3MatchesURL = URL(
-        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=25&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&filter[matches.tier][in]=b&with=teams,tournament,games"
-    )!
-    private static let bo3AllMatchesURL = URL(
-        string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=30&sort=-start_date&filter[matches.status][in]=current,upcoming,finished&with=teams,tournament,games"
-    )!
-    private static let liquipediaURL = URL(
-        string: "https://liquipedia.net/counterstrike/api.php?action=parse&page=Liquipedia:Matches&prop=text&format=json"
-    )!
+    private var statsIndex: (Date, [CS2MatchItem])?
+    private static let bo3Recent = URL(string: "https://api.bo3.gg/api/v1/matches?page[offset]=0&page[limit]=40&sort=-start_date&filter[matches.status][in]=current,finished&with=teams,tournament,games")!
     private static let safariUA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
     private static let session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.httpCookieStorage = nil
         cfg.urlCache = nil
-        cfg.timeoutIntervalForRequest = 14
-        cfg.timeoutIntervalForResource = 22
+        cfg.timeoutIntervalForRequest = 5
+        cfg.timeoutIntervalForResource = 7
         return URLSession(configuration: cfg)
     }()
 
@@ -245,31 +237,17 @@ final class CS2MatchStore: ObservableObject {
     func refresh(manual: Bool = false) async {
         guard !loading else { return }
         let now = Date()
-        if !manual, let last = lastAttempt, now.timeIntervalSince(last) < 180, !matches.isEmpty {
-            return
-        }
-        if manual, let last = lastAttempt, now.timeIntervalSince(last) < 8 {
-            return
-        }
+        if !manual, let last = lastAttempt, now.timeIntervalSince(last) < 60, !matches.isEmpty { return }
         loading = true
         lastAttempt = now
         errorMessage = nil
         defer { loading = false }
 
-        // 1. 并发拉取：5EPlay 官方实时 JSON 主源（国内免 VPN，全球完整赛程/赛果/单图地图）+ B站官方电竞（带官方直播间）+ bo3.gg（可选增强）
-        async let fiveETask = fetchFrom5EPlay()
-        async let biliTask = fetchFromBiliEsports()
-        async let bo3Task = fetchFromBo3()
-        let (fiveEMatches, biliMatches, bo3Matches) = await (fiveETask, biliTask, bo3Task)
-
-        var merged: [CS2MatchItem] = []
+        var merged = await fetchFrom5EPlay()
+        if merged.isEmpty && !Task.isCancelled { merged = await fetchFromBiliEsports() }
+        if Task.isCancelled { lastAttempt = nil; return }
         var seen = Set<String>()
-        for m in fiveEMatches + (bo3Matches ?? []) + biliMatches {
-            let sig = "\(m.left.name.lowercased())|\(m.right.name.lowercased())|\(Int(m.timestamp.timeIntervalSince1970 / 3600))"
-            if seen.insert(sig).inserted {
-                merged.append(m)
-            }
-        }
+        merged = merged.filter { seen.insert($0.id).inserted }
         if !merged.isEmpty {
             merged.sort { a, b in
                 let sa = a.status(at: now), sb = b.status(at: now)
@@ -290,25 +268,34 @@ final class CS2MatchStore: ObservableObject {
             return
         }
 
-        // 2. 回退 Liquipedia MediaWiki API
-        if let parsed = await fetchFromLiquipedia(), !parsed.isEmpty {
-            matches = parsed
-            lastUpdated = Date()
-            if let enc = try? JSONEncoder().encode(CachedMatches(matches: parsed, updated: Date())) {
-                try? enc.write(to: cacheURL, options: .atomic)
-            }
-            return
-        }
-
         errorMessage = matches.isEmpty ? "CS2 赛程源暂不可用，请下拉重试" : "网络波动，当前展示本地缓存"
     }
 
     /// 并发拉取单场比赛已开打/完赛地图的完整选手战绩（跳过未开打空图）
     func fetchPlayerStats(for match: CS2MatchItem) async -> [Int: [CS2PlayerStat]] {
-        let validGames = match.games.filter {
-            $0.id > 0 && ($0.status.lowercased() != "upcoming" || $0.winnerScore > 0 || $0.loserScore > 0)
+        if match.bo3MatchID == nil {
+            guard match.status(at: Date()) != .upcoming else { return [:] }
+            if Date().timeIntervalSince(statsIndex?.0 ?? .distantPast) > 300 {
+                let index = await fetchBo3URL(Self.bo3Recent)
+                guard !index.isEmpty else { return [:] }
+                statsIndex = (Date(), index)
+            }
+            func pair(_ m: CS2MatchItem) -> [String] { [m.left.name.lowercased(),m.right.name.lowercased()].sorted() }
+            let names = pair(match)
+            guard names[0] != names[1], !names.contains("tbd"), !names.contains("待定") else { return [:] }
+            let candidates = (statsIndex?.1 ?? []).filter { pair($0) == names && abs($0.timestamp.timeIntervalSince(match.timestamp)) <= 1800 }
+            guard candidates.count == 1, let target = candidates.first, target.bo3MatchID != nil else { return [:] }
+            let rows = await fetchPlayerStats(for: target)
+            var mapped = [Int:[CS2PlayerStat]]()
+            for local in match.games {
+                guard let actual = target.games.first(where: { $0.number == local.number }),
+                      local.mapName.isEmpty || local.cleanMapName.lowercased() == actual.cleanMapName.lowercased() else { continue }
+                mapped[local.id] = rows[actual.id]
+            }
+            if match.games.isEmpty { mapped = rows }
+            return mapped
         }
-        let targets = validGames.isEmpty ? match.games.filter { $0.id > 0 } : validGames
+        let targets = match.games.filter { $0.id > 0 && $0.status == "finished" }.prefix(5)
         guard !targets.isEmpty else { return [:] }
 
         var result: [Int: [CS2PlayerStat]] = [:]
@@ -342,115 +329,116 @@ final class CS2MatchStore: ObservableObject {
         return result
     }
 
-    /// 国内免 VPN 全球完整 CS2 赛程/赛果主源：5EPlay 官方赛事数据中心（含单图地图名、半场比分、战队高清队徽与赛事分级）
+    // 5E 以远期在前排列，小页面可能完全没有当前场次。
     private func fetchFrom5EPlay() async -> [CS2MatchItem] {
-        let endpoints = [
-            "https://app.5eplay.com/api/tournament/session_list?page=1&limit=35",
-            "https://app.5eplay.com/api/tournament/session_result_list?page=1&limit=35"
-        ]
         var all: [CS2MatchItem] = []
-        for ep in endpoints {
-            guard let url = URL(string: ep) else { continue }
-            var req = URLRequest(url: url)
-            req.setValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
-            req.setValue("https://event.5eplay.com/", forHTTPHeaderField: "Referer")
-            req.setValue("https://event.5eplay.com", forHTTPHeaderField: "Origin")
-            do {
-                let (data, resp) = try await Self.session.data(for: req)
-                guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
-                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let d = root["data"] as? [String: Any],
-                      let list = d["matches"] as? [[String: Any]] else { continue }
-                for item in list {
-                    guard let mc = item["mc_info"] as? [String: Any],
-                          let mid = mc["id"] as? String else { continue }
-                    let tsStr = "\(mc["plan_ts"] ?? "0")"
-                    let tsSec = Double(tsStr) ?? 0
-                    guard tsSec > 0 else { continue }
-                    let ts = Date(timeIntervalSince1970: tsSec)
+        let ep = "https://app.5eplay.com/api/tournament/session_list?page=1&limit=100"
+        guard let url = URL(string: ep) else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        req.setValue("https://event.5eplay.com/", forHTTPHeaderField: "Referer")
+        req.setValue("https://event.5eplay.com", forHTTPHeaderField: "Origin")
+        do {
+            let (data, resp) = try await Self.session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let d = root["data"] as? [String: Any],
+                  let list = d["matches"] as? [[String: Any]] else { return [] }
+            for item in list {
+                guard let mc = item["mc_info"] as? [String: Any],
+                      let mid = mc["id"] as? String else { continue }
+                let tsStr = "\(mc["plan_ts"] ?? "0")"
+                let tsSec = Double(tsStr) ?? 0
+                guard tsSec > 0 else { continue }
+                let ts = Date(timeIntervalSince1970: tsSec)
 
-                    let t1 = mc["t1_info"] as? [String: Any]
-                    let t2 = mc["t2_info"] as? [String: Any]
-                    let n1 = (t1?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "TBD"
-                    let n2 = (t2?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "TBD"
-                    let l1 = ((t1?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
-                    let l2 = ((t2?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                let t1 = mc["t1_info"] as? [String: Any]
+                let t2 = mc["t2_info"] as? [String: Any]
+                let n1 = (t1?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "TBD"
+                let n2 = (t2?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "TBD"
+                let l1 = ((t1?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                let l2 = ((t2?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
 
-                    let st = item["state"] as? [String: Any]
-                    let stCode = "\(st?["status"] ?? "0")" // 0 未开始, 1 进行中, 2 已结束
-                    let isLive = (stCode == "1") || ((st?["live_status"] as? Int) == 1)
-                    let isFinished = (stCode == "2") || ep.contains("session_result_list")
-                    let s1 = Int("\(st?["t1_score"] ?? "")")
-                    let s2 = Int("\(st?["t2_score"] ?? "")")
+                let st = item["state"] as? [String: Any]
+                let stCode = "\(st?["status"] ?? "0")" // 0 未开始, 1 进行中, 2 已结束
+                let isLive = stCode == "1"
+                let isFinished = stCode == "2"
+                let s1 = Int("\(st?["t1_score"] ?? "")")
+                let s2 = Int("\(st?["t2_score"] ?? "")")
 
-                    let tt = item["tt_info"] as? [String: Any]
-                    let tourName = (tt?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "5EPlay CS2 赛事"
-                    let gradeLabel = (tt?["grade_label"] as? String) ?? ""
-                    let stageDesc = (mc["tt_stage_desc"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? (mc["tt_stage"] as? String) ?? ""
-                    let fmtNum = "\(mc["format"] ?? "3")"
-                    let boFmt = "BO\(fmtNum.isEmpty ? "3" : fmtNum)"
-                    let stars = Int("\(mc["star"] ?? "0")") ?? 0
-                    let isHigh = gradeLabel.contains("S") || gradeLabel.contains("A") || stars >= 1
+                let tt = item["tt_info"] as? [String: Any]
+                let tourName = (tt?["disp_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "5EPlay CS2 赛事"
+                let gradeLabel = (tt?["grade_label"] as? String) ?? ""
+                let stageDesc = (mc["tt_stage_desc"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? (mc["tt_stage"] as? String) ?? ""
+                let fmtNum = "\(mc["format"] ?? "3")"
+                let boFmt = "BO\(fmtNum.isEmpty ? "3" : fmtNum)"
+                let stars = Int("\(mc["star"] ?? "0")") ?? 0
+                let isHigh = gradeLabel.contains("S") || gradeLabel.contains("A")
 
-                    // 解析 5EPlay 单图地图与比分明细
-                    var games: [CS2GameSummary] = []
-                    if let bouts = st?["bout_states"] as? [[String: Any]] {
-                        for (idx, b) in bouts.enumerated() {
-                            let mName = (b["map_name"] as? String) ?? "Map \(idx + 1)"
-                            let b1 = Int("\(b["t1_score"] ?? "0")") ?? 0
-                            let b2 = Int("\(b["t2_score"] ?? "0")") ?? 0
-                            let wScore = max(b1, b2)
-                            let lScore = min(b1, b2)
-                            let winName = b1 >= b2 ? n1 : n2
-                            let loseName = b1 >= b2 ? n2 : n1
-                            if !mName.isEmpty {
-                                games.append(CS2GameSummary(
-                                    id: abs(mid.hashValue) % 1_000_000 + idx,
-                                    number: idx + 1,
-                                    mapName: mName,
-                                    status: "finished",
-                                    winnerName: winName,
-                                    winnerScore: wScore,
-                                    loserName: loseName,
-                                    loserScore: lScore
-                                ))
-                            }
+                // 解析 5EPlay 单图地图与比分明细
+                var games: [CS2GameSummary] = []
+                if let bouts = st?["bout_states"] as? [[String: Any]] {
+                    for (idx, b) in bouts.enumerated() {
+                        let periods = [("fh_rounds","上"),("sc_rounds","下"),("ot_rounds","加时")].compactMap { part -> String? in
+                            guard let a = Int("\(b["t1_" + part.0] ?? "")"), let d = Int("\(b["t2_" + part.0] ?? "")"), (a > 0 || d > 0) else { return nil }
+                            return "\(part.1) \(a) : \(d)"
+                        }.joined(separator: "   ")
+                        let mName = (b["map_name"] as? String) ?? ""
+                        guard let b1 = Int("\(b["t1_score"] ?? "")"), let b2 = Int("\(b["t2_score"] ?? "")"),
+                              b1 >= 0, b2 >= 0 else { continue }
+                        let wScore = max(b1, b2)
+                        let lScore = min(b1, b2)
+                        let winName = b1 >= b2 ? n1 : n2
+                        let loseName = b1 >= b2 ? n2 : n1
+                        let num = Int("\(b["bout_num"] ?? "")") ?? (idx + 1)
+                        if !games.contains(where: { $0.number == num }) {
+                            games.append(CS2GameSummary(
+                                id: -(idx + 1),
+                                number: num,
+                                mapName: mName,
+                                status: "\(b["status"] ?? "")" == "2" ? "finished" : "pending",
+                                winnerName: winName,
+                                winnerScore: wScore,
+                                loserName: loseName,
+                                loserScore: lScore,
+                                periods: periods
+                            ))
                         }
                     }
-
-                    let leftSide = CS2TeamSide(
-                        name: n1.isEmpty ? "TBD" : n1,
-                        shortName: n1.isEmpty ? "TBD" : n1,
-                        logoURL: l1.contains("null.png") ? nil : URL(string: l1),
-                        score: (isFinished || isLive) ? (s1.map(String.init) ?? "") : "",
-                        isWinner: isFinished && (s1 ?? 0) > (s2 ?? 0)
-                    )
-                    let rightSide = CS2TeamSide(
-                        name: n2.isEmpty ? "TBD" : n2,
-                        shortName: n2.isEmpty ? "TBD" : n2,
-                        logoURL: l2.contains("null.png") ? nil : URL(string: l2),
-                        score: (isFinished || isLive) ? (s2.map(String.init) ?? "") : "",
-                        isWinner: isFinished && (s2 ?? 0) > (s1 ?? 0)
-                    )
-
-                    all.append(CS2MatchItem(
-                        id: "5e-\(mid)",
-                        timestamp: ts,
-                        format: boFmt,
-                        stage: stageDesc.isEmpty ? gradeLabel : stageDesc,
-                        tournament: tourName,
-                        isHighlighted: isHigh,
-                        left: leftSide,
-                        right: rightSide,
-                        isMarkedFinished: isFinished,
-                        isMarkedLive: isLive,
-                        games: games,
-                        stars: max(stars, isHigh ? 2 : 0)
-                    ))
                 }
-            } catch {
-                continue
+
+                let leftSide = CS2TeamSide(
+                    name: n1.isEmpty ? "TBD" : n1,
+                    shortName: n1.isEmpty ? "TBD" : n1,
+                    logoURL: l1.contains("null.png") ? nil : URL(string: l1),
+                    score: (isFinished || isLive) ? (s1.map(String.init) ?? "") : "",
+                    isWinner: isFinished && (s1 ?? 0) > (s2 ?? 0)
+                )
+                let rightSide = CS2TeamSide(
+                    name: n2.isEmpty ? "TBD" : n2,
+                    shortName: n2.isEmpty ? "TBD" : n2,
+                    logoURL: l2.contains("null.png") ? nil : URL(string: l2),
+                    score: (isFinished || isLive) ? (s2.map(String.init) ?? "") : "",
+                    isWinner: isFinished && (s2 ?? 0) > (s1 ?? 0)
+                )
+
+                all.append(CS2MatchItem(
+                    id: "5e-\(mid)",
+                    timestamp: ts,
+                    format: boFmt,
+                    stage: stageDesc.isEmpty ? gradeLabel : stageDesc,
+                    tournament: tourName,
+                    isHighlighted: isHigh,
+                    left: leftSide,
+                    right: rightSide,
+                    isMarkedFinished: isFinished,
+                    isMarkedLive: isLive,
+                    games: games,
+                    stars: stars
+                ))
             }
+        } catch {
+            return []
         }
         return all
     }
@@ -458,82 +446,68 @@ final class CS2MatchStore: ObservableObject {
     /// 国内免 VPN 完整 CS2 赛程源：B 站官方电竞中心（gid=7，自带战队队徽、实时比分与官方直播间 roomID）
     private func fetchFromBiliEsports() async -> [CS2MatchItem] {
         var all: [CS2MatchItem] = []
-        for page in 1...2 {
-            guard let url = URL(string: "https://api.bilibili.com/x/esports/matchs/list?pn=\(page)&ps=35&gid=7&sort=1") else { continue }
-            var req = URLRequest(url: url)
-            req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
-            req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
-            do {
-                let (data, resp) = try await Self.session.data(for: req)
-                guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
-                      let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let d = root["data"] as? [String: Any],
-                      let list = d["list"] as? [[String: Any]] else { continue }
-                for x in list {
-                    let cid = (x["id"] as? Int) ?? 0
-                    let stime = (x["stime"] as? Int) ?? 0
-                    guard cid > 0, stime > 0 else { continue }
-                    let ts = Date(timeIntervalSince1970: TimeInterval(stime))
-                    let ht = x["home_team"] as? [String: Any]
-                    let at = x["away_team"] as? [String: Any]
-                    let hName = (ht?["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "待定"
-                    let aName = (at?["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "待定"
-                    let hLogo = ((ht?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
-                    let aLogo = ((at?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
-                    let hScore = x["home_score"] as? Int
-                    let aScore = x["away_score"] as? Int
-                    let cStatus = (x["contest_status"] as? Int) ?? 1 // 1 未开始, 2 进行中, 3 已结束
-                    let season = (x["season"] as? [String: Any])?["title"] as? String ?? "CS2 官方赛事"
-                    let stage = (x["game_stage"] as? String) ?? ""
-                    let liveRoom = x["live_room"] as? Int
-                    let isFinished = (cStatus == 3)
-                    let isLive = (cStatus == 2)
-                    let leftSide = CS2TeamSide(
-                        name: hName.isEmpty ? "待定" : hName,
-                        shortName: hName.isEmpty ? "TBD" : hName,
-                        logoURL: URL(string: hLogo),
-                        score: (isFinished || isLive) ? (hScore.map(String.init) ?? "") : "",
-                        isWinner: isFinished && (hScore ?? 0) > (aScore ?? 0)
-                    )
-                    let rightSide = CS2TeamSide(
-                        name: aName.isEmpty ? "待定" : aName,
-                        shortName: aName.isEmpty ? "TBD" : aName,
-                        logoURL: URL(string: aLogo),
-                        score: (isFinished || isLive) ? (aScore.map(String.init) ?? "") : "",
-                        isWinner: isFinished && (aScore ?? 0) > (hScore ?? 0)
-                    )
-                    all.append(CS2MatchItem(
-                        id: "bili-esports-\(cid)",
-                        timestamp: ts,
-                        format: "BO3",
-                        stage: stage.isEmpty ? "正赛" : stage,
-                        tournament: season,
-                        isHighlighted: true,
-                        left: leftSide,
-                        right: rightSide,
-                        isMarkedFinished: isFinished,
-                        isMarkedLive: isLive,
-                        stars: 2,
-                        biliLiveRoomID: (liveRoom ?? 0) > 0 ? liveRoom : nil
-                    ))
-                }
-            } catch {
-                continue
+        guard let url = URL(string: "https://api.bilibili.com/x/esports/matchs/list?pn=1&ps=35&gid=7&sort=1") else { return [] }
+        var req = URLRequest(url: url)
+        req.setValue(Self.safariUA, forHTTPHeaderField: "User-Agent")
+        req.setValue("https://www.bilibili.com/", forHTTPHeaderField: "Referer")
+        do {
+            let (data, resp) = try await Self.session.data(for: req)
+            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let d = root["data"] as? [String: Any],
+                  let list = d["list"] as? [[String: Any]] else { return [] }
+            for x in list {
+                let cid = (x["id"] as? Int) ?? 0
+                let stime = (x["stime"] as? Int) ?? 0
+                guard cid > 0, stime > 0 else { continue }
+                let ts = Date(timeIntervalSince1970: TimeInterval(stime))
+                let ht = x["home_team"] as? [String: Any]
+                let at = x["away_team"] as? [String: Any]
+                let hName = (ht?["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "待定"
+                let aName = (at?["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "待定"
+                let hLogo = ((ht?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                let aLogo = ((at?["logo"] as? String) ?? "").replacingOccurrences(of: "http://", with: "https://")
+                let hScore = x["home_score"] as? Int
+                let aScore = x["away_score"] as? Int
+                let cStatus = (x["contest_status"] as? Int) ?? 1 // 1 未开始, 2 进行中, 3 已结束
+                let season = (x["season"] as? [String: Any])?["title"] as? String ?? "CS2 官方赛事"
+                let stage = (x["game_stage"] as? String) ?? ""
+                let liveRoom = x["live_room"] as? Int
+                let isFinished = (cStatus == 3)
+                let isLive = (cStatus == 2)
+                let leftSide = CS2TeamSide(
+                    name: hName.isEmpty ? "待定" : hName,
+                    shortName: hName.isEmpty ? "TBD" : hName,
+                    logoURL: URL(string: hLogo),
+                    score: (isFinished || isLive) ? (hScore.map(String.init) ?? "") : "",
+                    isWinner: isFinished && (hScore ?? 0) > (aScore ?? 0)
+                )
+                let rightSide = CS2TeamSide(
+                    name: aName.isEmpty ? "待定" : aName,
+                    shortName: aName.isEmpty ? "TBD" : aName,
+                    logoURL: URL(string: aLogo),
+                    score: (isFinished || isLive) ? (aScore.map(String.init) ?? "") : "",
+                    isWinner: isFinished && (aScore ?? 0) > (hScore ?? 0)
+                )
+                all.append(CS2MatchItem(
+                    id: "bili-esports-\(cid)",
+                    timestamp: ts,
+                    format: "CS2",
+                    stage: stage.isEmpty ? "正赛" : stage,
+                    tournament: season,
+                    isHighlighted: true,
+                    left: leftSide,
+                    right: rightSide,
+                    isMarkedFinished: isFinished,
+                    isMarkedLive: isLive,
+                    stars: 2,
+                    biliLiveRoomID: (liveRoom ?? 0) > 0 ? liveRoom : nil
+                ))
             }
+        } catch {
+            return []
         }
         return all
-    }
-
-    private func fetchFromBo3() async -> [CS2MatchItem]? {
-        // 并发优先拉取 S/A 顶级大赛（完整战绩覆盖率极高）+ B 级赛程合并去重
-        async let topList = fetchBo3URL(Self.bo3TopTierURL)
-        async let midList = fetchBo3URL(Self.bo3MatchesURL)
-        let combined = (await topList) + (await midList)
-        var seen = Set<String>()
-        let merged = combined.filter { seen.insert($0.id).inserted }
-        if !merged.isEmpty { return merged }
-        let fallback = await fetchBo3URL(Self.bo3AllMatchesURL)
-        return fallback.isEmpty ? nil : fallback
     }
 
     private func fetchBo3URL(_ targetURL: URL) async -> [CS2MatchItem] {
@@ -550,25 +524,6 @@ final class CS2MatchStore: ObservableObject {
         }
     }
 
-    private func fetchFromLiquipedia() async -> [CS2MatchItem]? {
-        var req = URLRequest(url: Self.liquipediaURL)
-        req.setValue("StudyHelperCS2Viewer/1.4 (iOS; +https://fxerly.asia)", forHTTPHeaderField: "User-Agent")
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
-
-        do {
-            let (data, resp) = try await Self.session.data(for: req)
-            guard let http = resp as? HTTPURLResponse, http.statusCode == 200,
-                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let parse = obj["parse"] as? [String: Any],
-                  let textObj = parse["text"] as? [String: Any],
-                  let html = textObj["*"] as? String else { return nil }
-            return CS2LiquipediaParser.parse(html: html)
-        } catch {
-            return nil
-        }
-    }
-
     private static func fetchSingleGameStats(gameID: Int) async -> [CS2PlayerStat] {
         guard let url = URL(string: "https://api.bo3.gg/api/v1/games/\(gameID)/players_stats") else { return [] }
         var req = URLRequest(url: url)
@@ -577,7 +532,7 @@ final class CS2MatchStore: ObservableObject {
         do {
             let (data, resp) = try await session.data(for: req)
             guard let http = resp as? HTTPURLResponse, http.statusCode == 200 else { return [] }
-            return CS2Bo3Parser.parsePlayerStats(data: data)
+            return CS2Bo3Parser.parsePlayerStats(data: data, gameID: gameID)
         } catch {
             return []
         }
@@ -610,8 +565,8 @@ enum CS2Bo3Parser {
             let statusStr = (m["status"] as? String ?? "").lowercased()
             let boType = m["bo_type"] as? Int ?? 3
             let format = "BO\(max(1, boType))"
-            let startRaw = (m["start_date"] as? String) ?? (m["created_at"] as? String) ?? ""
-            let timestamp = isoFormatter.date(from: startRaw) ?? isoFallback.date(from: startRaw) ?? Date()
+            let startRaw = m["start_date"] as? String ?? ""
+            guard let timestamp = isoFormatter.date(from: startRaw) ?? isoFallback.date(from: startRaw) else { continue }
 
             let t1 = m["team1"] as? [String: Any]
             let t2 = m["team2"] as? [String: Any]
@@ -711,10 +666,11 @@ enum CS2Bo3Parser {
         )
     }
 
-    static func parsePlayerStats(data: Data) -> [CS2PlayerStat] {
+    static func parsePlayerStats(data: Data, gameID: Int) -> [CS2PlayerStat] {
         guard let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
         var out: [CS2PlayerStat] = []
         for row in arr {
+            guard row["game_id"] as? Int == gameID else { continue }
             let clan = (row["clan_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let sp = row["steam_profile"] as? [String: Any]
             let playerObj = sp?["player"] as? [String: Any]
@@ -930,7 +886,15 @@ struct CS2MatchCenterView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     kpiStrip(live: liveCount, upcoming: upcomingCount, finished: finishedCount)
-
+                    HStack {
+                        if let stamp = store.lastUpdated {
+                            Text("\(all.first?.id.hasPrefix("5e-") == true ? "5EPlay" : "赛事快照") · \(stamp.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption).foregroundStyle(DS.Palette.text2)
+                        }
+                        Spacer()
+                        Button(store.loading ? "更新中…" : "刷新赛况") { Task { await store.refresh(manual: true) } }
+                            .disabled(store.loading).foregroundStyle(DS.Palette.brass)
+                    }
                     HStack(spacing: 8) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
@@ -1012,6 +976,10 @@ struct CS2MatchCenterView: View {
         .background(DS.Palette.canvas.ignoresSafeArea())
         .task {
             await store.refresh()
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
+                await store.refresh()
+            }
         }
         .sheet(item: $selectedMatch) { match in
             CS2MatchDetailSheet(match: match, onOpenBiliSearch: { kw in
@@ -1102,7 +1070,7 @@ struct CS2MatchCenterView: View {
                                 Text(g.cleanMapName)
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(DS.Palette.text2)
-                                Text("\(g.winnerScore):\(g.loserScore)")
+                                Text(g.scoreline(left: m.left.name))
                                     .font(.system(size: 10, weight: .bold, design: .monospaced).monospacedDigit())
                                     .foregroundStyle(DS.Palette.brass)
                             }
@@ -1215,11 +1183,11 @@ struct CS2MatchCenterView: View {
         VStack(spacing: 2) {
             if !m.left.score.isEmpty || !m.right.score.isEmpty {
                 HStack(spacing: 5) {
-                    Text(m.left.score.isEmpty ? "0" : m.left.score)
+                    Text(m.left.score.isEmpty ? "—" : m.left.score)
                         .foregroundStyle(m.left.isWinner ? DS.Palette.brass : DS.Palette.text1)
                     Text(":")
                         .foregroundStyle(DS.Palette.text3)
-                    Text(m.right.score.isEmpty ? "0" : m.right.score)
+                    Text(m.right.score.isEmpty ? "—" : m.right.score)
                         .foregroundStyle(m.right.isWinner ? DS.Palette.brass : DS.Palette.text1)
                 }
                 .font(.system(size: 19, weight: .bold, design: .monospaced).monospacedDigit())
@@ -1243,7 +1211,8 @@ struct CS2MatchCenterView: View {
             bg = DS.Palette.accent
         case .upcoming:
             let diff = Int(date.timeIntervalSince(now) / 60)
-            if diff < 60 { text = "\(max(1, diff))m 后" }
+            if date <= now { text = "待更新" }
+            else if diff < 60 { text = "\(max(1, diff))m 后" }
             else if diff < 1440 { text = "\(diff / 60)h 后" }
             else { text = "\(diff / 1440)d 后" }
             fg = DS.Palette.brass
@@ -1411,9 +1380,10 @@ private struct CS2MatchDetailSheet: View {
                     // HLTV 风格地图 BP & 选图进程卡片
                     if !match.games.isEmpty {
                         mapVetoAndPoolCard
+                    } else {
+                        Text("数据源尚未提供分图比分").font(.caption).foregroundStyle(DS.Palette.text2)
                     }
-
-                    if !playedGames.isEmpty {
+                    if !gameStats.isEmpty && !playedGames.isEmpty {
                         mapSelectorBar
                     }
 
@@ -1435,8 +1405,8 @@ private struct CS2MatchDetailSheet: View {
                                 .font(.title3)
                                 .foregroundStyle(DS.Palette.text3)
                             Text(match.status(at: Date()) == .upcoming
-                                 ? "比赛尚未开打，开赛后将自动同步双方 5v5 实时选手数据"
-                                 : "本场暂未收录详细选手战绩，可前往 B 站或数据站查看")
+                                 ? "暂未开赛或赛况待更新"
+                                 : "暂未匹配到本场选手数据，比分与分图仍可查看")
                                 .font(.caption)
                                 .foregroundStyle(DS.Palette.text2)
                                 .multilineTextAlignment(.center)
@@ -1449,7 +1419,7 @@ private struct CS2MatchDetailSheet: View {
                         ForEach(groupedTeams, id: \.team) { group in
                             teamStatsTable(teamName: group.team, players: group.players)
                         }
-                        Text("注：Rating 为 BO3.GG 10 分制综合战绩评分（6.5+ 为高光表现），KAST 为击杀/助攻/存活/补枪回合占比。")
+                        Text("BO3.GG · 已匹配地图的选手统计。Rating、KAST 和 ADR 为各图算术平均值。")
                             .font(.system(size: 10))
                             .foregroundStyle(DS.Palette.text3)
                     }
@@ -1461,6 +1431,7 @@ private struct CS2MatchDetailSheet: View {
                             .foregroundStyle(DS.Palette.text1)
 
                         let booked = watchBooking.isBooked(match.id)
+                        if booked || match.timestamp > Date() {
                         Button {
                             DSHaptics.tap()
                             watchBooking.toggle(match: match)
@@ -1468,7 +1439,7 @@ private struct CS2MatchDetailSheet: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: booked ? "bell.badge.fill" : "calendar.badge.clock")
-                                Text(booked ? "已预约看赛 · 学习助手已自动前移晚自习（点此取消）" : "预约看这场 · 自动通知学习助手前移今晚计划")
+                                Text(booked ? "已预约，点此取消" : "预约本场 · 通知学习助手")
                                     .font(.system(size: 12.5, weight: .bold))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
@@ -1481,13 +1452,13 @@ private struct CS2MatchDetailSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 7))
                         }
                         .buttonStyle(.plain)
-
+                        }
                         if let roomID = match.biliLiveRoomID, let liveURL = URL(string: "https://live.bilibili.com/\(roomID)") {
                             Button {
                                 DSHaptics.tap()
                                 openingLiveTarget = CS2LiveRoomTarget(url: liveURL)
                             } label: {
-                                Label("进入本场 B 站官方直播间（房间 \(roomID) · 免梯子）", systemImage: "dot.radiowaves.left.and.right")
+                                Label("进入本场 B 站官方直播间（房间 \(roomID)）", systemImage: "dot.radiowaves.left.and.right")
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(.white)
                                     .frame(maxWidth: .infinity, minHeight: 46)
@@ -1506,30 +1477,6 @@ private struct CS2MatchDetailSheet: View {
                                 .background(DS.Palette.brass, in: CutCornerShape(cut: 7))
                         }
                         .buttonStyle(.plain)
-
-                        // 免 VPN 国内专业 CS2 数据站直连（5EPlay + 完美世界电竞）
-                        HStack(spacing: 8) {
-                            if let u5e = URL(string: "https://event.5eplay.com/") {
-                                Link(destination: u5e) {
-                                    Label("5EPlay 赛事数据", systemImage: "chart.bar.fill")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(DS.Palette.text1)
-                                        .frame(maxWidth: .infinity, minHeight: 40)
-                                        .background(DS.Palette.card)
-                                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 1))
-                                }
-                            }
-                            if let uwm = URL(string: "https://esports.wanmei.com/") {
-                                Link(destination: uwm) {
-                                    Label("完美世界电竞", systemImage: "trophy.fill")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(DS.Palette.text1)
-                                        .frame(maxWidth: .infinity, minHeight: 40)
-                                        .background(DS.Palette.card)
-                                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 1))
-                                }
-                            }
-                        }
 
                         if !cs2LiveRooms.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
@@ -1569,16 +1516,6 @@ private struct CS2MatchDetailSheet: View {
                             }
                         }
 
-                        if let slug = match.bo3Slug, let url = URL(string: "https://bo3.gg/matches/\(slug)") {
-                            Link(destination: url) {
-                                Label("在 BO3.GG 查看回合经济与地图热力图", systemImage: "chart.bar.xaxis")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(DS.Palette.text1)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .background(DS.Palette.card)
-                                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                            }
-                        }
                     }
                     .task {
                         if cs2LiveRooms.isEmpty {
@@ -1603,7 +1540,7 @@ private struct CS2MatchDetailSheet: View {
                 }
             }
             .task {
-                guard !match.games.isEmpty else { return }
+                guard match.status(at: Date()) != .upcoming else { return }
                 loadingStats = true
                 gameStats = await CS2MatchStore.shared.fetchPlayerStats(for: match)
                 loadingStats = false
@@ -1625,7 +1562,7 @@ private struct CS2MatchDetailSheet: View {
                 detailTeam(match.left)
                 VStack(spacing: 4) {
                     if !match.left.score.isEmpty || !match.right.score.isEmpty {
-                        Text("\(match.left.score.isEmpty ? "0" : match.left.score) : \(match.right.score.isEmpty ? "0" : match.right.score)")
+                        Text("\(match.left.score.isEmpty ? "—" : match.left.score) : \(match.right.score.isEmpty ? "—" : match.right.score)")
                             .font(.system(size: 26, weight: .bold, design: .monospaced).monospacedDigit())
                             .foregroundStyle(DS.Palette.text1)
                     } else {
@@ -1651,7 +1588,7 @@ private struct CS2MatchDetailSheet: View {
     private var mapVetoAndPoolCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("地图池与选图进程 (MAP POOL / BP)", systemImage: "map.fill")
+                Label("分图比分 · \(match.left.name) / \(match.right.name)", systemImage: "map.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
                 Spacer()
@@ -1663,7 +1600,7 @@ private struct CS2MatchDetailSheet: View {
             VStack(spacing: 6) {
                 ForEach(match.games) { g in
                     let isPlayed = (g.winnerScore > 0 || g.loserScore > 0)
-                    let isDecider = (g.number == match.games.count && match.games.count >= 3)
+                    let isDecider = ("BO" + String(g.number) == match.format && g.number >= 3)
                     HStack(spacing: 8) {
                         Text(isDecider ? "决胜图" : "图 \(g.number)")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -1676,12 +1613,12 @@ private struct CS2MatchDetailSheet: View {
                             .frame(width: 72, alignment: .leading)
 
                         if isPlayed {
-                            Text("\(g.winnerName) 胜")
+                            Text(g.status == "finished" && g.winnerScore > g.loserScore ? "\(g.winnerName) 胜" : "待确认")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(DS.Palette.success)
                                 .lineLimit(1)
                             Spacer(minLength: 4)
-                            Text("\(g.winnerScore) : \(g.loserScore)")
+                            Text(g.scoreline(left: match.left.name))
                                 .font(.system(size: 12, weight: .bold, design: .monospaced).monospacedDigit())
                                 .foregroundStyle(DS.Palette.brass)
                         } else {
@@ -1698,10 +1635,14 @@ private struct CS2MatchDetailSheet: View {
                     .background(selectedGameID == g.id ? DS.Palette.brass.opacity(0.14) : DS.Palette.card3)
                     .overlay(Rectangle().stroke(selectedGameID == g.id ? DS.Palette.brass : DS.Palette.separator, lineWidth: 0.8))
                     .onTapGesture {
-                        if isPlayed {
+                        if isPlayed && gameStats[g.id] != nil {
                             DSHaptics.tap()
                             selectedGameID = g.id
                         }
+                    }
+                    if let periods = g.periods, !periods.isEmpty {
+                        Text(periods).font(.caption.monospacedDigit()).foregroundStyle(DS.Palette.text2)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
             }
@@ -1721,7 +1662,7 @@ private struct CS2MatchDetailSheet: View {
                 ForEach(playedGames) { g in
                     mapChip(
                         title: "图\(g.number) \(g.cleanMapName)",
-                        subtitle: "\(g.winnerScore):\(g.loserScore)",
+                        subtitle: g.scoreline(left: match.left.name),
                         active: selectedGameID == g.id
                     ) {
                         selectedGameID = g.id
