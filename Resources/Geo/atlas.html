@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline' 'self' file: https://focuslock.local; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>地理地图 3D · Today OS</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0c1118;--panel:#121a24;--t:#e8edf1;--sub:#a3b4c6;--l:#283545;--a:#e6c087;--tint:#30291f;--ice:#84d2ed;--mono:ui-monospace,Consolas,monospace}
+body.light{color-scheme:light;--bg:#ebeff3;--panel:#fff;--t:#152230;--sub:#43586a;--l:#ced9e1;--a:#774814;--tint:#fff1d8;--ice:#125676}
+body{margin:0;background:var(--bg);color:var(--t);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:14px;line-height:1.5}
+main{max-width:1440px;margin:auto;padding:20px clamp(12px,3vw,48px)}
+header,.row,.bar,.month,.tag,.brand,.legend,.hud,.tools{display:flex;align-items:center;gap:10px}
+header,.row,.bar,.month,.hud{justify-content:space-between}
+header{margin:0 0 18px} header svg{width:43px;color:var(--a)}
+h1,h2,h3,p{margin:0} h1{font-size:22px;letter-spacing:.08em} h2{font-size:22px;letter-spacing:.02em;line-height:1.3} h3{font-size:14px;font-weight:600}
+.code,small,summary{color:var(--sub)} .code{font:11px/1.45 var(--mono);letter-spacing:.12em} .accent{color:var(--a)}
+button,select,input{font:inherit;color:inherit}button,select{background:var(--panel);border:1px solid var(--l);border-radius:7px;min-height:37px;padding:7px 11px;cursor:pointer}select{width:100%;min-width:0;font-size:14px}button:enabled:hover,summary:hover{color:var(--a);border-color:var(--a)}button:focus-visible,canvas:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}button[aria-pressed=true],button.active{color:var(--a);background:var(--tint);border-color:var(--a)}button:disabled{cursor:default;opacity:.75}button.ok{border-color:#3aab94;color:var(--ice)}button.no{border-color:#d16b62}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,30%,395px);gap:15px}
+.stage,.panel,.timeline{border:1px solid var(--l);border-radius:16px;overflow:hidden;background:var(--panel)}
+.stage{position:relative;height:clamp(443px,65vh,770px);background:radial-gradient(ellipse at 45% 45%,#152c40 0,#09131e 63%,#070e16 100%);color:#e4edf6;--sub:#a7bdd1;--a:#f1cb93}
+#globe{display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline-offset:-4px}
+#globe:active{cursor:grabbing}
+.hud,.tools,.legend{position:absolute;z-index:2;pointer-events:none}.hud{inset:17px 18px auto;align-items:flex-start;font:12px/1.55 var(--mono);text-shadow:1px 1px 4px #000}.hud b{display:block;font-size:16px;letter-spacing:.03em}
+.tools{right:14px;bottom:15px;flex-direction:column;gap:6px}
+.tools button{background:#0c1824d9;border-color:#496075;pointer-events:auto;width:39px;height:39px;padding:0;font-size:19px}
+.tools #grid{font-size:12px}.tools #grid[aria-pressed=true]{color:#ffd791;border-color:#d5af76}
+.legend{left:14px;bottom:14px;gap:8px;padding:6px 10px;background:#09131ee6;border:1px solid #2e4559;border-radius:6px;font-size:12px;max-width:calc(100% - 77px);flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%}
+.timeline,.panel{padding:18px 20px} .timeline{margin-top:14px} .timeline h3 span{font-weight:400;color:var(--sub);font-size:12px}
+.month{gap:4px;margin:14px 0 8px}.month button{width:100%;padding:4px 2px;font:14px var(--mono)}
+#monthCaption{font:600 17px var(--mono);color:var(--a)}
+.note{font-size:12px;color:var(--sub);line-height:1.7}
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:13px 0}
+.layers button{font-size:13px;white-space:nowrap;padding:8px 1px}.layers button span{display:block;font:17px var(--mono);margin-bottom:4px}
+.panel section+section{border-top:1px solid var(--l);padding-top:16px;margin-top:16px}
+.panel section>p{line-height:1.8;font-size:14px;color:var(--sub);margin-top:7px}
+.panel h2{margin:5px 0} .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;text-align:center;margin-top:10px}
+.stats>div{padding:8px 2px;background:var(--bg);border-radius:6px}.stats strong{font:600 17px var(--mono);color:var(--ice);display:block}
+#quiz h3{margin-top:9px;line-height:1.7}
+#options{display:grid;gap:5px;margin:9px 0}
+#options button{font-size:13px;text-align:left;min-height:36px}
+#feedback{color:var(--ice);font-size:13px} .bare{padding:1px 4px;border:none;background:none;color:var(--a);font-size:13px;min-height:28px}
+#chart{margin:10px 0}.rainbar{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;align-items:end}.rainbar span{display:block;text-align:center;font:11px var(--mono);color:var(--sub)}.rainbar i{display:block;background:var(--ice);margin-bottom:6px;border-radius:2px 2px 0 0}.rainbar .now i{background:var(--a)}
+#clock{display:flex;align-items:center;gap:16px;margin-top:9px}#clock input{flex:1;min-width:0;accent-color:var(--a)}#clock output{width:95px;font:14px var(--mono);color:var(--a)}
+details{padding:13px 1px;font-size:12px;color:var(--sub)}summary{cursor:pointer}details p{margin:7px 0}#error{position:absolute;top:25%;left:10%;width:80%;color:#ffd391}
+[hidden]{display:none!important}
+@media(max-width:860px){main{max-width:700px;padding:12px}.workspace{grid-template-columns:1fr;gap:10px}.stage{height:clamp(335px,60vw,460px)}.timeline{margin-top:10px}.panel,.timeline{padding:13px 14px}.layers{grid-template-columns:repeat(6,1fr)}header{margin:0 0 10px}h1{font-size:18px}.brand svg{width:36px}.code{font-size:10px}.hud{inset:12px 12px auto;font-size:11px}.hud b{font-size:13px}.tools{bottom:12px;right:9px}.legend{left:10px;bottom:10px}.tools button{width:36px;height:36px;min-height:36px}.month{margin-top:11px}}
+@media(max-width:480px){.stage{height:360px}.month{gap:3px}.month button{font-size:12px;min-height:34px}.layerLabel{display:none}.layers{grid-template-columns:repeat(3,1fr);gap:5px}.layers button span{display:inline;margin-right:7px}header .bar{gap:4px}header button{font-size:12px;min-height:34px;padding:6px 9px}.legend{font-size:11px}.timeline h3 span{display:none}.brand .code{letter-spacing:.06em}}
+
+#terrain,#globe{display:block;position:absolute;inset:0;width:100%;height:100%}
+#terrain{pointer-events:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#0c1622;pointer-events:none}
+#elevation{color:#fff3c7;display:block;margin-top:2px}
+#pointStatus{font:12px/1.6 system-ui,sans-serif}
+.hud>div:first-child{padding:8px 11px;background:#071322c7;border-radius:7px;backdrop-filter:blur(5px)}
+.hud{inset:12px 14px auto}.hud b{font-size:14px}
+#layerCaption{color:#afdff2;letter-spacing:.03em}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+.toolbar .layers{display:flex;flex:1;overflow-x:auto;gap:6px;margin:0;scrollbar-width:thin;scroll-snap-type:x proximity}
+.toolbar .layers button{padding:7px 11px;flex:1 0 auto;scroll-snap-align:start;min-height:39px}
+.toolbar .layers button span{display:inline;margin:0 7px 0 0;color:var(--ice)}
+.toolbar .layers button[aria-pressed=true] span{color:var(--a)}
+.panel{align-self:start}
+.panel select{font-weight:600}
+#terrainControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0 0}
+#terrainControls button,#terrainControls label,#terrainControls select{font-size:13px}
+#terrainControls label{display:flex;align-items:center;gap:7px;color:var(--sub)}
+#relief{width:auto}
+#sectionPanel{margin-top:12px;padding:14px 16px;border:1px solid var(--l);border-radius:13px;background:var(--panel)}
+#sectionPanel svg{display:block;width:100%;max-height:210px;margin:4px auto 0;cursor:crosshair;overflow:visible}
+#sectionPanel text{font:16px system-ui,sans-serif;fill:var(--sub)}
+#sectionPanel .bar{flex-wrap:wrap}
+#profileSlider{display:block;width:86%;margin:6px 2% 9px 12%;accent-color:var(--ice);cursor:ew-resize}
+#cursorValue{font:500 13px/1.4 var(--mono);color:var(--ice);font-variant-numeric:tabular-nums}
+#measureTip{color:var(--a);font-size:13px}
+#measureTip:empty{display:none}
+#quizTop,.qfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.qfoot{margin-top:10px;font-size:13px}
+#quizScore{color:var(--sub)}
+#options button{font-size:14px;line-height:1.5;min-height:42px}
+#options button.ok{border-color:#44b994;background:#49b99720;color:var(--t)}
+#options button.no{border-color:#df735d;background:#db59491d;color:var(--t)}
+#options button:disabled{opacity:.82}
+#feedback{line-height:1.7}
+#focusPoint,#whole,#areaInfo{font-size:13px;min-height:34px}
+#whole{pointer-events:auto;background:#0b1c2fcd;border-color:#4f6271;color:#e8edf1;padding:4px 10px}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--ice);outline-offset:-3px}
+@media(max-width:860px){
+ .toolbar{margin-bottom:9px}
+ .toolbar .layers button{padding:6px 11px}
+ .toolbar .layers button span{display:none}
+ .workspace{display:flex;flex-direction:column}
+ .workspace>div,.panel{width:100%}
+ main{padding:10px}
+ .stage{height:clamp(348px,49svh,500px)}
+ .hud{inset:8px 8px auto;font-size:11px}
+ .hud b{font-size:12px}
+ .hud>div:first-child{padding:6px 9px}
+ .legend{font-size:11px;gap:6px;bottom:7px;left:7px;padding:5px 7px}
+ .tools{bottom:8px;right:8px;gap:5px}
+ #terrainControls{gap:6px;padding-top:8px}
+ #terrainControls button,#terrainControls select{min-height:36px;padding:5px 7px}
+ #terrainControls{gap:5px}#terrainControls label{gap:4px}
+ #terrainControls button,#terrainControls label,#terrainControls select{font-size:12px}
+ #sectionPanel{padding:12px}
+ details{padding:10px 0 0}
+ #sectionPanel text{font-size:19px}
+ #sectionPanel svg{min-height:84px}
+ .panel h2{font-size:19px}
+}
+@media(max-width:480px){
+ .brand svg,.brand .code{display:none}
+ header h1{font-size:17px}
+ .toolbar .layers{gap:5px}
+ .toolbar .layers button{flex:1 0 auto;min-width:40px;min-height:39px;font-size:13px;padding:5px 6px}
+ .toolbar .layers button[data-layer=pressureWinds]{min-width:54px}
+ #pointStatus{display:none}
+ .panel{padding:13px}
+ .month{display:grid;grid-template-columns:repeat(6,1fr)}
+ .month button{min-height:36px}
+ #clock{gap:8px;font-size:13px;flex-wrap:wrap}
+ #clock input{max-width:48%}
+ #clock output{width:auto}
+ #sectionPanel h3{font-size:13px}
+ #cursorValue{font-size:12px}
+ #quiz h3{font-size:15px}
+ #stats strong{font:600 15px/1.5 var(--mono)}
+}
+
+
+:root{--bg:#0b0f15;--panel:#131b27;--t:#edf1f5;--sub:#acb7c4;--l:#293544;--a:#e8c66c;--tint:#2b261d;--ice:#79d2cf;--mono:Bahnschrift,"DIN Alternate",Consolas,ui-monospace,monospace}
+body{font-family:"Noto Sans SC","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body.light{--a:#805514;--ice:#086e71}
+header .brand svg{display:none}
+header .code{font-size:10px;font-weight:650;letter-spacing:.16em;color:var(--ice);margin-bottom:5px}
+header h1{font-size:26px;letter-spacing:.035em;line-height:1.45}
+header{margin-bottom:12px;border-bottom:1px solid var(--l);padding-bottom:12px}
+:where(body) button,:where(body) select,.stage,.panel,.timeline,#sectionPanel,.legend,.hud>div,.hud button,.tools button,#stats>*,#options button,.layers button,.bar button{border-radius:0}
+button,select{font-size:13px;min-height:38px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+#geoTimed{padding:7px 15px;background:var(--ice);border-color:var(--ice);color:var(--bg);font-weight:700;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)}
+body.light #geoTimed{color:#fff}
+.toolbar .layers button[aria-pressed=true]{box-shadow:inset 0 -2px var(--a)}
+.workspace{gap:18px}
+.panel h2{font-size:20px}
+.panel h3,#sectionPanel h3{font-size:14px}
+.stage,.panel,#sectionPanel,.timeline{border-top:2px solid var(--l)}
+.panel{overflow-wrap:anywhere}
+#geoMobileCase:empty{display:none}
+@media(max-width:840px){
+ header{padding-bottom:7px;margin-bottom:7px}
+ header h1{font-size:18px;white-space:nowrap}
+ header .code{display:none}
+ .workspace{gap:12px}
+ #geoCase{display:flex;gap:9px;align-items:center;margin:0 0 9px}
+ #geoCase .row{margin-bottom:0!important;flex:none}
+ #geoCase h3{display:none}
+ #geoCase .row:has(#areaInfo[hidden]){display:none}
+ #geoCase select{flex:1;min-width:0;width:100%;min-height:38px;text-overflow:ellipsis}
+ #areaInfo{font-size:12px;min-height:38px}
+ .toolbar .layers{margin:6px 0 9px}
+ #geoTimed{padding:6px 10px}
+ header .bar{gap:5px}
+ .stage{height:clamp(300px,44svh,450px)}
+}
+@media(max-width:405px){header h1{font-size:16px}header .bar button,#geoTimed{font-size:12px;padding:6px 8px}}
+@media(max-width:350px){header{flex-wrap:wrap}#geoCase{gap:4px}#areaInfo{padding:4px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="24" cy="25" r="17"/><ellipse cx="24" cy="25" rx="9" ry="17" transform="rotate(27 24 25)"/><ellipse cx="24" cy="25" rx="24" ry="7" transform="rotate(-31 24 25)"/><path fill="currentColor" stroke="none" d="M40 2l1.6 6L48 10l-6.4 1.8L40 18l-1.8-6.2L32 10l6.2-2z"/></svg>
+<div><div class="code accent">GEOGRAPHY / 14</div><h1>地理地图 3D</h1></div></div>
+<div class="bar"><button id="recenter">回到重庆</button><button type="button" id="geoTimed" hidden>专题限时练</button><button id="switch">日间</button></div>
+</header>
+<nav class="toolbar" aria-label="地理专题"><div class="layers" id="layers"></div></nav>
+<div id="geoMobileCase"></div>
+<div class="workspace">
+<div>
+<div class="stage">
+<canvas id="terrain" aria-hidden="true"></canvas>
+<canvas id="globe" tabindex="0" aria-label="三维地球。拖动旋转，滚轮或双指缩放，点选查看经纬度。键盘方向键转动，加减键缩放，回车选择中心点。" role="application">请在支持 Canvas 的浏览器里打开。</canvas>
+<div class="hud"><div><div class="code" id="layerCaption"></div><b id="coords"></b><span id="elevation"></span><div id="pointStatus"></div></div>
+<div style="text-align:right"><button id="whole" title="显示全球">全球</button><br><span id="magnify"></span></div></div>
+<div id="legend" class="legend"></div>
+<div class="tools">
+<button id="grid" aria-label="经纬网" title="经纬网" aria-pressed="true">经纬</button>
+<button id="bigger" aria-label="放大">＋</button>
+<button id="smaller" aria-label="缩小">−</button>
+<button id="reset" aria-label="重置视角" title="重置视角">↺</button>
+</div><div id="loading">读取离线地形…</div><div role="alert" hidden id="error"></div>
+</div>
+<div id="terrainControls" hidden>
+ <label id="reliefPicker">起伏 <select id="relief" aria-label="垂直放大倍数"><option value="0">关闭</option><option value="12">12 倍</option><option value="36">36 倍</option><option value="72">72 倍</option></select></label>
+ <button id="tilt" aria-pressed="true" title="切换俯视和从南向北斜视">斜视</button>
+ <button id="contours" aria-pressed="false" title="陆地每千米一条">等高线</button>
+ <button id="measure">自选两点</button>
+ <button id="focusPoint">选点居中</button>
+</div>
+<p id="measureTip" role="status"></p>
+<section id="sectionPanel" hidden>
+ <div class="bar"><h3>地形剖面 <small>· 米</small></h3><output id="cursorValue" for="profileSlider"></output></div>
+ <svg viewBox="0 0 600 164" role="img" id="profileChart" aria-label="沿 A 到 B 的地形剖面，拖动下方游标在地图中定位"></svg>
+ <input id="profileSlider" type="range" min="0" max="192" step="1" value="96" aria-label="沿剖面定位">
+ <p class="note" id="profileNote"></p>
+</section>
+<div class="timeline" id="timeline">
+<div class="bar"><h3>月份 <span> · 每月 15 日示意</span></h3><span id="monthCaption"></span></div>
+<div class="month" id="months" aria-label="选择月份"></div>
+<div id="clock" hidden><label for="time">北京时间</label><input type="range" min="0" max="23.75" step=".25" value="12" id="time"><output for="time" id="now"></output></div>
+<p class="note" id="monthNote"></p>
+</div>
+<details><summary>操作说明与数据来源</summary>
+<p>拖动旋转，双指或滚轮缩放。按方向键转动，＋/－缩放，回车选取中心点。剖面沿球面最短路径绘制，起伏可垂直放大。放大后可斜视山脊，等高距 1000 米。练习只记录在当前设备，不计入正式成绩。</p>
+<p>高程来自 NOAA STAR 镜像的 GMT earth_relief_05m，基础数据 SRTM15+（Tozer 等，2019）。离线取样间隔 10′，赤道处约 18.5 km。显示区域平均地形，局部峰谷、海岸及岛屿可能被平滑，不能用于导航或工程测量。自然地貌底图采用 Natural Earth 1:10m，不绘国界。</p>
+<p>暖寒流与季风是教材级流向示意，并非实况。气压带采用理想模式；气候仅标示样本点。日照模型使用月中太阳赤纬近似，不计均时差、地形、折射和太阳视半径，时间以北京时间 UTC+8 标示。</p>
+<p>降水月均值：香港天文台（1991–2020 表 2）、新加坡气象署樟宜站（1991–2020）、澳大利亚气象局 Perth Metro 009225（1993 起，均值统计列为 30 年）。各站统计期不完全一致，适合比较年内变化，并非当月预报。</p>
+</details>
+</div>
+<aside class="panel">
+<section id="geoCase">
+<div class="row" style="margin-bottom:9px"><h3>读图案例</h3><button id="areaInfo" hidden>附近区域资料</button></div>
+<select id="case" aria-label="选择地理案例"></select>
+</section>
+<section aria-live="polite">
+<div class="code accent" id="tagline"></div><h2 id="title"></h2>
+<p id="explain"></p>
+<div id="chart" hidden></div>
+<div id="stats" class="stats"></div>
+</section>
+<section id="quiz"><div id="quizTop"><h3>读图练习</h3><span class="note" id="qNo"></span><button class="bare" id="retry">重试本题</button></div>
+<h3 id="question"></h3><div id="options"></div><p id="feedback" aria-live="polite"></p><div class="qfoot"><span id="quizScore"></span><button class="bare" id="wrong" hidden>再练错题</button><button id="nextQ">下一题</button></div>
+</section>
+</aside>
+</div>
+</main>
+<script src="geo-relief.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const D=Math.PI/180, clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), wrap=n=>((n+180)%360+360)%360-180;
+const geoText=([lo,la])=>Math.abs(la).toFixed(1)+'°'+(la<0?'S':'N')+'  ·  '+ Math.abs(lo).toFixed(1)+'°'+(lo<0?'W':'E');
+// The mesh is a camera-centred hemisphere, so zoom adds samples only to the visible cap.
+// Heights use metres; exaggeration changes vertex radius, never the measurements.
+const demW=2160,demH=1081,earthM=6371008.8;
+let elevation=null,surface=null,gpu=null,shade=null,colors=null,texW=0,texH=0;
+function elevationAt(lon,lat){
+ if(!elevation)return 0;
+ const x=(wrap(lon)+180)*6,y=clamp((90-lat)*6,0,demH-1);
+ const a=Math.floor(x)%demW,b=Math.floor(y),c=(a+1)%demW,r=b*demW,t=Math.min(b+1,demH-1)*demW;
+ const u=x-Math.floor(x),v=y-b;
+ return (elevation[r+a]*(1-u)+elevation[r+c]*u)*(1-v)+(elevation[t+a]*(1-u)+elevation[t+c]*u)*v;
+}
+function readHeight(p){return Math.round(elevationAt(...p))}
+function meters(n){return (n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('zh-CN')+' m'}
+function reliefScale(){return state.topic===6&&gpu?state.relief/earthM:0}
+function initGL(canvas3d,dem,color){
+ const gl=canvas3d.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,depth:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
+ if(!gl)return null;
+ const common=[
+ 'precision highp float;','precision highp sampler2D;',
+ 'uniform sampler2D field;',
+ 'uniform vec3 eye;',
+ 'const float pi=3.141592653589793;',
+ 'vec2 geo(vec3 p){',
+ ' float a=atan(p.x,p.z*eye.z-p.y*eye.y);',
+ ' return vec2(.5+(eye.x+a)/(2.*pi),acos(clamp(p.y*eye.z+p.z*eye.y,-1.,1.))/pi);',
+ '}',
+ 'vec3 grid(vec2 q){return textureLod(field,vec2(q.x+.5/2160.,(q.y*1080.+.5)/1081.),0.).rgb;}',
+ 'float heightM(vec3 s){return dot(s.rg,vec2(65280.,255.))-12000.;}'
+ ].join('\n');
+ const vert=['#version 300 es',common,
+ 'layout(location=0) in vec2 param;',
+ 'uniform vec2 aspect;',
+ 'uniform float span;','uniform float tilt;',
+ 'uniform float exaggeration;',
+ 'out vec3 v;',
+ 'void main(){',
+ ' vec2 ll=param*span;',
+ ' ll.y=clamp(ll.y*(tilt>0.?1.85:1.)+tilt,-1.5707963,1.5707963);',
+ ' v=vec3(sin(ll.x),sin(ll.y)*cos(ll.x),cos(ll.x)*cos(ll.y));',
+ ' float h=max(0.,heightM(grid(geo(v))));',
+ ' vec3 pos=v*(1.+h*exaggeration);',
+ ' gl_Position=vec4((pos.xy-vec2(0.,sin(tilt)))*aspect,-pos.z*.65,1.);',
+ '}'].join('\n');
+ const frag=['#version 300 es',common,
+ 'in vec3 v; out vec4 pixel;',
+ 'uniform sampler2D baseMap;',
+ 'uniform int theme;',
+ 'uniform int hasColor;',
+ 'uniform vec3 sun;',
+ 'uniform float shift;',
+ 'uniform float lod;',
+ 'uniform bool contours;',
+ 'vec3 terrain(float h){',
+ ' if(h<0.)return mix(vec3(.027,.128,.235),vec3(.19,.50,.59),pow(clamp(1.+h/6300.,0.,1.),3.));',
+ ' vec3 c=mix(vec3(.34,.58,.43),vec3(.57,.69,.42),smoothstep(0.,500.,h));',
+ ' c=mix(c,vec3(.80,.72,.45),smoothstep(460.,1450.,h));',
+ ' c=mix(c,vec3(.74,.48,.285),smoothstep(1350.,2650.,h));',
+ ' c=mix(c,vec3(.54,.295,.21),smoothstep(2500.,3950.,h));',
+ ' return mix(c,vec3(.985,.962,.875),smoothstep(3870.,5600.,h));',
+ '}',
+ 'void main(){',
+ ' vec3 p=normalize(v); vec2 uv=geo(p); vec3 raw=grid(uv); float h=heightM(raw);',
+ ' float slope=clamp(raw.b*1.22+.06,.44,1.29);',
+ ' vec3 base=terrain(h);',
+ ' vec3 c=hasColor>0?textureLod(baseMap,uv,lod).rgb:base;',
+ ' if(hasColor>0){',
+ '   vec3 land=mix(c,base,theme==6?.55:.20);',
+ '   vec3 sea=mix(base,c,.25);',
+ '   c=mix(sea,land,smoothstep(-245.,90.,h));',
+ ' }',
+ ' c*=mix(1.,slope,(h<0.? .34:.8));',
+ ' if(theme==6&&contours&&h>0.){',
+ '   float q=h/1000.;float dist=abs(fract(q+.5)-.5);',
+ '   c=mix(c,vec3(.20,.15,.085),.46*(1.-smoothstep(0.,min(.14,fwidth(q)*1.1+.004),dist)));',
+ ' }',
+ ' if(theme==1){',
+ '  float lat=90.-uv.y*180.;float q=abs(lat-shift);',
+ '  if(min(q,abs(q-60.))<6.) c=mix(c,vec3(.14,.79,.95),.5);',
+ '  if(abs(q-30.)<6.||abs(lat)>82.) c=mix(c,vec3(1.,.55,.22),.5);',
+ ' }',
+ ' float light=clamp(.75+.28*p.z+.12*p.y-.10*p.x,.57,1.12);',
+ ' if(theme==5){float a=dot(p,sun);light*=mix(.20,1.06,smoothstep(-.04,.04,a));',
+ '   if(abs(a)<.0038){c=vec3(1.,.80,.39);light=1.;}}',
+ ' float rim=pow(clamp(1.-p.z,0.,1.),3.6);',
+ ' pixel=vec4(c*light+vec3(.16,.36,.51)*rim,1.);',
+ '}'].join('\n');
+ function shader(type,src){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  return s;
+ }
+ const program=gl.createProgram();
+ for(const sh of [shader(gl.VERTEX_SHADER,vert),shader(gl.FRAGMENT_SHADER,frag)]){gl.attachShader(program,sh);gl.deleteShader(sh)}
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const uniform={};for(const key of ['eye','aspect','tilt','span','field','baseMap','exaggeration','theme','sun','hasColor','lod','shift','contours'])uniform[key]=gl.getUniformLocation(program,key);
+ function texture(image,n,mip){
+  const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  if(mip)gl.generateMipmap(gl.TEXTURE_2D);
+ }
+ texture(dem,0,false);gl.uniform1i(uniform.field,0);
+ if(color){texture(color,1,true);gl.uniform1i(uniform.baseMap,1)}else{gl.uniform1i(uniform.baseMap,0)}
+ gl.uniform1i(uniform.hasColor,color?1:0);
+ function mesh(n){
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  const verts=new Float32Array((n+1)*(n+1)*2),indices=new Uint32Array(6*n*n);
+  let at=0,i=0;
+  for(let y=0;y<=n;y++)for(let x=0;x<=n;x++){
+   verts[at++]=2*x/n-1;verts[at++]=2*y/n-1;
+   if(x===n||y===n)continue;
+   const a=y*(n+1)+x,b=a+n+1;
+   indices[i++]=a;indices[i++]=a+1;indices[i++]=b;
+   indices[i++]=b;indices[i++]=a+1;indices[i++]=b+1;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+  return {vao,count:indices.length};
+ }
+ const drag=mesh(144),detail=mesh(400);
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
+ return fast=>{
+  const scale=Math.min(devicePixelRatio||1,2,1900/Math.max(width,height));
+  const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
+  if(w!==canvas3d.width||h!==canvas3d.height){canvas3d.width=w;canvas3d.height=h}
+  gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3f(uniform.eye,state.lon*D,sinA,cosA);
+  gl.uniform2f(uniform.aspect,2*R/width,2*R/height);
+  gl.uniform1f(uniform.tilt,pitch*D);
+  gl.uniform1f(uniform.span,Math.asin(Math.min(1,Math.hypot(width,height)*(pitch ? .65 : .54)/R)));
+  gl.uniform1f(uniform.exaggeration,reliefScale());
+  gl.uniform1i(uniform.theme,state.topic);gl.uniform1i(uniform.contours,state.contours?1:0);
+  gl.uniform1f(uniform.shift,shift());gl.uniform1f(uniform.lod,Math.max(0,Math.log2((color?.width||4096)/(Math.PI*2*R*scale))));
+  const a=(solarLongitude()-state.lon)*D,d=declination()*D,cd=Math.cos(d),sd=Math.sin(d);
+  gl.uniform3f(uniform.sun,Math.sin(a)*cd,sd*cosA-Math.cos(a)*cd*sinA,sd*sinA+Math.cos(a)*cd*cosA);
+  const draw=fast||!reliefScale()?drag:detail;
+  gl.bindVertexArray(draw.vao);gl.drawElements(gl.TRIANGLES,draw.count,gl.UNSIGNED_INT,0);
+ };
+}
+function samplePixels(image,w,h){
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const gc=c.getContext('2d',{willReadFrequently:true});
+ gc.drawImage(image,0,0,w,h);
+ const data=gc.getImageData(0,0,w,h).data;
+ c.width=c.height=1;return data;
+}
+function readMapImage(src){
+ return new Promise((ok,fail)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=fail;img.src=src});
+}
+async function bootRelief(){
+ const canvas3d=$('terrain');
+ try{
+  const [dem,color]=await Promise.all([readMapImage(window.GEO_GRID_129),window.GEO_COLOR_129?readMapImage(window.GEO_COLOR_129).catch(()=>null):null]);
+  if(dem.width!==demW||dem.height!==demH)throw Error('Grid size');
+  const data=samplePixels(dem,demW,demH);
+  elevation=new Int16Array(demW*demH);shade=new Uint8Array(elevation.length);
+  for(let i=0;i<elevation.length;i++){elevation[i]=data[4*i]*256+data[4*i+1]-12000;shade[i]=data[4*i+2]}
+  window.GEO_GRID_129=null;window.GEO_COLOR_129=null;
+  const setupGL=()=>{
+   try{gpu=initGL(canvas3d,dem,color)}catch(e){console.warn('Terrain fallback',e.message);gpu=null}
+   if(!gpu&&color){texW=2048;texH=1024;colors=samplePixels(color,texW,texH)}
+   canvas.dataset.engine=gpu?'mesh':'canvas';canvas3d.hidden=!gpu;
+   $('tilt').hidden=$('reliefPicker').hidden=$('contours').hidden=!gpu;
+  };
+  setupGL();
+  canvas3d.addEventListener('webglcontextlost',e=>{e.preventDefault();gpu=null;canvas3d.hidden=true;canvas.dataset.engine='canvas';
+   if(color&&!colors){texW=2048;texH=1024;colors=samplePixels(color,texW,texH)}
+   $('tilt').hidden=$('reliefPicker').hidden=$('contours').hidden=true;showText();finish()});
+  canvas3d.addEventListener('webglcontextrestored',()=>{setupGL();showText();resize()});
+  mask=true;setup();resize();canvas.dataset.ready='1';$('loading').hidden=true;
+ }catch(err){$('loading').hidden=true;$('error').hidden=false;$('error').textContent='地形资源未能读取，请重新打开地图。';console.warn(err?.message||'grid missing')}
+}
+
+const palette={warm:'#ff916f',cold:'#63dcfa',summer:'#7be6cb',winter:'#9ccaff',sun:'#ffd77d',ice:'#88dfff',grid:'#aad8f340'};
+const layers=[
+ ['◉','洋流','OCEAN'],['◎','气压带','PRESSURE'],['↗','季风','MONSOON'],['◇','气候','CLIMATE'],['▥','降水','RAINFALL'],['☼','日照','SOLAR'],['△','地形','RELIEF']
+];
+// Flow coordinates are teaching sketches [longitude E, latitude N], not observed tracks.
+const currents=[
+ ['日本暖流',1,[[124,16],[124,22],[128,27],[132,31],[137,33],[142,35],[148,35]],'低纬暖水沿西太平洋向东北输送热量。与从北方南下的千岛寒流交汇，利于形成渔场。'],
+ ['千岛寒流',0,[[163,54],[159,50],[154,46],[149,43],[144,39],[144,37]],'寒冷海水沿千岛群岛南下。冷暖水团交汇，水体扰动有利于营养物质上泛。'],
+ ['秘鲁寒流',0,[[-76,-40],[-76,-31],[-74,-22],[-78,-14],[-83,-6],[-90,-4]],'南美洲西岸，冷水北上。近岸离岸输送有利于深层冷水上涌，带来营养盐，也使近海空气更稳定。'],
+ ['墨西哥湾暖流',1,[[-80,25],[-79,29],[-76,34],[-72,38],[-65,40],[-55,42]],'暖水沿北美东岸向东北流，进入开阔大西洋。继续向东北输送热量的主角还有北大西洋暖流。'],
+ ['北大西洋暖流',1,[[-54,43],[-42,47],[-32,51],[-20,56],[-10,60],[-4,65]],'把热量向欧洲西北部输送，盛行西风又把海洋的影响带入陆地。不要只用洋流解释气候。'],
+ ['加那利寒流',0,[[-15,34],[-17,29],[-20,23],[-21,18],[-25,14]],'沿非洲西北岸向南流。寒流降温、减湿，和副热带高压等因素共同影响沿岸干旱。'],
+ ['加利福尼亚寒流',0,[[-130,45],[-127,39],[-124,34],[-120,28],[-115,21]],'寒流向较低纬度流动。近岸水温偏低，湿空气冷却容易形成沿海雾。'],
+ ['东澳大利亚暖流',1,[[155,-14],[155,-21],[156,-27],[155,-34],[154,-38]],'暖水沿澳大利亚东岸向南流。结合来自海洋的盛行风和迎风坡，解释沿岸湿润。'],
+ ['本格拉寒流',0,[[15,-35],[11,-30],[10,-24],[10,-18],[9,-14]],'向北流经非洲西南岸，冷海面使近地层大气稳定，沿海常有雾，但降水未必多。'],
+ ['巴西暖流',1,[[-35,-10],[-36,-17],[-39,-23],[-46,-28],[-50,-33],[-53,-37]],'暖水沿南美洲东岸向较高纬度流动，带来增温增湿的影响。'],
+ ['西澳大利亚寒流',0,[[108,-33],[107,-29],[107,-24],[106,-19],[103,-15]],'本图为开阔海域的大尺度环流。靠近西澳海岸还存在向南流的利文暖流，二者不能混同。'],
+ ['北赤道暖流（太平洋）',1,[[-120,14],[-150,13],[-175,13],[160,13],[137,13],[128,14]],'东北信风推动表层海水向西流。在西太平洋分支，其中一支转向北，参与形成日本暖流。'],
+ ['南赤道暖流（太平洋）',1,[[-91,-6],[-120,-8],[-150,-9],[-178,-11],[160,-14]],'东南信风推动表层海水自东向西流。判断从日期变更线附近经过的流向时要看箭头，而不是经度数字大小。']
+];
+const climates=[
+ ['重庆',106.55,29.56,'亚热带季风气候','夏季高温多雨，冬季温和少雨。四川盆地的地形又会影响云雾与日照。'],
+ ['新加坡',103.99,1.36,'热带雨林气候','低纬，太阳高度大，全年热量充足。水汽充沛、对流旺盛，各月均有较多降水。'],
+ ['珀斯',115.87,-31.92,'地中海气候','南半球大陆西岸。南半球夏季受副热带高压影响较干，冬季西风影响加强，雨水增多。'],
+ ['伦敦',-.13,51.51,'温带海洋性气候','处于中纬度大陆西岸，盛行西风送来湿润海洋空气，冬温夏凉，降水较均匀。'],
+ ['开罗',31.24,30.04,'热带沙漠气候','副热带下沉气流使成云致雨的条件较差。尼罗河带来水源，不能据此推断当地雨量大。'],
+ ['北京',116.4,39.9,'温带季风气候','冬季寒冷干燥，夏季高温多雨。判断时结合最冷月气温和雨热同期两个信号。'],
+ ['孟买',72.88,19.08,'热带季风气候','全年高温，夏季西南季风从印度洋带来大量水汽，年内有明显旱雨季。'],
+ ['伊基托斯',-73.25,-3.75,'热带雨林气候','亚马孙平原低纬湿热，海洋水汽输入和森林蒸腾共同参与水分循环。'],
+ ['罗马',12.5,41.9,'地中海气候','北半球夏季较干，冬季多雨。与珀斯比较时需要先将当地季节对齐。']
+];
+const stations=[
+ ['香港',114.17,22.30,[33.2,38.9,75.3,153,290.6,491.5,385.8,453.2,321.4,120.3,39.3,28.8],'香港天文台 · 1991–2020','夏季海洋水汽丰富，雨量集中在暖季，冬季明显较少。'],
+ ['樟宜',103.99,1.36,[221.6,105.1,151.7,164.3,164.3,135.3,146.6,146.9,124.9,168.3,252.3,331.9],'新加坡气象署 · 1991–2020','在赤道附近，即使一年中相对较少雨的月份，平均雨量也在 100 mm 以上。'],
+ ['珀斯',115.87,-31.92,[15.9,12.5,21.6,35.2,84.5,126.9,144.3,124.3,78.7,40,23.7,9.6],'澳大利亚气象局 · 009225 · 30 年均值','雨量峰值在南半球冬季，干湿季与同为地中海气候的罗马大致相反。']
+];
+const monsoons=[
+ ['东亚季风',121,28,[[[139,19],[129,25],[121,30],[116,35]],[[129,17],[119,22],[113,25]]],[[[104,50],[113,40],[121,32],[130,24]],[[105,39],[111,30],[118,21]]],'东南季风','西北季风','东亚季风主要与海陆热力性质差异有关。'],
+ ['南亚季风',77,17,[[[55,-7],[54,0],[59,8],[69,14],[76,19]],[[84,3],[85,12],[90,21],[89,25]]],[[[78,26],[71,18],[65,11],[61,4]],[[95,21],[87,13],[80,7],[76,3]]],'西南季风','东北季风','夏季南半球东南信风越过赤道后受地转偏向力影响转为西南风；海陆热力差异也有作用。']
+];
+const cities=[['重庆',106.55,29.56],['北京',116.4,39.9],['伦敦',-.13,51.51],['马拉开波湖',-71.6,9.8],['新加坡',103.85,1.29],['珀斯',115.87,-31.92],['北极圈以北',20,75],['南极圈以南',20,-75],['赤道与本初子午线',0,0]];
+const belts=[['赤道低压带',0],['北半球副热带高压带',30],['南半球副热带高压带',-30],['北半球副极地低压带',60],['南半球副极地低压带',-60],['北极高压带',90],['南极高压带',-90]];
+const quizzes=[
+ ['同一纬度附近，一股洋流比两侧海水更冷，应如何判断？',['寒流','暖流','只能看它向北还是向南'],0,'暖寒看水温与流经海区的相对关系。南北半球里，向北不一定都是流向高纬。'],
+ ['北半球由 1 月到 7 月，理想气压带整体如何移动？',['向南','向北','固定不动'],1,'太阳直射点整体北移，近地面气压带、风带也随之大致北移。'],
+ ['南亚夏季，从阿拉伯海吹向印度半岛的风称为？',['东南风','东北风','西南风'],2,'风向以风的来向命名。箭头指向东北，风来自西南。'],
+ ['罗马和珀斯都属于地中海气候，哪一点相同？',['都在 7 月少雨','都在当地夏季少雨','都在当地夏季多雨'],1,'两地分处南北半球，同月的季节相反，但本地夏季均偏干。'],
+ ['香港和珀斯的雨量高峰都在 6、7 月附近，能推断什么？',['两地都在夏季多雨','两地都在冬季多雨','月份相近，当地季节不同'],2,'香港是北半球，珀斯是南半球。先判断半球，再判断雨热组合。'],
+ ['北半球夏至附近，由赤道往北走，昼长大致怎样变化？',['逐渐变长，直至极昼','逐渐变短，直至极夜','全球都是 12 小时'],0,'太阳直射北半球，越往北昼弧占纬线的比例越大。进入极昼区后，昼长约 24 小时。']
+];
+const routes=[
+ ['从青藏高原到重庆',106.55,29.56,[91.13,29.65],[106.55,29.56],'拉萨','重庆','沿线从高原进入横断山区，山脊与河谷交错，再降到四川盆地。注意看剖面中段反复出现的陡升和陡降。',5.8],
+ ['中国地势三级阶梯',105,33,[81.1,31.1],[121.5,31.2],'高原西部','长江口附近','从西向东读图，先找海拔较高且相对平缓的高原，再找川中低地和东部平原。分界经过山地，局部起伏不会一直下降。',2.8],
+ ['成都平原与龙门山',103.66,31.15,[101.97,31.9],[104.08,30.66],'川西高原','成都','短距离内的海拔降幅大，山地向平原过渡明显。把剖面游标停在坡度变化最大的地方。',12],
+ ['喜马拉雅山南北坡',86.93,27.98,[86.93,25.7],[86.93,32.6],'恒河平原','青藏高原','先从南侧低地跨越山脊，再进入高原。比较两侧相对高度，联系夏季风和迎风坡降水。格网均值不能当作珠峰峰顶海拔。',9],
+ ['横断山脉与三江并流',99.2,27.8,[97.2,27.8],[101.4,27.8],'西端','东端','沿东西方向横切近南北向的山脉和河谷。比较剖面的短距离起伏，思考交通线为何常顺谷地延伸。',11],
+ ['四川盆地到长江中下游',112.0,30.45,[106.55,29.56],[121.5,31.2],'重庆','长江口附近','这条最短连线跨过山地和低地。长江实际河道曲折，剖面距离不能当作航程。',5.8],
+ ['安第斯山与亚马孙平原',-71,-10,[-82,-10],[-61,-10],'太平洋','亚马孙低地','南美洲西侧高山临近太平洋，东侧降至广阔低地。比较不同海陆位置和盛行风下的水汽来源。',4.4],
+ ['大陆架到深海',136,29,[121.5,31.2],[148,27],'上海附近','西太平洋','剖面可跨过陆架、岛弧和深海盆地。负数表示低于平均海面的格网高度，数值越小通常越深。',3.8]
+];
+function unitPoint([lon,lat]){
+ const c=Math.cos(lat*D);return [c*Math.cos(lon*D),c*Math.sin(lon*D),Math.sin(lat*D)];
+}
+function fromVector([x,y,z]){return [Math.atan2(y,x)/D,Math.atan2(z,Math.hypot(x,y))/D]}
+function arcProfile(a,b,n=192){
+ const u=unitPoint(a),v=unitPoint(b),dot=clamp(u.reduce((sum,x,i)=>sum+x*v[i],0),-1,1);
+ const axis=v.map((x,i)=>x-u[i]*dot),len=Math.hypot(...axis);
+ const angle=Math.atan2(len,dot),km=earthM*angle/1000;
+ let normal;
+ if(len>1e-10)normal=axis.map(x=>x/len);
+ else{const ref=Math.abs(u[2])>.95?[0,1,0]:[0,0,1];const p=ref.map((x,i)=>x-u[i]*(ref[2]?u[2]:u[1]));normal=p.map(x=>x/Math.hypot(...p))}
+ const pts=[],h=[];
+ for(let i=0;i<=n;i++){
+  const t=angle*i/n;
+  const pt=i===0?a:i===n?b:fromVector(u.map((x,j)=>x*Math.cos(t)+normal[j]*Math.sin(t)));
+  pts.push(pt);h.push(readHeight(pt));
+ }
+ return {pts,h,km,lo:Math.min(...h),hi:Math.max(...h)};
+}
+let profile=null,customRoute=null,measuring=0,head=null,cursor=null;
+function currentRoute(){return customRoute||routes[state.idx]}
+function trace(){
+ const r=currentRoute();profile=arcProfile(r[3],r[4]);
+ const {pts,h,lo,hi,km}=profile;
+ const top=Math.ceil(Math.max(450,hi)/500)*500,base=Math.floor(Math.min(0,lo)/500)*500;
+ const chart=$('profileChart'),w=600,x=i=>72+i/(pts.length-1)*(w-88),y=z=>14+116*(top-z)/(top-base);
+ const coords=h.map((z,i)=>x(i).toFixed(2)+','+y(z).toFixed(2)).join(' ');
+ const stroke=(c,a,b,d,e)=>'<line x1="'+a+'" x2="'+d+'" y1="'+b+'" y2="'+e+'" stroke="'+c+'"/>';
+ const label=(a,b,s,align='end')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+align+'">'+s+'</text>';
+ const axis=[top,Math.round((top+base)/2),base];
+ chart.innerHTML='<defs><linearGradient id="slope" x2="0" y2="1"><stop stop-color="#edc17b" stop-opacity=".72"/><stop offset="1" stop-color="#67b899" stop-opacity=".18"/></linearGradient></defs>'+
+   axis.map(z=>stroke('var(--l)',72,y(z),w-16,y(z))+label(64,y(z)+5,String(z))).join('')+
+   '<polygon points="72,130 '+coords+' '+(w-16)+',130" fill="url(#slope)"/>'+
+   (lo<0?'<rect x="72" y="'+y(0)+'" width="512" height="'+(130-y(0))+'" fill="#4db9ed45"/>'+stroke('#73cdea',72,y(0),w-16,y(0)):'')+
+   '<polyline points="'+coords+'" fill="none" stroke="var(--a)" stroke-width="2.3" stroke-linejoin="round"/>'+
+   label(72,153,'A  '+r[5],'start')+label(330,153,Math.round(km)+' km','middle')+label(w-16,153,r[6]+'  B')+
+   '<line id="cursorLine" x1="0" x2="0" y1="10" y2="130" stroke="var(--ice)" stroke-width="1.8"/><circle id="cursorDot" r="5" cx="0" cy="0" fill="var(--ice)" stroke="var(--panel)"/>';
+ $('profileSlider').max=pts.length-1;
+ $('profileSlider').value=cursor??Math.round((pts.length-1)/2);
+ updateCursor(false);
+}
+function updateCursor(mark=true){
+ if(!profile)return;
+ const i=+$('profileSlider').value,{pts,h,lo,hi,km}=profile;
+ if(mark){cursor=i;state.point=pts[i];updateReadout()}
+ const top=Math.ceil(Math.max(450,hi)/500)*500,base=Math.floor(Math.min(0,lo)/500)*500;
+ const x=72+i/(pts.length-1)*512,y=14+116*(top-h[i])/(top-base);
+ $('cursorLine').setAttribute('x1',x);$('cursorLine').setAttribute('x2',x);$('cursorDot').setAttribute('cx',x);$('cursorDot').setAttribute('cy',y);
+ $('cursorValue').textContent='距 A '+Math.round(km*i/(pts.length-1))+' km　'+meters(h[i]);
+ $('profileSlider').setAttribute('aria-valuetext',$('cursorValue').textContent);
+ if(mark)schedule();
+}
+function updateReadout(){
+ $('coords').textContent=geoText(state.point);
+ const h=readHeight(state.point);
+ $('elevation').textContent='格网高程约 '+meters(h);
+ $('elevation').hidden=!elevation;
+}
+function setProfilePoint(p){
+ if(measuring===1){
+  head=p;measuring=2;state.point=p;
+  $('measure').textContent='取消测线';$('measureTip').textContent='已标 A 点，轻点地图选择 B 点。';
+  updateReadout();finish();return;
+ }
+ if(measuring===2){
+  if(arcProfile(head,p,2).km<10){$('measureTip').textContent='两点过近，请选相距至少 10 km 的位置。';return}
+  customRoute=['自选剖面',p[0],p[1],head,p,'起点','终点','剖面沿球面最短路径采样。横轴为距离，纵轴为格网高程，示意坡度受图幅比例影响。',state.zoom];
+  state.point=p;measuring=0;head=null;cursor=null;
+  $('measure').textContent='自选两点';$('measureTip').textContent='';
+  $('case').value='';showText();finish();
+ }
+}
+function toggleMeasure(){
+ if(measuring){measuring=0;head=null;$('measureTip').textContent='';$('measure').textContent='自选两点'}
+ else{measuring=1;cursor=null;$('measureTip').textContent='轻点地图选择 A 点，再选 B 点。';$('measure').textContent='取消测线'}
+ render();
+}
+function drawProfile(){
+ if(!profile)return;
+ const r=currentRoute();
+ if(!measuring){
+  path(profile.pts,'#12202de6',4.6);path(profile.pts,'#fff2af',2);
+  dot(r[3],'#ffe9a5','A · '+r[5],-1,5);
+  dot(r[4],'#ffe9a5','B · '+r[6],-1,5);
+  if(cursor!=null)dot(profile.pts[cursor],'#82ecff','',-1,5);
+  else if(![r[3],r[4]].some(p=>geoText(p)===geoText(state.point)))dot(state.point,'#fcf9e9','',-1,4);
+ }else if(head)dot(head,palette.sun,'A');
+}
+$('profileSlider').oninput=()=>updateCursor();
+$('profileSlider').onchange=finish;
+$('profileChart').addEventListener('pointerdown',e=>{
+ if(!profile)return;
+ const loc=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
+ $('profileSlider').value=Math.round(clamp((loc.x-72)/512,0,1)*(profile.h.length-1));
+ updateCursor();finish();
+});
+$('measure').onclick=toggleMeasure;
+$('tilt').onclick=()=>{
+ state.oblique=pitch<=0;
+ if(state.oblique&&state.zoom<2.5)state.zoom=4.8;
+ showText();finish();
+};
+$('contours').onclick=()=>{state.contours=!state.contours;showText();finish()};
+$('relief').onchange=e=>{state.relief=Number(e.target.value);showText();finish()};
+$('focusPoint').onclick=()=>{[state.lon,state.lat]=state.point;state.zoom=Math.max(state.zoom,3.1);finish()};
+$('whole').onclick=()=>{state.zoom=1;state.oblique=false;finish()};
+
+const sets=[currents,belts,monsoons,climates,stations,cities,routes];
+const ids=['currents','pressureWinds','monsoon','climate','precipitation','insolation','relief'];
+const storageKey='TodayOS.geo3d.view.v2';
+let state={topic:6,idx:0,month:7,hour:12,lon:99.1,lat:29.9,zoom:4.8,grid:false,light:false,point:[106.55,29.56],relief:36,contours:false,oblique:true}, mask=null, width=1,height=1,R,ox,oy,cosA,sinA,markers=[],frame=0;
+const canvas=$('globe'),ctx=canvas.getContext('2d',{alpha:true}),off=document.createElement('canvas'),g=off.getContext('2d',{alpha:true});
+const norm=a=>Number.isFinite(a)&&Math.abs(a)<=180;
+function geographic(p){return Array.isArray(p)&&p.length===2&&norm(p[0])&&norm(p[1])&&Math.abs(p[1])<=90}
+function dataOK(s){
+ return s&&Number.isInteger(s.topic)&&s.topic>=0&&s.topic<7&&Number.isInteger(s.idx)&&s.idx>=0&&s.idx<sets[s.topic].length&&Number.isInteger(s.month)&&s.month>0&&s.month<=12&&Number.isInteger(s.hour*4)&&s.hour>=0&&s.hour<24&&geographic([s.lon,s.lat])&&geographic(s.point)&&Number.isFinite(s.zoom)&&s.zoom>=.75&&s.zoom<=14&&typeof s.oblique==='boolean'&&[0,12,36,72].includes(s.relief)&&typeof s.contours==='boolean'&&typeof s.light==='boolean'&&typeof s.grid==='boolean'
+}
+try{const p=window.webkit?.messageHandlers?.geoStudy||parent!==window?null:JSON.parse(localStorage.getItem(storageKey));if(dataOK(p))state=p}catch{}
+function save(){if(parent!==window||window.webkit?.messageHandlers?.geoStudy)return;try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
+function declination(){const n=[15,46,74,105,135,166,196,227,258,288,319,349][state.month-1];return 23.44*Math.sin(2*Math.PI*(n-81)/365)}
+function sunlight(lat){return 24/Math.PI*Math.acos(clamp(-Math.tan(lat*D)*Math.tan(declination()*D),-1,1))}
+function solarLongitude(){return wrap(120+15*(12-state.hour))}
+function summer(){return state.month>=6&&state.month<=8}
+function winter(){return state.month===12||state.month<=2}
+function shift(){return 5*Math.cos((state.month-7)*Math.PI/6)}
+function beltLat(lat){return Math.abs(lat)==90?lat:lat+shift()}
+function center(topic,idx){
+ const a=sets[topic][idx];
+ if(topic===0)return [...a[2][Math.floor(a[2].length/2)]];
+ if(topic===1)return [state.lon,beltLat(a[1])];
+ return [a[1],a[2]]
+}
+let pitch=0;
+function camera(){
+ R=Math.min(width-35,height-68)*state.zoom/2;ox=width/2;oy=height/2;
+ pitch=gpu&&state.topic===6&&state.oblique?Math.min(52,Math.max(0,(state.zoom-1.3)*16),90+state.lat):0;
+ oy+=R*Math.sin(pitch*D);
+ cosA=Math.cos((state.lat-pitch)*D);sinA=Math.sin((state.lat-pitch)*D)
+}
+// Orthographic view of a unit sphere. The camera-space Z component decides visibility.
+function project(lon,lat){
+ const dl=wrap(lon-state.lon)*D,c=Math.cos(lat*D),s=Math.sin(lat*D),x=c*Math.sin(dl),y=s*cosA-c*Math.cos(dl)*sinA,z=s*sinA+c*Math.cos(dl)*cosA;
+ const radius=R*(1+Math.max(0,elevationAt(lon,lat))*reliefScale());
+ return [ox+radius*x,oy-radius*y,z]
+}
+function unproject(x,y){
+ const ax=(x-ox)/R,ay=(oy-y)/R;
+ const q=ax*ax+ay*ay,scale=reliefScale(),outer=1+scale*7200;
+ if(q>outer*outer)return null;
+ function coords(z){
+  const r=Math.sqrt(q+z*z);
+  return [wrap(state.lon+Math.atan2(ax,z*cosA-ay*sinA)/D),Math.asin(clamp((ay*cosA+z*sinA)/r,-1,1))/D];
+ }
+ if(!scale)return coords(Math.sqrt(Math.max(0,1-q)));
+ // Search along the screen ray front to back. Pick the first visible ridge, not the valley behind it.
+ const front=Math.sqrt(Math.max(0,outer*outer-q)),back=Math.sqrt(Math.max(0,1-q));
+ const count=clamp(Math.ceil((front-back)*700),45,400);
+ function above(z){const p=coords(z);return Math.sqrt(q+z*z)-1-Math.max(0,elevationAt(...p))*scale}
+ for(let j=1;j<=count;j++){
+  let z=front-(front-back)*j/count,hi=z+(front-back)/count;
+  if(above(z)>1e-9)continue;
+  for(let n=0;n<12;n++){const m=(hi+z)*.5;if(above(m)>0)hi=m;else z=m}
+  return coords(z)
+ }
+ return q<=1?coords(back):null;
+}
+function drawSphere(fast){
+ const scale=Math.min(window.devicePixelRatio||1,(fast?365:920)/Math.max(1,Math.min(2*R,Math.max(width,height))));
+ const sw=Math.ceil(Math.min(width,2*R)*scale),sh=Math.ceil(Math.min(height,2*R)*scale);
+ if(off.width!==sw||off.height!==sh){off.width=sw;off.height=sh}
+ const img=g.createImageData(sw,sh),rgba=img.data,rr=R*scale;
+ const d=declination()*D,sd=Math.sin(d),cd=Math.cos(d),a=(solarLongitude()-state.lon)*D;
+ const sx=Math.sin(a)*cd,sy=sd*cosA-Math.cos(a)*cd*sinA,sz=sd*sinA+Math.cos(a)*cd*cosA,drift=shift();
+ for(let j=0;j<sh;j++){
+  const y=(sh/2-j-.5)/rr,k=1-y*y;
+  for(let i=0;i<sw;i++){
+   const x=(i+.5-sw/2)/rr,zz=k-x*x;if(zz<0)continue;
+   const z=Math.sqrt(zz),u=state.lon+Math.atan2(x,z*cosA-y*sinA)/D;
+   const v=Math.asin(clamp(y*cosA+z*sinA,-1,1))/D;
+   const px=Math.floor((wrap(u)+180)*6)%demW,py=clamp(Math.round((90-v)*6),0,demH-1);
+   const at=py*demW+px,h=elevation[at],hill=clamp(shade[at]/205,.46,1.22);
+   let cr,cg,cb;
+   if(h<0){const depth=clamp((h+6000)/6000,0,1);cr=8+depth*34;cg=33+depth*82;cb=58+depth*100}
+   else if(h<1200){const k=h/1200;cr=80+118*k;cg=151+27*k;cb=102+9*k}
+   else{const k=clamp((h-1200)/3400,0,1);cr=203-67*k;cg=175-103*k;cb=115-65*k;
+    if(h>3900){const k=clamp((h-3900)/1900,0,1);cr+=k*(248-cr);cg+=k*(248-cg);cb+=k*(239-cb)}}
+   if(colors){const offset=4*(Math.floor((wrap(u)+180)/360*texW)%texW+Math.min(texH-1,Math.floor((90-v)/180*texH))*texW);
+    const mix=state.topic===6?.45:.76;cr+=(colors[offset]-cr)*mix;cg+=(colors[offset+1]-cg)*mix;cb+=(colors[offset+2]-cb)*mix}
+   cr*=hill;cg*=hill;cb*=hill;
+   if(state.topic===1){
+    const q=Math.abs(v-drift),b=Math.min(q,Math.abs(q-60))<6?1:Math.abs(q-30)<6||Math.abs(v)>82?2:0;
+    if(b){cr=.5*cr+(b===1?25:135);cg=.5*cg+(b===1?118:84);cb=.5*cb+(b===1?138:25)}
+   }
+   let f=.68+.34*z+.15*y-.12*x;
+   if(state.topic===5){
+    const sun=x*sx+y*sy+z*sz;
+    f*=sun<0?.25:1+.21*sun;
+    if(Math.abs(sun)<.004){cr=255;cg=210;cb=122;f=1}
+   }
+   const rim=Math.pow(1-z,4)*.8,at4=(i+j*sw)*4;
+   rgba[at4]=cr*f+rim*49;rgba[at4+1]=cg*f+rim*115;rgba[at4+2]=cb*f+rim*142;rgba[at4+3]=255
+  }
+ }
+ g.putImageData(img,0,0);ctx.drawImage(off,ox-sw/(2*scale),oy-sh/(2*scale),sw/scale,sh/scale);
+}
+function path(points,color,w=1,dashes=[]){
+ ctx.beginPath();let up=true;
+ for(const [lo,la] of points){let [x,y,z]=project(lo,la);if(z<0){up=true;continue}if(up)ctx.moveTo(x,y);else ctx.lineTo(x,y);up=false}
+ ctx.strokeStyle=color;ctx.lineWidth=w;ctx.setLineDash(dashes);ctx.stroke();ctx.setLineDash([])
+}
+function parallel(lat,color,w=1,dash=[]){
+ const p=[];for(let lon=-180;lon<=180;lon+=2)p.push([lon,lat]);path(p,color,w,dash)
+}
+function flow(points,color,w,idx=-1){
+ const dense=[];for(let i=1;i<points.length;i++){
+  const [x,y]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.max(Math.abs(wrap(u-x)),Math.abs(v-y)));
+  for(let k=0;k<n;k++)dense.push([x+wrap(u-x)*k/n,y+(v-y)*k/n]);
+ }dense.push(points.at(-1));path(dense,'#07182199',w+1.6);path(dense,color,w);
+ let run=0,old;
+ for(let i=0;i<dense.length;i++){
+  const [x,y,z]=project(...dense[i]);if(z<.01){old=null;run=0;continue}
+  if(idx>=0)markers.push([x,y,idx,10]);
+  if(old){
+   run+=Math.hypot(x-old[0],y-old[1]);
+   if(run>43||i===dense.length-1){
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(y-old[1],x-old[0]));
+    ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(-6-w,-3-w/2);ctx.lineTo(-5,0);ctx.lineTo(-6-w,3+w/2);ctx.closePath();
+    ctx.fillStyle=color;ctx.fill();ctx.restore();run=0
+   }
+  }old=[x,y]
+ }
+}
+function dot(point,color,label='',idx=-1,size=4){
+ const [x,y,z]=project(...point);if(z<0||x<-3||y<-3||x>width+3||y>height+3)return;
+ if(idx>=0)markers.push([x,y,idx,14]);
+ ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#0a1b29';ctx.lineWidth=1.6;ctx.stroke();
+ if(label){
+  ctx.font='bold 13px "Microsoft YaHei",sans-serif';const w=ctx.measureText(label).width+16;
+  const tx=clamp(x+12+w>=width-52?x-12-w:x+12,4,width-w-4),ty=clamp(y-24,6,height-29);
+  ctx.fillStyle='#071321e9';ctx.fillRect(tx,ty,w,24);ctx.fillStyle=color;ctx.fillText(label,tx+8,ty+17);
+ }
+}
+function ring(r,color,lw=1,dash=[]){
+ ctx.beginPath();ctx.arc(ox,oy,r,0,Math.PI*2);ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.stroke();ctx.setLineDash([])
+}
+function render(fast=false){
+ if(!mask||!width||!height)return;camera();markers=[];
+ const {topic:t,idx,month:m}=state,a=sets[t][idx];
+ ctx.clearRect(0,0,width,height);
+ for(let i=1;i<185;i++){let u=(i*1123.789%977)/977*width,v=(i*i*55.124%631)/631*height;if((u-ox)**2+(v-oy)**2<R**2)continue;ctx.fillStyle=i%7?'#83a4cd46':'#e1c59490';ctx.fillRect(u,v,i%7?.8:1.5,i%7?.8:1.5)}
+ if(!pitch){ring(R+12,'#96b6c732',1,[1,5]);ring(R+8,'#87c2ed2b');ring(R+3,'#70cffa2a',5)}
+ if(gpu)gpu(fast);else drawSphere(fast);
+ if(!reliefScale())ring(R,'#97d5ee97',1.25);
+ if(state.grid){
+  for(let lo=-180;lo<180;lo+=state.zoom>1.7?15:30){let p=[];for(let la=-90;la<=90;la+=2)p.push([lo,la]);path(p,palette.grid,.75)}
+  for(let la=-75;la<=75;la+=15)parallel(la,la===0?'#fff3c994':palette.grid,la===0?1.2:.65);
+  for(let la of [-66.56,-23.44,23.44,66.56])parallel(la,'#efd89780',.85,[4,5])
+ }
+ if(t===0){
+  currents.forEach((c,i)=>{if(i!==idx)flow(c[2],c[1]?palette.warm:palette.cold,1.9,i)});
+  flow(a[2],a[1]?palette.warm:palette.cold,3.4,idx);dot(center(t,idx),'#ffdda1',a[0],idx,5)
+ }else if(t===1){
+  for(let i=0;i<belts.length;i++){
+   const lat=beltLat(belts[i][1]);parallel(lat,[0,3,4].includes(i)?palette.cold:palette.warm,i===idx?2.3:1.2,[6,3]);
+  }
+  for(const sign of [1,-1])for(let lo=-180;lo<180;lo+=45)for(const [start,end,turn] of [[22,9,-12],[38,51,15],[79,69,-17]]){
+   flow([[lo,start*sign+shift()],[lo+turn,end*sign+shift()]],'#ddedf1',1.1)
+  }
+  dot(center(t,idx),palette.sun,a[0],idx)
+ }else if(t===2){
+  monsoons.forEach((u,i)=>{if(summer()||winter())u[summer()?3:4].forEach(p=>flow(p,summer()?palette.summer:palette.winter,idx===i?3:1.8,i));});
+  monsoons.forEach((u,i)=>dot(center(t,i),palette.sun,u[0],i))
+ }else if(t===3||t===4){
+  sets[t].forEach((u,i)=>{if(i!==idx)dot(center(t,i),t===3?'#d9efe4':palette.ice,'',i,t===3?4:4+Math.sqrt(u[3][m-1])*.47)});
+  dot(center(t,idx),palette.sun,a[0],idx,t===3?6:4+Math.sqrt(a[3][m-1])*.47)
+ }else if(t===6){drawProfile()
+ }else{
+  parallel(declination(),'#ffcc70',1.5,[6,3]);dot([solarLongitude(),declination()],palette.sun,'直射点',-1,7);
+  dot(state.point,'#bcfaff',state.point[0]===a[1]&&state.point[1]===a[2]?a[0]:'选点',-1,5)
+ }
+ if(t!==5&&t!==6&&geoText(center(t,idx))!==geoText(state.point))dot(state.point,'#fff','选点',-1,5);
+ $('magnify').textContent=state.zoom.toFixed(1)+'×'+(pitch>0?' · '+Math.round(pitch)+'°':'');
+ $('tilt').setAttribute('aria-pressed',String(pitch>0));
+ $('pointStatus').textContent=project(...state.point)[2]<0?'选点在背面':'点选读坐标 · 拖动旋转';
+}
+function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render(true)})}
+function finish(){if(frame){cancelAnimationFrame(frame);frame=0}save();render()}
+function resize(){
+ const box=canvas.getBoundingClientRect(),s=Math.min(window.devicePixelRatio||1,2);width=box.width;height=box.height;
+ canvas.width=Math.round(width*s);canvas.height=Math.round(height*s);ctx.setTransform(s,0,0,s,0,0);render()
+}
+function showText(){
+ const {topic:t,idx,month:m,point:p}=state,u=sets[t][idx],d=declination();
+ document.body.classList.toggle('light',state.light);$('switch').textContent=state.light?'夜间':'日间';
+ $('grid').setAttribute('aria-pressed',state.grid);
+ $('case').value=idx;$('layerCaption').textContent=layers[t][2]+' / '+layers[t][1];
+ updateReadout();$('monthCaption').textContent=String(m).padStart(2,'0')+' 月';
+ $('clock').hidden=t!==5;$('time').value=state.hour;$('now').textContent=String(Math.floor(state.hour)).padStart(2,'0')+':'+String((state.hour%1)*60).padStart(2,'0')+' UTC+8';
+ for(const [i,b] of [...$('layers').children].entries())b.setAttribute('aria-pressed',b.dataset.layer===ids[t]);
+ for(const [i,b] of [...$('months').children].entries())b.setAttribute('aria-pressed',i+1===m);
+ let title,body,tag,legend=[],stats=[],monthNote;
+ $('chart').hidden=true;
+ $('timeline').hidden=t===6||t===0||t===3;
+ $('sectionPanel').hidden=$('terrainControls').hidden=t!==6;
+ $('contours').setAttribute('aria-pressed',String(state.contours));$('relief').value=state.relief;
+ if(t===0){
+  tag=(u[1]?'暖流':'寒流')+' · 简化路径';title=u[0];body=u[3];legend=[['暖流',palette.warm],['寒流',palette.cold],['箭头为流向']];monthNote='常年表层主流示意，不随月份变化。切换到季风或日照，比较不同月份。'
+ }else if(t===1){
+  const low=[0,3,4].includes(idx);tag='理想环流 · 非实时气压';title=u[0];body=low?'近地面气流辐合，空气上升并冷却，水汽充足时易成云致雨。':'空气下沉、增温，相对湿度降低，成云致雨的机会较少。';
+  stats=[['中心纬度示意',Math.abs(beltLat(u[1])).toFixed(1)+'°'+(beltLat(u[1])<0?'S':'N')],['垂直运动',low?'上升 ↑':'下沉 ↓']];
+  legend=[['低压',palette.cold],['高压',palette.warm],['白箭头为风向']];
+  monthNote='气压带季节移动按 ±5° 理想化，极地高压固定示意。实际气压中心还受海陆分布、地形等影响。'
+ }else if(t===2){
+  tag=u[0]+' · 教学示意';title=summer()?u[5]:winter()?u[6]:'过渡月份';body=u[7]+(summer()?'此时风从海洋吹向陆地，水汽较丰富。':winter()?'此时大陆降温较快，近地面高压推动空气向海洋运动。':'各地季风进退不同步，暂不绘制统一风向。');
+  monthNote='选 6–8 月看典型夏季风，12–2 月看冬季风，其余按过渡月处理。箭头指向去向，风名取来向。';
+  legend=summer()||winter()?[[summer()?'夏季风':'冬季风',summer()?palette.summer:palette.winter]]:[['换季 · 不绘主导风向']]
+ }else if(t===3){
+  tag=u[0]+' · '+geoText(center(t,idx));title=u[3];body=u[4];monthNote='气候是长期特征，不随单月改变。切到降水查看三个气象站的月均值。';legend=[['气候案例点','#d9efe4'],['当前案例',palette.sun]]
+ }else if(t===4){
+  tag=u[4];title=u[0]+' · '+m+' 月';body=u[5];monthNote='气象站月均降水，非实时预报。三站统计期有差异，柱形图统一以 500 mm 为满刻度。';
+  stats=[['月均降水量',u[3][m-1].toFixed(1)+' mm'],['雨量峰值月份',(u[3].indexOf(Math.max(...u[3]))+1)+' 月']];
+  $('chart').hidden=false;$('chart').innerHTML='<div class="rainbar">'+u[3].map((v,i)=>'<span class="'+(i+1===m?'now':'')+'" title="'+(i+1)+' 月 '+v+' mm"><i style="height:'+Math.max(2,v*.17)+'px"></i>'+(i+1)+'</span>').join('')+'</div>';
+  legend=[['圆点大小随月雨量变化',palette.ice],['当前站',palette.sun]]
+ }else if(t===6){
+  const r=currentRoute();
+  tag='地形剖面 · '+r[5]+' → '+r[6];
+  title=r[0];body=r[7];monthNote='';
+  legend=[['低地','#6d9c70'],['山地','#d3b266'],['高地','#a15638'],['高山','#fff1d6'],['深海','#234972']];
+  if(elevation){
+   trace();
+   stats=[['沿线最低',meters(profile.lo)],['沿线最高',meters(profile.hi)],['球面距离',Math.round(profile.km)+' km'],['沿线高差',meters(profile.hi-profile.lo)]];
+   $('profileNote').textContent=(gpu?'':'当前设备使用平滑球面。')+'拖动游标对照地图。采样间隔 10′，约 18 km，不能代表单个峰顶。';
+  }
+ }else{
+  const day=sunlight(p[1]),minutes=Math.round(day*60),exact=p[0]===u[1]&&p[1]===u[2];
+  tag='太阳直射点 · '+geoText([solarLongitude(),d]);title=(exact?u[0]:'地图选点')+' · '+(day===24?'极昼':day===0?'极夜':day>=12?'昼长夜短':'昼短夜长');
+  if(Math.abs(day-12)<.01)title=(exact?u[0]:'地图选点')+' · 昼夜近等长';
+  body='正午太阳高度约为 90° − |当地纬度 − 直射纬度|。取北纬为正、南纬为负。负值表示当地正午太阳仍在地平线下。';
+  stats=[['昼长约',Math.floor(minutes/60)+' 时 '+minutes%60+' 分'],['正午太阳高度约',(90-Math.abs(p[1]-d)).toFixed(1)+'°']];
+  monthNote='拖动时刻观察晨昏线。日照按每月 15 日近似；改时刻改变昼夜分布，不改变当天昼长。';
+  legend=[['直射纬线',palette.sun],['暗面为夜','#39526e'],['图中选点','#bcfaff']]
+ }
+ $('title').textContent=title;$('explain').textContent=body;$('tagline').textContent=tag;$('monthNote').textContent=monthNote;
+ $('legend').innerHTML=legend.map(([s,c])=>'<span>'+(c?'<i style="background:'+c+'"></i>':'')+s+'</span>').join('');
+ $('stats').innerHTML=stats.map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('');
+}
+const more=[
+ [
+ ['日本暖流沿日本东侧大致流向哪里？',['西南','东北','正西'],1,'先看箭头，再看纬度。它把低纬热量带向较高纬。'],
+ ['秘鲁沿岸上升流最直接带来什么？',['深层营养盐','暖湿气流','陆地泥沙'],0,'底层水上升带来营养盐，有利于浮游生物繁殖，渔业资源丰富。']
+ ],
+ [
+ ['副热带高压带控制下，天气为何往往干燥？',['盛行上升气流','盛行下沉气流','全年气温低'],1,'空气下沉增温，相对湿度降低，较难凝结成云。'],
+ ['北半球中纬度近地面盛行西风的常见风向是？',['东北风','东南风','西南风'],2,'由副热带高压带吹向副极地低压带的气流向右偏转。']
+ ],
+ [
+ ['冬季东亚大陆和邻近海洋相比，近地面气压一般如何？',['较高','较低','完全相同'],0,'冬季大陆降温更快，近地面形成冷高压，气流从陆地吹向海洋。'],
+ ['同一座山在湿润夏季风影响下，哪侧更易发生地形雨？',['背风坡','迎风坡','与坡向无关'],1,'迎风坡的水汽随地形被迫抬升，冷却凝结后容易产生降水。']
+ ],
+ [
+ ['重庆夏季暖湿、冬季较温和，属于哪类气候？',['温带海洋性气候','地中海气候','亚热带季风气候'],2,'重庆位于我国南方季风区，降水集中在暖季。'],
+ ['地中海沿岸的冬雨主要与什么有关？',['盛行西风','东北信风','副热带高压'],0,'冬半年气压带风带向低纬移动，西风为地中海沿岸带来水汽。']
+ ],
+ [
+ ['比较南北半球的雨热组合，第一步应做什么？',['只看峰值是否在 7 月','先确定各站当地的季节','只比较年降水总量'],1,'两个半球季节相反，相同的公历月份对应不同的冷热季。'],
+ ['从一座气象站的多年平均月降水图，能直接判断什么？',['明天是否有雨','某日的最大雨强','多年平均的年内分配'],2,'多年均值刻画气候特点，不能代替逐日天气或某场暴雨记录。']
+ ],
+ [
+ ['同一天同一纬度的两地，忽略地形和大气差异，白昼时长怎样？',['东边更长','基本相同','西边更长'],1,'昼长由纬度和太阳赤纬决定。经度不同主要影响日出发生的时刻。'],
+ ['北京时间 12 时，重庆的地方平太阳时约为几点？',['11 时 06 分','12 时 54 分','12 时整'],0,'重庆约 106.55°E，在东八区中央经线以西约 13.45°，每度差约 4 分钟。']
+ ],
+ [
+ ['沿青藏高原到四川盆地的剖面，总体地势如何？',['东高西低','西高东低','从西到东一直平坦'],1,'先比较剖面两端的高度，再辨认中间横断山区的起伏。'],
+ ['把起伏从 12 倍调到 36 倍，哪些量保持不变？',['实际高差和水平距离','画面中的坡度','山脊的视觉高度'],0,'垂直夸张只用于辅助看清起伏，取样和测距仍沿用同一份数据。'],
+ ['为什么格网剖面的最高点通常低于山峰实测海拔？',['山峰正在快速降低','高度读数使用英尺','一个网格概括一片区域'],2,'地形数据有采样间隔和滤波，格网未必正好穿过尖锐的峰顶。']
+ ]
+];
+const bank=more.map((rows,i)=>i===6?rows:[quizzes[i],...rows]);
+let questionNo=0,missed=new Set(),solved=new Set();
+function validKeys(arr){return Array.isArray(arr)?arr.filter(x=>typeof x==='string'&&/^[0-6]-[0-2]$/.test(x)):[]}
+function emitNative(body){
+ if(window.webkit?.messageHandlers?.geoStudy)window.webkit.messageHandlers.geoStudy.postMessage(body);
+ else if(parent!==window)parent.postMessage(body,'*');
+}
+function writePractice(){
+ const data={missed:[...missed],solved:[...solved]};
+ if(parent===window&&!window.webkit?.messageHandlers?.geoStudy)try{localStorage.setItem('geo.practice.v2',JSON.stringify(data))}catch{}
+ emitNative({type:'geo-result',...data});
+}
+function tally(){
+ $('quizScore').textContent='已答对 '+solved.size+' / 21';
+ $('wrong').textContent='再练错题 '+missed.size;$('wrong').hidden=!missed.size;
+}
+function resetQuiz(){
+ const key=state.topic+'-'+questionNo;
+ const [q,choices,answer,why]=bank[state.topic][questionNo];
+ $('question').textContent=q;$('options').replaceChildren();$('feedback').textContent='';
+ $('qNo').textContent=layers[state.topic][1]+' · '+(questionNo+1)+' / 3';
+ choices.forEach((s,i)=>{
+  const b=document.createElement('button');b.textContent='ABC'[i]+'　'+s;
+  b.onclick=()=>{
+   for(const option of $('options').children)option.disabled=true;
+   $('options').children[answer].classList.add('ok');
+   if(i!==answer){b.classList.add('no');missed.add(key);solved.delete(key)}
+   else{solved.add(key);missed.delete(key)}
+   $('feedback').textContent=(i===answer?'答对了。':'应选 '+'ABC'[answer]+'。')+why;
+   writePractice();tally();
+  };$('options').append(b)
+ });tally()
+}
+function practiceAgain(){
+ if(!missed.size)return;
+ const [t,k]=[...missed][0].split('-').map(Number);
+ if(t!==state.topic)choose(t,0);
+ questionNo=k;resetQuiz();$('quiz').scrollIntoView({block:'nearest'});
+}
+$('nextQ').onclick=()=>{questionNo=(questionNo+1)%bank[state.topic].length;resetQuiz()};
+$('wrong').onclick=practiceAgain;
+const integrated=!!window.webkit?.messageHandlers?.geoStudy||parent!==window;
+$('geoTimed').hidden=!integrated;
+$('switch').hidden=integrated;
+$('geoTimed').onclick=()=>emitNative({type:'geo-drill',topic:state.topic});
+const compactAtlas=matchMedia('(max-width:840px)');
+function moveCases(){
+ const panel=document.querySelector('.panel');
+ if(compactAtlas.matches)$('geoMobileCase').append($('geoCase'));
+ else panel.prepend($('geoCase'));
+}
+compactAtlas.addEventListener('change',moveCases);moveCases();
+$('areaInfo').hidden=!window.webkit?.messageHandlers?.geoStudy;
+$('areaInfo').onclick=()=>emitNative({type:'geo-region',lon:state.point[0],lat:state.point[1],height:readHeight(state.point)});
+window.geoSetLight=light=>{state.light=!!light;showText()};
+window.geoRestore=data=>{
+ if(!data||typeof data!=='object')return;
+ missed=new Set(validKeys(data.missed));solved=new Set(validKeys(data.solved).filter(x=>!missed.has(x)));
+ if(typeof data.light==='boolean')state.light=data.light;
+ if(Number.isInteger(data.topic)&&data.topic>=0&&data.topic<=6){
+  if(state.topic!==data.topic)choose(data.topic,0);
+  if(Number.isInteger(data.question)&&data.question>=0&&data.question<3)questionNo=data.question;
+ }
+ if(data.review&&missed.size)practiceAgain();
+ if(!data.review||!missed.size){resetQuiz();showText()}
+ tally();
+};
+window.addEventListener('message',e=>{
+ if(parent===window||e.source!==parent)return;
+ if(e.data?.type==='geo-theme')window.geoSetLight(e.data.light);
+ if(e.data?.type==='geo-restore')window.geoRestore(e.data);
+});
+
+function setup(){
+ $('case').replaceChildren();sets[state.topic].forEach((u,i)=>$('case').append(new Option(u[0],i)));
+ resetQuiz();showText()
+}
+function choose(t,i){
+ if(t!==state.topic)questionNo=0;
+ if(measuring)toggleMeasure();
+ customRoute=null;cursor=null;
+ state.topic=t;state.idx=i;state.point=center(t,i);state.lon=state.point[0];state.lat=state.point[1];state.zoom=1;
+ if(t===6){const r=routes[i];[state.lon,state.lat]=arcProfile(r[3],r[4],2).pts[1];state.zoom=r[8]}
+ if(t===2){state.lon=97;state.lat=20}if(t===4){state.lon=110;state.lat=-3}
+ setup();finish()
+}
+function pick(point){if(!point)return;if(state.topic===6&&measuring){setProfilePoint(point);return}cursor=null;state.point=point;showText();finish()}
+for(let m=1;m<=12;m++){
+ const b=document.createElement('button');b.textContent=m;b.setAttribute('aria-label',m+' 月');
+ b.onclick=()=>{state.month=m;if(state.topic===1)state.point=center(1,state.idx);showText();finish()};$('months').append(b)
+}
+layers.forEach(([icon,label],t)=>{
+ const b=document.createElement('button');b.innerHTML='<span aria-hidden="true">'+icon+'</span>'+label;b.dataset.layer=ids[t];
+ b.onclick=()=>choose(t,t===state.topic?state.idx:0);if(t===6)$('layers').prepend(b);else $('layers').append(b)
+});
+$('switch').onclick=()=>{state.light=!state.light;showText();save()};
+$('grid').onclick=()=>{state.grid=!state.grid;showText();finish()};
+$('retry').onclick=resetQuiz;
+$('case').onchange=e=>choose(state.topic,+e.target.value);
+$('time').oninput=e=>{state.hour=+e.target.value;showText();schedule()};
+$('time').onchange=finish;
+$('recenter').onclick=()=>{
+ if(measuring)toggleMeasure();
+ state.point=[106.55,29.56];state.lon=106.55;state.lat=29.56;state.zoom=5;
+ cursor=null;showText();finish();
+};
+$('reset').onclick=()=>choose(state.topic,state.idx);
+function zoom(s){state.zoom=clamp(state.zoom*s,.75,14);finish()}
+$('bigger').onclick=()=>zoom(1.25);$('smaller').onclick=()=>zoom(.8);
+const fingers=new Map();let clicked=false,startPos,pinch,zoomTimer;
+function distance(){const [a,b]=Array.from(fingers.values());return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))}
+function pointerXY(e){const r=canvas.getBoundingClientRect();return [e.clientX-r.x,e.clientY-r.y]}
+function move(dx,dy){state.lon=wrap(state.lon+dx);state.lat=clamp(state.lat+dy,-90,90)}
+canvas.onpointerdown=e=>{
+ if(!mask||e.button!==0)return;
+ canvas.setPointerCapture(e.pointerId);startPos=pointerXY(e);fingers.set(e.pointerId,startPos);clicked=fingers.size===1;if(!clicked)pinch=distance()
+};
+canvas.onpointermove=e=>{
+ const old=fingers.get(e.pointerId);if(!old)return;const p=pointerXY(e);
+ if(clicked&&Math.hypot(p[0]-startPos[0],p[1]-startPos[1])<5)return;
+ fingers.set(e.pointerId,p);clicked=false;
+ if(fingers.size>1){let z=distance();state.zoom=clamp(state.zoom*z/pinch,.75,14);pinch=z}
+ else move((old[0]-p[0])/(D*R),(p[1]-old[1])/(D*R));
+ schedule()
+};
+function endGesture(e){
+ if(!fingers.has(e.pointerId))return;fingers.delete(e.pointerId);
+ if(fingers.size>=2)pinch=distance();
+ if(clicked&&e.type==='pointerup'){
+  const [x,y]=pointerXY(e);const near=markers.map(([u,v,i,r])=>[Math.hypot(x-u,y-v),i,r]).filter(a=>a[0]<a[2]).sort((a,b)=>a[0]-b[0]);
+  if(near.length&&!measuring)choose(state.topic,near[0][1]);else pick(unproject(x,y));
+ }
+ clicked=false;if(!fingers.size)finish()
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endGesture;
+canvas.addEventListener('wheel',e=>{
+ if(!mask)return;e.preventDefault();state.zoom=clamp(state.zoom*Math.exp(-.0017*clamp(e.deltaY,-120,120)),.75,14);
+ schedule();clearTimeout(zoomTimer);zoomTimer=setTimeout(finish,120)
+},{passive:false});
+canvas.onkeydown=e=>{
+ const arrows={ArrowRight:[8,0],ArrowLeft:[-8,0],ArrowUp:[0,8],ArrowDown:[0,-8]};
+ if(Object.hasOwn(arrows,e.key))move(...arrows[e.key]);else if(e.key==='+'||e.key==='=')zoom(1.25);else if(e.key==='-')zoom(.8);else if(e.key==='Enter')pick([state.lon,state.lat]);else return;
+ e.preventDefault();finish()
+};
+setup();
+new ResizeObserver(resize).observe(canvas);
+if(parent===window&&!window.webkit?.messageHandlers?.geoStudy){
+ try{window.geoRestore(JSON.parse(localStorage.getItem('geo.practice.v2')))}catch{}
+}
+bootRelief().then(()=>{if(mask)emitNative({type:'geo-ready'});else emitNative({type:'geo-failed'})});
+</script>
+</body>
+</html>

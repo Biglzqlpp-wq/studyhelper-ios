@@ -197,7 +197,7 @@ enum SmartTaskRecommender {
         energyFactor: Double? = nil,
         now: Date = Date()
     ) -> [Recommendation] {
-        let pending = tasks.filter { !["done", "已完成"].contains(store.status(for: $0.id)) }
+        let pending = tasks.filter { !["done", "已完成", "stopped", "已终止"].contains(store.status(for: $0.id)) }
         guard !pending.isEmpty else { return [] }
 
         let deepEngine = TodayDeepIntelligenceEngine.shared
@@ -236,9 +236,9 @@ enum SmartTaskRecommender {
             }
 
             // 3. 临近大考倒计时联动加权（≤14天冲刺加权）
-            if examDays <= 14 {
+            if (0...14).contains(examDays) {
                 let urgencyBoost = examDays <= 3 ? 22.0 : 14.0
-                if name.contains(examTitle) || kind.contains("套卷") || name.range(of: "模拟|真题|押题|核心|压轴", options: .regularExpression) != nil {
+                if (!examTitle.isEmpty && name.contains(examTitle)) || kind.contains("套卷") || name.range(of: "模拟|真题|押题|核心|压轴", options: .regularExpression) != nil {
                     score += urgencyBoost
                     reasons.append("距\(examTitle)仅\(examDays)天")
                 }
@@ -302,6 +302,7 @@ enum SmartTaskRecommender {
         }
         .sorted { a, b in
             if abs(a.score - b.score) > 0.1 { return a.score > b.score }
+            if a.task.plannedMinutes == b.task.plannedMinutes { return a.task.id < b.task.id }
             return (a.task.plannedMinutes ?? 30) < (b.task.plannedMinutes ?? 30)
         }
     }
@@ -319,5 +320,44 @@ extension PlanTask {
         let components = date.split(separator: ".")
         guard components.count == 2, let month = Int(components[0]), let day = Int(components[1]) else { return false }
         return String(format: "%02d.%02d", month, day) == TaskDate.taskKey(for: value)
+    }
+}
+
+@MainActor
+extension TodayButlerPlanner {
+    /// 首页、助手和计时器共用排序，周计划仍独立校验完整时段。
+    static func next(tasks: [PlanTask], in store: LocalStore, budget: Int,
+                     query: String = "", now: Date = Date()) -> Snapshot {
+        let pending = tasks.filter { !["done", "stopped", "已完成", "已终止"].contains(store.status(for: $0.id)) }
+        let subject = QuickWeekEngine.subject(query)
+        let named = pending.filter { !$0.name.isEmpty && query.contains($0.name) }
+        let pool = !named.isEmpty ? named : pending.filter { subject == "其他" || QuickWeekEngine.subject($0.name) == subject }
+        let planner = LocalPlannerV3Store.shared
+        let ranked = SmartTaskRecommender.rank(tasks: pool, store: store, budgetMinutes: budget, now: now)
+        let candidates = ranked.map { item -> Candidate in
+            let task = item.task
+            let timer = store.timer(for: task.id)
+            let required = ["作业", "考试", "学校", "校内", "必做"].contains(task.type ?? "")
+                || task.name.range(of: "必交|必做|明天交|明早交|今晚交", options: .regularExpression) != nil
+            let floor = task.floor?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return Candidate(id: task.stableId, title: task.name, subject: QuickWeekEngine.subject(task.name),
+                             isLocked: planner.isLocked(task.id), isRequired: required,
+                             scheduledMinute: scheduledMinute(task.time), estimate: task.plannedMinutes,
+                             floor: floor.flatMap { $0.isEmpty ? nil : $0 }, elapsedMs: timer.elapsedMs(now: now),
+                             paused: timer.status == "paused", running: timer.isRunning, relevance: Int(item.score))
+        }
+        let clock = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
+        let original = recommend(candidates, budget: budget, nowMinute: clock, preferredSubject: subject == "其他" ? nil : subject)
+        let low = query.range(of: "累|疲|低负荷|轻量|没精神|卡住|写不下去", options: .regularExpression) != nil
+        guard budget > 0, !candidates.contains(where: { $0.running }), !QuickWeekEngine.isRest(),
+              let plan = try? StudySchedule.plan(pool, store: store, minutes: budget,
+                                                energy: low ? "low" : planner.energy.rawValue, now: now),
+              let first = plan.items.first, first.kind == "task", first.offset == 0,
+              let task = pool.first(where: { $0.id == first.id }),
+              let selected = candidates.first(where: { $0.id == task.stableId }) else { return original }
+        let reasons = first.why?.components(separatedBy: " · ") ?? []
+        let next = Recommendation(candidate: selected, minutes: first.minutes, reasons: reasons, floor: selected.floor)
+        return Snapshot(budget: original.budget, pending: original.pending, knownMinutes: original.knownMinutes,
+                        unknownEstimates: original.unknownEstimates, recommendation: next)
     }
 }

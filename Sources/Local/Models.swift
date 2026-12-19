@@ -69,6 +69,16 @@ struct TaskTimer: Equatable {
     static let idle = TaskTimer(status: "todo", elapsedMs: 0, lastStart: nil, note: "", teachRewarded: false)
 
     var isRunning: Bool { status == "running" && lastStart != nil }
+    var pendingRoundMs: Int? {
+        guard status == "paused", let target = roundTargetMs,
+              elapsedMs >= 0, target > elapsedMs, target - elapsedMs <= 28_800_000 else { return nil }
+        return target - elapsedMs
+    }
+
+    var roundLengthMs: Int? {
+        guard let minutes = roundMinutes, (1...480).contains(minutes) else { return nil }
+        return minutes * 60_000
+    }
 
     /// 已累计时长（毫秒）。运行中要把当前这一段算进去。
     func elapsedMs(now: Date) -> Int {

@@ -227,6 +227,13 @@ enum E2EEVaultClient {
                 "env": ["v": env.v, "alg": env.alg, "iv": env.iv, "ct": env.ct]
             ])
         }
+        if ns == "ledger" {
+            let before = try await client.getData(path: "api/e2ee/pull", query: [URLQueryItem(name: "ns", value: ns)])
+            let remote = try JSONDecoder().decode(E2EEPullResponse.self, from: before)
+            guard remote.ok else { throw E2EEError.serverMessage(remote.error ?? "读取云端账本失败") }
+            let allIDs = Set(localItems.map { $0.id }).union((remote.items ?? []).map { $0.id })
+            guard allIDs.count <= 500 else { throw E2EEError.serverMessage("合并后超过 500 条，已停止同步并保留本机账本") }
+        }
         if !pushArr.isEmpty {
             let body: [String: Any] = [
                 "u": client.user,
@@ -262,6 +269,8 @@ enum E2EEVaultClient {
                     continue
                 }
                 merged[obj.id] = obj
+            } else if ns == "ledger" {
+                throw E2EEError.serverMessage("无法解密云端流水，已保留本地账本")
             }
         }
         return merged.values.sorted { $0.updatedAt > $1.updatedAt }

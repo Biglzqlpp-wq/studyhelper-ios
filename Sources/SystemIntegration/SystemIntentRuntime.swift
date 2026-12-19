@@ -42,20 +42,13 @@ enum SystemIntentRuntime {
     static func startFocus(title: String, subject: String, minutes: Int, taskID: String = "") {
         let store = makeStore()
         adopt(store: store)
-        if FocusSessionEngine.shared.hasSession {
-            FocusSessionEngine.shared.finish(store: store, completed: false, reason: "开始新的专注")
+        let engine = FocusSessionEngine.shared
+        guard !engine.hasSession, !store.allTasks().contains(where: { store.timer(for: $0.id).isRunning }) else { return }
+        if taskID.isEmpty {
+            engine.start(title: title, subject: subject, minutes: minutes, taskID: nil)
+        } else if let task = store.allTasks().first(where: { $0.id == taskID }) {
+            engine.begin(task, store: store, minutes: max(1, minutes))
         }
-        if !taskID.isEmpty, let task = store.allTasks().first(where: { $0.id == taskID }) {
-            let timer = store.timer(for: taskID)
-            store.writeTimer(id: task.id,
-                             status: "running",
-                             elapsedMs: timer.elapsedMs,
-                             lastStart: Int(Date().timeIntervalSince1970 * 1000))
-        }
-        FocusSessionEngine.shared.start(title: title,
-                                        subject: subject,
-                                        minutes: minutes,
-                                        taskID: taskID.isEmpty ? nil : taskID)
         WidgetSnapshotPublisher.publish(store: store)
     }
 
@@ -65,7 +58,7 @@ enum SystemIntentRuntime {
 
     static func completeNextTask() {
         let store = makeStore()
-        guard let task = store.todayTasks().first(where: { store.status(for: $0.id) != "done" }) else { return }
+        guard let task = store.todayTasks().first(where: { !["done","stopped"].contains(store.status(for: $0.id)) }) else { return }
         let elapsed = store.timer(for: task.id).elapsedMs(now: Date())
         store.finishTask(task, status: "done", elapsedMs: elapsed, from: "widget")
         WidgetSnapshotPublisher.publish(store: store)

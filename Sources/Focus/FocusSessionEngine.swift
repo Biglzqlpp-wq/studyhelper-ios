@@ -21,13 +21,14 @@ struct FocusSessionSnapshot: Codable, Equatable {
     var pausedRemaining: Int?
     var taskID: String?
     var allocatedSeconds: Int? = nil
+    var pausedMilliseconds: Int? = nil
 
     var isPaused: Bool { pausedRemaining != nil }
 
     func remaining(at now: Date) -> Int {
         if let pausedRemaining { return max(0, pausedRemaining) }
         guard let endAt else { return totalMinutes * 60 }
-        return max(0, Int(endAt.timeIntervalSince(now)))
+        return max(0, Int(ceil(endAt.timeIntervalSince(now))))
     }
 }
 
@@ -84,8 +85,49 @@ final class FocusSessionEngine: ObservableObject {
 
     // MARK: - 开始 / 暂停 / 继续
 
-    func start(title: String, subject: String, minutes: Int, taskID: String?, remainingMs: Int? = nil) {
-        let now = Date()
+    /// 所有入口共用同一轮目标。跨设备接力只计剩余部分，正计时不建倒计时快照。
+    @discardableResult
+    func begin(_ task: PlanTask, store: LocalStore, minutes: Int, fromStudio: Bool = false) -> Bool {
+        let studio = StudyStudioStore.shared
+        studio.activate(store)
+        if let current = studio.active {
+            guard fromStudio, current.step.kind == "task", current.step.id == task.id else { return false }
+        }
+        activateSpace(store.spaceID)
+        reconcile(store: store)
+        guard !store.allTasks().contains(where: { store.timer(for: $0.id).isRunning }),
+              !["done", "stopped", "已完成", "已终止"].contains(store.status(for: task.id)) else { return false }
+        // 暂停的上一科已在任务中保留本轮剩余时间，切换任务只切换提醒。
+        if let snap = snapshot, snap.isPaused, let old = snap.taskID, old != task.id {
+            snapshot = nil
+            save()
+            endActivity()
+            cancelEndNotifications()
+        }
+        if let snap = snapshot {
+            guard snap.taskID == task.id, snap.isPaused else { return false }
+            resume(store: store)
+            return isRunning
+        }
+        let timer = store.timer(for: task.id)
+        guard !timer.isRunning else { return false }
+        let remaining = timer.pendingRoundMs
+        let mode = min(480, max(0, minutes))
+        let ms = max(0, timer.elapsedMs)
+        let instant = Date()
+        store.writeTimer(id: task.id, status: "running", elapsedMs: ms,
+                         lastStart: Int(instant.timeIntervalSince1970 * 1000),
+                         roundMinutes: remaining == nil ? mode : nil)
+        if let left = remaining ?? (mode > 0 ? mode * 60_000 : nil) {
+            let duration = remaining == nil ? mode : max((left + 59_999) / 60_000, (timer.roundLengthMs ?? 0) / 60_000)
+            start(title: task.name, subject: QuickWeekEngine.subject(task.name), minutes: duration,
+                  taskID: task.id, remainingMs: left, now: instant)
+        }
+        return true
+    }
+
+    func start(title: String, subject: String, minutes: Int, taskID: String?, remainingMs: Int? = nil, now: Date = Date()) {
+        guard snapshot == nil else { return }
         let clamped = max(1, min(minutes, Self.maxSessionSeconds / 60))
         let duration = min(Double(Self.maxSessionSeconds),max(0.001, Double(remainingMs ?? clamped * 60_000) / 1000))
         let snap = FocusSessionSnapshot(
@@ -108,6 +150,11 @@ final class FocusSessionEngine: ObservableObject {
         guard var snap = snapshot, !snap.isPaused, store == nil || store?.spaceID == space else { return }
         let now = Date()
         if let end = snap.endAt, now >= end { finish(store: store, reason: "到点自动结算"); return }
+        if let id = snap.taskID, let store {
+            let current = store.timer(for: id)
+            guard current.timerDevice != "windows", current.isRunning else { reconcile(store: store); return }
+        }
+        snap.pausedMilliseconds = max(1, Int(ceil((snap.endAt ?? now).timeIntervalSince(now) * 1000)))
         snap.pausedRemaining = snap.remaining(at: now)
         snap.endAt = nil
         snapshot = snap
@@ -126,13 +173,19 @@ final class FocusSessionEngine: ObservableObject {
     }
 
     func resume(store: LocalStore? = nil) {
+        if let studio = StudyStudioStore.shared.active, studio.step.kind != "task" || studio.step.id != snapshot?.taskID { return }
         guard var snap = snapshot, let remaining = snap.pausedRemaining, store == nil || store?.spaceID == space else { return }
         if let id = snap.taskID, let store {
             let current = store.timer(for:id)
-            guard current.status == "paused", current.timerDevice != "windows" else { reconcile(store:store); return }
+            guard current.status == "paused", current.timerDevice != "windows",
+                  !store.allTasks().contains(where: { store.timer(for: $0.id).isRunning })
+            else { reconcile(store: store); return }
+            if let ms = current.pendingRoundMs { snap.pausedMilliseconds = ms }
         }
         let now = Date()
-        snap.endAt = now.addingTimeInterval(TimeInterval(max(1, remaining)))
+        let remainingMs = snap.pausedMilliseconds ?? (max(1, remaining) * 1000)
+        snap.endAt = now.addingTimeInterval(Double(remainingMs) / 1000)
+        snap.pausedMilliseconds = nil
         snap.pausedRemaining = nil
         snapshot = snap
         save()
@@ -161,13 +214,16 @@ final class FocusSessionEngine: ObservableObject {
         // Reaching a time target only settles elapsed time. Completing the task needs a separate tap.
         if let taskID = snap.taskID, let store {
             let timer = store.timer(for: taskID)
-            if timer.isRunning && timer.timerDevice != "windows" {
-                let until = min(snap.endAt ?? now, now)
-                store.writeTimer(id: taskID, status: "paused", elapsedMs: max(timer.elapsedMs, timer.elapsedMs(now: until)), lastStart: nil)
+            if timer.timerDevice != "windows", timer.isRunning || timer.status == "paused" {
+                let atTarget = snap.endAt.map { $0 <= now } ?? false
+                let elapsed = timer.elapsedMs(now: min(snap.endAt ?? now, now))
+                let ms = atTarget && timer.isRunning ? max(elapsed, timer.roundTargetMs ?? 0) : elapsed
+                store.writeTimer(id: taskID, status: "paused", elapsedMs: ms, lastStart: nil,
+                                 roundMinutes: atTarget ? nil : 0)
             }
         }
         let elapsedSeconds = max(0, (snap.allocatedSeconds ?? snap.totalMinutes * 60) - remaining)
-        let minutes = Int((Double(elapsedSeconds) / 60).rounded())
+        let minutes = elapsedSeconds / 60
         if minutes > 0 {
             store?.addSubjectTime(subject: snap.subject,
                                  minutes: minutes,
@@ -200,7 +256,7 @@ final class FocusSessionEngine: ObservableObject {
 
         if let id = snap.taskID {
             let current = store.timer(for:id)
-            if current.timerDevice == "windows" || ["done","stopped"].contains(current.status) {
+            if current.timerDevice == "windows" || ["done","stopped","todo"].contains(current.status) {
                 snapshot = nil; save(); endActivity(); cancelEndNotifications()
                 return
             }

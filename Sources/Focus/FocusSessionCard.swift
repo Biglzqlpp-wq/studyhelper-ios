@@ -13,8 +13,8 @@ struct FocusSessionCard: View {
         if let snap = engine.snapshot {
             DSCard {
                 VStack(alignment: .leading, spacing: 11) {
-                    LSCardHeader(kicker: "LIVE SESSION / 专注中",
-                                 tag: snap.isPaused ? "PAUSED" : "ISLAND")
+                    LSCardHeader(kicker: snap.isPaused ? "本轮暂停" : "本轮专注",
+                                 tag: "\(snap.totalMinutes) MIN")
 
                     Text(snap.title)
                         .font(DS.Typography.cardTitle)
@@ -26,7 +26,7 @@ struct FocusSessionCard: View {
                             .font(DS.Typography.numericLarge)
                             .foregroundStyle(snap.isPaused ? DS.Palette.warning : DS.Palette.accent)
                             .monospacedDigit()
-                        Text("\(snap.subject) · \(snap.totalMinutes) MIN")
+                        Text(snap.subject)
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text4)
                     }
@@ -55,9 +55,9 @@ struct FocusSessionCard: View {
                         }
 
                         Button {
-                            engine.finish(store: store, completed: true, reason: "手动结束")
+                            engine.finish(store: store, completed: true, reason: "本轮结束，保留任务")
                         } label: {
-                            Text("结束并结算")
+                            Text("结束本轮")
                         }
                         .buttonStyle(LSButtonStyle())
                     }

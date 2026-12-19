@@ -11,6 +11,7 @@ struct LedgerPlatformItem: Identifiable, Codable, Equatable, Sendable {
     var id: String
     var name: String
     var opening: Int // 单位：分
+    var updatedAt: String? = nil
 }
 
 struct LedgerRowItem: Identifiable, Codable, Equatable, Sendable {
@@ -26,48 +27,7 @@ struct LedgerRowItem: Identifiable, Codable, Equatable, Sendable {
 }
 
 /// 供 iOS ↔ Windows E2EE 端到端加密双端同步的账目记录协议
-struct LedgerSyncRecord: E2EESyncable, Equatable {
-    let id: String
-    var kind: String
-    var amount: Int
-    var platform: String
-    var to: String
-    var category: String
-    var note: String
-    var day: String
-    var updatedAt: String
-}
-
-/// 存钱目标（支持“为了什么”心愿寄语 + 将长期目标拆分为多个短阶段里程碑）
-struct SavingsGoalItem: Identifiable, Codable, Equatable, Sendable {
-    var id: String
-    var title: String
-    var purpose: String
-    var targetCents: Int
-    var savedCents: Int
-    var stageCount: Int         // 2...6 个短阶段
-    var achievedStage: Int      // 已解锁的最高阶段数
-
-    var progress: Double {
-        guard targetCents > 0 else { return 0 }
-        return min(1.0, Double(savedCents) / Double(targetCents))
-    }
-
-    var currentStageReached: Int {
-        guard targetCents > 0, stageCount > 0 else { return 0 }
-        let ratio = Double(savedCents) / Double(targetCents)
-        return min(stageCount, Int(floor(ratio * Double(stageCount) + 1e-9)))
-    }
-
-    var nextStageTargetCents: Int {
-        let nextStage = min(stageCount, currentStageReached + 1)
-        return Int((Double(targetCents) * Double(nextStage) / Double(max(1, stageCount))).rounded())
-    }
-
-    var remainToNextStageCents: Int {
-        max(0, nextStageTargetCents - savedCents)
-    }
-}
+extension LedgerSyncRecord: E2EESyncable {}
 
 struct MilestoneCelebrationEvent: Identifiable, Equatable {
     let id = UUID()
@@ -92,6 +52,12 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     @Published private(set) var monthInCents: Int = 0
     @Published private(set) var monthOutCents: Int = 0
     @Published private(set) var platforms: [PlatformSummary] = []
+    private var removed: [String: String] = [:]
+    private static func timestamp() -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: Date())
+    }
     @Published private(set) var rawPlatforms: [LedgerPlatformItem] = []
     @Published private(set) var rows: [LedgerRowItem] = []
     @Published private(set) var hasLedgerFile: Bool = false
@@ -100,6 +66,20 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     @Published private(set) var savingsGoals: [SavingsGoalItem] = []
 
     private var activeSpaceID: String = ""
+    private var budgetAt: String?
+    @Published private(set) var needsSync = false
+    @Published private(set) var changeSerial = 0
+    @Published private(set) var readOnly = false
+    private var savings: LedgerMath.Savings {
+        LedgerMath.Savings(goals: savingsGoals, budget: monthlyBudgetCents, budgetAt: budgetAt)
+    }
+    private static var sourceID: String {
+        let key = "todayos.savings.installation.v2"
+        if let id = UserDefaults.standard.string(forKey: key) { return id }
+        let id = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16)).lowercased()
+        UserDefaults.standard.set(id, forKey: key)
+        return id
+    }
 
     init() {}
 
@@ -110,25 +90,27 @@ final class PersonalLedgerSummaryStore: ObservableObject {
 
     func addSavingsGoal(spaceID: String, title: String, purpose: String, targetCents: Int, stageCount: Int) {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanTitle.isEmpty, targetCents > 0 else { return }
+        guard activeSpaceID == spaceID, !readOnly, !cleanTitle.isEmpty, cleanTitle.utf16.count <= 120,
+              purpose.utf16.count <= 500, (1...LedgerMath.maxCents).contains(targetCents) else { return }
         let item = SavingsGoalItem(
-            id: "goal-" + UUID().uuidString.prefix(8),
+            id: "goal-" + UUID().uuidString,
             title: cleanTitle,
             purpose: purpose.trimmingCharacters(in: .whitespacesAndNewlines),
             targetCents: targetCents,
             savedCents: 0,
             stageCount: min(6, max(2, stageCount)),
-            achievedStage: 0
+            achievedStage: 0, updatedAt: Self.timestamp()
         )
         savingsGoals.insert(item, at: 0)
-        persistGoals(spaceID: spaceID)
+        persist(spaceID: spaceID)
     }
 
     /// 往指定存钱目标存入一笔钱，若恰好跨过一个或多个短阶段里程碑，返回庆祝事件触发动效
     func depositToGoal(spaceID: String, goalID: String, addCents: Int) -> MilestoneCelebrationEvent? {
         guard addCents > 0, let idx = savingsGoals.firstIndex(where: { $0.id == goalID }) else { return nil }
-        let prevStage = savingsGoals[idx].achievedStage
-        savingsGoals[idx].savedCents += addCents
+        guard activeSpaceID == spaceID, !readOnly, addCents <= depositLimit(savingsGoals[idx]) else { return nil }
+        let prevStage = savingsGoals[idx].currentStageReached
+        savingsGoals[idx].apply(addCents, from: Self.sourceID, day: Self.todayString(), at: Self.timestamp())
         let nowStage = savingsGoals[idx].currentStageReached
         var event: MilestoneCelebrationEvent? = nil
         if nowStage > prevStage {
@@ -141,20 +123,23 @@ final class PersonalLedgerSummaryStore: ObservableObject {
                 isFinalGoal: nowStage >= savingsGoals[idx].stageCount
             )
         }
-        persistGoals(spaceID: spaceID)
+        persist(spaceID: spaceID)
         return event
     }
 
-    func deleteSavingsGoal(spaceID: String, id: String) {
-        savingsGoals.removeAll { $0.id == id }
-        persistGoals(spaceID: spaceID)
+    func withdraw(spaceID: String, goalID: String, cents: Int) {
+        guard activeSpaceID == spaceID, !readOnly, cents > 0,
+              let idx = savingsGoals.firstIndex(where: { $0.id == goalID }),
+              cents <= savingsGoals[idx].savedCents else { return }
+        savingsGoals[idx].apply(-cents, from: Self.sourceID, day: Self.todayString(), at: Self.timestamp())
+        persist(spaceID: spaceID)
     }
 
-    private func persistGoals(spaceID: String) {
-        if let data = try? JSONEncoder().encode(savingsGoals) {
-            UserDefaults.standard.set(data, forKey: Self.goalsKey(for: spaceID))
-            UserDefaults.standard.synchronize()
-        }
+    func deleteSavingsGoal(spaceID: String, id: String) {
+        guard activeSpaceID == spaceID, !readOnly, savingsGoals.contains(where: { $0.id == id }) else { return }
+        savingsGoals.removeAll { $0.id == id }
+        removed["goal." + id] = Self.timestamp()
+        persist(spaceID: spaceID)
     }
 
     static func ledgerFileURL(for spaceID: String) -> URL {
@@ -173,21 +158,22 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     }
 
     func setMonthlyBudget(spaceID: String, cents: Int) {
-        monthlyBudgetCents = max(0, cents)
-        UserDefaults.standard.set(monthlyBudgetCents, forKey: Self.budgetKey(for: spaceID))
+        guard activeSpaceID == spaceID, !readOnly, (0...LedgerMath.maxCents).contains(cents) else { return }
+        monthlyBudgetCents = cents
+        budgetAt = Self.timestamp()
+        persist(spaceID: spaceID)
     }
 
     /// 本月剩余天数日均可用金额（单位：分）
     var dailyAllowanceCents: Int? {
         guard monthlyBudgetCents > 0 else { return nil }
-        let remainBudget = monthlyBudgetCents - monthOutCents
         let cal = Calendar.current
         let now = Date()
         let range = cal.range(of: .day, in: .month, for: now)
         let totalDays = range?.count ?? 30
         let todayDay = cal.component(.day, from: now)
         let leftDays = max(1, totalDays - todayDay + 1)
-        return remainBudget / leftDays
+        return LedgerMath.allowance(budget: monthlyBudgetCents, spent: monthOutCents, free: availableSavings, days: leftDays)
     }
 
     /// 近 7 天每日收支趋势数据（用于多维度工业柱状图）
@@ -215,58 +201,47 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         let estimatedDays: Int?
     }
 
-    /// 根据当前月收入/支出净储蓄速率，实时动态评估存钱目标预计达成时间与可行性
+    var availableSavings: Int {
+        totalCents - savingsGoals.reduce(0) { $0 + $1.savedCents }
+    }
+
+    var spendingReserve: LedgerMath.Reserve {
+        var daily = [String: Int]()
+        for r in rows where r.kind == "out" { daily[r.day, default: 0] += r.amount }
+        return LedgerMath.reserve(daily, free: availableSavings, budget: monthlyBudgetCents, spent: monthOutCents)
+    }
+
+    var suggestedGoal: SavingsGoalItem? {
+        guard !readOnly, let room = spendingReserve.excess, room > 0,
+              !savingsGoals.contains(where: { ($0.dailyDeposits?[Self.todayString()] ?? 0) > 0 }) else { return nil }
+        return savingsGoals.filter { $0.remainToNextStageCents > 0 }.min { $0.remainToNextStageCents < $1.remainToNextStageCents }
+    }
+
+    func depositLimit(_ goal: SavingsGoalItem) -> Int {
+        max(0, min(availableSavings, goal.targetCents - goal.savedCents))
+    }
+
     func evaluateGoalFeasibility(_ goal: SavingsGoalItem) -> GoalFeasibility {
-        let remain = max(0, goal.targetCents - goal.savedCents)
-        if remain == 0 {
-            return GoalFeasibility(statusTag: "已达成", detailText: "心愿资金已全部到位 ✦", isHealthy: true, estimatedDays: 0)
+        let remain = goal.targetCents - goal.savedCents
+        if availableSavings < 0 {
+            return GoalFeasibility(statusTag: "预留不足", detailText: "先核对余额，或取回部分预留。", isHealthy: false, estimatedDays: nil)
+        }
+        guard remain > 0 else {
+            return GoalFeasibility(statusTag: "已达成", detailText: "目标已存满", isHealthy: true, estimatedDays: 0)
         }
         let cal = Calendar.current
-        let dayOfMonth = max(1, cal.component(.day, from: Date()))
-        // 本月日均净储蓄（分/天）；若无收入则结合本月预算余量做保守估算
-        let netMonth = monthInCents - monthOutCents
-        var dailySaveRate: Double = Double(netMonth) / Double(dayOfMonth)
-        if dailySaveRate <= 0, monthlyBudgetCents > 0 {
-            let budgetLeft = monthlyBudgetCents - monthOutCents
-            if budgetLeft > 0 {
-                dailySaveRate = Double(budgetLeft) / Double(max(1, 30 - dayOfMonth + 1)) * 0.35
-            }
-        }
-        if dailySaveRate <= 50 { // 低于 0.5 元/天
-            let suggestCut = max(5, Int((Double(remain) / 6000.0).rounded(.up)))
-            return GoalFeasibility(
-                statusTag: "偏紧 · 需调整",
-                detailText: "当前净储蓄偏低，建议先录入本月生活费/收入或日均缩减约 ¥\(suggestCut) 非必要开支",
-                isHealthy: false,
-                estimatedDays: nil
-            )
-        }
-        let estDays = max(1, Int((Double(remain) / dailySaveRate).rounded(.up)))
+        let now = Date()
         let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.dateFormat = "yyyy-MM-dd"
-        let etaDate = cal.date(byAdding: .day, value: min(estDays, 1800), to: Date()).map { fmt.string(from: $0) } ?? ""
-        if estDays <= 45 {
-            return GoalFeasibility(
-                statusTag: "充裕 · 可轻松达成",
-                detailText: "按当前日均净存 \(Self.formatYuan(Int(dailySaveRate))) 测算，约 \(estDays) 天（\(etaDate)）达成",
-                isHealthy: true,
-                estimatedDays: estDays
-            )
-        } else if estDays <= 120 {
-            return GoalFeasibility(
-                statusTag: "稳健 · 节奏良好",
-                detailText: "按当前储蓄速率测算，约 \(estDays) 天（\(etaDate)）达成，保持预算即可",
-                isHealthy: true,
-                estimatedDays: estDays
-            )
-        } else {
-            return GoalFeasibility(
-                statusTag: "长线 · 建议提速",
-                detailText: "按当前速率需约 \(estDays) 天，建议适当提高单次存入或控制日均开支",
-                isHealthy: false,
-                estimatedDays: estDays
-            )
+        guard let total = LedgerMath.recentRate(goal.dailyDeposits ?? [:], through: now) else {
+            return GoalFeasibility(statusTag: "还差 " + Self.formatYuan(remain), detailText: "近 30 天净存入为正且两次存入相隔满 7 天后估算", isHealthy: false, estimatedDays: nil)
         }
+        let days = (remain * 30 + total - 1) / total
+        guard days <= 3650, let eta = cal.date(byAdding: .day, value: days, to: now) else {
+            return GoalFeasibility(statusTag: "长期目标", detailText: "按近 30 天净存入速度需超过10年", isHealthy: false, estimatedDays: nil)
+        }
+        return GoalFeasibility(statusTag: "约 \(days) 天", detailText: "按近 30 天净存入速度，预计 \(fmt.string(from: eta)) 达成", isHealthy: true, estimatedDays: days)
     }
 
     /// 本月消费分类占比排行
@@ -283,6 +258,10 @@ final class PersonalLedgerSummaryStore: ObservableObject {
 
     func reload(spaceID: String) {
         activeSpaceID = spaceID
+        budgetAt = nil
+        readOnly = false
+        lastSaveError = nil
+        needsSync = UserDefaults.standard.bool(forKey: Self.mirrorKey(for: spaceID) + ".dirty")
         monthlyBudgetCents = UserDefaults.standard.integer(forKey: Self.budgetKey(for: spaceID))
         if let gData = UserDefaults.standard.data(forKey: Self.goalsKey(for: spaceID)),
            let decodedGoals = try? JSONDecoder().decode([SavingsGoalItem].self, from: gData) {
@@ -291,25 +270,47 @@ final class PersonalLedgerSummaryStore: ObservableObject {
             savingsGoals = []
         }
         let file = Self.ledgerFileURL(for: spaceID)
-        // 双写热备读取：优先沙盒 JSON 文件，若缺失则自动从 UserDefaults 镜像无损恢复
-        let rawData: Data? = (try? Data(contentsOf: file)) ?? UserDefaults.standard.data(forKey: Self.mirrorKey(for: spaceID))
-        guard let data = rawData,
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        let mirror = Self.mirrorKey(for: spaceID)
+        let disk = try? Data(contentsOf: file)
+        let spare = UserDefaults.standard.data(forKey: mirror)
+        // 文件保护或磁盘写入失败时，热备比旧文件新。先尝试上一次写入成功的副本。
+        let pending = UserDefaults.standard.bool(forKey: mirror + ".pending")
+        let copies = pending ? [spare, disk] : [disk, spare]
+        let candidates: [[String: Any]] = copies.compactMap { raw -> [String: Any]? in
+            guard let raw, let obj = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+                  obj["rows"] is [[String: Any]], obj["platforms"] is [[String: Any]] else { return nil }
+            return obj
+        }
+        guard let root = candidates.first else {
+            readOnly = disk != nil || spare != nil || FileManager.default.fileExists(atPath: file.path)
+            if readOnly { lastSaveError = "账本暂时无法读取。请解锁设备后重新打开，原文件已保留。" }
             hasLedgerFile = false
+            removed = [:]
             rawPlatforms = Self.defaultPlatforms
             rows = []
             recompute()
             return
         }
         hasLedgerFile = true
-
+        if let raw = root["savingsV2"] as? [String: Any] {
+            if let obj = try? JSONSerialization.data(withJSONObject: raw),
+               let decoded = try? JSONDecoder().decode(LedgerMath.Savings.self, from: obj) {
+                monthlyBudgetCents = decoded.budget
+                budgetAt = decoded.budgetAt
+                savingsGoals = decoded.goals
+            } else {
+                readOnly = true
+                lastSaveError = "存钱目标无法读取，已暂停写入。请保留原账本并检查备份。"
+            }
+        }
+        removed = root["removed"] as? [String: String] ?? [:]
         var parsedPlatforms: [LedgerPlatformItem] = []
         if let arr = root["platforms"] as? [[String: Any]] {
             for p in arr {
                 guard let pid = p["id"] as? String else { continue }
                 let name = (p["name"] as? String) ?? "默认"
                 let opening = Self.intVal(p["opening"])
-                parsedPlatforms.append(LedgerPlatformItem(id: pid, name: name, opening: opening))
+                parsedPlatforms.append(LedgerPlatformItem(id: pid, name: name, opening: opening, updatedAt: p["updatedAt"] as? String))
             }
         }
         if parsedPlatforms.isEmpty { parsedPlatforms = Self.defaultPlatforms }
@@ -351,9 +352,9 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         day: String? = nil
     ) {
         if activeSpaceID != spaceID { reload(spaceID: spaceID) }
-        guard amountCents > 0 else { return }
+        guard !readOnly, ["in", "out", "move"].contains(kind), (1...LedgerMath.maxCents).contains(amountCents), rawPlatforms.contains(where: { $0.id == platformID }), kind != "move" || (toPlatformID != platformID && rawPlatforms.contains(where: { $0.id == toPlatformID })) else { return }
         let row = LedgerRowItem(
-            id: "r-" + UUID().uuidString.prefix(10),
+            id: "r-" + UUID().uuidString,
             kind: kind,
             amount: amountCents,
             platform: platformID,
@@ -361,15 +362,32 @@ final class PersonalLedgerSummaryStore: ObservableObject {
             category: category.isEmpty ? (kind == "in" ? "收入" : (kind == "move" ? "互转" : "消费")) : category,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
             day: day ?? Self.todayString(),
-            createdAt: ISO8601DateFormatter().string(from: Date())
+            createdAt: Self.timestamp()
         )
         rows.insert(row, at: 0)
         recompute()
         persist(spaceID: spaceID)
     }
 
+    func correct(_ original: LedgerRowItem, value: LedgerRowItem, spaceID: String) -> Bool {
+        guard spaceID == activeSpaceID, !readOnly, original.id == value.id,
+              let idx = rows.firstIndex(of: original), (1...LedgerMath.maxCents).contains(value.amount),
+              LedgerMath.validDay(value.day), value.note.utf16.count <= 100,
+              rawPlatforms.contains(where: { $0.id == value.platform }),
+              value.kind != "move" || (value.to != value.platform && rawPlatforms.contains(where: { $0.id == value.to })) else { return false }
+        var row = value
+        row.createdAt = Self.timestamp()
+        rows[idx] = row
+        rows.sort { ($0.day, $0.createdAt ?? "") > ($1.day, $1.createdAt ?? "") }
+        recompute()
+        persist(spaceID: spaceID)
+        return true
+    }
+
     func deleteTransaction(spaceID: String, id: String) {
         if activeSpaceID != spaceID { reload(spaceID: spaceID) }
+        guard !readOnly, rows.contains(where: { $0.id == id }) else { return }
+        removed[id] = Self.timestamp()
         rows.removeAll { $0.id == id }
         recompute()
         persist(spaceID: spaceID)
@@ -378,17 +396,18 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     func addPlatform(spaceID: String, name: String, openingCents: Int) {
         if activeSpaceID != spaceID { reload(spaceID: spaceID) }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        let newID = "p\(rawPlatforms.count)-\(Int(Date().timeIntervalSince1970) % 10000)"
-        rawPlatforms.append(LedgerPlatformItem(id: newID, name: clean, opening: openingCents))
+        guard !readOnly, !clean.isEmpty, clean.utf16.count <= 16 else { return }
+        let newID = "p-" + UUID().uuidString
+        rawPlatforms.append(LedgerPlatformItem(id: newID, name: clean, opening: openingCents, updatedAt: Self.timestamp()))
         recompute()
         persist(spaceID: spaceID)
     }
 
     func updatePlatformOpening(spaceID: String, id: String, openingCents: Int) {
         if activeSpaceID != spaceID { reload(spaceID: spaceID) }
-        guard let idx = rawPlatforms.firstIndex(where: { $0.id == id }) else { return }
+        guard !readOnly, let idx = rawPlatforms.firstIndex(where: { $0.id == id }) else { return }
         rawPlatforms[idx].opening = openingCents
+        rawPlatforms[idx].updatedAt = Self.timestamp()
         recompute()
         persist(spaceID: spaceID)
     }
@@ -400,7 +419,9 @@ final class PersonalLedgerSummaryStore: ObservableObject {
     /// 通过 AES-256-GCM E2EE 通道与 Windows 端双向合并记账本流水
     func syncWithDesktop(client: APIClient, passphrase: String, spaceID: String) async throws -> Int {
         if activeSpaceID != spaceID { reload(spaceID: spaceID) }
-        let localRecords: [LedgerSyncRecord] = rows.map { r in
+        guard !readOnly else { throw E2EEError.serverMessage("本机账本无法读取，已暂停同步") }
+        let snapshot = rows, accounts = rawPlatforms, deletions = removed, amounts = savings
+        var localRecords: [LedgerSyncRecord] = rows.map { r in
             LedgerSyncRecord(
                 id: r.id,
                 kind: r.kind,
@@ -410,11 +431,44 @@ final class PersonalLedgerSummaryStore: ObservableObject {
                 category: r.category,
                 note: r.note,
                 day: r.day,
-                updatedAt: r.createdAt ?? ISO8601DateFormatter().string(from: Date())
+                updatedAt: r.createdAt ?? (r.day + "T00:00:00.000Z")
             )
         }
+        for p in accounts {
+            let stamp = p.updatedAt ?? (p.opening == 0 ? "1970-01-01T00:00:00.000Z" : "2000-01-01T00:00:00.000Z")
+            localRecords.append(LedgerSyncRecord(id: "acct." + p.id, kind: "account", amount: p.opening, platform: p.id, to: "", category: "", note: p.name, day: "", updatedAt: stamp))
+        }
+        for (id, stamp) in deletions {
+            localRecords.append(LedgerSyncRecord(id: id, kind: "removed", amount: 0, platform: "", to: "", category: "", note: "", day: "", updatedAt: stamp))
+        }
+        localRecords.append(contentsOf: amounts.records())
+        guard localRecords.count <= 500, Set(localRecords.map(\.id)).count == localRecords.count,
+              LedgerMath.savings(from: localRecords) != nil else {
+            throw E2EEError.serverMessage("请核对账本记录及 500 条同步上限。本机账本已保留。")
+        }
         let merged = try await E2EEVaultClient.syncNamespace("ledger", localItems: localRecords, client: client, passphrase: passphrase)
-        rows = merged.map { rec in
+        guard activeSpaceID == spaceID, rows == snapshot, rawPlatforms == accounts, removed == deletions, savings == amounts else {
+            throw E2EEError.serverMessage("账本已变化，请重新同步")
+        }
+        let synced = merged.filter { $0.kind == "account" }.sorted { $0.platform < $1.platform }
+        let ids = Set(synced.map { $0.platform })
+        let entries = merged.filter { ["in", "out", "move"].contains($0.kind) }
+        guard let mergedSavings = LedgerMath.savings(from: merged),
+              !ids.isEmpty, ids.count == synced.count,
+              synced.allSatisfy({ $0.id == "acct." + $0.platform && !$0.note.isEmpty && $0.note.utf16.count <= 16 }),
+              entries.allSatisfy({ record in
+                  record.amount > 0 && ids.contains(record.platform) && record.note.utf16.count <= 100 &&
+                  LedgerMath.validDay(record.day) &&
+                  (record.kind == "move" ? (ids.contains(record.to) && record.to != record.platform) : record.to.isEmpty)
+              }) else {
+            throw E2EEError.serverMessage("请检查流水、目标及关联账户，已保留本机账本")
+        }
+        savingsGoals = mergedSavings.goals
+        monthlyBudgetCents = mergedSavings.budget
+        budgetAt = mergedSavings.budgetAt
+        rawPlatforms = synced.map { LedgerPlatformItem(id: $0.platform, name: $0.note, opening: $0.amount, updatedAt: $0.updatedAt) }
+        removed = merged.filter { $0.kind == "removed" }.reduce(into: [:]) { $0[$1.id] = $1.updatedAt }
+        rows = entries.map { rec in
             LedgerRowItem(
                 id: rec.id,
                 kind: rec.kind,
@@ -431,7 +485,7 @@ final class PersonalLedgerSummaryStore: ObservableObject {
             return (a.createdAt ?? a.id) > (b.createdAt ?? b.id)
         }
         recompute()
-        persist(spaceID: spaceID)
+        persist(spaceID: spaceID, synced: true)
         return rows.count
     }
 
@@ -472,11 +526,20 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         monthOutCents = mOut
     }
 
-    private func persist(spaceID: String) {
+    private func persist(spaceID: String, synced: Bool = false) {
+        guard activeSpaceID == spaceID, !readOnly,
+              let data = try? JSONEncoder().encode(savings),
+              let goalObject = try? JSONSerialization.jsonObject(with: data) else { return }
         let file = Self.ledgerFileURL(for: spaceID)
         let payload: [String: Any] = [
             "v": 1,
-            "platforms": rawPlatforms.map { ["id": $0.id, "name": $0.name, "opening": $0.opening] },
+            "removed": removed,
+            "savingsV2": goalObject,
+            "platforms": rawPlatforms.map { p -> [String: Any] in
+                var value: [String: Any] = ["id": p.id, "name": p.name, "opening": p.opening]
+                if let stamp = p.updatedAt { value["updatedAt"] = stamp }
+                return value
+            },
             "rows": rows.map { r -> [String: Any] in
                 var d: [String: Any] = [
                     "id": r.id,
@@ -493,14 +556,20 @@ final class PersonalLedgerSummaryStore: ObservableObject {
             }
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]) {
-            // 1. 写入 UserDefaults 热备镜像（同步持久，永不因沙盒保护锁失败）
-            UserDefaults.standard.set(data, forKey: Self.mirrorKey(for: spaceID))
-            UserDefaults.standard.synchronize()
-            // 2. 原子写入 ApplicationSupport 独立 JSON 文件
+            let defaults = UserDefaults.standard
+            let mirror = Self.mirrorKey(for: spaceID)
+            needsSync = !synced
+            if !synced { changeSerial &+= 1 }
+            defaults.set(data, forKey: mirror)
+            defaults.set(true, forKey: mirror + ".pending")
+            defaults.set(needsSync, forKey: mirror + ".dirty")
+            if let old = try? JSONEncoder().encode(savingsGoals) { defaults.set(old, forKey: Self.goalsKey(for: spaceID)) }
+            defaults.set(monthlyBudgetCents, forKey: Self.budgetKey(for: spaceID))
             let fm = FileManager.default
             do {
                 try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: file, options: [.atomic])
+                defaults.removeObject(forKey: mirror + ".pending")
                 hasLedgerFile = true
                 lastSaveError = nil
             } catch {
@@ -527,19 +596,21 @@ final class PersonalLedgerSummaryStore: ObservableObject {
 
     private static func todayString() -> String {
         let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: Date())
     }
 
     private static func monthPrefix() -> String {
         let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM"
         return f.string(from: Date())
     }
 
     private static func intVal(_ any: Any?) -> Int {
         if let v = any as? Int { return v }
-        if let v = any as? Double { return Int(v.rounded()) }
+        if let v = any as? Double, v.isFinite, abs(v) <= Double(LedgerMath.maxCents) { return Int(v.rounded()) }
         if let s = any as? String, let v = Int(s) { return v }
         return 0
     }
@@ -576,7 +647,17 @@ struct PersonalLedgerPage: View {
     @State private var newGoalPurpose = ""
     @State private var newGoalTarget = ""
     @State private var newGoalStages = 4
-    @State private var depositGoalTarget: SavingsGoalItem? = nil
+    @State private var depositGoalTarget: SavingsGoalItem?
+    @State private var withdrawing = false
+    @State private var removeGoal: SavingsGoalItem?
+    @State private var removeRow: LedgerRowItem?
+    @State private var correction: LedgerRowItem?
+    @State private var entryDate = Date()
+    @State private var rowLimit = 60
+    @State private var syncMessage = ""
+    @State private var queueSync = false
+    @State private var searchText = ""
+    @State private var goalValidation = ""
     @State private var depositAmountText = ""
     @State private var celebrationEvent: MilestoneCelebrationEvent? = nil
     @State private var feedbackMsg: String?
@@ -589,17 +670,55 @@ struct PersonalLedgerPage: View {
     }
 
     private var filteredRows: [LedgerRowItem] {
-        guard filterKind != "all" else { return ledger.rows }
-        return ledger.rows.filter { $0.kind == filterKind }
+        let word = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ledger.rows.filter { row in
+            guard filterKind == "all" || row.kind == filterKind else { return false }
+            guard !word.isEmpty else { return true }
+            let fields = [row.day, row.category, row.note, ledger.platformName(for: row.platform),
+                          row.to.map { ledger.platformName(for: $0) } ?? "", PersonalLedgerSummaryStore.formatYuan(row.amount)]
+            return fields.contains { $0.localizedCaseInsensitiveContains(word) }
+        }
     }
 
     var body: some View {
+        content
+            .sheet(item: $correction) { row in
+                LedgerCorrectionView(row: row, accounts: ledger.rawPlatforms) { replacement in
+                    ledger.correct(row, value: replacement, spaceID: store.spaceID)
+                }
+            }
+            .confirmationDialog("删除这笔流水并重算余额？", isPresented: Binding(get: { removeRow != nil }, set: { if !$0 { removeRow = nil } }),
+                                titleVisibility: .visible, presenting: removeRow) { row in
+                Button("删除 " + PersonalLedgerSummaryStore.formatYuan(row.amount), role: .destructive) {
+                    guard ledger.rows.contains(row) else { feedbackMsg = "流水已变化，请重新确认"; return }
+                    ledger.deleteTransaction(spaceID: store.spaceID, id: row.id)
+                }
+                Button("取消", role: .cancel) {}
+            }
+            .confirmationDialog("删除目标会释放预留，不改变总余额。", isPresented: Binding(get: { removeGoal != nil }, set: { if !$0 { removeGoal = nil } }),
+                                titleVisibility: .visible, presenting: removeGoal) { item in
+                Button("删除「\(item.title)」", role: .destructive) {
+                    guard ledger.savingsGoals.contains(item) else { feedbackMsg = "目标已变化，请重新确认"; return }
+                    ledger.deleteSavingsGoal(spaceID: store.spaceID, id: item.id)
+                }
+                Button("取消", role: .cancel) {}
+            }
+            .onChange(of: ledger.changeSerial) { _, _ in
+                Task { await syncLedgerWithDesktop(silent: true) }
+            }
+    }
+
+    private var content: some View {
         LSPage(no: "05L", en: "LEDGER", title: "个人记账本",
-               subtitle: "本机独立加密账本 · 增删账目即时同步主页总余额。",
+               subtitle: "",
                sideTop: "LOCAL", sideBottom: "\(ledger.rows.count) 笔", back: !quick) {
 
             // 1. Nano Banana 3 鎏金星轨总资产卡
             assetHeroCard
+            if !syncMessage.isEmpty || ledger.needsSync {
+                Text(syncMessage.isEmpty ? "已保存到本机，待同步" : syncMessage)
+                    .font(.footnote).foregroundStyle(ledger.needsSync ? DS.Palette.warning : DS.Palette.text2)
+            }
 
             if let saveErr = ledger.lastSaveError {
                 Text(saveErr)
@@ -636,14 +755,25 @@ struct PersonalLedgerPage: View {
             }
         }
         .onChange(of: store.spaceID) { _, newSpace in
+            correction = nil
+            removeGoal = nil; removeRow = nil; depositGoalTarget = nil; celebrationEvent = nil
+            showNewGoalSheet = false; showAddPlatform = false; showBudgetAlert = false
+            selectedPlatformID = "p0"; toPlatformID = "p1"
+            amountText = ""; noteText = ""; newGoalTitle = ""; newGoalTarget = ""; newGoalPurpose = ""
+            depositAmountText = ""; searchText = ""; budgetInputText = ""; newPlatformName = ""; newPlatformOpening = ""
+            feedbackMsg = nil; syncMessage = ""; queueSync = false
             ledger.reload(spaceID: newSpace)
+            validateSelection()
         }
         .alert("设置本月生活费预算", isPresented: $showBudgetAlert) {
             TextField("月预算金额（元，如 1200）", text: $budgetInputText)
                 .keyboardType(.decimalPad)
             Button("取消", role: .cancel) { budgetInputText = "" }
             Button("保存预算") {
-                let cents = Int(((Double(budgetInputText) ?? 0) * 100.0).rounded())
+                guard let cents = LedgerMath.parse(budgetInputText) else {
+                    syncMessage = "预算请填非负金额，最多两位小数。填 0 可关闭预算。"
+                    return
+                }
                 ledger.setMonthlyBudget(spaceID: store.spaceID, cents: cents)
                 budgetInputText = ""
             }
@@ -654,7 +784,11 @@ struct PersonalLedgerPage: View {
                 .keyboardType(.decimalPad)
             Button("取消", role: .cancel) { newPlatformName = ""; newPlatformOpening = "" }
             Button("添加") {
-                let cents = Int(((Double(newPlatformOpening) ?? 0) * 100.0).rounded())
+                guard let cents = LedgerMath.parse(newPlatformOpening.isEmpty ? "0" : newPlatformOpening, signed: true),
+                      newPlatformName.utf16.count <= 16, !newPlatformName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    syncMessage = "请核对期初余额，账户名需为 1 至 16 字。"
+                    return
+                }
                 ledger.addPlatform(spaceID: store.spaceID, name: newPlatformName, openingCents: cents)
                 newPlatformName = ""
                 newPlatformOpening = ""
@@ -663,29 +797,15 @@ struct PersonalLedgerPage: View {
         .sheet(isPresented: $showNewGoalSheet) {
             newSavingsGoalSheet.studyToneColorScheme()
         }
-        .alert("存入目标：\(depositGoalTarget?.title ?? "")", isPresented: Binding(
-            get: { depositGoalTarget != nil },
-            set: { if !$0 { depositGoalTarget = nil; depositAmountText = "" } }
-        )) {
-            TextField("本次存入金额（元，如 50）", text: $depositAmountText)
-                .keyboardType(.decimalPad)
-            Button("取消", role: .cancel) { depositGoalTarget = nil; depositAmountText = "" }
-            Button("确认存入") {
-                if let g = depositGoalTarget, let val = Double(depositAmountText.replacingOccurrences(of: ",", with: ".")), val > 0 {
-                    let cents = Int((val * 100.0).rounded())
-                    DSHaptics.tap()
-                    if let celeb = ledger.depositToGoal(spaceID: store.spaceID, goalID: g.id, addCents: cents) {
-                        DSHaptics.success()
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-                            celebrationEvent = celeb
-                        }
-                    } else {
-                        feedbackMsg = "已存入 \(PersonalLedgerSummaryStore.formatYuan(cents)) 到「\(g.title)」"
-                    }
-                }
-                depositGoalTarget = nil
-                depositAmountText = ""
-            }
+        .alert((withdrawing ? "取回预留" : "存入目标") + " · \(depositGoalTarget?.title ?? "")", isPresented: Binding(
+            get: { depositGoalTarget != nil }, set: { if !$0 { depositGoalTarget = nil } }
+        ), presenting: depositGoalTarget) { goal in
+            TextField("金额（元）", text: $depositAmountText).keyboardType(.decimalPad)
+            Button("取消", role: .cancel) { depositAmountText = "" }
+            Button(withdrawing ? "确认取回" : "确认存入") { changeSavings(goal) }
+        } message: { goal in
+            let amount = withdrawing ? goal.savedCents : ledger.depositLimit(goal)
+            Text("最多 " + PersonalLedgerSummaryStore.formatYuan(amount) + "，只调整预留，总余额不变。")
         }
         .overlay {
             if let celeb = celebrationEvent {
@@ -729,7 +849,7 @@ struct PersonalLedgerPage: View {
                     .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-                .disabled(syncingDesktop)
+                .disabled(syncingDesktop || ledger.readOnly)
                 if quick {
                     Button("完成") { dismiss() }
                         .font(.caption.weight(.bold))
@@ -803,7 +923,7 @@ struct PersonalLedgerPage: View {
                     Spacer()
                     Button(ledger.monthlyBudgetCents > 0 ? "改预算" : "设月预算") {
                         DSHaptics.tap()
-                        budgetInputText = ledger.monthlyBudgetCents > 0 ? String(format: "%.0f", Double(ledger.monthlyBudgetCents) / 100.0) : ""
+                        budgetInputText = ledger.monthlyBudgetCents > 0 ? String(format: "%.2f", Double(ledger.monthlyBudgetCents) / 100.0) : ""
                         showBudgetAlert = true
                     }
                     .font(.system(size: 11, weight: .bold))
@@ -820,21 +940,23 @@ struct PersonalLedgerPage: View {
                                 .foregroundStyle(DS.Palette.text3)
                             Text(PersonalLedgerSummaryStore.formatYuan(daily))
                                 .font(.system(size: 18, weight: .bold, design: .monospaced).monospacedDigit())
-                                .foregroundStyle(daily < 0 ? DS.Palette.danger : DS.Palette.success)
+                                .foregroundStyle(ledger.monthOutCents > ledger.monthlyBudgetCents ? DS.Palette.danger : DS.Palette.success)
                         }
                         Spacer()
                         VStack(alignment: .trailing, spacing: 2) {
                             Text("预算 \(PersonalLedgerSummaryStore.formatYuan(ledger.monthlyBudgetCents))")
                                 .font(.system(size: 10, design: .monospaced))
                                 .foregroundStyle(DS.Palette.text3)
-                            Text("已用 \(Int(ratio * 100))%")
+                            Text(ledger.monthOutCents > ledger.monthlyBudgetCents
+                                 ? "已超出 " + PersonalLedgerSummaryStore.formatYuan(ledger.monthOutCents - ledger.monthlyBudgetCents)
+                                 : "已用 \(Int(ratio * 100))%")
                                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                                 .foregroundStyle(ratio > 0.85 ? DS.Palette.danger : DS.Palette.brass)
                         }
                     }
                     LSProgressBar(value: ratio, tint: ratio > 0.85 ? DS.Palette.danger : DS.Palette.brass, height: 4)
                 } else {
-                    Text("设置本月生活费/零花钱预算，自动帮你算出「剩余每天还能花多少钱」。")
+                    Text("设置月预算后显示每天可用金额。")
                         .font(.system(size: 11))
                         .foregroundStyle(DS.Palette.text3)
                 }
@@ -910,7 +1032,7 @@ struct PersonalLedgerPage: View {
                     Spacer()
                     Button {
                         DSHaptics.tap()
-                        showNewGoalSheet = true
+                        goalValidation = ""; showNewGoalSheet = true
                     } label: {
                         Label("新建目标", systemImage: "plus")
                             .font(.system(size: 11, weight: .bold))
@@ -921,8 +1043,25 @@ struct PersonalLedgerPage: View {
                     .buttonStyle(.plain)
                 }
 
+                Text((ledger.availableSavings < 0 ? "预留缺口 " : "未预留余额 ") + PersonalLedgerSummaryStore.formatYuan(abs(ledger.availableSavings)))
+                .font(.caption)
+                .foregroundStyle(DS.Palette.text3)
+                if !ledger.savingsGoals.isEmpty {
+                    let reserve = ledger.spendingReserve
+                    if let room = reserve.excess {
+                        Text("生活费留足 " + PersonalLedgerSummaryStore.formatYuan(reserve.protectedCents)
+                             + " · 可再存 " + PersonalLedgerSummaryStore.formatYuan(room))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(DS.Palette.brass)
+                        Text(reserve.modeled ? "按近 28 天的 \(reserve.days) 个支出日区分平日、周末，多留一天，与剩余预算取较高值。" : "支出记录较少，先留足本月未用预算。")
+                            .font(.caption2).foregroundStyle(DS.Palette.text3)
+                    } else {
+                        Text("记录 6 个支出日并跨满一周，或先设置预算，再估算可存金额。")
+                            .font(.caption).foregroundStyle(DS.Palette.text3)
+                    }
+                }
                 if ledger.savingsGoals.isEmpty {
-                    Text("把大心愿（如新耳机、毕业旅行、外设）拆成 3~5 个短阶段小目标，每达成一阶段都会触发专属星芒庆祝动效。")
+                    Text("新建目标后可以分阶段预留。存入和取回都不会改变总余额。")
                         .font(.system(size: 11))
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(3)
@@ -977,9 +1116,12 @@ struct PersonalLedgerPage: View {
                 Spacer(minLength: 4)
                 Button {
                     DSHaptics.tap()
+                    withdrawing = false
+                    let suggested = min(ledger.spendingReserve.excess ?? 0, goal.remainToNextStageCents)
+                    depositAmountText = suggested > 0 ? String(format: "%.2f", Double(suggested) / 100) : ""
                     depositGoalTarget = goal
                 } label: {
-                    Text(isDone ? "再存" : "+ 存入")
+                    Text(isDone ? "已存满" : ledger.depositLimit(goal) > 0 ? "+ 存入" : "余额不足")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(isDone ? DS.Palette.success : .black)
                         .padding(.horizontal, 10).padding(.vertical, 5)
@@ -987,8 +1129,10 @@ struct PersonalLedgerPage: View {
                 }
                 .buttonStyle(.plain)
 
+                .disabled(ledger.depositLimit(goal) == 0)
+
                 Button(role: .destructive) {
-                    ledger.deleteSavingsGoal(spaceID: store.spaceID, id: goal.id)
+                    removeGoal = goal
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 11))
@@ -998,6 +1142,18 @@ struct PersonalLedgerPage: View {
                 .buttonStyle(.plain)
             }
 
+            if goal.savedCents > 0 {
+                HStack {
+                    if goal.savedCents > goal.targetCents {
+                        Text("预留超出目标 " + PersonalLedgerSummaryStore.formatYuan(goal.savedCents - goal.targetCents))
+                            .font(.caption).foregroundStyle(DS.Palette.warning)
+                    }
+                    Spacer()
+                    Button("取回部分预留") {
+                        withdrawing = true; depositAmountText = ""; depositGoalTarget = goal
+                    }.font(.caption).buttonStyle(.plain).foregroundStyle(DS.Palette.cold)
+                }
+            }
             // 分段短阶段里程碑星轨条
             HStack(spacing: 5) {
                 ForEach(1...max(1, goal.stageCount), id: \.self) { stage in
@@ -1102,16 +1258,21 @@ struct PersonalLedgerPage: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        if let total = Double(newGoalTarget), total > 0 {
-                            Text(String(format: "每存够 ¥%.2f 即解锁一个阶段并触发星芒庆祝动效", total / Double(newGoalStages)))
-                                .font(.system(size: 11))
-                                .foregroundStyle(DS.Palette.cold)
+                        if let total = LedgerMath.parse(newGoalTarget), total > 0 {
+                            let step = (total + newGoalStages - 1) / newGoalStages
+                            Text("首个阶段需存入 " + PersonalLedgerSummaryStore.formatYuan(step))
+                                .font(.footnote).foregroundStyle(DS.Palette.cold)
                         }
                     }
-
+                    if !goalValidation.isEmpty {
+                        Text(goalValidation).font(.footnote).foregroundStyle(DS.Palette.warning)
+                    }
                     Button {
-                        let cents = Int(((Double(newGoalTarget.replacingOccurrences(of: ",", with: ".")) ?? 0) * 100.0).rounded())
-                        guard !newGoalTitle.trimmingCharacters(in: .whitespaces).isEmpty, cents > 0 else { return }
+                        guard let cents = LedgerMath.parse(newGoalTarget), cents > 0, newGoalTitle.utf16.count <= 120, newGoalPurpose.utf16.count <= 500,
+                              !newGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                            goalValidation = "请输入目标名称和大于零的金额，最多两位小数。"
+                            return
+                        }
                         ledger.addSavingsGoal(
                             spaceID: store.spaceID,
                             title: newGoalTitle,
@@ -1192,6 +1353,8 @@ struct PersonalLedgerPage: View {
                     kindButton("move", title: "账户互转", tint: DS.Palette.cold)
                 }
 
+                DatePicker("记账日期", selection: $entryDate, in: ...Date(), displayedComponents: .date)
+                    .font(.subheadline).environment(\.locale, Locale(identifier: "zh_CN"))
                 // 金额输入 + 账户选择
                 HStack(spacing: 8) {
                     HStack(spacing: 4) {
@@ -1299,16 +1462,21 @@ struct PersonalLedgerPage: View {
     }
 
     private func submitEntry() {
-        let cleaned = amountText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        guard let val = Double(cleaned), val > 0 else {
-            feedbackMsg = "请输入大于 0 的金额"
+        guard !ledger.readOnly else { return }
+        guard let cents = LedgerMath.parse(amountText), cents > 0, noteText.utf16.count <= 100 else {
+            feedbackMsg = "金额须大于 0 且最多两位小数，备注限 100 字"
+            return
+        }
+        guard ledger.rawPlatforms.contains(where: { $0.id == selectedPlatformID }),
+              kind != "move" || ledger.rawPlatforms.contains(where: { $0.id == toPlatformID }) else {
+            feedbackMsg = "请重新选择有效账户"
             return
         }
         if kind == "move" && selectedPlatformID == toPlatformID {
             feedbackMsg = "转出与转入账户不能相同"
             return
         }
-        let cents = Int((val * 100.0).rounded())
+        let day = LedgerCorrectionView.formatter.string(from: entryDate)
         DSHaptics.success()
         ledger.addTransaction(
             spaceID: store.spaceID,
@@ -1317,32 +1485,68 @@ struct PersonalLedgerPage: View {
             platformID: selectedPlatformID,
             toPlatformID: kind == "move" ? toPlatformID : nil,
             category: selectedCategory,
-            note: noteText
+            note: noteText, day: day
         )
         amountText = ""
         noteText = ""
+        entryDate = Date()
         feedbackMsg = "已实时入账，当前总余额 \(PersonalLedgerSummaryStore.formatYuan(ledger.totalCents))"
-        Task { await syncLedgerWithDesktop(silent: true) }
+    }
+
+    private func validateSelection() {
+        if !ledger.rawPlatforms.contains(where: { $0.id == selectedPlatformID }) {
+            selectedPlatformID = ledger.rawPlatforms.first?.id ?? ""
+        }
+        if selectedPlatformID == toPlatformID || !ledger.rawPlatforms.contains(where: { $0.id == toPlatformID }) {
+            toPlatformID = ledger.rawPlatforms.first { $0.id != selectedPlatformID }?.id ?? selectedPlatformID
+        }
+    }
+
+    private func changeSavings(_ goal: SavingsGoalItem) {
+        guard !ledger.readOnly, let current = ledger.savingsGoals.first(where: { $0.id == goal.id }) else { return }
+        let limit = withdrawing ? current.savedCents : ledger.depositLimit(current)
+        guard let cents = LedgerMath.parse(depositAmountText), cents > 0, cents <= limit else {
+            syncMessage = "请填大于零的金额，最多 " + PersonalLedgerSummaryStore.formatYuan(limit)
+            return
+        }
+        depositAmountText = ""
+        if withdrawing {
+            ledger.withdraw(spaceID: store.spaceID, goalID: current.id, cents: cents)
+        } else if let event = ledger.depositToGoal(spaceID: store.spaceID, goalID: current.id, addCents: cents) {
+            DSHaptics.success()
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { celebrationEvent = event }
+        }
     }
 
     private func syncLedgerWithDesktop(silent: Bool = false) async {
-        let pass = E2EEKeychain.load(user: auth.effectiveUser)
-        guard !pass.isEmpty else {
-            if !silent { feedbackMsg = "请先在「我的 → 设置与设备 → 账号与加密同步」设置同账号密钥即可同步电脑。" }
-            return
-        }
-        guard let client = await sync.activeClient() else {
-            if !silent { feedbackMsg = "当前未连上电脑服务端，账目已双写保存在本机。" }
-            return
-        }
+        guard !syncingDesktop else { queueSync = true; return }
+        let space = store.spaceID
+        let user = auth.effectiveUser.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         syncingDesktop = true
         defer { syncingDesktop = false }
-        do {
-            let total = try await ledger.syncWithDesktop(client: client, passphrase: pass, spaceID: store.spaceID)
-            if !silent { feedbackMsg = "已与电脑端加密双向同步（共 \(total) 笔账目）。" }
-        } catch {
-            if !silent { feedbackMsg = "同步电脑失败：\(error.localizedDescription)" }
-        }
+        repeat {
+            queueSync = false
+            syncMessage = ""
+            let pass = E2EEKeychain.load(user: auth.effectiveUser)
+            guard !pass.isEmpty else {
+                if !silent { syncMessage = "在「我的 → 账号与加密同步」设置与电脑相同的密钥。" }
+                return
+            }
+            guard let client = await sync.activeClient(), client.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == user,
+                  store.spaceID == space else {
+                if store.spaceID == space { syncMessage = "未连接到同一账号的同步服务，请联网后重试。" }
+                return
+            }
+            do {
+                let total = try await ledger.syncWithDesktop(client: client, passphrase: pass, spaceID: space)
+                guard store.spaceID == space else { return }
+                validateSelection()
+                syncMessage = "已同步 \(total) 笔流水、\(ledger.savingsGoals.count) 个目标及预算"
+            } catch {
+                guard store.spaceID == space else { return }
+                syncMessage = "本机记录已保留，\(error.localizedDescription)"
+            }
+        } while queueSync && store.spaceID == space
     }
 
     private var historySection: some View {
@@ -1354,6 +1558,8 @@ struct PersonalLedgerPage: View {
                 filterChip("move", title: "互转")
             }
 
+            TextField("查备注、分类、账户或日期", text: $searchText)
+                .textFieldStyle(.roundedBorder).onChange(of: searchText) { _, _ in rowLimit = 60 }
             if filteredRows.isEmpty {
                 DSCard(padding: 18) {
                     VStack(spacing: 6) {
@@ -1369,7 +1575,7 @@ struct PersonalLedgerPage: View {
             } else {
                 DSCard(padding: 10) {
                     VStack(spacing: 0) {
-                        ForEach(Array(filteredRows.prefix(60).enumerated()), id: \.element.id) { idx, row in
+                        ForEach(Array(filteredRows.prefix(rowLimit).enumerated()), id: \.element.id) { idx, row in
                             HStack(spacing: 10) {
                                 Circle()
                                     .fill(row.kind == "in" ? DS.Palette.success : (row.kind == "move" ? DS.Palette.cold : DS.Palette.danger))
@@ -1404,22 +1610,21 @@ struct PersonalLedgerPage: View {
                                     .font(.system(size: 13, weight: .bold, design: .monospaced).monospacedDigit())
                                     .foregroundStyle(row.kind == "in" ? DS.Palette.success : (row.kind == "move" ? DS.Palette.cold : DS.Palette.text1))
 
-                                Button(role: .destructive) {
-                                    DSHaptics.tap()
-                                    ledger.deleteTransaction(spaceID: store.spaceID, id: row.id)
+                                Menu {
+                                    Button("修改流水") { correction = row }
+                                    Button("删除流水", role: .destructive) { removeRow = row }
                                 } label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(DS.Palette.text4)
-                                        .frame(width: 28, height: 28)
-                                }
-                                .buttonStyle(.plain)
+                                    Image(systemName: "ellipsis.circle").frame(width: 36, height: 40)
+                                }.accessibilityLabel("编辑这笔流水")
                             }
                             .padding(.vertical, 9)
 
-                            if idx < min(filteredRows.count, 60) - 1 {
+                            if idx < min(filteredRows.count, rowLimit) - 1 {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 0.5)
                             }
+                        }
+                        if filteredRows.count > rowLimit {
+                            Button("继续显示 \(min(60, filteredRows.count - rowLimit)) 笔") { rowLimit += 60 }
                         }
                     }
                 }
@@ -1542,5 +1747,70 @@ private struct MilestoneCelebrationOverlay: View {
         .onAppear {
             burst = true
         }
+    }
+}
+
+private struct LedgerCorrectionView: View {
+    @Environment(\.dismiss) private var dismiss
+    let row: LedgerRowItem
+    let accounts: [LedgerPlatformItem]
+    let submit: (LedgerRowItem) -> Bool
+    @State private var draft: LedgerRowItem
+    @State private var amount: String
+    @State private var date: Date
+    @State private var error = ""
+
+    static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    init(row: LedgerRowItem, accounts: [LedgerPlatformItem], submit: @escaping (LedgerRowItem) -> Bool) {
+        self.row = row
+        self.accounts = accounts
+        self.submit = submit
+        _draft = State(initialValue: row)
+        _date = State(initialValue: Self.formatter.date(from: row.day) ?? Date())
+        _amount = State(initialValue: String(format: "%.2f", Double(row.amount) / 100))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("金额（元）", text: $amount).keyboardType(.decimalPad)
+                DatePicker("日期", selection: $date, in: ...Date(), displayedComponents: .date)
+                Picker("账户", selection: $draft.platform) {
+                    ForEach(accounts) { p in Text(p.name).tag(p.id) }
+                }
+                if row.kind == "move" {
+                    Picker("转入", selection: $draft.to) {
+                        ForEach(accounts) { p in Text(p.name).tag(Optional(p.id)) }
+                    }
+                }
+                TextField("分类", text: $draft.category)
+                TextField("备注", text: $draft.note)
+                if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            }
+            .navigationTitle("修改流水")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        guard let cents = LedgerMath.parse(amount), cents > 0, draft.note.utf16.count <= 100,
+                              draft.category.utf16.count <= 24, !draft.category.trimmingCharacters(in: .whitespaces).isEmpty,
+                              row.kind != "move" || draft.to != draft.platform else {
+                            error = "请核对金额、账户和分类，转出与转入不能相同。"
+                            return
+                        }
+                        draft.amount = cents
+                        draft.day = Self.formatter.string(from: date)
+                        if submit(draft) { dismiss() } else { error = "账本已变化，请返回核对再修改。" }
+                    }
+                }
+            }
+        }.environment(\.locale, Locale(identifier: "zh_CN"))
     }
 }

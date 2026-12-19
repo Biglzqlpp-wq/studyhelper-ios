@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 struct PocketStudySheet: View {
-    enum Route: Hashable { case plan, focus, timer, mistakes, review, lesson, geography, desk, drive, week, ask }
+    enum Route: Hashable { case plan, focus, timer, weekPeek, mistakes, review, lesson, geography, desk, drive, week, ask, ledger, shelf }
     enum Mode { case advice, send, settings }
     struct Choice {
         var tag: String
@@ -42,7 +42,7 @@ struct PocketStudySheet: View {
     @State private var preview = ""
     @FocusState private var typing: Bool
     private var tasks: [PlanTask] {
-        store.todayTasks().filter { !["done", "已完成"].contains(store.status(for: $0.id)) }
+        store.todayTasks().filter { !["done", "已完成", "stopped", "已终止"].contains(store.status(for: $0.id)) }
     }
     private var signature: String {
         let settings = [store.spaceID, String(store.dataVersion), TaskDate.dayKey(for: Date()), String(planner.budgetMinutes),
@@ -51,21 +51,7 @@ struct PocketStudySheet: View {
     }
     private var prompt: String { TodayButlerPlanner.questionOnly(query) }
     private var decision: TodayButlerPlanner.Snapshot {
-        let now = Date()
-        let calendar = Calendar.current
-        let clock = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-        let subject = QuickWeekEngine.subject(query)
-        let options = tasks.map { task in
-            let estimate = task.plannedMinutes.flatMap { (1...1440).contains($0) ? $0 : nil }
-            let fallback = task.floor?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let required = ["作业", "考试", "学校", "校内", "必做"].contains(task.type ?? "")
-            return TodayButlerPlanner.Candidate(id: task.stableId, title: task.name, subject: QuickWeekEngine.subject(task.name),
-                isLocked: planner.isLocked(task.id), isRequired: required,
-                scheduledMinute: TodayButlerPlanner.scheduledMinute(task.time),
-                estimate: estimate, floor: fallback.flatMap { $0.isEmpty ? nil : $0 })
-        }
-        return TodayButlerPlanner.recommend(options, budget: light ? min(5, budget) : budget,
-                   nowMinute: clock, preferredSubject: subject == "其他" ? nil : subject)
+        TodayButlerPlanner.next(tasks: tasks, in: store, budget: light ? min(5, budget) : budget, query: query)
     }
     private var dueCount: Int? {
         guard let raw = store.rawValue(forKey: "ios.review"), JSONSerialization.isValidJSONObject(raw),
@@ -73,16 +59,25 @@ struct PocketStudySheet: View {
               let doc = try? JSONDecoder().decode(ReviewDocument.self, from: data) else { return nil }
         return ReviewEngine.dueTargets(doc, today: ReviewDate.key()).count
     }
-    private var light: Bool { matches("累|疲|压力|低负荷|轻量") }
+    private var light: Bool { matches("累|疲|压力|低负荷|轻量|没精神|卡住|不会写|写不下去|写不完") }
     private func matches(_ pattern: String) -> Bool { query.range(of: pattern, options: .regularExpression) != nil }
-    private var budget: Int {
-        if query.contains("半小时") { return 30 }
-        guard let r = query.range(of: #"[0-9]{1,3}\s*(分钟|分|min|小时)"#, options: [.regularExpression,.caseInsensitive]) else {
-            return planner.budgetMinutes
-        }
-        let part = query[r]
-        let n = (Int(part.prefix(while: { $0.isNumber })) ?? 0) * (part.hasSuffix("小时") ? 60 : 1)
-        return matches(#"(?:少了?|减去|减少)\s*\d"#) && !query.contains("多少") ? max(0,planner.budgetMinutes - n) : min(600,n)
+    private var budget: Int { TodayButlerPlanner.budget(query, base: planner.budgetMinutes) }
+
+    private func adjustStudy(_ minutes: Int, light: Bool) {
+        let subject = QuickWeekEngine.subject(query)
+        let text = (subject == "其他" ? "" : subject) + "安排 \(minutes) 分钟" + (light ? "轻量学习" : "")
+        if query == text { analyse() }
+        else { quickSelection = text; query = text }
+    }
+    private var geoTopic: Int? {
+        if matches("洋流") { return 0 }
+        if matches("气压带|风带") { return 1 }
+        if matches("季风") { return 2 }
+        if matches("气候") { return 3 }
+        if matches("降水") { return 4 }
+        if matches("日照|太阳直射|昼长|晨昏线") { return 5 }
+        if matches("地形|海拔|等高线|剖面") { return 6 }
+        return nil
     }
     private var advisor: PocketAdvisor { PocketAdvisor.shared }
 
@@ -121,13 +116,16 @@ struct PocketStudySheet: View {
                 switch route {
                 case .plan: PlanPage()
                 case .focus: FocusView()
-                case .timer: TimerPage()
+                case .timer: TimerPage(initialTaskID: choice?.task?.id, initialMode: timerPreset.mode, preset: timerPreset)
+                case .weekPeek: StudyWeekPeek()
                 case .mistakes: MistakeBookPage()
                 case .review: ReviewPage()
                 case .lesson: TodayNextLessonView()
-                case .geography: GeoMapPage()
+                case .geography: GeoMapPage(initialTopic: geoTopic, reviewErrors: matches("错题|再练|复做"))
                 case .desk: ExamWorkshopPage()
                 case .drive: DrivePage()
+                case .ledger: PersonalLedgerPage()
+                case .shelf: BookshelfComicsPage()
                 case .ask: AskAIPage(initialQuestion:query)
                 case .week: PocketWeekView(minutes: budget, light: light)
                 }
@@ -241,13 +239,13 @@ struct PocketStudySheet: View {
             .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             // 智能快捷指令胶囊条
-            if mode != .settings {
+            if mode == .advice {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        assistantQuickChip("今晚最优安排", prompt: "帮我安排今晚最合理的学习任务")
-                        assistantQuickChip("5 分钟轻启动", prompt: "我有点累，给我一个 5 分钟轻量启动")
-                        assistantQuickChip("30 分钟冲刺", prompt: "给我安排 30 分钟高效冲刺")
-                        assistantQuickChip("去错题复盘", prompt: "我想复习错题")
+                        assistantQuickChip("今晚先做什么", prompt: "帮我安排今晚最合理的学习任务")
+                        assistantQuickChip("先做 5 分钟", prompt: "我有点累，给我一个 5 分钟轻量启动")
+                        assistantQuickChip("卡住了", prompt: "作业卡住了，下一步做什么")
+                        assistantQuickChip("复做错题", prompt: "我想复习错题")
                     }
                 }
             }
@@ -257,9 +255,8 @@ struct PocketStudySheet: View {
     private func assistantQuickChip(_ title: String, prompt text: String) -> some View {
         Button {
             DSHaptics.tap()
-            quickSelection = text
-            query = text
-            analyse()
+            if query == text { analyse() }
+            else { quickSelection = text; query = text }
         } label: {
             Text(title)
                 .font(.system(size: 11, weight: .semibold))
@@ -287,7 +284,13 @@ struct PocketStudySheet: View {
         Group {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 19) {
-                    ForEach(["安排今晚","轻量安排","复做错题","收工"], id: \.self) { item in
+                    if choice?.task != nil && budget >= 15 {
+                        Button("少 10 分钟") { adjustStudy(budget - 10, light: light) }.disabled(pending != nil)
+                    }
+                    if choice?.task != nil && !light && budget >= 5 {
+                        Button("轻量 5 分钟") { adjustStudy(5, light: true) }.disabled(pending != nil)
+                    }
+                    ForEach(["继续上次","在校补录","七天预览","收工"], id: \.self) { item in
                         Button(item) {
                             if query == item { analyse() }
                             else { quickSelection = item; query = item }
@@ -315,22 +318,19 @@ struct PocketStudySheet: View {
                     Text(cloudReply).font(.subheadline).textSelection(.enabled)
                 }
             }
-            Button("转到学科问答") { show(.ask) }.font(.subheadline)
-            Button { lessonOpen = true } label: {
-                Label("学科微课与公式推导",systemImage:"function").font(.subheadline)
-            }
-            Divider()
-            Button {
-                typing = false; preview = prompt; stamp = signature
-                mode = .send; message = ""; height = .large
-            } label: {
-                HStack {
-                    Text("补充问 DeepSeek").font(.subheadline)
-                    Text("确认后才发送").font(.caption).foregroundStyle(DS.Palette.text3)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption)
-                }.frame(minHeight: 40)
-            }.foregroundStyle(DS.Palette.text1).disabled(prompt.isEmpty)
+            DisclosureGroup("更多学习工具") {
+                Button { lessonOpen = true } label: {
+                    Label("离线微课与公式推导", systemImage: "function").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Button("学科问答") { show(.ask) }.frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    typing = false; preview = prompt; stamp = signature
+                    mode = .send; message = ""; height = .large
+                } label: {
+                    Label("核对后再发给 DeepSeek", systemImage: "network")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }.disabled(prompt.isEmpty)
+            }.font(.subheadline)
         }
     }
 
@@ -396,6 +396,23 @@ struct PocketStudySheet: View {
         typing = false; mode = .advice; message = ""; stamp = signature
         choice = localChoice()
     }
+    private var timerPreset: StudioPreset {
+        func amount(_ regex: String) -> Int? {
+            guard let range = query.range(of: regex, options:.regularExpression) else { return nil }
+            return Int(String(query[range].filter(\.isNumber)))
+        }
+        let mode: String
+        if matches("限时练|题库计时|计时刷题|逐题|刷题计时|纸笔打点") { mode = "drill" }
+        else if matches("晚自习|自习排程") { mode = "evening" }
+        else if matches("自由计时|正计时|倒计时|多轮|番茄") { mode = "free" }
+        else { mode = "task" }
+        let subject = geoTopic != nil ? "地理" : QuickWeekEngine.subject(query)
+        let style: String? = matches("多轮|番茄") ? "rounds" : matches("倒计时") ? "down" : matches("正计时") ? "up" : nil
+        return StudioPreset(mode: mode, subject: subject == "其他" ? nil : subject, topic: geoTopic,
+                            minutes: (mode == "evening" || matches("分钟|小时")) ? budget : nil,
+                            count: amount(#"[0-9]+\s*题"#), seconds: amount(#"[0-9]+\s*秒"#), style: style, light: light)
+    }
+
     private func localChoice() -> Choice {
         let list = tasks
         let active = list.first { store.timer(for: $0.id).isRunning }
@@ -403,12 +420,12 @@ struct PocketStudySheet: View {
         let subject = QuickWeekEngine.subject(query)
         let names = hint.isEmpty ? list.filter { subject != "其他" && QuickWeekEngine.subject($0.name) == subject } : hint
         // 全局统管指令（0 Token 直接调度整套 App）
-        if matches("日间|白天|浅色") && !matches("夜间|深色") {
+        if matches("(切换|改成|换成|设置为).*(日间|白天|浅色)|^(日间|白天|浅色)(模式)?$") && !matches("夜间|深色") {
             return Choice(tag: "外观统管", title: "切换为日间模式", note: "启动页与全站页面将同步切至日间护眼模式。", button: "切换日间", exec: {
                 tone = .day; dismiss()
             })
         }
-        if matches("夜间|深色|暗黑") {
+        if matches("(切换|改成|换成|设置为).*(夜间|深色|暗黑)|^(夜间|深色|暗黑)(模式)?$") {
             return Choice(tag: "外观统管", title: "切换为夜间模式", note: "启动页与全站页面将同步切至夜间模式。", button: "切换夜间", exec: {
                 tone = .night; dismiss()
             })
@@ -448,8 +465,41 @@ struct PocketStudySheet: View {
                 dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { AppFlowCoordinator.shared.activeSheet = .audioReview }
             })
         }
-        if matches("地理地图|地理 3[dD]|3[dD] 地图|地球仪") {
-            return Choice(tag: "应用入口", title: "地理 3D 地图", note: "打开本机的地理工具。", button: "打开地图", route: .geography)
+        if matches("周报|这周学了|本周学了|本周总结|每周回顾") {
+            return Choice(tag:"复盘",title:"本周速览",note:"查看有效时间、卡题和到期复习。",button:"打开周报",route:.weekPeek)
+        }
+        if timerPreset.mode != "task" {
+            let title = StudyStudioStore.modes[timerPreset.mode] ?? "计时器"
+            let step = timerPreset.mode == "evening" ? "按剩余时间和实际用时重排。" : timerPreset.mode == "drill" ? "可以练题库或在纸面逐题打点。" : "可选正计时、倒计时和多轮。"
+            return Choice(tag:"计时 · 本机",title:title,note:step,button:"打开"+title,route:.timer)
+        }
+        if matches("记账|账本|存钱|攒钱|储蓄|剩多少钱|零花钱|生活费|查余额|预算还剩|转账|还能花|还能存") {
+            let account = PersonalLedgerSummaryStore.shared
+            if matches("还能花|还能存|存多少|剩多少钱|查余额|余额多少|预算还剩"), account.hasLedgerFile {
+                let amount = account.availableSavings
+                let daily = account.dailyAllowanceCents.map { "日均可用 " + PersonalLedgerSummaryStore.formatYuan($0) } ?? "尚未设置预算"
+                let saved = account.spendingReserve.excess.map { "留足生活费后可再存 " + PersonalLedgerSummaryStore.formatYuan($0) } ?? "记录不足，暂不估算可存金额"
+                let title = (amount < 0 ? "预留缺口 " : "未预留余额 ") + PersonalLedgerSummaryStore.formatYuan(abs(amount))
+                return Choice(tag:"生活 · 本机账本",title:title,note:daily+" · "+saved,button:"打开记账本",route:.ledger)
+            }
+            return Choice(tag: "生活 · 账本", title: "查看可用余额和存钱进度", note: "核对账户后手动记账，转账不计作消费。", button: "打开记账本", route: .ledger)
+        }
+        if matches("漫画|电子书|书架|接书|推书|收到的书|继续阅读|接着读|[eE][pP][uU][bB]|[cC][bB][zZ]") {
+            return Choice(tag: "阅读", title: "继续读或接收电脑推送", note: "从书架查看阅读进度和云盘来书。", button: "打开书架", route: .shelf)
+        }
+        if matches("云盘|文件|资料下载|同步资料") {
+            return Choice(tag: "资料", title: "查找学习资料", note: "打开云盘查看上传和下载。", button: "打开云盘", route: .drive)
+        }
+        if matches("地理地图|地理 *3[dD]|3[dD] *地图|地球仪|地形剖面|海拔|洋流|季风|太阳直射|晨昏线|昼长|日照图|地形图|气压带|气候类型|降水分布|读图练习|地理.*错题|地图.*错题") {
+            let count = GeographyPractice.missed(store.spaceFileToken)
+            if count > 0 && matches("错题|再练|复做") {
+                return Choice(tag: "地理 · 读图练习", title: "还有 \(count) 道读图题要复做",
+                              note: "回到对应专题，先看图再作答。", button: "开始再练", route: .geography)
+            }
+            if count == 0 && matches("错题") {
+                return Choice(tag: "地理", title: "读图练习没有待复做题", note: "日常整理的题目在错题本里。", button: "打开错题本", route: .mistakes)
+            }
+            return Choice(tag: "应用入口", title: "地理 3D 地图", note: "看地形、切换月份或做一道读图题。", button: "打开地图", route: .geography)
         }
         if matches("微课|通勤课") {
             return Choice(tag: "应用入口", title: "互动微课", note: "打开本机课堂，不假定有保存进度。", button: "打开微课", route: .lesson)
@@ -482,10 +532,10 @@ struct PocketStudySheet: View {
         if matches("概览|首页") {
             return Choice(tag: "全局统管", title: "切换至概览", note: "返回今日总览首页。", button: "前往概览", exec: { AppFlowCoordinator.shared.selectedTab = 0; dismiss() })
         }
-        if matches("我的|设置|情绪|生活") {
+        if matches("^我的$|我的页面|打开设置|个人中心|^设置$|情绪中心|生活中心") {
             return Choice(tag: "全局统管", title: "切换至「我的」中心", note: "可查看账号、设置、情绪中心与外观。", button: "前往我的", exec: { AppFlowCoordinator.shared.selectedTab = 4; dismiss() })
         }
-        if matches("在校|校内|学校.*写完|纸质清单|补录") {
+        if matches("(在校|校内|学校).*(写完|做完|完成)|纸质清单|补录") && !matches("没|未|不|别|如何|怎么|能否|[?？]") {
             return Choice(tag: "在校完成", title: "核对当天内容", note: "教辅、试卷和校内用时可以单独填写。", button: "打开补录", school: true)
         }
         if matches("写完|做完|完成了|标记完成") && !matches("没|未|不|别|如何|怎么|能否|[?？]") {
@@ -494,11 +544,11 @@ struct PocketStudySheet: View {
             }
             return Choice(tag: "核对任务", title: "请检查名称、时段和计时状态", note: "当前没有更改记录。", button: "查看计划", route: .plan)
         }
-        if let active {
-            return Choice(tag: "正在专注", title: active.name, note: "可随时暂停，休息后再继续。", button: "查看计时", route: FocusSessionEngine.shared.snapshot?.taskID == active.id ? .focus : .timer)
-        }
-        if matches("休息|收工|不想学") || budget == 0 {
-            return Choice(tag: "收工", title: "今天可以到这里", note: "待办仍在计划中。", button: "收起助手")
+        if matches("收工|不想学|想休息|^休息$|不学了") || budget == 0 {
+            if let active {
+                return Choice(tag: "准备收工", title: active.name, note: "这项还在计时，先暂停并记下下次从哪里开始。", button: "查看计时", route: .timer)
+            }
+            return Choice(tag: "收工", title: "今天可以到这里", note: "未完成的 \(list.count) 项仍保留在计划里。", button: "收起助手")
         }
         if matches("错题|复做|订正") {
             return Choice(tag: "独立复做", title: "先遮住答案做一遍", note: "完成后再看关键步骤。", button: "打开错题本", route: .mistakes)
@@ -507,40 +557,57 @@ struct PocketStudySheet: View {
             let note = dueCount.map { "本机考点复习 · 今日到期 \($0) 项。" } ?? "本机还没有可读取的复习档案。"
             return Choice(tag: "考点复习", title: "看今天该复习什么", note: note, button: "打开考点复习", route: .review)
         }
-        if matches("继续|接力") {
-            if FocusSessionEngine.shared.snapshot != nil {
-                return Choice(tag: "本机专注", title: "查看当前专注", note: "本机有专注会话记录。", button: "打开专注", route: .focus)
-            }
-            return Choice(tag: "没有本机专注会话", title: "选择继续哪一项", note: "不猜测书页、视频或微课断点。", button: "查看计划", route: .plan)
+        if matches("七天|周计划|下周") {
+            return Choice(tag: "计划预览", title: "核对接下来七天", note: "先预览，不改变现有任务。", button: "预览七天", route: .week)
         }
-        if matches("怎么|为什么|解释|讲解|是什么|[?？]") && !matches("先做|安排|计划|下一步") {
-            return Choice(tag: "学科提问", title: "先看看学科工具", note: "需要进一步解释，可以补充问 DeepSeek。", button: "打开学科问答", route: .ask)
+        if let active {
+            let timer = store.timer(for: active.id)
+            let onPC = timer.timerDevice == "windows"
+            let stuck = matches("卡住|写不完|不会写|写不下去")
+            let step = TodayButlerPlanner.firstStep(subject: QuickWeekEngine.subject(active.name))
+            return Choice(tag: onPC ? "电脑正在计时" : "正在专注", title: active.name,
+                          note: onPC ? "先在电脑暂停并同步，再在手机继续。" : (stuck ? step + "。仍然卡住就暂停，记下题号。" : "暂停时可以记下下一步。"),
+                          button: "查看计时", route: .timer)
         }
-        if matches("试卷|组卷|打印") {
+        if matches("^(打开)?(计时|专注)(器|锁)?$") {
+            return Choice(tag: "计时", title: "选择任务和本轮时长", note: "正计时或按轮专注都保留累计时间。", button: "打开计时器", route: .timer)
+        }
+        if matches("继续|接力|接着") && FocusSessionEngine.shared.snapshot != nil {
+            return Choice(tag: "上轮暂停", title: "从暂停处继续", note: "保留原有进度和剩余时间。", button: "回到专注", route: .focus)
+        }
+        if matches("怎么|为什么|解释|讲解|是什么|[?？]") && !matches("先做|安排|计划|下一步|学什么|做什么|分钟|小时|卡住|写不完|继续|计时|专注") {
+            return Choice(tag: "离线学习", title: "查公式，跟着推导一遍", note: "可以先看本机微课和例题。", button: "打开微课", exec: { lessonOpen = true })
+        }
+        if matches("打开试卷|试卷工坊|组卷|打印") {
             return Choice(tag: "练习", title: "试卷工坊", note: "从现有试卷中选择一份。", button: "打开试卷", route: .desk)
-        }
-        if matches("云盘|文件|电子书|阅读") {
-            return Choice(tag: "资料", title: "学习云盘", note: "从已有资料继续阅读。", button: "查看资料", route: .drive)
         }
         if QuickWeekEngine.isRest() {
             return Choice(tag: "休整模式", title: "留出休息时间", note: "今天不主动追加练习。", button: "收起助手")
         }
-        if matches("七天|周计划|下周") {
-            return Choice(tag: "计划预览", title: "核对接下来七天", note: "先预览，不改变现有任务。", button: "预览七天", route: .week)
-        }
         let snapshot = decision
         guard let winning = snapshot.recommendation,
               let task = list.first(where: { $0.stableId == winning.candidate.id }) else {
+            if subject != "其他" {
+                return Choice(tag: "今日计划", title: "没有待做的\(subject)任务", note: TodayButlerPlanner.firstStep(subject: subject), button: "查看计划", route: .plan)
+            }
             if let dueCount, dueCount > 0 {
                 return Choice(tag: "本机复习", title: "先看今天到期的考点", note: "复习档案有 \(dueCount) 项到期，今日没有可推荐的待办。", button: "打开考点复习", route: .review)
             }
             return Choice(tag: "本机计划", title: "今日没有合适的已记录待办", note: "没有可用任务或可用时间。未自动新增任务。", button: "查看计划", route: .plan)
         }
-        let detail = winning.reasons.joined(separator: " · ")
+        let timer = store.timer(for: task.id)
+        let left = timer.pendingRoundMs ?? 0
+        if timer.status == "paused", left > 0 {
+            let leftMinutes = min(480, (min(28_800_000, left) + 59_999) / 60_000)
+            let checkpoint = timer.note.isEmpty ? "从上轮暂停的位置继续" : String(timer.note.prefix(72))
+            return Choice(tag: "上轮还剩约 \(leftMinutes) 分钟", title: task.name, note: checkpoint, button: "核对并继续", route: .timer, task: task)
+        }
+        let detail = winning.reasons.suffix(2).joined(separator: " · ")
         guard let duration = winning.minutes else {
             return Choice(tag: "先核对预算", title: task.name, note: detail, button: "核对任务时长", route: .plan)
         }
-        let step = winning.floor.map { "保底：\($0) · " } ?? ""
+        let checkpoint = timer.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let step = checkpoint.isEmpty ? (winning.floor.map { "\($0) · " } ?? "") : "上次停在 \(checkpoint.prefix(60)) · "
         return Choice(tag: "本机建议 · \(duration) 分钟", title: task.name, note: step + detail, button: "开始 \(duration) 分钟专注", task: task, minutes: duration)
     }
 
@@ -568,8 +635,7 @@ struct PocketStudySheet: View {
               current.candidate.id == task.stableId, current.minutes == action.minutes else {
             analyse(); message = "推荐条件已变，请核对新的建议。"; return
         }
-        store.writeTimer(id: task.id, status: "running", elapsedMs: timer.elapsedMs, lastStart: Int(Date().timeIntervalSince1970 * 1000))
-        engine.start(title: task.name, subject: QuickWeekEngine.subject(task.name), minutes: action.minutes, taskID: task.id)
+        guard engine.begin(task, store: store, minutes: action.minutes) else { show(.timer); return }
         show(.focus)
     }
 
@@ -599,7 +665,7 @@ struct PocketStudySheet: View {
                 guard requestID == ticket, !Task.isCancelled else { return }
                 mode = .advice; choice = localChoice(); stamp = signature
                 cloudReply = ""
-                message = "本机建议不受影响。云端用量可在设置查看。"
+                message = "已显示本机建议。云端未返回结果，请检查网络后重试。"
             }
         }
     }

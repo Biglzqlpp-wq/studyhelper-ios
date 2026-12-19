@@ -44,6 +44,7 @@ struct StudyHelperApp: App {
             ZStack {
                 // 主页先渲染，保证 2.72s 硬切当帧就有内容，不出现黑帧。
                 RootTabView()
+                    .overlay(alignment: .bottom) { StudioMiniTimer() }
                     .environmentObject(store)
                     .environmentObject(sync)
                     .environmentObject(syncV2)

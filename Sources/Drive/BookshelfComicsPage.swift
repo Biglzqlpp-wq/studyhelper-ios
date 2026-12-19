@@ -748,7 +748,7 @@ private struct CloudDriveBookImportSheet: View {
                                             .background(DS.Palette.accent)
                                             .clipShape(RoundedRectangle(cornerRadius: 3))
                                     }
-                                    Text(f.name)
+                                    Text(f.name.replacingOccurrences(of: "[推送]", with: ""))
                                         .font(.system(size: 13.5, weight: .semibold))
                                         .lineLimit(1)
                                 }
@@ -771,7 +771,8 @@ private struct CloudDriveBookImportSheet: View {
                     }
                 }
             }
-            .navigationTitle("内置云盘 & 电脑推送")
+            .navigationTitle("云盘与电脑推送")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("刷新") { Task { await loadCloudFiles() } }.disabled(loading || downloadingID != nil) } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("关闭") { dismiss() } }
@@ -800,7 +801,7 @@ private struct CloudDriveBookImportSheet: View {
                 .sorted { a, b in
                     let ap = a.name.contains("[推送]"), bp = b.name.contains("[推送]")
                     if ap != bp { return ap }
-                    return a.id > b.id
+                    return a.sortDate > b.sortDate
                 }
         } catch {
             errorMsg = "云盘读取失败：\(error.localizedDescription)"
@@ -809,12 +810,12 @@ private struct CloudDriveBookImportSheet: View {
     }
 
     private func pull(_ file: DriveFile) async {
-        guard let service else { return }
+        guard let service, downloadingID == nil else { return }
         downloadingID = file.id
         do {
             let localURL = try await service.download(id: file.id, name: file.name)
             let tag = file.name.contains("[推送]") ? "电脑推送" : "内置云盘"
-            let item = try BookshelfComicsStore.shared.importAnyFile(from: localURL, customTitle: (file.name as NSString).deletingPathExtension, sourceTag: tag)
+            let item = try BookshelfComicsStore.shared.importAnyFile(from: localURL, customTitle: (file.name as NSString).deletingPathExtension.replacingOccurrences(of: "[推送]", with: ""), sourceTag: tag)
             onImported(item.title)
             dismiss()
         } catch {

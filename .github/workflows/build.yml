@@ -40,29 +40,25 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
-      - name: 自动计算并同步版本号
+      - name: 核对主应用和 Widget 的项目版本
         run: |
-          BASE_RUN=127
-          BASE_MAJOR_MINOR="1.3"
-          BASE_PATCH=0
-          BASE_BUILD=118
-          RUN_NUM="${GITHUB_RUN_NUMBER:-90}"
-          DELTA=$(( RUN_NUM - BASE_RUN ))
-          if [ "$DELTA" -lt 0 ]; then DELTA=0; fi
-          AUTO_VERSION="${BASE_MAJOR_MINOR}.$(( BASE_PATCH + DELTA ))"
-          AUTO_BUILD="$(( BASE_BUILD + DELTA ))"
-          echo "AUTO_VERSION=$AUTO_VERSION" >> "$GITHUB_ENV"
-          echo "AUTO_BUILD=$AUTO_BUILD" >> "$GITHUB_ENV"
-          echo ">>> 自动版本号: ${AUTO_VERSION} (build ${AUTO_BUILD}, run_number=${RUN_NUM})"
-          python3 - "$AUTO_VERSION" "$AUTO_BUILD" <<'PY'
-          import re, sys
-          ver, bld = sys.argv[1], sys.argv[2]
-          with open("project.yml", "r", encoding="utf-8") as f:
-              s = f.read()
-          s = re.sub(r'(MARKETING_VERSION:\s*)"[^"]+"', r'\1"' + ver + '"', s)
-          s = re.sub(r'(CURRENT_PROJECT_VERSION:\s*)"[^"]+"', r'\1"' + bld + '"', s)
-          with open("project.yml", "w", encoding="utf-8") as f:
-              f.write(s)
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          project = Path("project.yml").read_text(encoding="utf-8")
+          def shared(key, pattern):
+              values = re.findall(rf'^\s*{key}:\s*"({pattern})"\s*$', project, re.M)
+              if len(values) != 2 or len(set(values)) != 1:
+                  raise SystemExit(f"主应用与 Widget 的 {key} 缺失或不一致")
+              return values[0]
+
+          version = shared("MARKETING_VERSION", r"\d+\.\d+\.\d+")
+          build = shared("CURRENT_PROJECT_VERSION", r"[1-9]\d*")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"AUTO_VERSION={version}", file=env)
+              print(f"AUTO_BUILD={build}", file=env)
+          print(f"Today OS {version} ({build})")
           PY
 
       - name: 生成工程
@@ -85,8 +81,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION="$AUTO_VERSION" \
-            CURRENT_PROJECT_VERSION="$AUTO_BUILD" \
             build
 
       - name: 校验 Bundle 内容
@@ -102,6 +96,15 @@ jobs:
           echo "听力素材：$(python3 -c 'import json; print(len(json.load(open(\"$APP/Listening/listening-bank.json\"))[\"items\"]))') 条"
           echo "词表分组数：$(ls "$APP/Vocab"/words_*.json | wc -l)"
           # 地理地图：资源目录必须整包进 Bundle，否则 App 内打开是空白地球。
+          test -s "$APP/Geo/atlas.html"
+          test -s "$APP/Geo/geo-relief.js"
+          test -s "$APP/Mindmap/point-notes.js"
+          test -s "$APP/Mindmap/empty-points.js"
+          test -s "$APP/StudyFlow/study-schedule.js"
+          test -s "$APP/StudyFlow/study-clock.js"
+          test -s "$APP/StudyFlow/study-practice.js"
+          test -s "$APP/Geo/atlas.html"
+          test -s "$APP/Geo/geo-relief.js"
           test -f "$APP/Geo/manifest.json"
           test -f "$APP/Geo/base/land.json"
           test "$(ls "$APP/Geo/layers"/*.json | wc -l)" -ge 6
@@ -127,7 +130,10 @@ jobs:
           # Live Activity 扩展必须被嵌入，否则灵动岛不会出现。
           echo "--- PlugIns ---"
           ls -la "$APP/PlugIns" || true
-          test -d "$APP/PlugIns/StudyHelperWidget.appex"
+          WIDGET="$APP/PlugIns/StudyHelperWidget.appex"
+          test -d "$WIDGET"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$WIDGET/Info.plist" | grep -Fxq "$AUTO_VERSION"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$WIDGET/Info.plist" | grep -Fxq "$AUTO_BUILD"
           /usr/libexec/PlistBuddy -c "Print :NSSupportsLiveActivities" "$APP/Info.plist"
           /usr/bin/codesign -d --entitlements :- "$APP" || true
 
@@ -163,6 +169,7 @@ jobs:
           /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app/PlugIns/StudyHelperWidget.appex | grep -q "group.asia.fxerly.studyhelper"
           echo "--- ad-hoc entitlements ---"
           /usr/bin/codesign -d --entitlements :- AdhocPayload/StudyHelper.app || true
+          /usr/bin/codesign --verify --deep --strict AdhocPayload/StudyHelper.app
           mv AdhocPayload Payload
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload StudyHelper-adhoc.ipa
 

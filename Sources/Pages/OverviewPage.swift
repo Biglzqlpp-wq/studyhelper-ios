@@ -98,9 +98,10 @@ struct OverviewPage: View {
     }
     private func refreshQuickFirst() {
         BodyConditionStore.shared.activate(spaceID: store.spaceID)
-        if let best = SmartTaskRecommender.pickBest(tasks: pendingTasks, store: store, budgetMinutes: plannerV3.budgetMinutes) {
-            quickFirst = best.task.id
-            quickReason = best.reason
+        if let best = TodayButlerPlanner.next(tasks: pendingTasks, in: store, budget: plannerV3.budgetMinutes).recommendation,
+           let hit = pendingTasks.first(where: { $0.stableId == best.candidate.id }) {
+            quickFirst = hit.id
+            quickReason = best.reasons.prefix(2).joined(separator: " · ")
             return
         }
         quickReason = ""
@@ -185,6 +186,14 @@ struct OverviewPage: View {
 
             // 2. 核心数据总览卡（今日进度 + 心流就绪度 + 我的总余额，融合星狼氛围底纹）
             homeDataDashboardCard(pendingMinutes: pendingMinutes)
+            HStack(spacing: 12) {
+                NavigationLink { TimerPage(initialMode:"evening") } label: {
+                    Label("晚自习", systemImage: "moon.stars").frame(maxWidth:.infinity)
+                }.buttonStyle(LSButtonStyle(kind:.ghost))
+                Button { showWeeklyDigestModal = true } label: {
+                    Label("周报", systemImage: "chart.bar").frame(maxWidth:.infinity)
+                }.buttonStyle(LSButtonStyle(kind:.ghost))
+            }
 
             // 3. 首选行动引导与高频快捷栏（精简重复入口，只在需要时展示接力/预警）
             if !quickReason.isEmpty, let hero = heroTask {
@@ -300,24 +309,9 @@ struct OverviewPage: View {
                 workspaceReloadVeil(target: target)
                     .transition(.opacity)
             }
-            if showWeeklyDigestModal {
-                WeeklyDigestModalView(
-                    completedCount: doneTasks.count,
-                    totalCount: tasks.count,
-                    balanceText: hideHomeBalance ? "••••" : String(format: "¥%.2f", Double(ledgerSummary.totalCents) / 100.0),
-                    onOpenDetail: {
-                        showWeeklyDigestModal = false
-                        showWeeklyPoster = true
-                    },
-                    onDismiss: {
-                        withAnimation(.easeOut(duration: 0.18)) {
-                            showWeeklyDigestModal = false
-                        }
-                    }
-                )
-                .transition(.opacity)
-                .zIndex(50)
-            }
+        }
+        .sheet(isPresented: $showWeeklyDigestModal) {
+            StudyWeekPeek().onAppear { WeeklyDigestTracker.markShown(store.spaceFileToken) }
         }
         .fullScreenCover(isPresented: $showOnboardingSheet) {
             OnboardingFlowView()
@@ -351,12 +345,12 @@ struct OverviewPage: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     if !onboardingDone { showOnboardingSheet = true }
                 }
-            } else if WeeklyDigestTracker.shouldShowThisWeek() {
-                WeeklyDigestTracker.markShown()
+            } else if [1,7].contains(Calendar.current.component(.weekday, from: Date())),
+                      WeeklyDigestTracker.shouldShowThisWeek(store.spaceFileToken),
+                      StudyStudioStore.shared.active == nil, ((try? StudySchedule.week(store).total) ?? 0) > 0 {
+                let owner = store.spaceFileToken
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
-                        showWeeklyDigestModal = true
-                    }
+                    if owner == store.spaceFileToken && !showOnboardingSheet { showWeeklyDigestModal = true }
                 }
             }
         }

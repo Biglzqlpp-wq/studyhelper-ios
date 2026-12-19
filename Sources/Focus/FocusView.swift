@@ -8,29 +8,30 @@ struct FocusView: View {
     @EnvironmentObject private var store: LocalStore
     @ObservedObject private var engine = FocusSessionEngine.shared
 
-    @State private var runningID: String?
+    @State private var completing: PlanTask?
     @State private var durationMinutes = SystemIntegrationSettings.initialFocusMinutes
     @State private var now = Date()
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var tasks: [PlanTask] { store.todayTasks() }
-    private var runningTask: PlanTask? { tasks.first { $0.id == runningID } }
+    private var runningID: String? { engine.snapshot?.taskID }
+    private var runningTask: PlanTask? { store.allTasks().first { $0.id == runningID } }
 
     var body: some View {
         LSPage(no: "02", en: "FOCUS", title: "专注锁",
                subtitle: "一次只做一件事，到点再抬头。",
                sideTop: runningTask == nil ? "STANDBY" : "LOCKED",
-               sideBottom: "\(durationMinutes) MIN") {
+               sideBottom: "\(engine.snapshot?.totalMinutes ?? durationMinutes) MIN") {
 
-            durationSelector
+            if !engine.hasSession { durationSelector }
 
             FocusSessionCard()
 
-            FocusAmbienceCard()
-
             if let task = runningTask {
-                countdownCard(task)
+                Button("完成任务") { completing = task }
+                    .buttonStyle(LSButtonStyle(kind: .ghost))
             }
+            FocusAmbienceCard()
 
             LSSection(index: "01", title: "今日任务", trailing: "\(tasks.count) 项")
 
@@ -51,7 +52,7 @@ struct FocusView: View {
                                           tail: tail(for: task))
                             }
                             .buttonStyle(.plain)
-                            .disabled(runningID != nil && runningID != task.id)
+                            .disabled(engine.hasSession || ["done", "stopped"].contains(store.status(for: task.id)))
                             .opacity(runningID != nil && runningID != task.id ? 0.4 : 1)
                         }
                     }
@@ -65,9 +66,15 @@ struct FocusView: View {
                 .padding(.horizontal, 2)
         }
         .onAppear {
-            restoreRunning()
             engine.reconcile(store: store)
         }
+        .confirmationDialog("将「\(completing?.name ?? "")」记为完成？",
+                            isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } }),
+                            titleVisibility: .visible, presenting: completing) { task in
+            Button("完成任务") { finish(task) }
+            Button("取消", role: .cancel) {}
+        }
+        .onChange(of: store.spaceID) { _, _ in completing = nil }
         .onDisappear {
             FocusAmbiencePlayer.shared.stop()
         }
@@ -77,7 +84,6 @@ struct FocusView: View {
             if engine.hasSession {
                 engine.reconcile(store: store)
             }
-            if runningID != nil, engine.snapshot == nil { runningID = nil }
         }
     }
 
@@ -113,58 +119,6 @@ struct FocusView: View {
         }
     }
 
-    // MARK: - 倒计时
-
-    @ViewBuilder
-    private func countdownCard(_ task: PlanTask) -> some View {
-        let remaining = remainingSeconds(for: task)
-        let progress = 1 - Double(remaining) / Double(max(1, durationMinutes * 60))
-
-        DSHeroCard(accent: DS.Palette.accent) {
-            VStack(alignment: .leading, spacing: 12) {
-                LSCardHeader(kicker: "FOCUS LOCK · 战术专注中", tag: "\(durationMinutes) MIN")
-
-                Text(task.name)
-                    .font(DS.Typography.heroTitle)
-                    .foregroundStyle(DS.Palette.text1)
-                    .lineLimit(2)
-
-                Text(timeText(remaining))
-                    .font(DS.Typography.numericLarge)
-                    .foregroundStyle(DS.Palette.brass)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(spacing: 6) {
-                    LSProgressBar(value: progress)
-                    LSProgressMeta(left: "本轮 \(durationMinutes) 分钟", right: "\(Int(progress * 100))%")
-                }
-
-                HStack(spacing: 10) {
-                    Button {
-                        DSHaptics.success()
-                        finish(task, status: "done")
-                    } label: {
-                        Text("结束并结算").frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .primary))
-
-                    Button {
-                        DSHaptics.tap()
-                        finish(task, status: "stopped")
-                    } label: {
-                        Text("暂缓")
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .danger))
-                }
-
-                Text("锁屏与灵动岛同步计时 · 私人记录与健康数据严格本地隔离")
-                    .font(DS.Typography.small)
-                    .foregroundStyle(DS.Palette.text4)
-            }
-        }
-    }
-
     // MARK: - 行状态
 
     private func chips(for task: PlanTask) -> [(String, Color)] {
@@ -194,60 +148,26 @@ struct FocusView: View {
     // MARK: - 动作
 
     private func start(_ task: PlanTask) {
-        guard runningID == nil, !engine.hasSession, !tasks.contains(where: { store.timer(for: $0.id).isRunning }),
-              store.status(for: task.id) != "done" else {
-            GlobalToastCenter.shared.show("请先核对已有计时或已完成任务")
+        guard engine.begin(task, store: store, minutes: durationMinutes) else {
+            GlobalToastCenter.shared.show("先暂停已有计时，再开始这项任务")
             return
         }
-        let timer = store.timer(for: task.id)
-        store.writeTimer(id: task.id,
-                         status: "running",
-                         elapsedMs: timer.elapsedMs,
-                         lastStart: Int(Date().timeIntervalSince1970 * 1000), roundMinutes: durationMinutes)
-        runningID = task.id
-        engine.start(title: task.name,
-                     subject: subjectName(task),
-                     minutes: durationMinutes,
-                     taskID: task.id)
         GeminiPetStore.shared.setPoseForFocus(active: true)
     }
 
-    private func finish(_ task: PlanTask, status: String) {
-        let elapsed = store.timer(for: task.id).elapsedMs(now: now)
-        store.finishTask(task, status: status, elapsedMs: elapsed, from: "focuslock-ios")
-        runningID = nil
-        engine.finish(store: store, completed: status == "done", reason: status == "done" ? "专注完成" : "放弃")
-        if status == "done" {
-            let mins = max(5, Int((Double(elapsed) / 60000.0).rounded()))
-            GeminiPetStore.shared.rewardFocus(minutes: mins)
-        } else {
-            GeminiPetStore.shared.setPoseForFocus(active: false)
-        }
-    }
-
-    private func restoreRunning() {
-        guard runningID == nil else { return }
-        guard let id = engine.snapshot?.taskID else { return }
-        runningID = tasks.first { $0.id == id && store.status(for: id) != "done" }?.id
-    }
-
-    /// 任务名一般是「数学 · 导数专项」，取第一段当科目；否则退回类型或“专注”。
-    private func subjectName(_ task: PlanTask) -> String {
-        let head = task.name
-            .split(separator: "·")
-            .first
-            .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-        if !head.isEmpty { return head }
-        if let type = task.type, !type.isEmpty { return type }
-        return "专注"
+    private func finish(_ task: PlanTask) {
+        guard let snap = engine.snapshot, snap.taskID == task.id,
+              store.timer(for: task.id).timerDevice != "windows",
+              !["done", "stopped"].contains(store.status(for: task.id)) else { return }
+        let seconds = max(0, (snap.allocatedSeconds ?? snap.totalMinutes * 60) - snap.remaining(at: Date()))
+        engine.finish(store: store, completed: true, reason: "专注完成")
+        store.finishTask(task, status: "done", elapsedMs: store.timer(for: task.id).elapsedMs, from: "focuslock-ios")
+        if seconds >= 60 { GeminiPetStore.shared.rewardFocus(minutes: seconds / 60) }
+        GeminiPetStore.shared.setPoseForFocus(active: false)
+        DSHaptics.success()
     }
 
     // MARK: - 展示
-
-    private func remainingSeconds(for task: PlanTask) -> Int {
-        let elapsed = TimeInterval(store.timer(for: task.id).elapsedMs(now: now)) / 1000
-        return max(0, durationMinutes * 60 - Int(elapsed))
-    }
 
     private func timeText(_ seconds: Int) -> String {
         String(format: "%02d:%02d", seconds / 60, seconds % 60)

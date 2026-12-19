@@ -530,7 +530,9 @@ final class LocalStore: ObservableObject {
                 }
                 entry.removeValue(forKey: "roundFinishedAt")
             } else if status == "paused" {
-                if let target = entry["roundTargetMs"] as? Int, elapsedMs >= target {
+                if roundMinutes == 0 {
+                    for key in ["roundTargetMs", "roundMinutes", "roundFinishedAt"] { entry.removeValue(forKey: key) }
+                } else if let target = entry["roundTargetMs"] as? Int, elapsedMs >= target {
                     entry.removeValue(forKey: "roundTargetMs")
                     entry["roundFinishedAt"] = Int(Date().timeIntervalSince1970 * 1000)
                 }
@@ -575,6 +577,7 @@ final class LocalStore: ObservableObject {
                 "minutes": (Double(elapsedMs) / 60_000 * 10).rounded() / 10,
                 "from": from
             ]
+            if let estimate = task.plannedMinutes { record["plannedMinutes"] = estimate }
             if status == "done", let sample = Self.completedSample(task: task, root: root, elapsedMs: elapsedMs) {
                 record["studySampleV1"] = sample
             }

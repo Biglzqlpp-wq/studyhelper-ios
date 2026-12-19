@@ -6,6 +6,10 @@ struct ExamWorkshopPage: View {
     @EnvironmentObject private var sync: SyncEngine
     @StateObject private var store = ExamWorkshopStore()
     @State private var confirmClear = false
+    @EnvironmentObject private var local: LocalStore
+    @ObservedObject private var studio = StudyStudioStore.shared
+    @State private var showTimed = false
+    @State private var timedNotice = ""
 
     var body: some View {
         LSPage(no: "04", en: "EXAM", title: "试卷工坊",
@@ -27,6 +31,7 @@ struct ExamWorkshopPage: View {
                 loadingCard
             } else {
                 subjectSection
+                timedPractice
                 smartSection
                 bankSection
                 historySection
@@ -36,6 +41,7 @@ struct ExamWorkshopPage: View {
             guard store.loadState == .idle else { return }
             await reload()
         }
+        .sheet(isPresented: $showTimed) { StudioSheet(target: .timer("drill")) }
         .sheet(item: $store.viewingPaper) { paper in
             ExamPaperSheet(paper: paper, offlineAnswers: store.viewingOfflineAnswers)
         }
@@ -99,6 +105,32 @@ struct ExamWorkshopPage: View {
                     .foregroundStyle(DS.Palette.text3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var timedPractice: some View {
+        DSCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    let selected = store.bank.filter { store.selectedIDs.contains($0.id) }
+                    let subject = store.selectedSubject.isEmpty ? "数学" : store.selectedSubject
+                    if !store.selectedIDs.isEmpty && selected.count != store.selectedIDs.count {
+                        timedNotice = "有已选题不在本页，请核对筛选条件。"
+                        return
+                    }
+                    let available = selected.isEmpty ? nil : selected
+                    let started = studio.bank(subject: subject, count: selected.isEmpty ? 5 : min(20,selected.count),
+                                              paper: available, store: local)
+                    timedNotice = started ? "" : studio.notice
+                    showTimed = started
+                } label: {
+                    Label(store.selectedIDs.isEmpty ? "按科目限时练题" : "已选题逐题计时 · 最多 20 题", systemImage: "timer")
+                        .frame(maxWidth:.infinity)
+                }.buttonStyle(LSButtonStyle(kind:.ghost))
+                if !timedNotice.isEmpty {
+                    Text(timedNotice).font(.footnote).foregroundStyle(DS.Palette.warning)
+                }
+            }
         }
     }
 

@@ -50,7 +50,7 @@ final class SystemIntegrationCoordinator: ObservableObject {
 
     func startMathFocus() {
         guard let store else { return }
-        if !FocusSessionEngine.shared.hasSession {
+        if !FocusSessionEngine.shared.hasSession, !store.allTasks().contains(where: { store.timer(for: $0.id).isRunning }) {
             FocusSessionEngine.shared.start(title: "数学 · 25 分钟",
                                             subject: "数学",
                                             minutes: 25,
@@ -70,18 +70,14 @@ final class SystemIntegrationCoordinator: ObservableObject {
             case .startFocus:
                 guard !FocusSessionEngine.shared.hasSession else { continue }
                 let minutes = max(1, min(command.minutes > 0 ? command.minutes : 25, 480))
-                if !command.taskID.isEmpty,
-                   let task = store.allTasks().first(where: { $0.id == command.taskID }) {
-                    let timer = store.timer(for: task.id)
-                    store.writeTimer(id: task.id,
-                                     status: "running",
-                                     elapsedMs: timer.elapsedMs,
-                                     lastStart: Int(Date().timeIntervalSince1970 * 1000))
+                guard !store.allTasks().contains(where: { store.timer(for: $0.id).isRunning }) else { continue }
+                if command.taskID.isEmpty {
+                    FocusSessionEngine.shared.start(title: command.title.isEmpty ? "专注" : command.title,
+                                                    subject: command.subject.isEmpty ? "专注" : command.subject,
+                                                    minutes: minutes, taskID: nil)
+                } else if let task = store.allTasks().first(where: { $0.id == command.taskID }) {
+                    FocusSessionEngine.shared.begin(task, store: store, minutes: minutes)
                 }
-                FocusSessionEngine.shared.start(title: command.title.isEmpty ? "专注" : command.title,
-                                                subject: command.subject.isEmpty ? "专注" : command.subject,
-                                                minutes: minutes,
-                                                taskID: command.taskID.isEmpty ? nil : command.taskID)
             case .pauseFocus:
                 FocusSessionEngine.shared.pause(store: store)
             case .resumeFocus:

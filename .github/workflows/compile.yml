@@ -13,6 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify offline scheduling and timer invariants
+        run: |
+          node Tests/Standalone/StudyScheduleTest.cjs
+          node Tests/Standalone/StudyClockTest.cjs
       - name: 选择 Xcode 26
         run: |
           if [ -d "/Applications/Xcode_26.3.app" ]; then
@@ -24,6 +28,8 @@ jobs:
         run: |
           swiftc Sources/AI/TodayButlerPlanner.swift Tests/Standalone/TodayButlerPlannerSelfTest.swift -o /tmp/todayos-butler-test
           /tmp/todayos-butler-test
+          swiftc Sources/Focus/StudyRuntime.swift Sources/TodayOS/LedgerMath.swift Tests/Standalone/StudioRuntimeTest.swift -framework JavaScriptCore -o /tmp/study-studio-test
+          /tmp/study-studio-test
 
       - name: 安装 XcodeGen
         run: brew install xcodegen

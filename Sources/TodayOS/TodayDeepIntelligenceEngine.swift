@@ -52,7 +52,6 @@ final class TodayDeepIntelligenceEngine: ObservableObject {
     /// 由周报“一键采纳下周策略”写入的自适应偏好权重
     @AppStorage("todayos.deep.autoStretchThresholdMin") var stretchThresholdMin: Int = 85
     @AppStorage("todayos.deep.biliLeisureLimitMin") var biliLeisureLimitMin: Int = 25
-    @AppStorage("todayos.deep.lastSelfDisciplineBonusDay") private var lastBonusDay: String = ""
 
     private init() {}
 
@@ -128,8 +127,8 @@ final class TodayDeepIntelligenceEngine: ObservableObject {
         let todayKey = Self.todayDateKey()
         let todayOut = ledger.rows.filter { $0.day == todayKey && $0.kind == "out" }.reduce(0) { $0 + $1.amount }
         if hour >= 20 && focusedMinutesToday >= 60 && sports.todayMinutes == 0,
-           let dailyAllow = ledger.dailyAllowanceCents, dailyAllow > 0, todayOut > dailyAllow {
-            impulseSpendWarning = "高压晚间消费已超日均安全线，建议先做 5 分钟拉伸减压而非冲动消费"
+           let dailyAllow = ledger.dailyAllowanceCents, todayOut > dailyAllow {
+            impulseSpendWarning = "今天的支出已超过剩余日均可用金额，记得核对本月预算。"
         } else {
             impulseSpendWarning = nil
         }
@@ -191,18 +190,6 @@ final class TodayDeepIntelligenceEngine: ObservableObject {
         }
     }
 
-    // MARK: - 4. 自律正反馈直连存钱目标
-
-    var canClaimDailyDisciplineDeposit: Bool {
-        !PersonalLedgerSummaryStore.shared.savingsGoals.isEmpty && lastBonusDay != Self.todayDateKey()
-    }
-
-    func claimDisciplineDeposit(spaceID: String, cents: Int = 500) -> MilestoneCelebrationEvent? {
-        guard let firstGoal = PersonalLedgerSummaryStore.shared.savingsGoals.first else { return nil }
-        lastBonusDay = Self.todayDateKey()
-        return PersonalLedgerSummaryStore.shared.depositToGoal(spaceID: spaceID, goalID: firstGoal.id, addCents: cents)
-    }
-
     // MARK: - 5. 多维因果归因周报洞察引擎
 
     private func recomputeWeeklyInsights(store: LocalStore, doneCount: Int, totalCount: Int) {
@@ -213,16 +200,16 @@ final class TodayDeepIntelligenceEngine: ObservableObject {
 
         if sports.weekTotalMinutes > 0 {
             out.append(CrossModuleInsight(
-                tag: "运动 × 学习归因",
-                headline: "本周运动 \(sports.weekTotalMinutes) 分钟，心流激活显著",
-                detail: "有运动打卡的时段心流就绪度平均提升 +14 分，建议继续保持课间 5 分钟拉伸或隔日有氧。",
+                tag: "本周运动",
+                headline: "本周运动 \(sports.weekTotalMinutes) 分钟",
+                detail: "下周可以保留一段课间活动时间，结合当天精力安排学习。",
                 isPositive: true
             ))
         } else {
             out.append(CrossModuleInsight(
                 tag: "精力恢复建议",
                 headline: "本周尚未开启 Do Sports 运动记录",
-                detail: "连续伏案易导致晚自习后半段效率滑坡，建议明天试一节 5 分钟课间肩颈唤醒课。",
+                detail: "可在两科之间安排 5 分钟休息。",
                 isPositive: false
             ))
         }
@@ -256,8 +243,8 @@ final class TodayDeepIntelligenceEngine: ObservableObject {
         if !weakSubjectKeywords.isEmpty {
             let subj = weakSubjectKeywords.joined(separator: " / ")
             out.append(CrossModuleInsight(
-                tag: "薄弱科知识图谱",
-                headline: "当前重点提分靶点：\(subj)",
+                tag: "复习重点",
+                headline: "待巩固科目 · \(subj)",
                 detail: "电子书书架与推荐行动算法已自动为「\(subj)」提权，优先推送相关讲义与错题巩固。",
                 isPositive: true
             ))
@@ -301,12 +288,12 @@ final class TodayDeepIntelligenceEngine: ObservableObject {
                 actionLabel: "去拉伸",
                 route: .doSports
             )
-        } else if doneCount >= 2 && canClaimDailyDisciplineDeposit,
-                  let goal = PersonalLedgerSummaryStore.shared.savingsGoals.first {
+        } else if doneCount >= 2,
+                  let goal = PersonalLedgerSummaryStore.shared.suggestedGoal {
             continuityRelay = ContinuityRelayItem(
                 badge: "自律激励",
-                title: "今日已完成 \(doneCount) 项任务，顺手给《\(goal.title)》存一笔奖励金？",
-                actionLabel: "去存入",
+                title: "已完成 \(doneCount) 项，留足生活费后还有结余。看看「\(goal.title)」？",
+                actionLabel: "看目标",
                 route: .ledger
             )
         } else {
