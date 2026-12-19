@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - 主页 5 大 PRTS 多态工作空间（不同空间拥有彻底不同的排版骨架、视觉色系与专属工具）
 
 enum HomeLayoutMode: String, CaseIterable, Identifiable {
+    case overview = "overview"
     case nightStudy        = "night"     // 沉浸自习室：居中超大防烂尾计时 + 固定攻关横幅 + 纯净作业轴
     case drillReview       = "drill"     // 提分攻坚台：顶部固定攻关目标台 + 2×3 提分工具矩阵 + 横滑复盘带
     case dataBoard         = "data"      // 战情数据舱：首屏全宽 8 视图高清坐标 + 态势条 + 隐性滑坡预警
@@ -12,6 +13,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var code: String {
         switch self {
+        case .overview: return "OVERVIEW"
         case .nightStudy:        return "NIGHT"
         case .drillReview:       return "DRILL"
         case .dataBoard:         return "TELEMETRY"
@@ -21,6 +23,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .overview: return "总览"
         case .nightStudy:        return "专注自习"
         case .drillReview:       return "提分攻坚"
         case .dataBoard:         return "数据看板"
@@ -30,6 +33,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .overview: return "rectangle.3.group"
         case .nightStudy:        return "moon.stars.fill"
         case .drillReview:       return "target"
         case .dataBoard:         return "chart.xyaxis.line"
@@ -39,6 +43,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var accent: Color {
         switch self {
+        case .overview: return DS.Palette.accent
         case .nightStudy:        return DS.Palette.accent
         case .drillReview:       return DS.Palette.brass
         case .dataBoard:         return Color(hex: 0x5BA4E6)
@@ -48,6 +53,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .overview: return "今天的安排与数据"
         case .nightStudy:        return "专注计时 · 今晚计划"
         case .drillReview:       return "主攻考点 · 练习工具"
         case .dataBoard:         return "学科趋势 · 成绩变化"
@@ -73,7 +79,7 @@ struct OverviewPage: View {
     @ObservedObject private var ledgerSummary = PersonalLedgerSummaryStore.shared
     @ObservedObject private var deepEngine = TodayDeepIntelligenceEngine.shared
 
-    @AppStorage("todayos.ios.homeLayoutMode.v2") private var homeModeRaw: String = HomeLayoutMode.drillReview.rawValue
+    @State private var homeModeRaw = HomeLayoutMode.overview.rawValue
     @AppStorage(AppSettingKey.studyTone) private var studyTone = StudyTone.night
     @AppStorage("todayos.ios.hideHomeBalance") private var hideHomeBalance = false
     @AppStorage("todayos.v2.onboarding.done") private var onboardingDone = false
@@ -144,7 +150,7 @@ struct OverviewPage: View {
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var mode: HomeLayoutMode {
-        HomeLayoutMode(rawValue: homeModeRaw) ?? .drillReview
+        HomeLayoutMode(rawValue: homeModeRaw) ?? .overview
     }
 
     private var tasks: [PlanTask] { store.todayTasks() }
@@ -181,6 +187,10 @@ struct OverviewPage: View {
         LSPage(no: "01", en: mode.code, title: greeting,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
+            if mode == .overview {
+                OverviewSummary(pendingMinutes: pendingMinutes,
+                                openGuide: { showOnboardingSheet = true }, openWeek: { showWeeklyDigestModal = true })
+            } else {
             // 1. 每日名句紧贴「晚上好 / 上午好」正下方
             DailyQuoteCard(compact: true)
 
@@ -283,6 +293,7 @@ struct OverviewPage: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
 
+            }
             // 4. 工作视图横滑切换栏（唯一入口，与下方主内容无缝联动）
             SectionTopBar(
                 scopeKey: "home_workspace",
@@ -294,6 +305,9 @@ struct OverviewPage: View {
 
             // 根据不同工作空间渲染彻底不同骨架、配色与侧重点的专属 UI
             switch mode {
+            case .overview:
+                OverviewDetails()
+                DailyQuoteCard(compact: true)
             case .nightStudy:
                 nightStudyLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
             case .drillReview:
@@ -322,6 +336,7 @@ struct OverviewPage: View {
             if sheet == nil { refreshQuickFirst() }
         }
         .animation(.easeInOut(duration: 0.2), value: homeModeRaw)
+        .onChange(of: store.spaceID) { _, _ in homeModeRaw = "overview" }
         .refreshable {
             async let headlines: Void = NewsStore.shared.refresh(NewsStore.front, manual: true)
             await sync.syncNow(reason: "refresh")

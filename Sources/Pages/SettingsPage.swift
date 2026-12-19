@@ -242,7 +242,7 @@ struct SettingsPage: View {
                 VStack(alignment: .leading, spacing: 11) {
                     Picker("学习界面",selection:$tone) {
                         Text("夜间 · 工业").tag(StudyTone.night)
-                        Text("日间 · 白瓷").tag(StudyTone.day)
+                        Text("日间 · 白金").tag(StudyTone.day)
                         Text("跟随系统").tag(StudyTone.system)
                     }.pickerStyle(.segmented)
 

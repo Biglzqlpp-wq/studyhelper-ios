@@ -72,12 +72,15 @@ struct StudyHelperApp: App {
                             .preferredColorScheme(tone.scheme)
                     }
                     .onChange(of: store.dataVersion) { _, _ in
+                        StudyHabits.shared.schedule(store:store, sync:sync)
                         WidgetSnapshotPublisher.publish(store: store)
                     }
                     .task {
                         let boot = AppBootstrapCoordinator.shared
                         boot.update(progress: 0.14, status: "加载本地学习主档...")
                         store.bootstrap()
+                        StudyHabits.shared.activate(store)
+                        TodayHandoffManager.shared.activate(store.spaceID)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         // 先探测 v2：可用时由它接管实体同步，并让旧引擎停写整份快照。
                         boot.update(progress: 0.30, status: "同步云端学习数据...")
@@ -116,9 +119,12 @@ struct StudyHelperApp: App {
                         await TodayOSCoreMonitor.shared.refreshCoreStatus(sync: sync)
                         StudySpotlightIndexer.refreshPublicIndex()
                         boot.markReady()
+                        StudyHabits.shared.schedule(store:store, sync:sync)
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
+                        TodayHandoffManager.shared.activate(store.spaceID)
+                        StudyHabits.shared.schedule(store:store, sync:sync)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         LocalBackupManager.shared.prepare(spaceID: store.spaceID)
                         PlanScheduleActivity.shared.restore(store: store)
@@ -151,6 +157,7 @@ struct StudyHelperApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                StudyHabits.shared.schedule(store:store, sync:sync)
                 privacy.appWillEnterForeground()
                 // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
                 FocusSessionEngine.shared.reconcile(store: store)

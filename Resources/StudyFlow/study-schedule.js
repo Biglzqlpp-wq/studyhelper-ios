@@ -20,7 +20,9 @@ function estimate(task,history){
  const rows=[],book=task.subject||subject(task.name);
  for(const h of history.slice(0,180)){
   if(!h||h.complete!==true||+h.age>56||+h.age<0||!(h.actual>=2&&h.actual<=480))continue;
-  const same=similarity(task.name,h.name);
+  const priorGroup=h.group!=null;
+  if(priorGroup&&(h.group!==family(task)||book!==h.subject||book==='其他'))continue;
+  const same=priorGroup?!!h.slotIndex&&h.slotIndex===slotOf(task.slot):similarity(task.name,h.name);
   if(!same&&(book==='其他'||book!==(h.subject||subject(h.name))||paper(task.name)!==paper(h.name)))continue;
   const weight=(same?4:(task.type&&task.type===h.type?2:1))*(h.age<=7?4:h.age<=21?2:1);
   const ratio=h.plan>=2&&h.plan<=480?clamp(h.actual/h.plan,.55,2.1):0;
@@ -53,7 +55,7 @@ function plan(input){
  const breakMin=clamp(int(input.rest,5),1,20),maxFocus=light?20:fresh?48:35;
  const wrap=budget<12?0:Math.min(budget-5,clamp(int(input.wrap,3),0,15));
  const cap=budget-wrap;
- const history=Array.isArray(input.history)?input.history:[];
+ const history=input.habits?learned(input).history:(Array.isArray(input.history)?input.history:[]);
  const seen=new Set(),tasks=[],deferred=[];
  const blocked=(t,why)=>deferred.push({id:t.id,name:t.name,why});
  for(const raw of input.tasks||[]){
@@ -66,7 +68,7 @@ function plan(input){
   t.paused=t.status==='paused'||!!t.paused;
   t.running=t.status==='running'||!!t.running;
   t.used=clamp(int(t.used),0,1440);
-  t.est=estimate(t,history);
+  t.est=estimate(t,t.kind==='task'?history:[]);
   t.slot=minutes(t.time);
   t.fixedStart=t.fixed?t.slot:null;
   t.after=Math.max(0,(minutes(t.earliest)||0)-start,(t.fixedStart||0)-start);
@@ -88,7 +90,7 @@ function plan(input){
   }
   const urgency=t.deadline?12:t.due!=null&&t.due<=2880?6:0;
   const friction=light&&t.need>25&&!t.required?-3:0;
-  t.rate=10+urgency+(t.required?8:0)+(t.paused?4:0)+clamp(int(t.dueReviews),0,4)+
+  t.rate=10+clamp(int(t.boost),0,2)+urgency+(t.required?8:0)+(t.paused?4:0)+clamp(int(t.dueReviews),0,4)+
     clamp(int(t.stuck),0,3)+(t.slot!=null&&t.slot<=start?2:0)+friction;
   t.rank=(t.running?1e7:0)+(t.pinned?1e6:0)+(t.must?1e5:0)+(t.deadline?10000:0)+t.rate*100;
   tasks.push(t);
@@ -213,5 +215,134 @@ function pace(input){
   fair<goal*.75?'时间偏紧，优先拿有把握的分':ok.length>=3?'照目前节奏继续':'用打点记录每题用时';
  return {normal,over,stalled,next,eta,spent,remaining:target-spent-now,slow:slow.map(x=>x.number),hint};
 }
-root.SHStudySchedule=Object.freeze({plan,estimate,pace,subject,paper});
+// 两端只交换数值特征。年月日索引、任务指纹、科目、场景、时段、原估、实耗、作答、需复做。
+// 指纹只负责同一计划去重，不作为安全凭据，传输沿用本人的加密库。
+const habitSubjects=['其他',...subjects];
+function habitKey(key){
+ let x=17389,y=7151;
+ for(const ch of String(key).normalize('NFKC')){
+  const c=ch.codePointAt(0);x=(Math.imul(x,31)+c)>>>0;y=(Math.imul(y,131)+c)>>>0;
+ }
+ return (x&0xfffff)*4294967296+y;
+}
+function slotOf(s){
+ const tag=String(s||'');
+ if(/早|上午|晨读/.test(tag))return 1;
+ if(/午|下午|中午/.test(tag))return 2;
+ if(/晚|夜/.test(tag))return 3;
+ return 0;
+}
+function dayID(s){
+ if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d$/.test(s))return NaN;
+ const d=Date.parse(s+'T00:00:00Z');
+ return Number.isFinite(d)&&new Date(d).toISOString().slice(0,10)===s?d/86400000:NaN;
+}
+function family(task){
+ return paper(task.name)||task.whole?2:/复习|复做|重做|订正|错题|背诵/.test(task.name)?1:0;
+}
+function habitRows({today,history=[],drills=[],pools=[]}){
+ const day=dayID(today),map=new Map();
+ if(!Number.isFinite(day))throw Error('无法读取今天的日期。');
+ function add(r){
+  if(!Array.isArray(r)||r.length!==9||!r.every(Number.isSafeInteger))throw Error('学习习惯数据格式异常，已保留本地记录。');
+  const [when,key,sub,group,slot,p,a,n,bad]=r;
+  if(when<day-55||when>day)return;
+  if(key<0||sub<0||sub>=habitSubjects.length||group<0||group>3||slot<0||slot>3||
+     p<0||p>1440||a<0||a>480||bad<0||n<bad||n>200||
+     (group===3?(!n||p||a):(n||bad||a<2)))throw Error('学习习惯数值异常，已保留本机记录。');
+  const id=(group===3?'d':'t')+key;
+  const old=map.get(id);
+  // 先保留有计划分钟的完整样本，再取能观察到更多有效用时的一端，结果不依赖到达顺序。
+  if(!old||Number(!!p)>Number(!!old[5])||(!!p===!!old[5]&&
+    (n+a>old[6]+old[7]||n+a===old[6]+old[7]&&r.join(',')>old.join(','))))map.set(id,r);
+ }
+ for(const pool of pools){
+  if(pool?.version!==1||!Array.isArray(pool.rows)||pool.rows.length>360)throw Error('学习习惯版本不一致，请更新另一端。');
+  for(const row of pool.rows)add(row);
+ }
+ for(const h of history){
+  if(!h.complete||h.interrupted||!h.name||!(h.actual>=2&&h.actual<=480)||!Number.isInteger(h.age)||h.age<0||h.age>55)continue;
+  const planned=dayID(h.day),when=Number.isFinite(planned)&&planned<=day?planned:day-h.age;
+  const slot=slotOf(h.slot);
+  const key=habitKey([when,h.slot||'',h.name].join('|'));
+  add([when,key,Math.max(0,habitSubjects.indexOf(subject(h.name))),family(h),slot,
+   clamp(int(h.plan),0,1440),int(h.actual),0,0]);
+ }
+ for(const d of drills){
+  const when=dayID(d.day);
+  if(!d.id||!Number.isInteger(when)||!(d.n>=1&&d.n<=200&&d.bad>=0&&d.bad<=d.n))continue;
+  add([when,habitKey(d.id),Math.max(0,habitSubjects.indexOf(d.subject)),3,0,0,0,int(d.n),int(d.bad)]);
+ }
+ return {version:1,rows:[...map.values()].sort((a,b)=>b[0]-a[0]||a[1]-b[1]||a[3]-b[3]).slice(0,360)};
+}
+function learned(input){
+ const now=dayID(input.today);
+ if(!Number.isFinite(now)||!input.habits)return {history:input.history||[],signals:{}};
+ const {rows}=habitRows({today:input.today,pools:[input.habits]});
+ const history=[],signals={};
+ for(const [day,key,i,k,slot,plan,actual,n,bad] of rows){
+  const book=habitSubjects[i],age=now-day;
+  if(k!==3){
+   history.push({name:k===2?'整卷':'',subject:book,slotIndex:slot,group:k,plan,actual,age,complete:true});
+  }else if(age<=13&&i>0){
+   const s=signals[book]||(signals[book]={n:0,bad:0,attempts:0});s.attempts+=n;
+   const w=age<4?3:age<8?2:1;
+   s.n+=w*n;s.bad+=w*bad;
+  }
+ }
+ return {history,signals};
+}
+// 首步建议用与整段自习相同的约束。先收窄到最近固定安排，然后比较此刻就能开始的选项。
+function guide(input){
+ const start=clamp(int(input.start),0,1439),configured=clamp(int(input.budget),0,480);
+ const tasks=(input.tasks||[]).filter(t=>t.id&&t.name&&!t.completed&&!/^(done|stopped|已完成|已终止)$/.test(t.status));
+ const excluded=new Set(input.exclude||[]);
+ const result=(kind,name,why,minutes=0,id='')=>({kind,name,why,minutes,id,subject:''});
+ const running=tasks.find(t=>t.status==='running'||t.running);
+ if(running)return {...result('active',running.name,'这项还在计时，先回到当前任务。',0,running.id),subject:running.subject||subject(running.name)};
+ if(input.energy==='rest')return result('rest','留出休息时间','今天选择了休息，不追加练习。');
+ const fixed=tasks.filter(t=>t.fixed&&minutes(t.time)!=null).sort((a,b)=>minutes(a.time)-minutes(b.time));
+ const current=fixed.find(t=>minutes(t.time)<=start&&start<minutes(t.time)+Math.max(1,int(t.plan,1)));
+ const next=fixed.find(t=>minutes(t.time)>start);
+ let cap=Math.min(configured,1440-start,next?minutes(next.time)-start:1440);
+ if(!cap)return result('plan','先确认今天还有多少时间','没有可用时段，查看计划后再安排。');
+ const edge=next&&cap<configured?'距「'+next.name+'」还有 '+cap+' 分钟。':'';
+ const ready=tasks.filter(t=>(current?t.id===current.id:!excluded.has(t.id))&&(!t.fixed||minutes(t.time)<=start));
+ const prepared=learned(input);
+ const pool=ready.map(t=>{
+  const signal=prepared.signals[t.subject||subject(t.name)];
+  const weak=signal&&signal.attempts>=6&&signal.bad/(signal.n+9)>=.26;
+  return {...t,pinned:t.id===current?.id||!!t.pinned,boost:weak?2:0,stuck:signal?0:t.stuck};
+ });
+ const demand=pool.some(t=>t.required||t.locked||t.due!=null&&t.due<=1440||t.id===current?.id);
+ const recent=clamp(int(input.continuous),0,480);
+ if(!current&&recent>=(input.energy==='low'?25:50)&&cap>=5&&!excluded.has('$rest')){
+  return result('rest','起来走动 5 分钟','已连续学习 '+recent+' 分钟。休息后再按剩余时间安排。',5,'$rest');
+ }
+ const choices=plan({...input,history:prepared.history,habits:null,wrap:0,continuous:0,
+   tasks:pool,budget:cap});
+ const step=choices.items.find(x=>x.id&&x.offset===0);
+ if(step){
+  const raw=pool.find(t=>t.id===step.id);
+  if(step.kind==='task'&&!raw.whole&&!paper(raw.name)&&!raw.pending&&!raw.fixed){
+   const limit=input.energy==='low'?Math.min(8,cap):Math.min(cap,45);
+   if(step.minutes>limit){step.minutes=limit;step.partial=true}
+  }
+  const why=[edge,step.why.split(' · ').filter(x=>!x.startsWith('参考 ')).join(' · '),raw.boost?'近两周这科有反复卡题。':'',
+    step.kind==='task'&&step.samples<2?(+raw.plan?'历史不足，先按计划估时。':''):'',
+    step.kind==='task'&&step.samples>=2?'相似记录 '+step.samples+' 条，预计共 '+step.estimated+' 分钟。':'',
+    step.partial?'本轮只做一段，结束时保留断点。':''].filter(Boolean);
+  return {...step,why:why.join(' ')};
+ }
+ const block=choices.deferred.find(d=>/连续|上轮还剩|整卷|预计/.test(d.why));
+ if(current)return result('plan',current.name,'当前是固定安排。'+(block?.why||'先核对原计划和起止时间。'));
+ if(excluded.size&&tasks.some(t=>excluded.has(t.id)))return result('again','已看完本轮可选项',edge+'可恢复原建议，或调整可用时间。');
+ if(next&&cap<5)return result('plan','准备下一项',edge+'现在不新开计时。');
+ if(block)return result('plan','留出连续时间',edge+'「'+block.name+'」'+block.why+'，本轮不拆开。');
+ if(tasks.length)return result('plan','核对下一个时段',edge+(demand?'有受时间限制的任务。':'此刻没有能直接开始的任务。'));
+ if(input.done>0)return result('week','今天的任务已收尾','已完成 '+int(input.done)+' 项。看看本周卡题和下一次复练。');
+ return result('add','先收一件待办','今天还没有计划，记下要交的作业和预计用时。');
+}
+
+root.SHStudySchedule=Object.freeze({plan,estimate,pace,subject,paper,habitRows,guide});
 })(typeof globalThis!=='undefined'?globalThis:this);

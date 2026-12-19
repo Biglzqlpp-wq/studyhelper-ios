@@ -180,7 +180,23 @@ struct StudioWeek: Decodable {
     }
     let key: String
     let today: String
+    struct Sample: Decodable {
+        let date: String
+        let minutes: Int?
+        let done: Int?
+        let attempts: Int?
+        let independent: Int?
+        func value(_ metric: Int) -> Int? {
+            switch metric {
+            case 1: return done
+            case 2: return attempts
+            case 3: return independent
+            default: return minutes
+            }
+        }
+    }
     let days: [Day]
+    let trend: [Sample]
     let total: Int
     let prior: Int
     let missing: Int

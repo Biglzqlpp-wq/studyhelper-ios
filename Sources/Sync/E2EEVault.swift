@@ -265,10 +265,13 @@ enum E2EEVaultClient {
             let aad = "\(uLower)|\(ns)|\(r.id)"
             if let plain = try? E2EECrypto.decrypt(env, key: key, aad: aad),
                let obj = try? decoder.decode(T.self, from: plain) {
+                guard obj.id == r.id else { throw E2EEError.serverMessage("同步标识不匹配，请再试。") }
                 if let existing = merged[obj.id], existing.updatedAt > obj.updatedAt {
                     continue
                 }
                 merged[obj.id] = obj
+            } else if ns == "handoff_v2", r.id.hasPrefix("habits.") {
+                throw E2EEError.serverMessage("习惯库未能解密，请核对同步密钥。")
             } else if ns == "ledger" {
                 throw E2EEError.serverMessage("无法解密云端流水，已保留本地账本")
             }

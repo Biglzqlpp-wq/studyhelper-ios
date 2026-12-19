@@ -82,32 +82,34 @@ enum DS {
         private static func pair(_ night: UInt32, _ day: UInt32, nightAlpha: CGFloat = 1, dayAlpha: CGFloat = 1) -> Color {
             dynamic(night, night, night, day, nightAlpha: nightAlpha, dayAlpha: dayAlpha)
         }
-        static let void = dynamic(0x060709, 0x05080E, 0x070B12, 0xE2E8F0)
-        static let canvas = dynamic(0x0B0D11, 0x0A0E16, 0x0C121C, 0xEFF3F7)
+        static let void = dynamic(0x060709, 0x05080E, 0x070B12, 0xEEEBE3)
+        static let canvas = dynamic(0x0B0D11, 0x0A0E16, 0x0C121C, 0xFAF9F6)
         static let card = dynamic(0x14171E, 0x131A26, 0x151E2D, 0xFFFFFF, nightAlpha: 0.90, dayAlpha: 0.96)
-        static let card3 = dynamic(0x1C2029, 0x1B2434, 0x1D283A, 0xF4F7FA, nightAlpha: 0.92, dayAlpha: 0.96)
-        static let raised = dynamic(0x252A36, 0x243044, 0x26344B, 0xE7EEF5, nightAlpha: 0.94, dayAlpha: 0.96)
+        static let card3 = dynamic(0x1C2029, 0x1B2434, 0x1D283A, 0xF8F6F0, nightAlpha: 0.92, dayAlpha: 0.96)
+        static let raised = dynamic(0x252A36, 0x243044, 0x26344B, 0xF0ECE1, nightAlpha: 0.94, dayAlpha: 0.96)
 
-        static let accent = dynamic(0xE3BF73, 0xD81938, 0x6BB5F5, 0x1B4D89)
-        static let accentDeep = dynamic(0x9E7B34, 0x7C0A1C, 0x2B5E94, 0x123663)
-        static let accentBright = dynamic(0xF5DA9A, 0xFF3B5C, 0x9AD0FF, 0x2463AD)
-        static let accentSoft = dynamic(0xE3BF73, 0xD81938, 0x6BB5F5, 0x1B4D89, nightAlpha: 0.15, dayAlpha: 0.10)
+        static let accent = dynamic(0xE3BF73, 0xD81938, 0x6BB5F5, 0x805810)
+        static let accentDeep = dynamic(0x9E7B34, 0x7C0A1C, 0x2B5E94, 0x563907)
+        static let accentBright = dynamic(0xF5DA9A, 0xFF3B5C, 0x9AD0FF, 0x916615)
+        static let accentSoft = dynamic(0xE3BF73, 0xD81938, 0x6BB5F5, 0x805810, nightAlpha: 0.15, dayAlpha: 0.10)
         static let rust = dynamic(0xC98D4B, 0xA8492F, 0x5E88B5, 0x8F5B16)
         static let rustSoft = dynamic(0xC98D4B, 0xA8492F, 0x5E88B5, 0x8F5B16, nightAlpha: 0.14, dayAlpha: 0.10)
-        static let brass = dynamic(0xE8C882, 0xDFC286, 0xA7C7E7, 0x9A6B12)
+        static let brass = dynamic(0xE8C882, 0xDFC286, 0xA7C7E7, 0x855B0B)
 
         static let success = pair(0x56D492,0x116E4C)
         static let warning = pair(0xE5AA42,0x945500)
         static let danger = pair(0xEA5550,0xB51F30)
-        static let cold = dynamic(0xB8B0A0, 0x9AB4D0, 0xA6C4E6, 0x3A5875)
+        static let cold = dynamic(0xB8B0A0, 0x9AB4D0, 0xA6C4E6, 0x106961)
 
-        static let text1 = pair(0xF4F6FA,0x0F1824)
-        static let text2 = pair(0xCFD7E4,0x223346)
-        static let text3 = pair(0x99A6B8,0x3C5066)
-        static let text4 = pair(0x738399,0x52657A)
-        static let text5 = pair(0x536275,0x607388)
+        static let text1 = pair(0xF4F6FA,0x191A1B)
+        static let text2 = pair(0xCFD7E4,0x353632)
+        static let text3 = pair(0x99A6B8,0x54534D)
+        static let text4 = pair(0x738399,0x64615A)
+        static let text5 = pair(0x536275,0x706B5F)
 
-        static let separator = Color.primary.opacity(0.11)
+        static let active = pair(0x70D2CA, 0x086962)
+        static let onAccent = dynamic(0x18140C, 0xFFFFFF, 0x081420, 0xFFFFFF)
+        static let separator = dynamic(0xEFF4FF, 0xEFF4FF, 0xEFF4FF, 0x77520A, nightAlpha: 0.13, dayAlpha: 0.18)
         static let hairline = Color.primary.opacity(0.20)
         static let grid = Color.primary.opacity(0.026)
 
@@ -309,7 +311,7 @@ struct LSBackground: View {
                         .scaledToFill()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
-                        .opacity(scheme == .dark ? 0.96 : 0.94)
+                        .opacity(scheme == .dark ? 0.90 : 0.21)
                 }
 
                 // 静态极简星芒坐标点缀（零 GPU 轮询消耗）
@@ -377,7 +379,7 @@ struct LSPageHeader: View {
                         .foregroundStyle(DS.Palette.text1)
                         .lineLimit(2)
                         .minimumScaleFactor(0.82)
-                    if let subtitle {
+                    if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text3)
@@ -440,7 +442,7 @@ struct LSPage<Content: View>: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "chevron.left")
                                     .font(.system(size: 10, weight: .bold))
-                                Text("BACK")
+                                Text("返回")
                                     .font(DS.Typography.label)
                                     .tracking(1.6)
                             }
@@ -502,50 +504,30 @@ struct DSCard<Content: View>: View {
 
     var body: some View {
         let isDay = (scheme == .light)
-        let effectiveCut: CGFloat = isDay ? 6 : cut
+        let effectiveCut: CGFloat = isDay ? min(cut, 9) : cut
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                ZStack {
-                    if isDay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous).fill(DS.Palette.card)
-                    } else {
-                        CutCornerShape(cut: effectiveCut).fill(DS.Palette.card)
-                        // 工业金属 45° 哑光折面微光（随黑金/黑红/钛银自动变色）
+                CutCornerShape(cut: effectiveCut).fill(DS.Palette.card)
+                    .overlay {
                         CutCornerShape(cut: effectiveCut).fill(
-                            LinearGradient(
-                                colors: [DS.Palette.accent.opacity(0.08), DS.Palette.cold.opacity(0.04), .clear],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            )
+                            LinearGradient(colors: [DS.Palette.brass.opacity(isDay ? 0.035 : 0.065), .clear],
+                                           startPoint: .topLeading, endPoint: .center)
                         )
                     }
-                }
             }
             .overlay {
-                if isDay {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(DS.Palette.hairline.opacity(0.65), lineWidth: 0.9)
-                } else {
-                    CutCornerShape(cut: effectiveCut)
-                        .stroke(
-                            LinearGradient(
-                                colors: [DS.Palette.accent.opacity(0.38), DS.Palette.separator, Color.white.opacity(0.06)],
-                                startPoint: .topLeading, endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
-                }
+                CutCornerShape(cut: effectiveCut).stroke(
+                    LinearGradient(colors: [DS.Palette.accent.opacity(0.38), DS.Palette.separator,
+                                             DS.Palette.brass.opacity(0.2)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
             }
-            .overlay(alignment: .topLeading) {
-                if !isDay {
-                    CornerTick()
-                }
-            }
-            .clipShape(isDay ? AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous)) : AnyShape(CutCornerShape(cut: effectiveCut)))
+            .overlay(alignment: .topLeading) { CornerTick().accessibilityHidden(true) }
+            .clipShape(CutCornerShape(cut: effectiveCut))
             .shadow(
-                color: isDay ? Color(hex: 0x0F1C2E, opacity: 0.065) : Color.black.opacity(0.50),
-                radius: isDay ? 8 : 12,
+                color: isDay ? Color(hex: 0x46350A, opacity: 0.052) : Color.black.opacity(0.50),
+                radius: isDay ? 5 : 9,
                 x: 0,
                 y: isDay ? 3 : 5
             )
@@ -720,7 +702,7 @@ enum LSButtonKind {
 
     var foreground: Color {
         switch self {
-        case .primary: return .white
+        case .primary: return DS.Palette.onAccent
         case .ghost: return DS.Palette.text2
         case .dark: return DS.Palette.text2
         case .danger: return DS.Palette.danger
@@ -899,12 +881,12 @@ struct LSToolbarIconButton: View {
     }
 }
 
-/// 工具条主行动：红实心，高 44pt，宽度随文案（不强制全宽）。
+/// 工具条主行动：使用主题强调色，高 44pt，宽度随文案（不强制全宽）。
 struct LSToolbarPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(DS.Palette.onAccent)
             .padding(.horizontal, 18)
             .frame(height: 44)
             .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(DS.Palette.accent) }
@@ -1157,7 +1139,7 @@ struct LSNavRow<Destination: View>: View {
                     Text(title)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
-                    if let subtitle {
+                    if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
@@ -1213,7 +1195,7 @@ struct LSEntryTile<Destination: View>: View {
                         .foregroundStyle(DS.Palette.text1)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    if let subtitle {
+                    if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
@@ -1310,7 +1292,7 @@ struct LSRouteRow<Destination: View>: View {
                     Text(title)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text2)
-                    if let subtitle {
+                    if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
@@ -1348,7 +1330,7 @@ struct SectionHeader: View {
                 .font(DS.Typography.sectionTitle)
                 .tracking(0.8)
                 .foregroundStyle(DS.Palette.text2)
-            if let subtitle {
+            if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
                     .font(DS.Typography.label)
                     .tracking(1)
@@ -1510,5 +1492,25 @@ enum DSHaptics {
         #if canImport(UIKit)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
+    }
+}
+
+/// 只有动作词使用下划线。整句共用一个点击区域，换行后仍能直接操作。
+struct GuideSentence: View {
+    let before: String
+    let link: String
+    var after = ""
+    let action: () -> Void
+
+    var body: some View {
+        let word = Text(link).bold().underline().foregroundColor(DS.Palette.accent)
+        Button(action: action) {
+            Text("\(before)\(word)\(after)")
+                .font(.subheadline).lineSpacing(4).monospacedDigit()
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(DS.Palette.text2)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityHint(link)
     }
 }

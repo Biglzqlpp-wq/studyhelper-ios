@@ -277,7 +277,7 @@ struct IndustrialSidebarOverlay: View {
                                     .foregroundStyle(DS.Palette.text4)
                                     .padding(.leading, 4)
                                 HStack(spacing: 6) {
-                                    quickThemePill("日间白瓷", active: tone == .day, hex: 0x1B4D89) {
+                                    quickThemePill("日间白金", active: tone == .day, hex: 0x805810) {
                                         tone = .day
                                     }
                                     quickThemePill("夜间黑金", active: tone != .day && industrialTheme.nightTheme == .blackGold, hex: 0xE3BF73) {

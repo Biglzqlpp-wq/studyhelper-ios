@@ -174,6 +174,22 @@ function digest(input){
   }
   days.push({date,ms,future});
  }
+ const points={};
+ for(const r of records){
+  if(r.mode!=='drill'||!r.ended)continue;
+  for(const b of r.splits){
+   const d=dayStamp(b.at),p=points[d]||(points[d]=[0,0]);
+   p[0]++;if(b.mark==='ok'&&!b.assisted)p[1]++;
+  }
+ }
+ const trend=[];
+ for(let i=-13;i<=0;i++){
+  const date=dayStamp(new Date(now.getFullYear(),now.getMonth(),now.getDate()+i));
+  const ms=(studio[date]||0)+Math.round(Math.max(0,+native[date]||0)*60000);
+  const count=Number((input.done||{})[date])||0;
+  const [n,ok]=points[date]||[0,0];
+  trend.push({date,minutes:ms>0?Math.max(1,Math.round(ms/60000)):null,done:count>0||ms>0?count:null,attempts:n||null,independent:n?ok:null});
+ }
  const weak={};
  let retry='',retryLabel='',recovered=0;
  const fixed=new Set(),latest=new Set();
@@ -209,12 +225,12 @@ function digest(input){
    weak[s.subject]=(weak[s.subject]||0)+1;
   }
  }
- return {key,today,days,independent,independentCount,total,prior,missing,completed,stuck,skipped,wrong,assisted,attempts,recovered,slow,retry,retryLabel,
+ return {key,today,days,trend,independent,independentCount,total,prior,missing,completed,stuck,skipped,wrong,assisted,attempts,recovered,slow,retry,retryLabel,
   weak:Object.keys(weak).sort((a,b)=>weak[b]-weak[a])[0]||'',due:input.due||0,geo:input.geo||0};
 }
 function invoke(method,text){
  const input=JSON.parse(text);
- const calls={pick:c=>root.SHStudyBank.pick(c),plan:root.SHStudySchedule.plan,pace:root.SHStudySchedule.pace,start:c=>start(c.config,c.at,c.id),act,digest,frame:c=>frame(c.session,c.at)};
+ const calls={habit:root.SHStudySchedule.habitRows,guide:root.SHStudySchedule.guide,pick:c=>root.SHStudyBank.pick(c),plan:root.SHStudySchedule.plan,pace:root.SHStudySchedule.pace,start:c=>start(c.config,c.at,c.id),act,digest,frame:c=>frame(c.session,c.at)};
  if(!Object.prototype.hasOwnProperty.call(calls,method))throw Error('不支持的计时操作');
  return JSON.stringify(calls[method](input));
 }

@@ -59,6 +59,7 @@ final class SyncEngine: ObservableObject {
 
     // MARK: - 私有
 
+    var currentSpace: String { store.spaceID }
     private let store: LocalStore
     /// 账号凭据来源。登录后跟账号 token，未登录回落到设置里手填的 token。
     private weak var auth: AuthStore?

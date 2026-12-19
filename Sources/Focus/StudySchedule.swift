@@ -15,16 +15,19 @@ enum StudySchedule {
                   r["from"] as? String != "school-v1", let ms = r["minutes"] as? NSNumber, ms.doubleValue >= 2 else { continue }
             let origin = byID[r["taskId"] as? String ?? ""]?.first
             let planned = r["plannedMinutes"] as? Int ?? origin?.plannedMinutes ?? 0
-            samples.append(["name": name, "subject": QuickWeekEngine.subject(name), "type": r["type"] as? String ?? "",
+            let info = r["studySampleV1"] as? [String:Any]
+            if info?["interrupted"] as? Bool == true { continue }
+            let assigned = origin?.fullDate ?? TaskDate.dayKey(for: date)
+            samples.append(["day":assigned, "slot":r["slot"] as? String ?? origin?.slot ?? "", "name": name, "subject": QuickWeekEngine.subject(name), "type": r["type"] as? String ?? "",
                             "plan": planned, "actual": ms.doubleValue, "age": age, "complete": true])
         }
         return samples
     }
 
-    static func plan(_ tasks: [PlanTask], store: LocalStore, minutes: Int, energy: String,
+    private static func inputs(_ tasks: [PlanTask], store: LocalStore, minutes: Int, energy: String,
                      rest: Int = 5, includeReview: Bool = false, evening: Bool = false,
                      pinned: String = "", omitted: Set<String> = [], continuous: Int = 0,
-                     now: Date = Date()) throws -> StudioPlan {
+                     now: Date = Date()) throws -> [String:Any] {
         let planner = LocalPlannerV3Store.shared
         let cal = Calendar.current
         let start = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
@@ -46,7 +49,7 @@ enum StudySchedule {
             let subject = QuickWeekEngine.subject(task.name)
             let elapsed = max(0,timer.elapsedMs(now: now))
             let pending = timer.pendingRoundMs ?? 0
-            var entry: [String: Any] = ["id": id, "name": task.name, "status": status,
+            var entry: [String: Any] = ["id": id, "name": task.name, "status": status, "slot":task.slot,
                                         "type": task.type ?? "", "subject": subject, "floor": task.floor ?? "",
                                         "time": task.time ?? "", "plan": task.plannedMinutes ?? 0,
                                         "used": elapsed / 60000, "pending": (pending + 59999) / 60000,
@@ -74,10 +77,45 @@ enum StudySchedule {
                               "plan": min(12,count * 3), "dueReviews": count, "pinned": pinned == "$geo"])
             }
         }
-        let payload: [String: Any] = ["tasks": items, "budget": minutes, "start": start, "energy": energy,
-                                      "rest": rest, "continuous": continuous, "wrap": evening ? 3 : 0,
-                                      "history": history(store, now: now)]
+        let samples = history(store, now: now)
+        let habits = try StudyHabits.shared.features(store, history:samples, now:now)
+        return ["tasks":items, "budget":minutes, "start":start, "energy":energy, "rest":rest,
+                "continuous":continuous, "wrap":evening ? 3 : 0, "today":TaskDate.dayKey(for: now),
+                "habits":try StudyRuntime.shared.json(habits)]
+    }
+
+    static func plan(_ tasks: [PlanTask], store: LocalStore, minutes: Int, energy: String,
+                     rest: Int = 5, includeReview: Bool = false, evening: Bool = false,
+                     pinned: String = "", omitted: Set<String> = [], continuous: Int = 0,
+                     now: Date = Date()) throws -> StudioPlan {
+        let payload = try inputs(tasks, store:store, minutes:minutes, energy:energy, rest:rest,
+                                 includeReview:includeReview, evening:evening, pinned:pinned,
+                                 omitted:omitted, continuous:continuous, now:now)
         return try StudyRuntime.shared.run("plan", payload, as: StudioPlan.self)
+    }
+
+    static func guide(_ store: LocalStore, minutes: Int, energy: String, excluding: Set<String> = [],
+                      now: Date = Date()) throws -> StudioStep {
+        let studio = StudyStudioStore.shared
+        if studio.scope == store.spaceFileToken, let s = studio.active {
+            return StudioStep(kind:"studio", id:s.id, name:s.name, subject:s.subject, minutes:0,
+                              why:"先回到这一轮，再决定继续还是暂停。")
+        }
+        var edge = StudioSession.ms(now), activeMS = 0
+        let ranges = studio.recent(store).flatMap(\.ranges).sorted { $0.end > $1.end }
+        for r in ranges {
+            if edge - r.end >= 300_000 { break }
+            activeMS += max(0,min(edge,r.end) - r.start)
+            edge = min(edge,r.start)
+        }
+        var tasks = store.todayTasks()
+        if let other = store.allTasks().first(where: { store.timer(for:$0.id).isRunning }),
+           !tasks.contains(where: { $0.id == other.id }) { tasks.insert(other,at:0) }
+        var data = try inputs(tasks, store:store, minutes:minutes, energy:energy,
+                              includeReview:true, continuous:activeMS/60_000, now:now)
+        data["exclude"] = Array(excluding)
+        data["done"] = tasks.filter { store.status(for:$0.id) == "done" }.count
+        return try StudyRuntime.shared.run("guide",data,as:StudioStep.self)
     }
 
     static func select(store: LocalStore, subject: String, topic: Int?, count: Int, paper: [ExamQuestion]? = nil) throws -> StudioQuestionSet {

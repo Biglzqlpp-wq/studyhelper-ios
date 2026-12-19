@@ -22,10 +22,19 @@ final class TodayHandoffManager: ObservableObject {
     @Published private(set) var peerBrainSummary: String = ""
     @Published private(set) var lastSyncNotice: String = ""
 
-    private let cacheKey = "todayos.handoff.packets.v2"
+    private var space = ""
+    private var cacheKey: String { "todayos.handoff.packets.v3." + space }
     private var localPackets: [HandoffPacket] = []
 
-    private init() {
+    private init() {}
+    func activate(_ id: String) {
+        guard id != space else { return }
+        space = id
+        localPackets = []
+        incomingClip = nil
+        incomingHandoff = nil
+        peerBrainSummary = ""
+        lastSyncNotice = ""
         if let d = UserDefaults.standard.data(forKey: cacheKey),
            let arr = try? JSONDecoder().decode([HandoffPacket].self, from: d) {
             localPackets = arr
@@ -46,7 +55,7 @@ final class TodayHandoffManager: ObservableObject {
     }
 
     private func applyMerged(_ packets: [HandoffPacket]) {
-        localPackets = packets
+        localPackets = packets.filter { !$0.id.hasPrefix("habits.") }
         persist()
         if let h = packets.first(where: { $0.id == "latest_handoff" && $0.sourceDevice == "windows" && !$0.title.isEmpty }) {
             incomingHandoff = h
@@ -71,6 +80,7 @@ final class TodayHandoffManager: ObservableObject {
             progress: progress,
             updatedAt: iso
         )
+        activate(sync.currentSpace)
         upsertLocal(pkt)
         await syncPackets(sync: sync)
     }
@@ -89,6 +99,7 @@ final class TodayHandoffManager: ObservableObject {
             progress: 0,
             updatedAt: iso
         )
+        activate(sync.currentSpace)
         upsertLocal(pkt)
         await syncPackets(sync: sync)
         lastSyncNotice = "已加密发送至 Windows 电脑"
@@ -118,15 +129,19 @@ final class TodayHandoffManager: ObservableObject {
             progress: Double(deep.readiness.score) / 100.0,
             updatedAt: iso
         )
+        activate(sync.currentSpace)
         upsertLocal(pkt)
         await syncPackets(sync: sync)
     }
 
     private func syncPackets(sync: SyncEngine) async {
-        guard let client = await sync.activeClient() else { return }
+        let id = sync.currentSpace
+        guard let client = await sync.activeClient(), id == space, space == sync.currentSpace,
+              id == LocalStore.accountSpace(client.user) else { return }
         let pass = E2EEKeychain.load(user: client.user)
         guard !pass.isEmpty else { return }
         if let merged = try? await E2EEVaultClient.syncNamespace("handoff_v2", localItems: localPackets, client: client, passphrase: pass) {
+            guard id == space, space == sync.currentSpace else { return }
             applyMerged(merged)
         }
     }

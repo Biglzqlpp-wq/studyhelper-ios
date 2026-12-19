@@ -38,6 +38,8 @@ final class AppBootstrapCoordinator: ObservableObject {
     @Published var progress: Double = 0.08
     @Published var statusText: String = "正在唤醒本地档案..."
     @Published var isReady: Bool = false
+    @Published var entered = false
+    var trendShown = false
 
     func update(progress: Double, status: String) {
         self.progress = min(1.0, max(self.progress, progress))
@@ -146,6 +148,7 @@ struct PRTSLaunchView: View {
     private func finish() {
         guard !didFinish else { return }
         didFinish = true
+        bootstrap.entered = true
         var tx = Transaction()
         tx.disablesAnimations = true
         withTransaction(tx) { onFinish() }
