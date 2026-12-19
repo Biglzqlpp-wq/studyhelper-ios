@@ -12,6 +12,7 @@ struct PocketStudySheet: View {
         var route: Route?
         var task: PlanTask?
         var minutes = 0
+        var fromGuide = false
         var complete = false
         var school = false
         var exec: (() -> Void)? = nil
@@ -25,6 +26,11 @@ struct PocketStudySheet: View {
     @State private var paths: [Route] = []
     @State private var height: PresentationDetent = .medium
     @State private var query = ""
+    @State private var skipped = Set<String>()
+    @State private var addOpen = false
+    private var guided: StudioStep? {
+        try? StudySchedule.guide(store, minutes:budget, energy:light ? "low" : "medium", excluding:skipped)
+    }
     @State private var quickSelection: String?
     @State private var owner = ""
     @State private var mode: Mode = .advice
@@ -142,6 +148,7 @@ struct PocketStudySheet: View {
             analyse()
         }
         .fullScreenCover(isPresented:$lessonOpen) { OfflineStudyView() }
+        .sheet(isPresented:$addOpen, onDismiss:{ analyse() }) { AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date())) }
         .sheet(isPresented: $schoolOpen, onDismiss: { analyse() }) { SchoolCheckInView() }
         .onDisappear { cancel() }
         .onChange(of: store.spaceID) { _, _ in cancel(); advisor.clear(); dismiss() }
@@ -150,6 +157,7 @@ struct PocketStudySheet: View {
         }
         .onChange(of: paths) { _, value in if value.isEmpty { analyse() } }
         .onChange(of: query) { _, value in
+            skipped.removeAll()
             if value.count > 180 { query = String(value.prefix(180)) }
             cancel(); mode = .advice; message = ""; choice = nil; cloudReply = ""
             if quickSelection == value { quickSelection = nil; analyse() }
@@ -336,6 +344,17 @@ struct PocketStudySheet: View {
 
     @ViewBuilder private func actions(_ suggestion: Choice) -> some View {
         Button(suggestion.button) { act(confirmed: false) }.buttonStyle(PocketActionStyle())
+        if suggestion.fromGuide {
+            HStack {
+                Button("先做 5 分钟") { adjustStudy(5, light:true) }
+                Spacer()
+                if let task = suggestion.task {
+                    Button("换一项") { skipped.insert(task.id); analyse() }
+                } else if !skipped.isEmpty {
+                    Button("恢复建议") { skipped.removeAll(); analyse() }
+                }
+            }.font(.subheadline)
+        }
         if suggestion.route != .plan {
             Button("查看计划") { show(.plan) }.font(.subheadline)
         }
@@ -419,6 +438,23 @@ struct PocketStudySheet: View {
         let hint = list.filter { query.contains($0.name) }
         let subject = QuickWeekEngine.subject(query)
         let names = hint.isEmpty ? list.filter { subject != "其他" && QuickWeekEngine.subject($0.name) == subject } : hint
+        if (prompt.isEmpty || matches("不知道该干什么|不知道做什么|先做什么|下一步做什么|帮我安排今晚|给我一个.*轻量启动")),
+            names.isEmpty, let step = guided {
+            if step.kind == "task", let task = list.first(where: { $0.id == step.id }) {
+                return Choice(tag:"现在可做 · 本机",title:step.name,note:step.why,
+                              button:"开始 \(step.minutes) 分钟",route:nil,task:task,minutes:step.minutes,fromGuide:true)
+            }
+            if step.kind == "add" {
+                return Choice(tag:"今天",title:"先记下一件事",note:"短期任务直接计时，长期目标会按空档分段。",button:"添加任务",route:nil,fromGuide:true,exec:{ addOpen = true })
+            }
+            if step.kind == "again" {
+                return Choice(tag:"下一步",title:step.name,note:step.why,button:"重新推荐",route:nil,exec:{ skipped.removeAll(); analyse() })
+            }
+            let actions: [String:(String,Route)] = ["geo":("地图复练",.geography),"review":("打开错题",.mistakes),
+                "studio":("继续计时",.timer),"active":("回到计时",.timer),"rest":("查看计时",.timer),"week":("看周报",.weekPeek)]
+            let next = actions[step.kind] ?? ("核对计划",Route.plan)
+            return Choice(tag:"当前建议 · 本机",title:step.name,note:step.why,button:next.0,route:next.1,fromGuide:true)
+        }
         // 全局统管指令（0 Token 直接调度整套 App）
         if matches("(切换|改成|换成|设置为).*(日间|白天|浅色)|^(日间|白天|浅色)(模式)?$") && !matches("夜间|深色") {
             return Choice(tag: "外观统管", title: "切换为日间模式", note: "启动页与全站页面将同步切至日间护眼模式。", button: "切换日间", exec: {
@@ -630,9 +666,15 @@ struct PocketStudySheet: View {
         }
         guard engine.snapshot == nil else { show(.focus); return }
         guard !tasks.contains(where: { store.timer(for: $0.id).isRunning }) else { show(.timer); return }
-        guard action.minutes > 0, !QuickWeekEngine.isRest(), budget > 0,
-              let current = decision.recommendation,
-              current.candidate.id == task.stableId, current.minutes == action.minutes else {
+        let valid: Bool
+        if action.fromGuide {
+            let now = guided
+            valid = now?.id == task.id && now?.kind == "task" && now?.minutes == action.minutes
+        } else {
+            let now = decision.recommendation
+            valid = now?.candidate.id == task.stableId && now?.minutes == action.minutes
+        }
+        guard valid, action.minutes > 0, !QuickWeekEngine.isRest(), budget > 0 else {
             analyse(); message = "推荐条件已变，请核对新的建议。"; return
         }
         guard engine.begin(task, store: store, minutes: action.minutes) else { show(.timer); return }

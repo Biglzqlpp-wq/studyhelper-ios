@@ -33,6 +33,7 @@ enum ReviewReasonTag: String, Codable, CaseIterable, Identifiable {
 
 enum MasteryEvidenceStage: String, Codable, CaseIterable, Identifiable {
     case unverified = "unverified"
+    case stillWrong = "still_wrong"
     case corrected = "corrected"
     case independentOnce = "independent_once"
     case spacedMastered = "spaced_mastered"
@@ -42,6 +43,7 @@ enum MasteryEvidenceStage: String, Codable, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .unverified: return "待验证"
+        case .stillWrong: return "独立做错"
         case .corrected: return "已订正"
         case .independentOnce: return "独立做对 1 次"
         case .spacedMastered: return "间隔独立稳固"
@@ -50,10 +52,11 @@ enum MasteryEvidenceStage: String, Codable, CaseIterable, Identifiable {
 
     var shortBadge: String {
         switch self {
-        case .unverified: return "L0 待验证"
-        case .corrected: return "L1 已订正"
-        case .independentOnce: return "L2 独对"
-        case .spacedMastered: return "L3 稳固"
+        case .unverified: return "待做"
+        case .stillWrong: return "做错"
+        case .corrected: return "已订正"
+        case .independentOnce: return "独对"
+        case .spacedMastered: return "隔日独对"
         }
     }
 }
@@ -86,6 +89,8 @@ struct ExamReviewSessionV3: Codable, Identifiable, Equatable {
     var entries: [ReviewQuestionEntry]
     var syncedToNode: Bool
     var updatedAt: String
+    var ownerSpace: String?
+    var nodeReviewID: String?
 }
 
 struct TargetShortPackItem: Codable, Identifiable, Equatable {
@@ -99,16 +104,20 @@ struct TargetShortPackItem: Codable, Identifiable, Equatable {
     let knowledge: String
     let estimatedMinutes: Int
     var mastery: MasteryEvidenceStage
+    var independentDate: Date?
 }
 
 struct TargetShortPackV3: Codable, Identifiable, Equatable {
     let id: String
     let title: String
     let subject: String
-    let source: String // "node-core-approved" | "ios-local-bank-approved"
+    let source: String
     let totalMinutes: Int
     let createdAt: String
     var items: [TargetShortPackItem]
+    var ownerSpace: String?
+    var reviewSessionID: String?
+    var sentToComputer: Bool?
 }
 
 @MainActor
@@ -159,25 +168,27 @@ final class ExamReviewV3Store: ObservableObject {
         return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// 同卷幂等保存复盘会话，在线同步至电脑端 /api/v3/review/sessions（SQLite WAL）。
+    // 网络请求始终绑定到主动选择的账户，访客模式仅保存本机。
     @discardableResult
     func upsertSession(title: String,
                        subject: String,
                        examDate: String,
                        scoreText: String,
                        entries: [ReviewQuestionEntry],
-                       sync: SyncEngine) async -> ExamReviewSessionV3 {
+                       space: String, useComputer: Bool, sync: SyncEngine) async -> ExamReviewSessionV3 {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "\(subject)考后复盘"
             : title.trimmingCharacters(in: .whitespacesAndNewlines)
         let hash = Self.makeSourceHash(subject: subject, title: cleanTitle, examDate: examDate)
 
         var session: ExamReviewSessionV3
-        if let idx = sessions.firstIndex(where: { $0.sourceHash == hash }) {
+        if let idx = sessions.firstIndex(where: { $0.sourceHash == hash && $0.ownerSpace == space }) {
             session = sessions[idx]
             session.title = cleanTitle
             session.scoreText = scoreText
             session.entries = entries
+            session.syncedToNode = false
+            session.nodeReviewID = nil
             session.updatedAt = LearningEventV1.isoTimestamp()
             sessions[idx] = session
         } else {
@@ -190,94 +201,94 @@ final class ExamReviewV3Store: ObservableObject {
                 scoreText: scoreText,
                 entries: entries,
                 syncedToNode: false,
-                updatedAt: LearningEventV1.isoTimestamp()
+                updatedAt: LearningEventV1.isoTimestamp(), ownerSpace: space
             )
             sessions.insert(session, at: 0)
         }
 
-        // 推送到电脑 Node 3.0 核心（失败保留本地已保存状态）
-        let itemsPayload: [[String: Any]] = entries.map { e in
+        persistAll()
+        guard useComputer, !entries.isEmpty else { return session }
+        let payload: [[String: Any]] = entries.map { e in
             [
-                "questionNo": e.questionNo,
-                "knowledgeTag": e.knowledgeTag,
-                "outcome": e.outcome.rawValue,
-                "reasons": e.reasons.map(\.rawValue),
-                "ocrRaw": e.ocrRawText,
-                "editedText": e.editedText,
-                "mastery": e.mastery.rawValue
+                "questionNo": e.questionNo, "knowledgePoint": e.knowledgeTag,
+                "outcome": e.outcome == .processError ? "process_err" : e.outcome.rawValue,
+                "reasons": e.reasons.map(\.rawValue), "stemRevised": e.editedText
             ]
         }
-        let body: [String: Any] = [
-            "sourceHash": hash,
-            "title": cleanTitle,
-            "subject": subject,
-            "examDate": examDate,
-            "scoreText": scoreText,
-            "items": itemsPayload
-        ]
-        if let res = await TodayOSCoreMonitor.postJSON(path: "api/v3/review/sessions", body: body, sync: sync, timeout: 6),
-           (res["ok"] as? Bool) == true {
-            if let idx = sessions.firstIndex(where: { $0.sourceHash == hash }) {
-                sessions[idx].syncedToNode = true
-                session = sessions[idx]
-            }
+        let body: [String: Any] = ["subject": subject, "title": cleanTitle,
+                                   "examDate": examDate, "items": payload]
+        if let res = await post("session/create", body: body, space: space, sync: sync),
+           let id = res["reviewId"] as? String, !id.isEmpty,
+           let idx = sessions.firstIndex(of: session) {
+            session.nodeReviewID = id
+            session.syncedToNode = true
+            sessions[idx] = session
+            persistAll()
         }
-        persistAll()
         return session
     }
 
-    /// 生成 15-20 分钟 A4 靶向短卷（硬锁定只抽 approved 题库，0 泄露 pending）。
-    func generateTargetShortPack(session: ExamReviewSessionV3,
-                                 targetMinutes: Int = 18,
-                                 sync: SyncEngine) async -> TargetShortPackV3 {
-        let weakTags = Array(Set(session.entries.map(\.knowledgeTag).filter { !$0.isEmpty }))
-        let body: [String: Any] = [
-            "subject": session.subject,
-            "sessionId": session.id,
-            "targetMinutes": targetMinutes,
-            "weakKnowledge": weakTags,
-            "approvedOnly": true
-        ]
+    private func post(_ endpoint: String, body: [String: Any], space: String, sync: SyncEngine) async -> [String: Any]? {
+        guard space != LocalStore.anonymousSpace,
+              let client = await sync.activeClient(), !client.user.isEmpty,
+              LocalStore.accountSpace(client.user) == space, client.token?.isEmpty == false,
+              let data = try? await client.postData(path: "api/v3/review/" + endpoint, body: body, timeout: 6),
+              let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              result["ok"] as? Bool == true else { return nil }
+        return result
+    }
 
-        // 1. 优先从电脑端 SQLite WAL / sqe_v2.db 抽 approved 短卷
-        if let res = await TodayOSCoreMonitor.postJSON(path: "api/v3/review/packs/generate", body: body, sync: sync, timeout: 6),
-           (res["ok"] as? Bool) == true,
-           let rawQuestions = (res["questions"] as? [[String: Any]]) ?? ((res["pack"] as? [String: Any])?["questions"] as? [[String: Any]]),
-           !rawQuestions.isEmpty {
-            let items: [TargetShortPackItem] = rawQuestions.map { q in
-                let opts = (q["options"] as? [String]) ?? []
-                return TargetShortPackItem(
-                    id: (q["id"] as? String) ?? UUID().uuidString.lowercased(),
-                    subject: (q["subject"] as? String) ?? session.subject,
-                    typeLabel: (q["type"] as? String) ?? "解答/综合",
-                    stem: (q["stem"] as? String) ?? "",
-                    options: opts,
-                    answer: (q["answer"] as? String) ?? "见教材或解析",
-                    analysis: (q["analysis"] as? String) ?? "请先独立完成再核对过程。",
-                    knowledge: (q["knowledge"] as? String) ?? weakTags.first ?? session.subject,
-                    estimatedMinutes: (q["estimatedMinutes"] as? Int) ?? 4,
-                    mastery: .unverified
-                )
-            }
-            let totalM = items.reduce(0) { $0 + $1.estimatedMinutes }
-            let pack = TargetShortPackV3(
-                id: (res["packId"] as? String) ?? UUID().uuidString.lowercased(),
-                title: "\(session.title) · \(max(15, min(22, totalM)))分钟靶向短卷",
-                subject: session.subject,
-                source: "node-core-approved",
-                totalMinutes: totalM,
-                createdAt: LearningEventV1.isoTimestamp(),
-                items: items
-            )
-            generatedPacks.insert(pack, at: 0)
-            persistAll()
-            return pack
+    private func approvedQuestion(_ q: [String: Any], subject: String) -> TargetShortPackItem? {
+        guard q["reviewStatus"] as? String == "approved", q["subject"] as? String == subject,
+              let id = q["id"] as? String, !id.isEmpty,
+              let stem = q["stem"] as? String, !stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let minutes = q["estMin"] as? Int, (1...45).contains(minutes) else { return nil }
+        let rawOptions = q["options"] as? [Any] ?? []
+        let options: [String] = rawOptions.compactMap { raw in
+            if let text = raw as? String { return text }
+            guard let option = raw as? [String: Any], let value = option["v"] as? String else { return nil }
+            let key = option["k"] as? String ?? ""
+            return key.isEmpty ? value : "\(key). \(value)"
         }
+        guard options.count == rawOptions.count else { return nil }
+        return TargetShortPackItem(
+            id: id, subject: subject, typeLabel: q["qtype"] as? String ?? "练习题",
+            stem: stem, options: options, answer: q["answer"] as? String ?? "",
+            analysis: q["analysis"] as? String ?? "",
+            knowledge: (q["knowledge"] as? [String])?.first ?? subject,
+            estimatedMinutes: minutes, mastery: .unverified)
+    }
 
-        // 2. 电脑离线：从 iOS 内嵌 301 道已审 LocalExamBank 应急生成 15-20 分钟短卷
-        let bank = LocalExamBank.shared
-        let pool = bank.questions(subject: session.subject)
-        let effectivePool = pool.isEmpty ? bank.allQuestions() : pool
+    func generateTargetShortPack(session: ExamReviewSessionV3, targetMinutes: Int = 18,
+                                 useComputer: Bool, sync: SyncEngine) async -> TargetShortPackV3? {
+        let weakTags = Set(session.entries.map { $0.knowledgeTag.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0 != session.subject }).sorted()
+        if useComputer, let reviewID = session.nodeReviewID, let space = session.ownerSpace {
+            let body: [String: Any] = ["subject": session.subject, "reviewId": reviewID,
+                                       "targetMinutes": targetMinutes, "knowledgePoints": weakTags]
+            if let res = await post("sheet/generate", body: body, space: space, sync: sync),
+               let id = res["sheetId"] as? String, !id.isEmpty,
+               res["approvedOnlyVerified"] as? Bool == true,
+               let questions = res["questions"] as? [[String: Any]], (1...6).contains(questions.count) {
+                let items = questions.compactMap { approvedQuestion($0, subject: session.subject) }
+                if Set(items.map(\.id)).count == questions.count {
+                    let total = items.reduce(0) { $0 + $1.estimatedMinutes }
+                    let pack = TargetShortPackV3(
+                        id: id, title: "\(session.title) · \(total) 分钟复练", subject: session.subject,
+                        source: "node-core-approved", totalMinutes: total,
+                        createdAt: LearningEventV1.isoTimestamp(), items: items,
+                        ownerSpace: space, reviewSessionID: session.id)
+                    generatedPacks.insert(pack, at: 0)
+                    persistAll()
+                    return pack
+                }
+            }
+        }
+        var seen = Set<String>()
+        let effectivePool = LocalExamBank.shared.questions(subject: session.subject).filter { q in
+            !q.id.isEmpty && !q.stem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert(q.id).inserted
+        }
+        guard !effectivePool.isEmpty else { return nil }
 
         // 优先命中薄弱标签的题，其次补足到 18 分钟预算
         var picked: [ExamQuestion] = []
@@ -292,7 +303,7 @@ final class ExamReviewV3Store: ObservableObject {
         let ordered: [ExamQuestion] = matched + rest
         for q in ordered {
             let est = (q.type == "solve" || q.type == "solution") ? 6 : 3
-            if usedMinutes + est > targetMinutes + 2 && !picked.isEmpty { break }
+            if usedMinutes + est > targetMinutes + 2 && !picked.isEmpty { continue }
             picked.append(q)
             usedMinutes += est
             if picked.count >= 5 || usedMinutes >= targetMinutes { break }
@@ -309,7 +320,7 @@ final class ExamReviewV3Store: ObservableObject {
                 options: optLines,
                 answer: q.answer ?? "请对照标准步骤核对",
                 analysis: q.analysis ?? "独立完成后标记真实掌握阶段。",
-                knowledge: q.knowledge.first ?? weakTags.first ?? session.subject,
+                knowledge: q.knowledge.first ?? session.subject,
                 estimatedMinutes: est,
                 mastery: .unverified
             )
@@ -317,62 +328,66 @@ final class ExamReviewV3Store: ObservableObject {
 
         let pack = TargetShortPackV3(
             id: UUID().uuidString.lowercased(),
-            title: "\(session.title) · \(max(12, usedMinutes))分钟离线短卷",
+            title: "\(session.title) · \(usedMinutes) 分钟同科复练",
             subject: session.subject,
-            source: "ios-local-bank-approved",
-            totalMinutes: max(12, usedMinutes),
+            source: "ios-local-bank",
+            totalMinutes: usedMinutes,
             createdAt: LearningEventV1.isoTimestamp(),
-            items: items
+            items: items, ownerSpace: session.ownerSpace, reviewSessionID: session.id
         )
         generatedPacks.insert(pack, at: 0)
         persistAll()
         return pack
     }
 
-    /// 回填四阶掌握证据链（同时写入本地 LearningEventStore 与电脑端 /api/v3/review/evidence）。
-    func recordMasteryEvidence(packID: String,
-                               itemID: String,
-                               stage: MasteryEvidenceStage,
-                               sync: SyncEngine) async {
-        guard let pIdx = generatedPacks.firstIndex(where: { $0.id == packID }),
-              let iIdx = generatedPacks[pIdx].items.firstIndex(where: { $0.id == itemID }) else {
-            return
+    func recordMasteryEvidence(packID: String, itemID: String, stage: MasteryEvidenceStage, space: String) -> String {
+        guard let p = generatedPacks.firstIndex(where: { $0.id == packID && $0.ownerSpace == space }),
+              let i = generatedPacks[p].items.firstIndex(where: { $0.id == itemID }) else { return "找不到本次短卷，请重新打开" }
+        var item = generatedPacks[p].items[i]
+        guard item.mastery != stage else { return "已记录" }
+        if stage == .spacedMastered {
+            guard item.mastery == .independentOnce, let date = item.independentDate,
+                  date < Calendar.current.startOfDay(for: Date()) else { return "先独立做对一次，隔天再来验证" }
         }
-        generatedPacks[pIdx].items[iIdx].mastery = stage
-        let item = generatedPacks[pIdx].items[iIdx]
+        item.mastery = stage
+        if stage != .spacedMastered { item.independentDate = stage == .independentOnce ? Date() : nil }
+        generatedPacks[p].items[i] = item
         persistAll()
-
-        // 仅当独立做对才记录为独立掌握证据，严防看解析虚标掌握
-        let evidenceKind: LearningEvidenceType = {
-            switch stage {
-            case .spacedMastered: return .spacedIndependentCorrect
-            case .independentOnce: return .independentCorrect
-            case .corrected: return .afterAnswer
-            case .unverified: return .selfReport
-            }
-        }()
-        if let ev = LearningEventV1.answer(
-            questionId: item.id,
-            subject: item.subject,
-            knowledgeIds: [item.knowledge],
-            evidence: evidenceKind,
-            result: evidenceKind.expectedResult
-        ) {
-            LearningEventStore.shared.record(ev)
+        let evidence: LearningEvidenceType
+        switch stage {
+        case .spacedMastered: evidence = .spacedIndependentCorrect
+        case .independentOnce: evidence = .independentCorrect
+        case .stillWrong: evidence = .independentIncorrect
+        case .corrected: evidence = .afterAnswer
+        case .unverified: return "已标为待做，之前的作答记录保留"
         }
-
-        let body: [String: Any] = [
-            "packId": packID,
-            "questionId": item.id,
-            "subject": item.subject,
-            "knowledge": item.knowledge,
-            "stage": stage.rawValue,
-            "independent": evidenceKind.isIndependent
-        ]
-        _ = await TodayOSCoreMonitor.postJSON(path: "api/v3/review/evidence", body: body, sync: sync, timeout: 4)
+        if let event = LearningEventV1.answer(questionId: item.id, subject: item.subject,
+                knowledgeIds: [item.knowledge], evidence: evidence, result: evidence.expectedResult) {
+            LearningEventStore.shared.record(event)
+        }
+        return "本机已记录 · \(stage.label)"
     }
 
-    /// #20 构建 A4 靶向短卷 HTML（支持脱敏开关：发给打印店/同学时隐藏姓名、考分与私密失因备注）。
+    // 当前服务端按卷和题号去重，首次提交就把整卷标为完成。必须在全卷录完后一次提交。
+    func submitPack(_ pack: TargetShortPackV3, space: String, sync: SyncEngine) async -> String {
+        guard pack.source == "node-core-approved", pack.ownerSpace == space, pack.sentToComputer != true,
+              !pack.items.isEmpty, generatedPacks.contains(pack) else { return "记录已保存在本机" }
+        guard !pack.items.contains(where: { $0.mastery == .unverified }) else { return "还有题目待做，进度已保存在本机" }
+        let rows: [[String: Any]] = pack.items.map { q in
+            ["questionId": q.id, "knowledgePoint": q.knowledge,
+             "correct": q.mastery != .stillWrong, "usedHint": q.mastery == .corrected]
+        }
+        guard let res = await post("sheet/feedback", body: ["sheetId": pack.id, "results": rows],
+                                   space: space, sync: sync),
+              res["sheetId"] as? String == pack.id,
+              let recorded = res["recorded"] as? Int, let duplicates = res["duplicates"] as? Int,
+              recorded + duplicates == rows.count,
+              let index = generatedPacks.firstIndex(of: pack) else { return "本机已保存，电脑未确认，稍后可重试" }
+        generatedPacks[index].sentToComputer = true
+        persistAll()
+        return duplicates == 0 ? "电脑已收到全卷记录" : "电脑保留了 \(duplicates) 道题的首次记录"
+    }
+
     func buildShortPackPrintDocument(pack: TargetShortPackV3,
                                      session: ExamReviewSessionV3?,
                                      desensitized: Bool) -> StudyPrintDocument {
@@ -407,7 +422,7 @@ final class ExamReviewV3Store: ObservableObject {
         body { font-family: -apple-system, "PingFang SC", sans-serif; color: #111; margin: 0; padding: 12px; }
         h1 { font-size: 18px; margin: 0 0 6px; }
         .meta { font-size: 12px; color: #555; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid #222; }
-        .ans { margin-top: 24px; padding-top: 12px; border-top: 2px solid #333; page-break-before: auto; }
+        .ans { margin-top: 24px; padding-top: 12px; border-top: 2px solid #333; page-break-before: always; }
         </style></head><body>
         <h1>\(escapeHTML(safeTitle))</h1>
         <div class="meta">\(escapeHTML(subline))</div>
