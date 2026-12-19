@@ -441,19 +441,19 @@ struct PocketStudySheet: View {
         if (prompt.isEmpty || matches("不知道该干什么|不知道做什么|先做什么|下一步做什么|帮我安排今晚|给我一个.*轻量启动")),
             names.isEmpty, let step = guided {
             if step.kind == "task", let task = list.first(where: { $0.id == step.id }) {
-                return Choice(tag:"现在可做 · 本机",title:step.name,note:step.why,
+                return Choice(tag:"现在可做 · 本机",title:step.name,note:step.why ?? "根据可用时间和当前任务安排。",
                               button:"开始 \(step.minutes) 分钟",route:nil,task:task,minutes:step.minutes,fromGuide:true)
             }
             if step.kind == "add" {
                 return Choice(tag:"今天",title:"先记下一件事",note:"短期任务直接计时，长期目标会按空档分段。",button:"添加任务",route:nil,fromGuide:true,exec:{ addOpen = true })
             }
             if step.kind == "again" {
-                return Choice(tag:"下一步",title:step.name,note:step.why,button:"重新推荐",route:nil,exec:{ skipped.removeAll(); analyse() })
+                return Choice(tag:"下一步",title:step.name,note:step.why ?? "根据可用时间和当前任务安排。",button:"重新推荐",route:nil,exec:{ skipped.removeAll(); analyse() })
             }
             let actions: [String:(String,Route)] = ["geo":("地图复练",.geography),"review":("打开错题",.mistakes),
                 "studio":("继续计时",.timer),"active":("回到计时",.timer),"rest":("查看计时",.timer),"week":("看周报",.weekPeek)]
             let next = actions[step.kind] ?? ("核对计划",Route.plan)
-            return Choice(tag:"当前建议 · 本机",title:step.name,note:step.why,button:next.0,route:next.1,fromGuide:true)
+            return Choice(tag:"当前建议 · 本机",title:step.name,note:step.why ?? "根据可用时间和当前任务安排。",button:next.0,route:next.1,fromGuide:true)
         }
         // 全局统管指令（0 Token 直接调度整套 App）
         if matches("(切换|改成|换成|设置为).*(日间|白天|浅色)|^(日间|白天|浅色)(模式)?$") && !matches("夜间|深色") {
