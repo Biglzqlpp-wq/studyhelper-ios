@@ -384,6 +384,7 @@ struct AddTaskSheet: View {
 
     let defaultDate: String
     var onSaved: ((String) -> Void)? = nil
+    var taskTitle: String = ""
     @State private var mode = "短期任务"
     @State private var start = Date()
     @State private var due = Calendar.current.date(byAdding: .day, value: 6, to: Date()) ?? Date()
@@ -553,6 +554,7 @@ struct AddTaskSheet: View {
         .onAppear {
             if date.isEmpty {
                 date = defaultDate
+                if name.isEmpty { name = taskTitle }
                 let bits = defaultDate.split(separator:".").compactMap { Int($0) }
                 if bits.count == 2 {
                     start = Calendar.current.date(from: DateComponents(year:Calendar.current.component(.year,from:Date()),month:bits[0],day:bits[1])) ?? start

@@ -641,23 +641,26 @@ final class LocalStore: ObservableObject {
         .sorted { $0.date > $1.date }
     }
 
-    func writeSleep(date: String, hours: Double, source: String = "healthkit") {
-        let entry: [String: Any] = [
-            "hours": hours,
-            "at": TaskDate.stampFormatter.string(from: Date()),
-            "source": source
-        ]
-        mutate { root in
-            // 兼容老数据：主存档还没有 ios.sleep 时，先把独立文件里的记录带进来。
-            var dict = root[Self.sleepKey] as? [String: Any] ?? legacySleepDictionary()
-            dict[date] = entry
-            root[Self.sleepKey] = dict
+    /// 同一天的时长没变时保留来源与时间戳，避免把重读当作一次新修改。
+    @discardableResult
+    func writeSleepDays(_ days: [String: Double], source: String) throws -> Int {
+        guard !days.isEmpty else { return 0 }
+        var rows = root[Self.sleepKey] as? [String: Any] ?? legacySleepDictionary()
+        let stamp = TaskDate.stampFormatter.string(from: Date())
+        var changes = 0
+        for (day, hours) in days where hours.isFinite && hours > 0 && hours <= 24 {
+            if let previous = rows[day] as? [String: Any], Self.doubleValue(previous["hours"]) == hours { continue }
+            rows[day] = ["hours": hours, "at": stamp, "source": source] as [String: Any]
+            changes += 1
         }
-        do {
-            try writeSleepFile(snapshot: root[Self.sleepKey] as? [String: Any] ?? [:])
-        } catch {
-            lastError = error.localizedDescription
+        guard changes > 0 else { return 0 }
+        try commitStudyEdit(owner: spaceID, version: dataVersion, keys: [Self.sleepKey]) {
+            $0[Self.sleepKey] = rows
         }
+        // 主存档已写入；旧版镜像失败时保留主存档，重启后按主存档补齐。
+        do { try writeSleepFile(snapshot: rows) }
+        catch { lastError = "睡眠已保存，旧版副本写入失败。请检查空间后重启。" }
+        return changes
     }
 
     private func legacySleepDictionary() -> [String: Any] {

@@ -13,7 +13,7 @@ function topic(q){
  if(/^atlas-[0-8]-[0-2]$/.test(q.id))return +q.id[6];
  const knowledge=Array.isArray(q.knowledge)?q.knowledge.join(' '):q.knowledge||'';
  for(const s of [knowledge,q.stem||'']){
-  const i=[0,2,5,6,4,1,3].find(n=>keys[n].test(s));
+  const i=[7,8,0,2,5,6,4,1,3].find(n=>keys[n].test(s));
   if(i!=null)return i;
  }
  return null;
@@ -40,6 +40,15 @@ function normalize(q){
  return {id,subject,stem,type,options,answer,knowledge,analysis:clean(q.analysis,2000),topic:topic(q)};
 }
 // 已答对的题按连续独立完成次数分散复做。刚错的题优先，未见题与同知识点练习交替。
+function matchesFocus(q,title){
+ if(!title)return true;
+ const cleanText=v=>String(v).replace(/\s+/g,'').replace(/^[0-9一二三四五六七八九十]+[.、]/,'').trim();
+ const label=cleanText(title), terms=label.split(/[、，,；;·：:（）()／/]/).filter(v=>v.length>=2);
+ if(!terms.length)return false;
+ const tags=q.knowledge.split(/[·、，,；;：:]/).map(cleanText).filter(t=>t.length>=2);
+ const stem=cleanText(q.stem);
+ return terms.some(term=>tags.some(tag=>tag===term||tag.includes(term))||stem.includes(term));
+}
 function pick(input){
  const rows=input.rows||root.SHOfflineBank||[],want=input.topic;
  const byTopic=Number.isInteger(want)&&want>=0&&want<=8;
@@ -57,7 +66,7 @@ function pick(input){
  for(const row of candidates){
   const q=normalize(row);
   if(!q||seen.has(q.id)||(!input.paper&&input.subject&&q.subject!==input.subject)||byTopic&&q.topic!==want)continue;
-  if(input.single&&q.type!=='single')continue;
+  if(input.single&&q.type!=='single'||!matchesFocus(q,input.focus))continue;
   seen.add(q.id);
   const prior=history.get(q.id);
   let value=q.type==='single'?48:29;

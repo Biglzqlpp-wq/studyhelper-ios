@@ -316,7 +316,7 @@ struct HealthView: View {
 
             DSCard {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("健康 App → 右上角头像 → 导出所有健康数据，会得到一个 zip。在「文件」里解压后，选里面的 export.xml。解析只取睡眠记录，写入本机睡眠文件。")
+                    Text("健康 App → 右上角头像 → 导出所有健康数据，会得到一个 zip。在「文件」里解压后，选里面的 export.xml。睡眠时长沿用现有同步设置。原始评分只在这里显示，不写入存档。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
@@ -348,6 +348,7 @@ struct HealthView: View {
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.success)
                                     .lineSpacing(3)
+                                scoreResults
                                 Button("再导入一次") {
                                     importXML()
                                 }
@@ -381,6 +382,7 @@ struct HealthView: View {
         .onChange(of: store.dataVersion) { _, _ in
             health.reloadLocal()
         }
+        .onChange(of: store.spaceID) { _, _ in importer.clearSelection() }
         .fileImporter(isPresented: $showFilePicker,
                       allowedContentTypes: [.xml, .data],
                       allowsMultipleSelection: false) { result in
@@ -393,9 +395,42 @@ struct HealthView: View {
         }
     }
 
+    @ViewBuilder
+    private var scoreResults: some View {
+        if let first = importer.scores.first {
+            scoreRow(first)
+            if importer.scores.count > 1 {
+                DisclosureGroup("其他评分 · \(importer.scores.count - 1) 条") {
+                    LazyVStack(spacing: 10) {
+                        ForEach(importer.scores.dropFirst()) { item in
+                            scoreRow(item)
+                        }
+                    }
+                }
+                .tint(DS.Palette.brass)
+            }
+        } else {
+            Text("文件中未识别到可用的原始睡眠评分。")
+                .font(DS.Typography.small)
+                .foregroundStyle(DS.Palette.text4)
+        }
+    }
+
+    private func scoreRow(_ item: ImportedSleepScore) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text("睡眠评分 · \(item.id.day)").font(DS.Typography.label)
+                Text(item.id.source).font(DS.Typography.small).foregroundStyle(DS.Palette.text4)
+            }
+            Spacer()
+            Text(item.value.formatted()).font(.title2.bold().monospacedDigit())
+                .foregroundStyle(DS.Palette.brass)
+        }
+    }
+
     private func importXML() {
         Task {
-            await importer.startImport(into: store)
+            guard await importer.startImport(into: store) else { return }
             health.reloadLocal()
             await sync.syncNow(reason: "health-import")
         }

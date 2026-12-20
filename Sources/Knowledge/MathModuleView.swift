@@ -1,223 +1,163 @@
 import SwiftUI
 
-// MARK: - 数学模块化复习工作台（iOS 原生视图，共用服务端 /api/math-module/*）
+struct StudyTopic: Identifiable, Decodable, Sendable {
+    struct Block: Decodable, Sendable {
+        let title: String
+        let body: String
+        var hidesAnswer: Bool { ["答案","解析","解法","参考解","提示"].contains(where: { title.contains($0) }) }
+    }
+    let id, group, subject, chapter, title, summary: String
+    let sections: [Block]
+    let related: [String]
 
-struct MathModuleCatalogResp: Decodable {
-    let ok: Bool
-    let catalog: [MathBook]
-    let progress: [String: MathTopicProgress]?
+    static func readBundle() throws -> [StudyTopic] {
+        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json", subdirectory: "StudyFlow")
+        else { throw CocoaError(.fileNoSuchFile) }
+        let rows = try JSONDecoder().decode([StudyTopic].self, from: Data(contentsOf:url))
+        guard !rows.isEmpty, Set(rows.map(\.id)).count == rows.count else { throw CocoaError(.fileReadCorruptFile) }
+        return rows
+    }
+
+    func matches(_ terms: [String]) -> Bool {
+        if terms.isEmpty { return true }
+        let headline = [title,subject,chapter,summary].joined(separator:" ")
+        return terms.allSatisfy { t in
+            headline.localizedCaseInsensitiveContains(t) ||
+                sections.contains { $0.title.localizedCaseInsensitiveContains(t) || $0.body.localizedCaseInsensitiveContains(t) }
+        }
+    }
 }
 
-struct MathBook: Decodable, Identifiable {
-    let id: String
-    let name: String
-    let units: [MathUnit]
-}
+struct KnowledgeLibrary: View {
+    @EnvironmentObject private var store: LocalStore
+    @State private var scope: String
+    @State private var subject: String
+    @State private var query = ""
+    @State private var terms = [String]()
+    @State private var rows = [StudyTopic]()
+    @State private var failed = false
+    @State private var reload = 0
+    @State private var recent = ""
+    @State private var saved = Set<String>()
+    @State private var limit = 24
+    private let groups = ["全部","知识网格","数学专题","提高专区","已收藏"]
 
-struct MathUnit: Decodable, Identifiable {
-    let id: String
-    let name: String
-    let topics: [MathTopicItem]
-}
+    init(group: String = "全部", subject: String = "全科") {
+        _scope = State(initialValue:group)
+        _subject = State(initialValue:subject)
+    }
 
-struct MathTopicItem: Decodable, Identifiable {
-    let id: String
-    let name: String
-    let links: [String]
-}
-
-struct MathTopicProgress: Decodable {
-    let topicId: String
-    let score150: Int
-    let lowPct: Int
-    let midPct: Int
-    let highPct: Int
-    let reached: Bool
-    let status: String
-}
-
-struct MathModuleView: View {
-    let serverBaseURL: String
-    let user: String
-    let token: String
-
-    @State private var catalog: [MathBook] = []
-    @State private var progress: [String: MathTopicProgress] = [:]
-    @State private var selectedBookIdx = 0
-    @State private var selectedUnitIdx = 0
-    @State private var selectedTopicIdx = 0
-    @State private var mode = 2 // 1低 2中 3高
-    @State private var statusMessage = ""
-    @State private var isLoading = false
-
-    private let accentRed = Color(red: 0.784, green: 0.063, blue: 0.180)
-    private let bgDark = Color(red: 0.031, green: 0.035, blue: 0.039)
-    private let panelDark = Color(red: 0.055, green: 0.059, blue: 0.067)
+    private var account: String { "study.topics.1." + store.spaceFileToken }
+    private var subjects: [String] {
+        ["全科"] + ["数学","物理","英语","化学","地理","语文","生物","历史","政治"].filter { name in
+            rows.contains { $0.subject == name }
+        }
+    }
+    private var scan: [StudyTopic] {
+        rows.filter { item in
+            (scope == "全部" || scope == item.group || (scope == "已收藏" && saved.contains(item.id))) &&
+            (subject == "全科" || item.subject == subject) && item.matches(terms)
+        }
+    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    headerCard
-                    catalogPickerSection
-                    modeSelectorSection
-                    if !statusMessage.isEmpty {
-                        Text(statusMessage)
-                            .font(.caption)
-                            .foregroundColor(Color(red: 1.0, green: 0.72, blue: 0.76))
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(panelDark)
-                            .overlay(Rectangle().stroke(accentRed.opacity(0.6), lineWidth: 1))
-                    }
-                    enterButton
+        let results = scan
+        LSPage(no:"02A", en:"KNOWLEDGE", title:"知识与专题",
+               subtitle:"查一个考点，先独立做题，再展开解析。",
+               sideTop:"\(results.count) / \(rows.count)", sideBottom:"OFFLINE") {
+            if failed {
+                Text("本地资料未能读取。请重试，若仍失败请检查安装包。")
+                Button("重新读取") { reload += 1 }
+            } else if rows.isEmpty {
+                ProgressView("正在读取本地资料")
+            } else {
+                if let old = rows.first(where:{ $0.id == recent }), query.isEmpty, scope == "全部", subject == "全科" {
+                    topicLink(old, prefix:"继续上次")
                 }
-                .padding(16)
-            }
-            .background(bgDark.ignoresSafeArea())
-            .navigationTitle("数学专题模块")
-            .navigationBarTitleDisplayMode(.inline)
-            .task { await loadCatalog() }
-        }
-    }
-
-    private var headerCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Rectangle()
-                    .fill(accentRed)
-                    .frame(width: 8, height: 8)
-                    .rotationEffect(.degrees(45))
-                Text("MATH MODULE · 专题目录")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
-                    .foregroundColor(Color(red: 0.91, green: 0.78, blue: 0.42))
-            }
-            Text("选择书目 / 单元 / 知识点与讲解等级（纯知识讲完后再出题，客观分档评价）")
-                .font(.footnote)
-                .foregroundColor(.gray)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(panelDark)
-        .overlay(Rectangle().stroke(Color.white.opacity(0.14), lineWidth: 1))
-    }
-
-    private var catalogPickerSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("01 / 教材目录与专题")
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundColor(Color(red: 0.56, green: 0.70, blue: 0.85))
-
-            if catalog.indices.contains(selectedBookIdx) {
-                Picker("教材书目", selection: $selectedBookIdx) {
-                    ForEach(catalog.indices, id: \.self) { idx in
-                        Text(catalog[idx].name).tag(idx)
+                DSCard(padding:12) {
+                    VStack(alignment:.leading,spacing:10) {
+                        HStack {
+                            Image(systemName:"magnifyingglass").foregroundStyle(DS.Palette.accent)
+                            TextField("考点、单元或关键词",text:$query).submitLabel(.search)
+                            if !query.isEmpty { Button("清空") { query = "" } }
+                        }.frame(minHeight:36)
+                        filters(groups, selection:$scope)
+                        if scope != "数学专题" { filters(subjects, selection:$subject) }
                     }
                 }
-                .pickerStyle(.segmented)
-
-                let units = catalog[selectedBookIdx].units
-                if units.indices.contains(selectedUnitIdx) {
-                    Picker("单元", selection: $selectedUnitIdx) {
-                        ForEach(units.indices, id: \.self) { idx in
-                            Text(units[idx].name).tag(idx)
+                if results.isEmpty {
+                    Text(scope == "已收藏" ? "还没有符合条件的收藏。" : "本地目录没有匹配内容。")
+                    Button("看全部资料") { query = ""; scope = "全部"; subject = "全科" }
+                } else {
+                    LazyVStack(spacing:0) {
+                        ForEach(results.prefix(limit)) { item in
+                            topicLink(item,prefix:item.group)
+                            Divider()
                         }
-                    }
-                    .pickerStyle(.menu)
-
-                    let topics = units[selectedUnitIdx].topics
-                    ForEach(topics.indices, id: \.self) { idx in
-                        let t = topics[idx]
-                        let prog = progress[t.id]
-                        Button {
-                            selectedTopicIdx = idx
-                        } label: {
-                            HStack {
-                                Text(t.name)
-                                    .foregroundColor(.white)
-                                    .fontWeight(selectedTopicIdx == idx ? .bold : .regular)
-                                Spacer()
-                                if let p = prog {
-                                    Text("低\(p.lowPct)% 中\(p.midPct)% 高\(p.highPct)% · \(p.score150)分")
-                                        .font(.caption2.monospaced())
-                                        .foregroundColor(p.reached ? Color(red: 0.91, green: 0.78, blue: 0.42) : Color(red: 1.0, green: 0.72, blue: 0.76))
-                                } else {
-                                    Text("未开始")
-                                        .font(.caption2)
-                                        .foregroundColor(.gray)
-                                }
-                            }
-                            .padding(10)
-                            .background(selectedTopicIdx == idx ? accentRed.opacity(0.18) : Color.black.opacity(0.4))
-                            .overlay(Rectangle().stroke(selectedTopicIdx == idx ? accentRed : Color.white.opacity(0.1), lineWidth: 1))
+                        if results.count > limit {
+                            Button("再看 \(min(24,results.count-limit)) 项") { limit += 24 }.padding()
                         }
                     }
                 }
-            } else if isLoading {
-                ProgressView("加载教材目录...")
-                    .tint(accentRed)
+                NavigationLink { KnowledgeGridPage() } label: {
+                    Label("查看同步的考点掌握记录",systemImage:"chart.bar.xaxis")
+                }.padding(.vertical,6)
             }
         }
-        .padding(14)
-        .background(panelDark)
-        .overlay(Rectangle().stroke(Color.white.opacity(0.14), lineWidth: 1))
+        .task(id:reload) {
+            failed = false
+            do {
+                let found = try await Task.detached(priority:.userInitiated) { try StudyTopic.readBundle() }.value
+                if !Task.isCancelled { rows = found }
+            } catch { failed = true }
+        }
+        .task(id:query) {
+            if !query.isEmpty { try? await Task.sleep(nanoseconds:180_000_000) }
+            guard !Task.isCancelled else { return }
+            limit = 24
+            terms = String(query.prefix(80)).split(whereSeparator:\.isWhitespace).map(String.init)
+        }
+        .onChange(of:scope) { _, value in if value == "数学专题" { subject = "全科" }; limit = 24 }
+        .onChange(of:subject) { _, _ in limit = 24 }
+        .onAppear { restore() }
+        .onChange(of:store.spaceID) { _, _ in query = ""; restore() }
     }
 
-    private var modeSelectorSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("02 / 等级分级（影响讲解侧重点与 Step 3 高阶深度）")
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundColor(Color(red: 0.56, green: 0.70, blue: 0.85))
-
-            Picker("讲解分级", selection: $mode) {
-                Text("1 低 · 基础").tag(1)
-                Text("2 中 · 通法").tag(2)
-                Text("3 高 · 压轴").tag(3)
-            }
-            .pickerStyle(.segmented)
-        }
-        .padding(14)
-        .background(panelDark)
-        .overlay(Rectangle().stroke(Color.white.opacity(0.14), lineWidth: 1))
+    private func restore() {
+        recent = UserDefaults.standard.string(forKey:account+".last") ?? ""
+        saved = Set(UserDefaults.standard.stringArray(forKey:account+".pins") ?? [])
     }
 
-    private var enterButton: some View {
-        let base = serverBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let topicId = currentTopicId()
-        let webURLString = "\(base)/math-module.html?u=\(user)&token=\(token)&topic=\(topicId)&mode=\(mode)"
-        return Link(destination: URL(string: webURLString) ?? URL(string: base)!) {
-            Text("进入第二页 · 知识点概览与详解 →")
-                .font(.headline)
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(accentRed)
+    private func filters(_ values: [String], selection: Binding<String>) -> some View {
+        ScrollView(.horizontal,showsIndicators:false) {
+            HStack(spacing:6) {
+                ForEach(values,id:\.self) { value in
+                    let on = selection.wrappedValue == value
+                    Button(value) { selection.wrappedValue = value }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal,10).frame(minHeight:38)
+                        .foregroundStyle(on ? DS.Palette.accent : DS.Palette.text2)
+                        .overlay(Rectangle().stroke(on ? DS.Palette.accent : DS.Palette.separator))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }.padding(1)
         }
     }
 
-    private func currentTopicId() -> String {
-        guard catalog.indices.contains(selectedBookIdx),
-              catalog[selectedBookIdx].units.indices.contains(selectedUnitIdx),
-              catalog[selectedBookIdx].units[selectedUnitIdx].topics.indices.contains(selectedTopicIdx) else {
-            return "offset"
-        }
-        return catalog[selectedBookIdx].units[selectedUnitIdx].topics[selectedTopicIdx].id
-    }
-
-    private func loadCatalog() async {
-        isLoading = true
-        defer { isLoading = false }
-        let base = serverBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard let url = URL(string: "\(base)/api/math-module/catalog?u=\(user)&token=\(token)") else { return }
-        do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            let decoded = try JSONDecoder().decode(MathModuleCatalogResp.self, from: data)
-            if decoded.ok {
-                catalog = decoded.catalog
-                progress = decoded.progress ?? [:]
-            }
-        } catch {
-            statusMessage = "目录同步失败：\(error.localizedDescription)"
-        }
+    private func topicLink(_ item: StudyTopic, prefix: String) -> some View {
+        NavigationLink {
+            NativeTopicPage(item:item,rows:rows,account:account)
+        } label: {
+            HStack {
+                VStack(alignment:.leading,spacing:6) {
+                    Text([prefix,item.subject,item.chapter].filter{ !$0.isEmpty }.joined(separator:"  /  "))
+                        .font(.caption).foregroundStyle(DS.Palette.text3).lineLimit(2)
+                    Text(item.title).font(.headline).foregroundStyle(DS.Palette.text1).multilineTextAlignment(.leading)
+                }
+                Spacer()
+                if saved.contains(item.id) { Image(systemName:"bookmark.fill").foregroundStyle(DS.Palette.accent) }
+                Image(systemName:"chevron.right").foregroundStyle(DS.Palette.text3)
+            }.padding(.vertical,13).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }

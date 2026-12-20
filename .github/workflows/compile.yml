@@ -30,6 +30,10 @@ jobs:
           /tmp/todayos-butler-test
           swiftc Sources/Focus/StudyRuntime.swift Sources/TodayOS/LedgerMath.swift Tests/Standalone/StudioRuntimeTest.swift -framework JavaScriptCore -o /tmp/study-studio-test
           /tmp/study-studio-test
+          mkdir -p "$RUNNER_TEMP/sleep"
+          awk '/^@MainActor/ {exit} {print}' Sources/Health/HealthXMLImport.swift > "$RUNNER_TEMP/sleep/Parser.swift"
+          swiftc -parse-as-library "$RUNNER_TEMP/sleep/Parser.swift" Tests/Standalone/SleepXMLTest.swift -o "$RUNNER_TEMP/sleep/check"
+          TZ=Asia/Shanghai "$RUNNER_TEMP/sleep/check"
 
       - name: 安装 XcodeGen
         run: brew install xcodegen

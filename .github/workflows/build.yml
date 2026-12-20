@@ -27,12 +27,8 @@ jobs:
       - name: 检查两块 HTML 资源
         run: |
           missing=0
-          if [ ! -f "Resources/Boost/index.html" ]; then
-            echo "::error::Resources/Boost/index.html 不存在。"
-            missing=1
-          fi
-          if [ ! -f "Resources/Mindmap/mindmap.html" ]; then
-            echo "::error::Resources/Mindmap/mindmap.html 不存在。"
+          if [ ! -s "Resources/StudyFlow/catalog.json" ]; then
+            echo "::error::Missing offline subject catalog."
             missing=1
           fi
           exit $missing
@@ -87,8 +83,6 @@ jobs:
         run: |
           APP="build/Build/Products/Release-iphoneos/StudyHelper.app"
           test -d "$APP"
-          test -d "$APP/Boost"
-          test -d "$APP/Mindmap"
           test -f "$APP/Vocab/words_a.json"
           test -f "$APP/Vocab/words_z.json"
           test -f "$APP/Vocab/words_other.json"
@@ -97,21 +91,23 @@ jobs:
           echo "词表分组数：$(ls "$APP/Vocab"/words_*.json | wc -l)"
           # 地理地图：资源目录必须整包进 Bundle，否则 App 内打开是空白地球。
           test -s "$APP/Geo/atlas.html"
+          test -s "$APP/Geo/geo-regional.js"
+          test -s "$APP/Geo/geo-routes.js"
+          test -s "$APP/StudyFlow/catalog.json"
           test -s "$APP/Geo/geo-relief.js"
-          test -s "$APP/Mindmap/point-notes.js"
-          test -s "$APP/Mindmap/empty-points.js"
           test -s "$APP/StudyFlow/study-schedule.js"
           test -s "$APP/StudyFlow/study-clock.js"
           test -s "$APP/StudyFlow/study-practice.js"
           test -s "$APP/Geo/atlas.html"
+          test -s "$APP/Geo/geo-regional.js"
+          test -s "$APP/Geo/geo-routes.js"
+          test -s "$APP/StudyFlow/catalog.json"
           test -s "$APP/Geo/geo-relief.js"
           test -f "$APP/Geo/manifest.json"
           test -f "$APP/Geo/base/land.json"
           test "$(ls "$APP/Geo/layers"/*.json | wc -l)" -ge 6
           test "$(ls "$APP/Geo/regions"/*.json | wc -l)" -ge 7
           echo "地理图层数：$(ls "$APP/Geo/layers"/*.json | wc -l)，大洲文件数：$(ls "$APP/Geo/regions"/*.json | wc -l)"
-          ls -la "$APP/Boost" | head -20
-          ls -la "$APP/Mindmap" | head -10
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$APP/Info.plist"

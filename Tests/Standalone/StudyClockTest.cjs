@@ -65,3 +65,20 @@ console.log('Clock PASS. Pause, midnight, breaks, countdown, extend, laps, undo,
  check.throws(()=>build({due:'2027-02-29'}),/日期/);
  check.throws(()=>build({due:'2026-12-29'}),/截止/);
 }
+
+{
+ const topics = require(path.resolve(base,'catalog.json'));
+ a.equal(new Set(topics.map(t=>t.id)).size,topics.length);
+ a.ok(topics.length>200);
+ for(const t of topics){
+  a.ok(t.subject && t.title && t.sections.length>0);
+  for(const link of t.related)a.ok(topics.some(t=>t.id===link));
+ }
+ require(path.resolve(base,'study-practice.js'));
+ const one={id:'fixture',stem:'选出结果',subject:'物理',type:'single',knowledge:['牛顿第二定律'],options:['1','2'],answer:'B'};
+ const drill=(subject,focus)=>SHStudyBank.pick({rows:[one],subject,focus,count:1}).available;
+ a.equal(drill('物理','牛顿第二定律'),1);
+ a.equal(drill('数学','牛顿第二定律'),0);
+ a.equal(drill('物理','动量守恒'),0);
+ for(let topic=0;topic<9;topic++)a.equal(SHStudyBank.pick({rows:[],subject:'地理',topic}).available,3);
+}

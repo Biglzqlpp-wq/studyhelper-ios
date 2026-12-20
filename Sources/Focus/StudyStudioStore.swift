@@ -149,10 +149,10 @@ final class StudyStudioStore: ObservableObject {
 
     @discardableResult
     func bank(subject: String, topic: Int? = nil, count: Int = 5, target: Int? = nil, name: String = "",
-              paper: [ExamQuestion]? = nil, store: LocalStore) -> Bool {
+              paper: [ExamQuestion]? = nil, focus: String? = nil, store: LocalStore) -> Bool {
         activate(store)
         do {
-            let found = try StudySchedule.select(store: store, subject: subject, topic: topic, count: count, paper: paper)
+            let found = try StudySchedule.select(store: store, subject: subject, topic: topic, count: count, paper: paper, focus: focus)
             guard !found.questions.isEmpty else {
                 notice = "没有内容完整的题，可换科目或使用纸笔打点。"
                 return false

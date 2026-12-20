@@ -16,11 +16,6 @@ struct LearningHub: View {
     @EnvironmentObject private var auth: AuthStore
     @State private var activeBand: String = "all"
 
-    private var mathServerURL: String {
-        let addr = sync.activeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        return addr.isEmpty ? (sync.candidates.first ?? "http://127.0.0.1:8000") : addr
-    }
-
     private var todayList: [PlanTask] { store.todayTasks() }
     private var doneCount: Int {
         todayList.filter { store.status(for: $0.id) == "done" }.count
@@ -133,9 +128,9 @@ struct LearningHub: View {
     private var subjectQuickRail: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                subjectChip(code: "语", name: "语文提高", color: Color(hex: 0xE0A33E)) { BoostPage() }
+                subjectChip(code: "语", name: "语文提高", color: Color(hex: 0xE0A33E)) { KnowledgeLibrary(group:"提高专区",subject:"语文") }
                 subjectChip(code: "数", name: "数学专题", color: Color(hex: 0x5BA4E6)) {
-                    MathModuleView(serverBaseURL: mathServerURL, user: auth.effectiveUser, token: auth.effectiveToken ?? "")
+                    KnowledgeLibrary(group:"数学专题")
                 }
                 subjectChip(code: "英", name: "英语精听", color: Color(hex: 0x62C88B)) { ListeningPage() }
                 subjectChip(code: "物", name: "物理公式", color: Color(hex: 0xC878E8)) { FormulaCardPage() }
@@ -149,8 +144,8 @@ struct LearningHub: View {
     private var knowledgeSection: some View {
         VStack(spacing: DS.Spacing.sm) {
             HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                LSEntryTile(icon: "point.3.connected.trianglepath.dotted", title: "知识图谱台") {
-                    KnowledgeWorkbench()
+                LSEntryTile(icon: "point.3.connected.trianglepath.dotted", title: "知识与专题") {
+                    KnowledgeLibrary()
                 }
                 LSEntryTile(icon: "books.vertical", title: "提高与讲评") {
                     BoostAndUnitWorkbench()
@@ -159,8 +154,8 @@ struct LearningHub: View {
 
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "function", title: "数学专题") {
-                        MathModuleView(serverBaseURL: mathServerURL, user: auth.effectiveUser, token: auth.effectiveToken ?? "")
+                    LSNavRow(icon: "function", title: "掌握记录、公式与单位") {
+                        KnowledgeWorkbench()
                     }
                     LSNavRow(icon: "globe.asia.australia", title: "地理 3D 地图") {
                         GeoMapPage()
@@ -766,7 +761,7 @@ private struct KnowledgeWorkbench: View {
         LSPage(no: "02A", en: "KNOWLEDGE", title: "知识图谱台", subtitle: "节点星图、覆盖热力与数理化公式卡。") {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "知识网格", subtitle: "科目 → 单元 → 考点详情", trailing: "GRID") { KnowledgeGridPage() }
+                    LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "掌握记录", subtitle: "查看已同步的科目与考点", trailing: "GRID") { KnowledgeGridPage() }
                     LSNavRow(icon: "square.grid.3x3", title: "知识覆盖率热力图", subtitle: "学过 / 练过 / 掌握，突出未覆盖章节", trailing: "HEAT") { CoverageHeatmapPage() }
                     LSNavRow(icon: "function", title: "公式卡与单位校验", subtitle: "物理化学公式，本地数值计算", trailing: "SI") { FormulaCardPage() }
                 }
@@ -780,7 +775,7 @@ private struct BoostAndUnitWorkbench: View {
         LSPage(no: "02B", en: "BOOST & UNIT", title: "提高与讲评", subtitle: "六科提高模组、单元讲评与学习讲义。") {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
-                    LSNavRow(icon: "books.vertical", title: "六科提高专区", subtitle: "六科独立交互导学页", trailing: "6 SUBJ") { BoostPage() }
+                    LSNavRow(icon: "books.vertical", title: "六科提高专区", subtitle: "查例题、解析和相关考点", trailing: "6 SUBJ") { KnowledgeLibrary(group:"提高专区") }
                     LSNavRow(icon: "text.book.closed", title: "单元讲评", subtitle: "按教材单元生成讲解与重点", trailing: "UNIT") { UnitReviewPage() }
                     LSNavRow(icon: "doc.richtext", title: "学习文档与讲义", subtitle: "AI 讲义 · PDF / Word 预览", trailing: "DOCS") { DocsPage() }
                 }

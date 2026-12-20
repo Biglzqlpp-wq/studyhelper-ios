@@ -76,6 +76,7 @@ final class HealthStore: ObservableObject {
         guard let start = calendar.date(byAdding: .day, value: -days, to: end) else { return }
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictEndDate)
 
+        let owner = local.spaceID
         let samples: [HKCategorySample] = await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: sleepType,
                                       predicate: predicate,
@@ -94,21 +95,12 @@ final class HealthStore: ObservableObject {
             HKCategoryValueSleepAnalysis.asleepREM.rawValue
         ]
 
-        var sums: [String: TimeInterval] = [:]
-        for sample in samples where asleepValues.contains(sample.value) {
-            // TODO(P4)：同一晚可能同时有手表与手机两份，按 sourceRevision 去重后再累加。
-            let day = TaskDate.dayKey(for: sample.endDate)
-            sums[day, default: 0] += sample.endDate.timeIntervalSince(sample.startDate)
-        }
-
-        let existing = Dictionary(uniqueKeysWithValues: local.sleepEntries().map { ($0.date, $0.hours) })
-        for (day, seconds) in sums {
-            let hours = (seconds / 3600 * 10).rounded() / 10
-            if existing[day] != hours {
-                local.writeSleep(date: day, hours: hours, source: "healthkit")
-            }
-        }
-
+        guard local.spaceID == owner else { return }
+        let intervals = samples.filter { asleepValues.contains($0.value) && $0.endDate > $0.startDate }
+            .map { ($0.startDate, $0.endDate) }
+        let days = SleepXMLImporter.dailyHours(intervals) { TaskDate.dayKey(for: $0) }
+        do { try local.writeSleepDays(days, source: "healthkit") }
+        catch { lastError = error.localizedDescription; return }
         sleepByDay = local.sleepEntries()
         lastError = nil
     }

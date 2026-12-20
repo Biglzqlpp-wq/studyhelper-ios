@@ -52,12 +52,6 @@ targets:
       - path: Resources/StudyFlow
         type: folder
         buildPhase: resources
-      - path: Resources/Boost
-        type: folder
-        buildPhase: resources
-      - path: Resources/Mindmap
-        type: folder
-        buildPhase: resources
       # 高考词表按首字母分组存放，运行时按组读，避免把 3500 词塞进一个文件。
       - path: Resources/Vocab
         type: folder

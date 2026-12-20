@@ -24,7 +24,7 @@ enum HealthXMLImportError: LocalizedError, Equatable {
         case .notXML:
             return "这不是健康 App 导出的 export.xml。若选的是「导出.zip」，请先在「文件」里解压，再选里面的 export.xml。"
         case .noSleepRecords:
-            return "文件里没有睡眠记录。确认导出的是完整健康数据，且健康 App 里确实有睡眠记录。"
+            return "未识别到有效睡眠时长或原始评分。请检查导出范围和文件内容。"
         case .cancelled:
             return "已取消导入，没有写入任何数据。"
         case .parseFailed(let detail):
@@ -33,7 +33,17 @@ enum HealthXMLImportError: LocalizedError, Equatable {
     }
 }
 
+struct ImportedSleepScore: Identifiable {
+    struct Key: Hashable {
+        let day: String
+        let source: String
+    }
+    let id: Key
+    let value: Double
+}
+
 struct HealthXMLImportSummary {
+    let scores: [ImportedSleepScore]
     let days: [String: Double]     // yyyy-MM-dd -> 小时
     let sleepRecordCount: Int
     let totalRecords: Int
@@ -55,6 +65,15 @@ final class ImportCancelFlag: @unchecked Sendable {
         lock.lock()
         value = false
         lock.unlock()
+    }
+
+    func clearSelection() {
+        cancelFlag.cancel()
+        pickedURL = nil
+        scores = []
+        summaryText = nil
+        fileName = ""
+        if !isBusy { phase = .idle }
     }
 
     func cancel() {
@@ -91,6 +110,7 @@ enum SleepXMLImporter {
                                         cancelFlag: cancelFlag,
                                         progress: progress)
         let parser = XMLParser(stream: stream)
+        parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         let ok = parser.parse()
 
@@ -99,40 +119,33 @@ enum SleepXMLImporter {
             throw HealthXMLImportError.parseFailed(error.localizedDescription)
         }
         guard ok else { throw HealthXMLImportError.notXML }
-        guard delegate.sleepRecords > 0 else { throw HealthXMLImportError.noSleepRecords }
-
-        var days: [String: Double] = [:]
-        for (day, intervals) in delegate.intervals {
-            let hours = mergedHours(intervals)
-            if hours > 0 { days[day] = hours }
-        }
-        guard !days.isEmpty else { throw HealthXMLImportError.noSleepRecords }
+        let days = dailyHours(delegate.intervals) { delegate.day(for: $0) }
+        let scores = delegate.scores
+        guard !days.isEmpty || !scores.isEmpty else { throw HealthXMLImportError.noSleepRecords }
+        guard !cancelFlag.isCancelled else { throw HealthXMLImportError.cancelled }
 
         progress(1, delegate.totalRecords, delegate.sleepRecords)
-        return HealthXMLImportSummary(days: days,
+        return HealthXMLImportSummary(scores: scores, days: days,
                                       sleepRecordCount: delegate.sleepRecords,
                                       totalRecords: delegate.totalRecords,
                                       fileBytes: bytes)
     }
 
-    /// 合并重叠区间后求小时数（保留 1 位小数）。
-    private static func mergedHours(_ intervals: [(Date, Date)]) -> Double {
+    /// 先合并手表和手机的重叠区间，再按醒来日分组，避免跨午夜时重复计算。
+    static func dailyHours(_ intervals: [(Date, Date)], day: (Date) -> String) -> [String: Double] {
         let sorted = intervals.sorted { $0.0 < $1.0 }
-        guard let first = sorted.first else { return 0 }
-        var total: TimeInterval = 0
-        var currentStart = first.0
-        var currentEnd = first.1
-        for (start, end) in sorted.dropFirst() {
-            if start <= currentEnd {
-                currentEnd = max(currentEnd, end)
+        guard var (start, end) = sorted.first else { return [:] }
+        var totals: [String: TimeInterval] = [:]
+        for (next, finish) in sorted.dropFirst() {
+            if next <= end {
+                end = max(end, finish)
             } else {
-                total += currentEnd.timeIntervalSince(currentStart)
-                currentStart = start
-                currentEnd = end
+                totals[day(end), default: 0] += end.timeIntervalSince(start)
+                (start, end) = (next, finish)
             }
         }
-        total += currentEnd.timeIntervalSince(currentStart)
-        return (total / 3600 * 10).rounded() / 10
+        totals[day(end), default: 0] += end.timeIntervalSince(start)
+        return totals.mapValues { ($0 / 360).rounded() / 10 }.filter { $0.value > 0 && $0.value <= 24 }
     }
 }
 
@@ -158,7 +171,40 @@ private final class SleepXMLDelegate: NSObject, XMLParserDelegate {
         return f
     }()
 
-    private(set) var intervals: [String: [(Date, Date)]] = [:]
+    private(set) var intervals: [(Date, Date)] = []
+    private var observed: [ImportedSleepScore.Key: (stamp: Date, value: Double?)] = [:]
+    var scores: [ImportedSleepScore] {
+        observed.compactMap { key, item -> ImportedSleepScore? in
+            guard let value = item.value else { return nil }
+            return ImportedSleepScore(id: key, value: value)
+        }.sorted {
+            $0.id.day == $1.id.day ? $0.id.source < $1.id.source : $0.id.day > $1.id.day
+        }
+    }
+
+    func day(for date: Date) -> String { dayFormatter.string(from: date) }
+
+    // 仅识别文件显式提供的扩展字段。标准睡眠分期和自评精力都不作为评分。
+    private func readScore(_ attributes: [String: String]) {
+        guard let source = attributes["sourceName"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !source.isEmpty, source.count <= 200,
+              let raw = attributes["value"], let value = Double(raw), (0...100).contains(value),
+              ["", "count", "point", "points"].contains(attributes["unit"] ?? "") else { return }
+        let keyDay: String
+        let end = dateFormatter.date(from: attributes["endDate"] ?? "")
+        if let end { keyDay = day(for: end) }
+        else if let key = attributes["date"], let parsed = dayFormatter.date(from: key), day(for: parsed) == key {
+            keyDay = key
+        } else { return }
+        let key = ImportedSleepScore.Key(day: keyDay, source: source)
+        let stamp = dateFormatter.date(from: attributes["creationDate"] ?? "") ?? end ?? .distantPast
+        if let old = observed[key], old.stamp >= stamp {
+            // 同时刻的冲突值没有可靠的新旧次序，略过该条。
+            if old.stamp == stamp && old.value != value { observed[key] = (stamp, nil) }
+            return
+        }
+        observed[key] = (stamp, value)
+    }
     private(set) var totalRecords = 0
     private(set) var sleepRecords = 0
     private(set) var aborted = false
@@ -187,19 +233,21 @@ private final class SleepXMLDelegate: NSObject, XMLParserDelegate {
             parser.abortParsing()
             return
         }
+        if elementName == "SleepScore" { readScore(attributeDict); return }
         guard elementName == "Record" else { return }
         totalRecords += 1
 
-        if attributeDict["type"] == "HKCategoryTypeIdentifierSleepAnalysis" {
+        let type = attributeDict["type"]
+        if type == "SleepScore" || type == "AppleSleepScore" {
+            readScore(attributeDict)
+        } else if type == "HKCategoryTypeIdentifierSleepAnalysis" {
             let value = (attributeDict["value"] ?? "").lowercased()
-            if value.contains("asleep"),
+            if value.hasPrefix("hkcategoryvaluesleepanalysisasleep") || value.hasPrefix("asleep"),
                let start = dateFormatter.date(from: attributeDict["startDate"] ?? ""),
                let end = dateFormatter.date(from: attributeDict["endDate"] ?? ""),
                end > start {
                 sleepRecords += 1
-                // 记到「醒来那天」，与 HealthKit 直读一致。
-                let day = dayFormatter.string(from: end)
-                intervals[day, default: []].append((start, end))
+                intervals.append((start, end))
             }
         }
         reportProgressIfNeeded()
@@ -240,6 +288,7 @@ final class HealthXMLImporter: ObservableObject {
     @Published private(set) var progress: Double = 0
     @Published private(set) var parsedTotalRecords: Int = 0
     @Published private(set) var parsedSleepRecords: Int = 0
+    @Published private(set) var scores: [ImportedSleepScore] = []
     @Published private(set) var summaryText: String?
     @Published private(set) var errorText: String?
 
@@ -257,6 +306,7 @@ final class HealthXMLImporter: ObservableObject {
     func prepare(url: URL) {
         pickedURL = url
         fileName = url.lastPathComponent
+        scores = []
         summaryText = nil
         errorText = nil
         progress = 0
@@ -276,16 +326,27 @@ final class HealthXMLImporter: ObservableObject {
         errorText = "选文件失败：\(message)"
     }
 
+    func clearSelection() {
+        cancelFlag.cancel()
+        pickedURL = nil
+        scores = []
+        summaryText = nil
+        fileName = ""
+        if !isBusy { phase = .idle }
+    }
+
     func cancel() {
         cancelFlag.cancel()
     }
 
-    func startImport(into store: LocalStore) async {
-        guard let url = pickedURL, phase != .importing else { return }
+    func startImport(into store: LocalStore) async -> Bool {
+        guard let url = pickedURL, phase != .importing else { return false }
+        let owner = store.spaceID
         phase = .importing
         progress = 0
         parsedTotalRecords = 0
         parsedSleepRecords = 0
+        scores = []
         summaryText = nil
         errorText = nil
         cancelFlag.reset()
@@ -309,14 +370,22 @@ final class HealthXMLImporter: ObservableObject {
 
         switch result {
         case .success(let summary):
-            for (day, hours) in summary.days {
-                store.writeSleep(date: day, hours: hours, source: "xml")
+            guard owner == store.spaceID, !flag.isCancelled, !Task.isCancelled else {
+                phase = .ready
+                errorText = HealthXMLImportError.cancelled.localizedDescription
+                return false
             }
+            let count: Int
+            do { count = try store.writeSleepDays(summary.days, source: "xml") }
+            catch { phase = .failed; errorText = error.localizedDescription; return false }
+            scores = summary.scores
             progress = 1
             parsedTotalRecords = summary.totalRecords
             parsedSleepRecords = summary.sleepRecordCount
             phase = .finished
-            summaryText = "已导入 \(summary.days.count) 天睡眠数据（\(summary.sleepRecordCount) 条记录）。"
+            summaryText = summary.days.isEmpty ? "文件只有评分，没有可导入的睡眠时长。"
+                : "识别 \(summary.days.count) 天睡眠，更新 \(count) 天。"
+            return count > 0
         case .failure(let error):
             if let importError = error as? HealthXMLImportError, importError == .cancelled {
                 phase = .ready
@@ -325,6 +394,7 @@ final class HealthXMLImporter: ObservableObject {
                 phase = .failed
                 errorText = error.localizedDescription
             }
+            return false
         }
     }
 }

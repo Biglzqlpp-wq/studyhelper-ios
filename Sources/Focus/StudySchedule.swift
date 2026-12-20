@@ -118,7 +118,7 @@ enum StudySchedule {
         return try StudyRuntime.shared.run("guide",data,as:StudioStep.self)
     }
 
-    static func select(store: LocalStore, subject: String, topic: Int?, count: Int, paper: [ExamQuestion]? = nil) throws -> StudioQuestionSet {
+    static func select(store: LocalStore, subject: String, topic: Int?, count: Int, paper: [ExamQuestion]? = nil, focus: String? = nil) throws -> StudioQuestionSet {
         let runtime = StudyRuntime.shared
         let rows = paper ?? LocalExamBank.shared.questions(subject: subject)
         let defaults = UserDefaults.standard.dictionary(forKey: GeographyPractice.key(store.spaceFileToken))
@@ -133,6 +133,7 @@ enum StudySchedule {
                                    "attempts": attempts, "at": StudioSession.ms(), "subject": subject,
                                    "missed": GeographyPractice.keys(defaults?["missed"]), "paper": paper != nil]
         if let topic { args["topic"] = topic }
+        if let focus { args["focus"] = focus }
         return try runtime.run("pick", args, as: StudioQuestionSet.self)
     }
 
