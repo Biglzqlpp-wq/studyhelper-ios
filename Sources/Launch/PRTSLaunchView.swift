@@ -38,6 +38,7 @@ final class AppBootstrapCoordinator: ObservableObject {
     @Published var progress: Double = 0.08
     @Published var statusText: String = "正在唤醒本地档案..."
     @Published var isReady: Bool = false
+    @Published var localCount: Int?
     @Published var entered = false
     var trendShown = false
 
@@ -48,7 +49,7 @@ final class AppBootstrapCoordinator: ObservableObject {
 
     func markReady() {
         self.progress = 1.0
-        self.statusText = "同步就绪 · 进入终端"
+        self.statusText = "初始化已完成"
         self.isReady = true
     }
 }
@@ -84,9 +85,9 @@ struct PRTSLaunchView: View {
             )
             .ignoresSafeArea()
 
-            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion)) { ctx in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { ctx in
                 let t = reduceMotion ? 2.56
-                                    : min(PRTS.duration, ctx.date.timeIntervalSince(start))
+                                    : min(PRTS.duration, ctx.date.timeIntervalSince(start) * 2.4)
                 PRTSCanvas(t: t, isDay: isDay)
             }
             .ignoresSafeArea()
@@ -102,6 +103,13 @@ struct PRTSLaunchView: View {
             VStack {
                 Spacer()
                 VStack(spacing: 8) {
+                    if let count = bootstrap.localCount {
+                        Text(count == 0 ? "今天还没有安排" : "今天有 \(count) 项安排")
+                            .font(.headline).foregroundStyle(isDay ? PRTS.dayInk : PRTS.bone)
+                        Text("轻触进入总览 · 其余内容在后台载入")
+                            .font(.footnote).foregroundStyle(isDay ? PRTS.dayGold : PRTS.bone)
+                            .padding(.bottom,14)
+                    }
                     HStack {
                         Text(bootstrap.statusText)
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -129,18 +137,18 @@ struct PRTSLaunchView: View {
         .background(isDay ? PRTS.dayPaper : PRTS.ink)
         .contentShape(Rectangle())
         .onTapGesture {
-            if bootstrap.isReady || Date().timeIntervalSince(start) > 3.5 {
+            if bootstrap.isReady || bootstrap.localCount != nil {
                 finish()
             }
         }
         .task {
-            let minDelay = reduceMotion ? 0.5 : 1.65
-            try? await Task.sleep(nanoseconds: UInt64(minDelay * 1_000_000_000))
-            // 等待全模块数据同步与资源预热完成，最长兜底 9 秒防止断网卡死
+            if !reduceMotion { try? await Task.sleep(nanoseconds: 1_080_000_000) }
             let deadline = Date().addingTimeInterval(9.0)
-            while !bootstrap.isReady && Date() < deadline {
-                try? await Task.sleep(nanoseconds: 150_000_000)
+            while bootstrap.localCount == nil && !bootstrap.isReady && Date() < deadline {
+                guard !Task.isCancelled else { return }
+                try? await Task.sleep(nanoseconds: 80_000_000)
             }
+            guard !Task.isCancelled else { return }
             finish()
         }
     }
@@ -172,9 +180,6 @@ struct PRTSCanvas: View {
                 metaTop
                 markBlock
                 subBlock
-                streamBlock
-                progressBlock
-                metaBottom
                 cutLine
             }
             .frame(width: PRTS.canvasW, height: PRTS.canvasH)
@@ -297,100 +302,6 @@ struct PRTSCanvas: View {
         .position(x: PRTS.canvasW / 2, y: 455)
     }
 
-    // 两行字符流
-    private var streamBlock: some View {
-        VStack(spacing: 0) {
-            streamRow(0, key: "LINK", value: "signal locked", ms: "216 ms")
-            streamRow(1, key: "SYNC", value: "15 channels · silent", ms: "588 ms")
-        }
-        .frame(width: PRTS.canvasW - PRTS.margin * 2)
-        .position(x: PRTS.canvasW / 2, y: 608.7)
-    }
-
-    private func streamRow(_ i: Int, key: String, value: String, ms: String) -> some View {
-        let s0 = 1.14 + Double(i) * 0.34
-        let p = smoothstep(seg(t, s0, s0 + 0.32))
-        let active = Int(floor(max(0, t - 1.14) / 0.34))
-        let dim = (i < active && t > s0 + 0.34 + 0.24) ? 0.32 : 1.0
-        return HStack(spacing: 0) {
-            Rectangle().fill(i == active && p > 0.6 ? accent : fg.opacity(0.36))
-                .frame(width: 2.3, height: 2.3).rotationEffect(.degrees(45))
-                .frame(width: 11)
-            Text(key).font(.system(size: 6.7, weight: .regular)).tracking(1.3)
-                .foregroundStyle(fg.opacity(isDay ? 0.66 : 0.56))
-                .frame(width: 50, alignment: .leading)
-            Text(value).font(.system(size: 7.3, weight: .regular))
-                .foregroundStyle(fg.opacity(isDay ? 0.86 : 0.78))
-            Spacer()
-            Text(ms).font(.system(size: 6.3, weight: .regular))
-                .foregroundStyle(fg.opacity(isDay ? 0.44 : 0.32))
-        }
-        .frame(height: 18.7)
-        .opacity(p * dim)
-        .offset(y: (1 - p) * 4)
-    }
-
-    // 进度
-    private var progressBlock: some View {
-        let p = progressAt(t)
-        let phase = phaseOf(p)
-        return VStack(spacing: 8) {
-            HStack(alignment: .lastTextBaseline) {
-                HStack(spacing: 6) {
-                    if phase == "READY" {
-                        Rectangle().fill(accent).frame(width: 3, height: 3)
-                            .rotationEffect(.degrees(45))
-                    }
-                    Text(phase)
-                        .font(.system(size: 8, weight: .regular)).tracking(2.9)
-                        .foregroundStyle(fg.opacity(phase == "READY" ? 1 : (isDay ? 0.66 : 0.55)))
-                }
-                Spacer()
-                HStack(alignment: .lastTextBaseline, spacing: 2) {
-                    Text(String(format: "%03d", Int((p * 100).rounded())))
-                        .font(.system(size: 11.3, weight: isDay ? .regular : .light).monospacedDigit())
-                        .foregroundStyle(fg.opacity(0.90))
-                    Text("%").font(.system(size: 6.7)).foregroundStyle(accent.opacity(0.90))
-                }
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(fg.opacity(0.15)).frame(height: 0.67)
-                    Rectangle().fill(fg.opacity(0.84))
-                        .frame(width: geo.size.width * p, height: 0.67)
-                    Rectangle().fill(accent)
-                        .frame(width: 5.3, height: 3.3)
-                        .offset(x: max(0, geo.size.width * p - 5.3))
-                        .opacity(p > 0.012 ? 1 : 0)
-                }
-            }
-            .frame(height: 3.3)
-            HStack {
-                Text("BOOT SEQUENCE · PRTS")
-                Spacer()
-                Text("SECURE CHANNEL")
-            }
-            .font(.system(size: 6, weight: .regular)).tracking(1.6)
-            .foregroundStyle(fg.opacity(isDay ? 0.44 : 0.30))
-            .padding(.top, 4)
-        }
-        .frame(width: PRTS.canvasW - PRTS.margin * 2)
-        .position(x: PRTS.canvasW / 2, y: 712)
-    }
-
-    private var metaBottom: some View {
-        HStack {
-            Text("RHODES ISLAND · LOCAL ARCHIVE")
-            Spacer()
-            Text("BUILD 2026.11")
-        }
-        .font(.system(size: 6.3, weight: .regular)).tracking(1.6)
-        .foregroundStyle(fg.opacity(isDay ? 0.42 : 0.26))
-        .frame(width: PRTS.canvasW - PRTS.margin * 2)
-        .position(x: PRTS.canvasW / 2, y: 800.7)
-        .opacity(smoothstep(seg(t, 1.20, 1.60)))
-    }
-
     // 启封切线
     private var cutLine: some View {
         let p = easeOutCubic(seg(t, 2.38, 2.56))
@@ -433,22 +344,4 @@ private func smoothstep(_ x: Double) -> Double {
 }
 private func easeOutCubic(_ x: Double) -> Double {
     1 - pow(1 - min(max(x, 0), 1), 3)
-}
-private func progressAt(_ t: Double) -> Double {
-    let x = seg(t, 1.24, 2.36)
-    let keys: [(Double, Double)] = [(0,0),(0.30,0.27),(0.40,0.295),(0.62,0.62),
-                                    (0.71,0.645),(0.87,0.93),(1,1)]
-    for i in 1..<keys.count where x <= keys[i].0 {
-        let (ax, ay) = keys[i-1], (bx, by) = keys[i]
-        let k = (x - ax) / max(bx - ax, 0.0001)
-        return ay + (by - ay) * smoothstep(k)
-    }
-    return 1
-}
-private func phaseOf(_ p: Double) -> String {
-    if p >= 1 { return "READY" }
-    if p >= 0.87 { return "SEAL" }
-    if p >= 0.62 { return "INDEX" }
-    if p >= 0.30 { return "VERIFY" }
-    return "CONNECT"
 }

@@ -79,6 +79,7 @@ struct StudyHelperApp: App {
                         let boot = AppBootstrapCoordinator.shared
                         boot.update(progress: 0.14, status: "加载本地学习主档...")
                         store.bootstrap()
+                        boot.localCount = store.todayTasks().count
                         StudyHabits.shared.activate(store)
                         TodayHandoffManager.shared.activate(store.spaceID)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)

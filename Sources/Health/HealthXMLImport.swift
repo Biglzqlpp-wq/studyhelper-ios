@@ -67,15 +67,6 @@ final class ImportCancelFlag: @unchecked Sendable {
         lock.unlock()
     }
 
-    func clearSelection() {
-        cancelFlag.cancel()
-        pickedURL = nil
-        scores = []
-        summaryText = nil
-        fileName = ""
-        if !isBusy { phase = .idle }
-    }
-
     func cancel() {
         lock.lock()
         value = true
