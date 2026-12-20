@@ -372,7 +372,7 @@ final class LocalStore: ObservableObject {
     /// - reminderEnabled：是否排到点提醒。存档写 `提醒`，缺省视为开启（兼容旧数据）。
     /// - reminderTime：单独的提醒时间 HH:mm；留空则沿用任务时间。
     func addTask(date: String, slot: String, name: String,
-                 type: String = "作业", minutes: Int? = nil,
+                 type: String = "作业", subject: String = "", minutes: Int? = nil,
                  floor: String = "", time: String = "",
                  reminderEnabled: Bool = true, reminderTime: String = "", dueDate: String? = nil, dueTime: String? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -381,6 +381,7 @@ final class LocalStore: ObservableObject {
         let legacyKey = "\(date)|\(slot)|\(trimmed)"
         let uuid = TaskIdentityHelper.makeUUID()
         let fullDate = Self.resolvedFullDate(from: date)
+        let resolvedSubject = QuickWeekEngine.subject(trimmed, explicit: subject, kind: type)
         mutate { root in
             var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
             var tasks = plan["任务"] as? [[String: Any]] ?? []
@@ -389,7 +390,7 @@ final class LocalStore: ObservableObject {
                 "taskId": uuid,
                 "legacyRefs": [legacyKey],
                 "日期": date, "时段": slot, "名称": trimmed,
-                "类型": type, "保底": floor, "时间": time,
+                "类型": type, "subject": resolvedSubject, "保底": floor, "时间": time,
                 "提醒": reminderEnabled
             ]
             if let fullDate { item["fullDate"] = fullDate }
@@ -415,12 +416,13 @@ final class LocalStore: ObservableObject {
             let uuid = TaskIdentityHelper.normalizedUUID(task.taskUUID) ?? TaskIdentityHelper.makeUUID()
             let refs = TaskIdentityHelper.mergedLegacyRefs(task.legacyRefs, currentKey: legacyKey)
             let fullDate = Self.resolvedFullDate(from: task.date)
+            let resolvedSubject = QuickWeekEngine.subject(name, explicit: task.subject, kind: task.type)
             var item: [String: Any] = [
                 "id": uuid,
                 "taskId": uuid,
                 "legacyRefs": refs,
                 "日期": task.date, "时段": task.slot, "名称": name,
-                "类型": task.type ?? "作业", "保底": task.floor ?? "",
+                "类型": task.type ?? "作业", "subject": resolvedSubject, "保底": task.floor ?? "",
                 "时间": task.time ?? "", "提醒": task.reminderEnabled
             ]
             if let fullDate { item["fullDate"] = fullDate }
@@ -607,10 +609,11 @@ final class LocalStore: ObservableObject {
                     root["计划"] = plan
                 }
                 Self.setTimer(&root,id:task.id,status:status,elapsedMs:elapsedMs,lastStart:nil)
+                let resolvedSubject = QuickWeekEngine.subject(task.name, explicit: live.subject ?? task.subject, kind: task.type)
                 var records = root["完成记录"] as? [[String:Any]] ?? []
                 var record: [String:Any] = [
                     "id":UUID().uuidString, "taskId":resolvedTaskUUID, "task":task.name, "date":task.date,
-                    "slot":task.slot, "type":task.type ?? "", "status":status == "done" ? "已完成" : "已终止",
+                    "slot":task.slot, "type":task.type ?? "", "subject":resolvedSubject, "status":status == "done" ? "已完成" : "已终止",
                     "completedAt":TaskDate.stampFormatter.string(from:Date()),
                     "minutes":(Double(elapsedMs) / 60_000 * 10).rounded() / 10, "from":from
                 ]
@@ -629,8 +632,9 @@ final class LocalStore: ObservableObject {
             return false
         }
         let actionResult: LearningActionResult = status == "done" ? .completed : .endedEarly
+        let eventSubject = QuickWeekEngine.subject(for: task)
         if let event = LearningEventV1.actionEnded(taskId: resolvedTaskUUID,
-                                                  subject: task.type,
+                                                  subject: eventSubject == "其他" ? task.type : eventSubject,
                                                   result: actionResult,
                                                   durationSec: max(0, elapsedMs / 1000)) {
             LearningEventStore.shared.record(event, enqueueReviewEvidence: false)
@@ -836,11 +840,15 @@ final class LocalStore: ObservableObject {
               let name = dict["名称"] as? String else { return nil }
         let taskUUID = TaskIdentityHelper.normalizedUUID(dict["id"] as? String ?? dict["taskId"] as? String)
         let legacyRefs = (dict["legacyRefs"] as? [String]) ?? []
+        let rawType = dict["类型"] as? String
+        let rawSubject = (dict["subject"] as? String) ?? (dict["科目"] as? String)
+        let resolvedSubject = QuickWeekEngine.subject(name, explicit: rawSubject, kind: rawType)
         return PlanTask(
             date: date,
             slot: dict["时段"] as? String ?? "",
             name: name,
-            type: dict["类型"] as? String,
+            type: rawType,
+            subject: resolvedSubject,
             plannedMinutes: Self.intValue(dict["预计分钟"]),
             floor: dict["保底"] as? String,
             time: dict["时间"] as? String,

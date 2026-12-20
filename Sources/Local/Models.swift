@@ -10,6 +10,7 @@ struct PlanTask: Identifiable, Hashable {
     let slot: String          // 时段：上午 / 下午 / 晚上
     let name: String          // 名称
     let type: String?         // 类型：作业 / 教辅 …
+    var subject: String? = nil // 科目：语文 / 数学 / 英语 / 物理 / 化学 / 地理 / 生物 / 历史 / 政治 / 其他
     let plannedMinutes: Int?  // 预计分钟
     let floor: String?        // 保底
     var time: String?         // 时间：HH:mm

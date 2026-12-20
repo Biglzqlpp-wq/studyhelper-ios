@@ -127,7 +127,7 @@ enum LocalDetailedBlueprintEngine {
         if let first = ranked.first {
             let m = min(max(15, first.task.plannedMinutes ?? 35), max(20, remain - 15))
             remain = max(0, remain - m)
-            let subj = QuickWeekEngine.subject(first.task.name)
+            let subj = QuickWeekEngine.subject(for: first.task)
             blocks.append(DetailedBlueprintBlock(
                 timeRange: nextRange(m),
                 minutes: m,

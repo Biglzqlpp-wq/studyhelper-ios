@@ -18,7 +18,8 @@ enum StudySchedule {
             let info = r["studySampleV1"] as? [String:Any]
             if info?["interrupted"] as? Bool == true { continue }
             let assigned = origin?.fullDate ?? TaskDate.dayKey(for: date)
-            samples.append(["day":assigned, "slot":r["slot"] as? String ?? origin?.slot ?? "", "name": name, "subject": QuickWeekEngine.subject(name), "type": r["type"] as? String ?? "",
+            let sampleSubject = QuickWeekEngine.subject(name, explicit: (r["subject"] as? String) ?? origin?.subject, kind: r["type"] as? String)
+            samples.append(["day":assigned, "slot":r["slot"] as? String ?? origin?.slot ?? "", "name": name, "subject": sampleSubject, "type": r["type"] as? String ?? "",
                             "plan": planned, "actual": ms.doubleValue, "age": age, "complete": true])
         }
         return samples
@@ -46,7 +47,7 @@ enum StudySchedule {
             guard !omitted.contains(id), let matches = byKey[id], matches.count == 1, let row = matches.first else { continue }
             let timer = store.timer(for: id), status = store.status(for: id)
             guard !["done","stopped","已完成","已终止"].contains(status), row["completed"] as? Bool != true else { continue }
-            let subject = QuickWeekEngine.subject(task.name)
+            let subject = QuickWeekEngine.subject(for: task)
             let elapsed = max(0,timer.elapsedMs(now: now))
             let pending = timer.pendingRoundMs ?? 0
             var entry: [String: Any] = ["id": id, "name": task.name, "status": status, "slot":task.slot,

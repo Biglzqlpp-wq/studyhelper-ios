@@ -98,8 +98,48 @@ enum QuickWeekEngine {
     }()
 
     static func clock(_ n: Int) -> String { String(format: "%02d:%02d", n / 60, n % 60) }
-    static func subject(_ name: String) -> String {
-        ["语文","数学","英语","物理","化学","地理","历史","政治","生物"].first(where: { name.contains($0) }) ?? "其他"
+    static let knownSubjects = ["语文", "数学", "英语", "物理", "化学", "地理", "生物", "历史", "政治"]
+
+    private static let subjectPatterns: [(String, String)] = [
+        ("语文", "文言文|古诗|古诗词|古文|名句|现代文|小说阅读|散文阅读|论述类|实用类|议论文|作文素材|病句|成语|语用|名著|红楼梦|乡土中国"),
+        ("英语", "单词|词汇|选必[一二三四]?\\s*unit|unit\\s*\\d|完形|七选五|读后续写|应用文|听力|长难句|短文改错|语法填空|默写|english|vocab|dictation"),
+        ("数学", "函数|导数|求导|立体几何|解析几何|圆锥曲线|数列|三角函数|三角公式|解三角形|向量|不等式|概率统计|复数|二项式|微积分|椭圆|双曲线|抛物线|空间几何"),
+        ("物理", "受力|牛顿|力学|运动学|加速度|斜面|动能|势能|动量|冲量|机械能|电场|磁场|电磁|电路|欧姆|安培|洛伦兹|楞次|法拉第|光学|折射|干涉|衍射|波动|热力学|天体|万有引力|弹簧|滑块"),
+        ("化学", "化学式|方程式|氧化还原|离子|摩尔|物质的量|元素周期|有机化学|无机化学|烷烃|烯烃|羧酸|电解|原电池|电化学|沉淀|酸碱|盐类水解|平衡常数|滴定"),
+        ("地理", "经纬|地方时|区时|日界线|气压|风带|季风|洋流|气候|地形|地貌|岩石圈|板块|水循环|土壤|植被|城市化|区位|等高线|等压线|等温线|地球运动|正午太阳"),
+        ("生物", "细胞|有丝分裂|减数分裂|遗传|基因|dna|rna|蛋白质|光合作用|呼吸作用|神经调节|体液调节|免疫|生态系统|种群|群落|基因工程"),
+        ("历史", "朝代|纲要|辛亥|洋务|戊戌|改革开放|工业革命|文艺复兴|启蒙运动|殖民|条约|变法|宗法|分封|史料"),
+        ("政治", "哲学|唯物|辩证|矛盾观|经济生活|政治生活|文化生活|法律与生活|逻辑与思维|当代国际|人大|政协|宪法|思政")
+    ]
+
+    static func normalizeExplicitSubject(_ raw: String?) -> String? {
+        let s = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty, s != "其他", s != "综合", s != "自动", s != "自动识别" else { return nil }
+        if s.contains("思政") || s.contains("思想政治") { return "政治" }
+        if let hit = knownSubjects.first(where: { s.contains($0) }) { return hit }
+        if s.contains("信息技术") { return "信息技术" }
+        if s.contains("通用技术") { return "通用技术" }
+        return nil
+    }
+
+    static func subject(_ name: String, explicit: String? = nil, kind: String? = nil) -> String {
+        if let norm = normalizeExplicitSubject(explicit) { return norm }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedKind = (kind ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let hit = knownSubjects.first(where: { trimmedName.contains($0) }) { return hit }
+        if let hit = knownSubjects.first(where: { trimmedKind.contains($0) }) { return hit }
+        let combined = "\(trimmedName) \(trimmedKind)".trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !combined.isEmpty else { return "其他" }
+        for (sub, pattern) in subjectPatterns {
+            if combined.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                return sub
+            }
+        }
+        return "其他"
+    }
+
+    static func subject(for task: PlanTask) -> String {
+        subject(task.name, explicit: task.subject, kind: task.type)
     }
     static func isRest() -> Bool {
         UserDefaults.standard.string(forKey: "todayos.ios.homeLayoutMode.v2") == "recovery"
@@ -162,7 +202,7 @@ enum QuickWeekEngine {
                 let left = row["remainingMin"] == nil ? max(1,expected - elapsed / 60000)
                     : max(1,expected - max(0,elapsed - anchor) / 60000)
                 var data: [String: Any] = [
-                    "id": String(tasks.count), "date": origin, "name": task.name, "subject": subject(task.name),
+                    "id": String(tasks.count), "date": origin, "name": task.name, "subject": subject(for: task),
                     "kind": "practice", "fixed": fixed, "started": started, "minutes": left,
                     "required": kind.contains("作业") || row["required"] as? Bool == true,
                     "wholePaper": row["wholePaper"] as? Bool == true || ["考试","试卷","整卷"].contains(where: { kind.contains($0) }),
@@ -239,6 +279,7 @@ enum SmartTaskRecommender {
             let remainMin = max(5, estMin - elapsedMin)
             let kind = task.type ?? ""
             let name = task.name
+            let taskSubject = QuickWeekEngine.subject(for: task)
 
             // 1. 进行中/已启动延续加权，防止半途而废
             if timer.isRunning || ["running", "paused", "doing"].contains(timer.status) || elapsedMin > 0 {
@@ -266,7 +307,7 @@ enum SmartTaskRecommender {
                 score += 13
                 reasons.append("错题黄金巩固期")
             }
-            if let hitWeak = weakSubjects.first(where: { name.contains($0) }) {
+            if let hitWeak = weakSubjects.first(where: { $0 == taskSubject || name.contains($0) }) {
                 score += 16
                 reasons.append("薄弱科「\(hitWeak)」重点提分")
             }
@@ -289,17 +330,17 @@ enum SmartTaskRecommender {
                     score -= 22
                 }
             } else if isHighEnergy {
-                if isHeavy || name.range(of: "数学|物理|化学|压轴|专题", options: .regularExpression) != nil {
+                if isHeavy || ["数学", "物理", "化学"].contains(taskSubject) || name.range(of: "数学|物理|化学|压轴|专题", options: .regularExpression) != nil {
                     score += 20
                     reasons.append("高精力攻克核心提分项")
                 }
             }
 
             // 4. 时段节律匹配（早读偏语英背诵，晚间黄金档偏数理攻坚）
-            if hour < 10 && name.range(of: "语文|英语|背诵|古诗|单词|听力", options: .regularExpression) != nil {
+            if hour < 10 && (["语文", "英语"].contains(taskSubject) || name.range(of: "语文|英语|背诵|古诗|单词|听力", options: .regularExpression) != nil) {
                 score += 14
                 reasons.append("晨间记忆黄金档")
-            } else if (19...22).contains(hour) && name.range(of: "数学|物理|化学", options: .regularExpression) != nil && !isLowEnergy {
+            } else if (19...22).contains(hour) && (["数学", "物理", "化学"].contains(taskSubject) || name.range(of: "数学|物理|化学", options: .regularExpression) != nil) && !isLowEnergy {
                 score += 10
                 reasons.append("晚间数理专注档")
             }
@@ -348,7 +389,7 @@ extension TodayButlerPlanner {
         let pending = tasks.filter { !["done", "stopped", "已完成", "已终止"].contains(store.status(for: $0.id)) }
         let subject = QuickWeekEngine.subject(query)
         let named = pending.filter { !$0.name.isEmpty && query.contains($0.name) }
-        let pool = !named.isEmpty ? named : pending.filter { subject == "其他" || QuickWeekEngine.subject($0.name) == subject }
+        let pool = !named.isEmpty ? named : pending.filter { subject == "其他" || QuickWeekEngine.subject(for: $0) == subject }
         let planner = LocalPlannerV3Store.shared
         let ranked = SmartTaskRecommender.rank(tasks: pool, store: store, budgetMinutes: budget, now: now)
         let candidates = ranked.map { item -> Candidate in
@@ -357,7 +398,7 @@ extension TodayButlerPlanner {
             let required = ["作业", "考试", "学校", "校内", "必做"].contains(task.type ?? "")
                 || task.name.range(of: "必交|必做|明天交|明早交|今晚交", options: .regularExpression) != nil
             let floor = task.floor?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return Candidate(id: task.stableId, title: task.name, subject: QuickWeekEngine.subject(task.name),
+            return Candidate(id: task.stableId, title: task.name, subject: QuickWeekEngine.subject(for: task),
                              isLocked: planner.isLocked(task.id), isRequired: required,
                              scheduledMinute: scheduledMinute(task.time), estimate: task.plannedMinutes,
                              floor: floor.flatMap { $0.isEmpty ? nil : $0 }, elapsedMs: timer.elapsedMs(now: now),

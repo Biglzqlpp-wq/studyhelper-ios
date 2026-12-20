@@ -120,7 +120,7 @@ final class FocusSessionEngine: ObservableObject {
                          roundMinutes: remaining == nil ? mode : nil)
         if let left = remaining ?? (mode > 0 ? mode * 60_000 : nil) {
             let duration = remaining == nil ? mode : max((left + 59_999) / 60_000, (timer.roundLengthMs ?? 0) / 60_000)
-            start(title: task.name, subject: QuickWeekEngine.subject(task.name), minutes: duration,
+            start(title: task.name, subject: QuickWeekEngine.subject(for: task), minutes: duration,
                   taskID: task.id, remainingMs: left, now: instant)
         }
         return true

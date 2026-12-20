@@ -436,7 +436,7 @@ struct PocketStudySheet: View {
         let active = list.first { store.timer(for: $0.id).isRunning }
         let hint = list.filter { query.contains($0.name) }
         let subject = QuickWeekEngine.subject(query)
-        let names = hint.isEmpty ? list.filter { subject != "其他" && QuickWeekEngine.subject($0.name) == subject } : hint
+        let names = hint.isEmpty ? list.filter { subject != "其他" && QuickWeekEngine.subject(for: $0) == subject } : hint
         if (prompt.isEmpty || matches("不知道该干什么|不知道做什么|先做什么|下一步做什么|帮我安排今晚|给我一个.*轻量启动")),
             names.isEmpty, let step = guided {
             if step.kind == "task", let task = list.first(where: { $0.id == step.id }) {
@@ -599,7 +599,7 @@ struct PocketStudySheet: View {
             let timer = store.timer(for: active.id)
             let onPC = timer.timerDevice == "windows"
             let stuck = matches("卡住|写不完|不会写|写不下去")
-            let step = TodayButlerPlanner.firstStep(subject: QuickWeekEngine.subject(active.name))
+            let step = TodayButlerPlanner.firstStep(subject: QuickWeekEngine.subject(for: active))
             return Choice(tag: onPC ? "电脑正在计时" : "正在专注", title: active.name,
                           note: onPC ? "先在电脑暂停并同步，再在手机继续。" : (stuck ? step + "。仍然卡住就暂停，记下题号。" : "暂停时可以记下下一步。"),
                           button: "查看计时", route: .timer)

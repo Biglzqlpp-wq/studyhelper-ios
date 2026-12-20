@@ -457,6 +457,7 @@ struct AddTaskSheet: View {
     @State private var date: String = ""
     @State private var slot: String = "晚上"
     @State private var name: String = ""
+    @State private var selectedSubject: String = ""
     @State private var type: String = "自主学习"
     @State private var minutes: String = "25"
     @State private var floor: String = ""
@@ -497,6 +498,7 @@ struct AddTaskSheet: View {
                     Rectangle().fill(DS.Palette.separator).frame(height: 1)
 
                     field("名称", text: $name, placeholder: "例：数学 · 导数压轴题整理")
+                    subjectSelectorView
                     Picker("任务种类",selection:$mode) {
                         ForEach(["短期任务","长期目标","作业"],id:\.self) { Text($0) }
                     }.pickerStyle(.segmented)
@@ -674,6 +676,7 @@ struct AddTaskSheet: View {
                       slot: slot,
                       name: title,
                       type: mode == "作业" ? "作业" : type,
+                      subject: selectedSubject,
                       minutes: Int(minutes),
                       floor: floor,
                       time: Self.normalizedTime(time) ?? "",
@@ -683,5 +686,47 @@ struct AddTaskSheet: View {
                       dueTime:hasDeadline ? ReminderLogic.time(dueMinute) : nil)
         onSaved?(localDate)
         dismiss()
+    }
+
+    private var detectedSubject: String {
+        QuickWeekEngine.subject(name, explicit: selectedSubject, kind: mode == "作业" ? "作业" : type)
+    }
+
+    private var subjectSelectorView: some View {
+        let options = [""] + QuickWeekEngine.knownSubjects + ["其他"]
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("科目")
+                    .font(DS.Typography.label)
+                    .tracking(1.4)
+                    .foregroundStyle(DS.Palette.text4)
+                Spacer()
+                Text(selectedSubject.isEmpty ? "自动识别 · \(detectedSubject)" : "已指定 · \(selectedSubject)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(detectedSubject == "其他" && selectedSubject.isEmpty ? DS.Palette.text4 : DS.Palette.accent)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(options, id: \.self) { opt in
+                        let isSelected = selectedSubject == opt
+                        let label = opt.isEmpty ? "自动" : opt
+                        Button {
+                            selectedSubject = opt
+                        } label: {
+                            Text(label)
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .foregroundStyle(isSelected ? .white : DS.Palette.text3)
+                                .background(isSelected ? DS.Palette.accent : Color.white.opacity(0.02))
+                                .overlay {
+                                    Rectangle().stroke(isSelected ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1)
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
     }
 }
