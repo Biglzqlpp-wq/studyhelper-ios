@@ -11,6 +11,93 @@ function minutes(s){
  const m=/^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s||'');
  return m?Number(m[1])*60+Number(m[2]):null;
 }
+// Ranges are local wall-clock minutes. Dates, not the device's current zone, choose the routine.
+function parseSlots(text){
+ const raw=String(text||'').trim();
+ if(!raw)return null;
+ if(/^(休息|无|不排|off)$/i.test(raw))return [];
+ const pieces=raw.replace(/：/g,':').split(/[,，;；、\n]+/);
+ if(pieces.length>6)throw Error('一天最多填写 6 个时段。');
+ const slots=pieces.map(line=>{
+  const pair=line.trim().split(/\s*[-–—~～至]\s*/);
+  const a=minutes(pair[0]),b=pair[1]==='24:00'?1440:minutes(pair[1]);
+  if(pair.length!==2||a==null||b==null||a>=b)throw Error('时段示例 09:00-11:00，14:00-16:00。全天不排可填“休息”。');
+  return [a,b];
+ }).sort((a,b)=>a[0]-b[0]);
+ for(let i=1;i<slots.length;i++)if(slots[i][0]<slots[i-1][1])throw Error('同一天的可用时间有重叠。');
+ return slots;
+}
+const slotClock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+function dayWindow({date,options,now=0,limit=1440,blocks=[]}){
+ const weekday=new Date(date+'T00:00:00Z').getUTCDay(),o=options||{};
+ if(!Number.isFinite(weekday))throw Error('请选择正确的日期。');
+ const separate=!!o.separateSchool,school=separate&&weekday!==0&&weekday!==6;
+ const sat=parseSlots(o.saturday),sun=parseSlots(o.sunday),special=parseSlots(o.special);
+ if(o.specialDate&&(!/^\d{4}-\d\d-\d\d$/.test(o.specialDate)||!Number.isFinite(Date.parse(o.specialDate))||
+   new Date(o.specialDate+'T00:00:00Z').toISOString().slice(0,10)!==o.specialDate))throw Error('请用 YYYY-MM-DD 填写有效的临时日期。');
+ const override=!!o.specialDate&&o.specialDate===date;
+ if(o.specialDate&&!special)throw Error('请填写临时安排，或清除临时日期。');
+ if(!o.specialDate&&special)throw Error('请选择临时安排的日期。');
+ const useOverride=override?special:!separate?null:weekday===6?sat:weekday===0?sun:null;
+ const normal=school?[o.schoolStart,o.schoolEnd]:[o.start,o.end];
+ let ranges=useOverride??(options?[normal]:[[0,1440]]);
+ if(!ranges.every(([a,b])=>Number.isInteger(a)&&Number.isInteger(b)&&a>=0&&a<b&&b<=1440))throw Error('请核对作息的开始和收工时间。');
+ const start=clamp(int(now),0,1440),empty=ranges.length===0;
+ const occupied=blocks.filter(b=>Array.isArray(b)&&b.length===2&&b.every(Number.isFinite)&&b[0]<b[1]).sort((a,b)=>a[0]-b[0]);
+ const open=[];
+ for(const [a,b] of ranges){
+  let x=Math.max(a,start);
+  for(const [u,v] of occupied){
+   if(x>=b||u>=b)break;
+   if(v<=x)continue;
+   if(u>x)open.push([x,u]);
+   x=Math.max(x,v);
+  }
+  if(x<b)open.push([x,b]);
+ }
+ // Apply the user's free-time limit across the open intervals, not across classes or lunch.
+ let left=clamp(int(limit),0,1440);
+ const slots=[];
+ for(const [a,b] of open){
+  const n=Math.min(left,b-a);if(n<=0)break;
+  slots.push([a,a+n]);left-=n;
+ }
+ let reserve=clamp(int(o.reserve),0,120);
+ for(let i=slots.length-1;reserve>0&&i>=0;i--){
+  const [a,b]=slots[i],cut=Math.min(reserve,b-a);
+  slots[i][1]-=cut;reserve-=cut;
+  if(a===slots[i][1])slots.pop();
+ }
+ const busy=slots.slice(1).map(([a],i)=>[slots[i][1],a]);
+ const total=slots.reduce((n,[a,b])=>n+b-a,0),first=slots[0];
+ return {date,start:first?.[0]??start,end:slots[slots.length-1]?.[1]??start,busy,slots,empty,total,
+  live:first?.[0]===start?first[1]-start:0,next:first?.[0]??-1,weekend:weekday===0||weekday===6,
+  sunday:weekday===0,override,reserve:0};
+}
+function currentWindow(input){
+ const blocks=(input.tasks||[]).filter(t=>t.fixed&&!t.completed&&t.status!=='running'&&minutes(t.time)!=null)
+  .map(t=>[minutes(t.time),minutes(t.time)+Math.max(1,int(t.plan,1))]);
+ return dayWindow({date:input.today,now:input.start,options:input.routine,blocks});
+}
+function phaseLoad(rows){
+ const load={},blocks={};
+ for(const t of rows||[]){
+  if(!t.date||t.completed)continue;
+  let used=clamp(int(t.used),0,525600);
+  if(t.segments?.length){
+   for(const s of t.segments){
+    const n=Math.max(0,int(s.end)-int(s.start)),done=Math.min(n,used);
+    used-=done;if(done<n)(blocks[s.date]??=[]).push([int(s.start)+done,int(s.end)]);
+   }
+   continue;
+  }
+  const at=minutes(t.time),remaining=Math.max(0,int(t.plan,25)-used);
+  if(t.fixed&&at!=null)(blocks[t.date]??=[]).push([at,at+Math.max(1,int(t.plan,1))]);
+  else load[t.date]=(load[t.date]||0)+remaining;
+ }
+ return {load,blocks};
+}
+
 function similarity(a,b){
  const stem=s=>String(s||'').replace(/[0-9０-９一二三四五六七八九十 \t·（）()【】.，、\-_:/]/g,'');
  return stem(a).length>=3&&stem(a)===stem(b);
@@ -49,7 +136,9 @@ function estimate(task,history){
  return {total,expected,risk,samples:count,known:!!provided||exact.length>=2};
 }
 function plan(input){
- const budget=clamp(int(input.budget),0,480);
+ const asked=clamp(int(input.budget),0,480);
+ const context=input.routine&&input.today?currentWindow(input):null;
+ const budget=context?Math.min(asked,context.live):asked;
  const start=clamp(int(input.start),0,1439);
  const light=input.energy==='low',fresh=input.energy==='high';
  const breakMin=clamp(int(input.rest,5),1,20),maxFocus=light?20:fresh?48:35;
@@ -304,10 +393,18 @@ function guide(input){
  const fixed=tasks.filter(t=>t.fixed&&minutes(t.time)!=null).sort((a,b)=>minutes(a.time)-minutes(b.time));
  const current=fixed.find(t=>minutes(t.time)<=start&&start<minutes(t.time)+Math.max(1,int(t.plan,1)));
  const next=fixed.find(t=>minutes(t.time)>start);
- let cap=Math.min(configured,1440-start,next?minutes(next.time)-start:1440);
- if(!cap)return result('plan','先确认今天还有多少时间','没有可用时段，查看计划后再安排。');
- const edge=next&&cap<configured?'距「'+next.name+'」还有 '+cap+' 分钟。':'';
- const ready=tasks.filter(t=>(current?t.id===current.id:!excluded.has(t.id))&&(!t.fixed||minutes(t.time)<=start));
+ const window=input.today?currentWindow({...input,tasks}):null;
+ if(current)return result('plan',current.name,'正在固定安排中，不再叠加计时。'+(window?.next>start?'下一段空档从 '+slotClock(window.next)+' 开始。':''));
+ const cap=Math.min(configured,window?window.live:1440-start,next?minutes(next.time)-start:1440);
+ if(!cap){
+  if(!configured)return result('plan','今天不再加任务','可用时间为零，保留原计划。');
+  if(window?.next>start)return result('plan',slotClock(window.next)+' 再开始','这段时间已留给上课或休息。下一段有 '+(window.slots[0][1]-window.next)+' 分钟，先准备纸笔。');
+  if(window?.sunday)return result('plan','收好返校材料','今天不再开计时。把要交的作业、订正页和明天的纸质练习放进书包。');
+  return result('plan',window?.empty?'按安排休息':'今天到这里','已过可用时段或只剩预留时间，先记下断点。');
+ }
+ const edge=next&&minutes(next.time)-start===cap?'距「'+next.name+'」还有 '+cap+' 分钟。':
+    window?.weekend&&input.routine?(window.override?'临时安排':'周末')+' · 本段还可用 '+window.live+' 分钟。':'';
+ const ready=tasks.filter(t=>!excluded.has(t.id)&&(!t.fixed||minutes(t.time)==null));
  const prepared=learned(input);
  const pool=ready.map(t=>{
   const signal=prepared.signals[t.subject||subject(t.name)];
@@ -335,7 +432,11 @@ function guide(input){
   return {...step,why:why.join(' ')};
  }
  const block=choices.deferred.find(d=>/连续|上轮还剩|整卷|预计/.test(d.why));
- if(current)return result('plan',current.name,'当前是固定安排。'+(block?.why||'先核对原计划和起止时间。'));
+ if(block&&window?.slots.length>1){
+  const raw=tasks.find(t=>t.id===block.id),need=raw?.pending||Math.max(0,int(raw?.plan)-int(raw?.used));
+  const later=window.slots.find(([a,b])=>a>start&&need>0&&b-a>=need);
+  if(later)return result('plan',slotClock(later[0])+' 做「'+block.name+'」','当前连续时间不够。下段可用 '+(later[1]-later[0])+' 分钟，整卷不拆开。');
+ }
  if(excluded.size&&tasks.some(t=>excluded.has(t.id)))return result('again','已看完本轮可选项',edge+'可恢复原建议，或调整可用时间。');
  if(next&&cap<5)return result('plan','准备下一项',edge+'现在不新开计时。');
  if(block)return result('plan','留出连续时间',edge+'「'+block.name+'」'+block.why+'，本轮不拆开。');
@@ -346,7 +447,8 @@ function guide(input){
 
 // Local dates count whole school days. No timezone offset or system clock in scheduling.
 function phases(input) {
- const {start,due,minutes,daily,load={}}=input, day=86400000;
+ const {start,due,minutes,daily}=input, day=86400000;
+ const {load,blocks}=input.existing?phaseLoad(input.existing):{load:input.load||{},blocks:{}};
  function parse(s) {
   if(!/^\d{4}-\d\d-\d\d$/.test(s))throw Error('请选择起止日期。');
   const ms=Date.parse(s+'T00:00:00Z');
@@ -359,9 +461,14 @@ function phases(input) {
  let free=0;
  const slots=Array.from({length:days},(_,i)=>{
   const date=new Date(a+i*day).toISOString().slice(0,10);
-  const capacity=clamp(daily-Math.ceil(+load[date]||0),0,daily);
-  free+=capacity;
-  return {date,capacity,minutes:0};
+   const now=date===input.today?int(input.now):0;
+   const win=dayWindow({date,now,options:input.routine,blocks:blocks[date]||[]});
+   const maxDaily=input.routine&&input.routine.later!=null&&date!==input.today?Math.min(daily,input.routine.later):daily;
+   let skip=Math.max(0,Math.ceil(+load[date]||0));
+   const capacity=input.today&&date<input.today?0:clamp(Math.min(maxDaily,win.total)-skip,0,daily);
+   const ranges=win.slots.map(([a,b])=>{const used=Math.min(b-a,skip);skip-=used;return [a+used,b]}).filter(([a,b])=>b>a);
+   free+=capacity;
+   return {date,capacity,ranges,minutes:0};
  }).filter(x=>x.capacity);
  if(minutes>free)throw Error('已扣除待办，能排 '+free+' 分钟，还差 '+(minutes-free)+' 分钟。延后截止或调高每天可用时间。');
  // Prefer a few spaced sessions over a daily scatter of very short tasks. Avoid the deadline when slack permits.
@@ -387,14 +494,20 @@ function phases(input) {
  const parts=[];
  for(const s of slots){
   let left=s.minutes;
-  while(left>0) {
-   const n=Math.ceil(left/Math.ceil(left/45));
-   parts.push({date:s.date,minutes:n});left-=n;
-  }
+   for(const [a,b] of s.ranges){
+    let amount=Math.min(left,b-a),at=a;
+    while(amount>0) {
+     const n=Math.ceil(amount/Math.ceil(amount/45));
+     parts.push({date:s.date,minutes:n,...(input.routine?{time:slotClock(at)}:{})});
+     at+=n;amount-=n;left-=n;
+    }
+    if(left===0)break;
+   }
+   if(left)throw Error('连续时段不足，请核对作息。');
  }
  if(parts.length>120)throw Error('一次最多 120 段，请先安排最近的里程碑。');
  return parts.map((p,i)=>({...p,label:(i+1)+'/'+parts.length+' · '+(parts.length===1?'完成':i===0?'起步':i===parts.length-1?'验收':'推进')}));
 }
 
-root.SHStudySchedule=Object.freeze({phases,plan,estimate,pace,subject,paper,habitRows,guide});
+root.SHStudySchedule=Object.freeze({dayWindow,phaseLoad,phases,plan,estimate,pace,subject,paper,habitRows,guide});
 })(typeof globalThis!=='undefined'?globalThis:this);

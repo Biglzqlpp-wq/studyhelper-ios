@@ -109,7 +109,17 @@ struct PocketWeekView: View {
                     if options.separateSchool {
                         time("周一至周五开始", $options.schoolStart)
                         time("上学日收工", $options.schoolEnd)
+                        slotField("周六空档", $options.saturday, "09:00-11:00，14:30-16:30")
+                        slotField("周日空档", $options.sunday, "留空沿用周末作息")
+                        Button("填入周末示例") {
+                            if options.saturday?.isEmpty != false { options.saturday = "09:00-11:00，14:30-16:30" }
+                            if options.sunday?.isEmpty != false { options.sunday = "09:00-10:30，14:00-15:30" }
+                        }
                     }
+                    slotField("临时调课日期", $options.specialDate, "YYYY-MM-DD")
+                    slotField("当天空档", $options.special, "18:00-19:30 或 休息")
+                    Text("多段用逗号隔开。临时安排优先，保存后用于首页、计时和长期分段。")
+                        .font(.footnote).foregroundStyle(.secondary)
                     Stepper("每天预留 \(options.reserve) 分钟", value: $options.reserve, in: 0...120, step: 5)
                     Stepper("后六天每日 \(options.later) 分钟", value: $options.later, in: 0...600, step: 5)
                     Toggle("压力较大，每段最多 20 分钟", isOn: $options.pressure)
@@ -118,9 +128,12 @@ struct PocketWeekView: View {
                     get: { options.carry == true }, set: { options.carry = $0 }
                 ))
                     Button("记住本机作息和预算") {
+                        do {
+                            _ = try QuickWeekEngine.window(options, date:TaskDate.dayKey(for: Date()), now:0, limit:1440)
+                        } catch { status = error.localizedDescription; return }
                         var preferences = options
-            preferences.carry = nil
-            preferences.save(store.spaceFileToken)
+                        preferences.carry = nil
+                        preferences.save(store.spaceFileToken)
                         planner.budgetMinutes = budget
                         status = "已保存，不会自动更改任务。"
                     }.disabled(!options.valid)
@@ -128,6 +141,16 @@ struct PocketWeekView: View {
             }
         }
         .font(.subheadline)
+    }
+
+    private func slotField(_ label: String, _ value: Binding<String?>, _ hint: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption)
+            TextField(hint, text: Binding(get: { value.wrappedValue ?? "" }, set: {
+                value.wrappedValue = $0.isEmpty ? nil : $0
+            }))
+            .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+        }
     }
 
     private func time(_ label: String, _ minutes: Binding<Int>) -> some View {

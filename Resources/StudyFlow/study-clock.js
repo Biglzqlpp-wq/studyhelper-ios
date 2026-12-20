@@ -230,7 +230,7 @@ function digest(input){
 }
 function invoke(method,text){
  const input=JSON.parse(text);
- const calls={phases:root.SHStudySchedule.phases,habit:root.SHStudySchedule.habitRows,guide:root.SHStudySchedule.guide,pick:c=>root.SHStudyBank.pick(c),plan:root.SHStudySchedule.plan,pace:root.SHStudySchedule.pace,start:c=>start(c.config,c.at,c.id),act,digest,frame:c=>frame(c.session,c.at)};
+ const calls={dayWindow:root.SHStudySchedule.dayWindow,phases:root.SHStudySchedule.phases,habit:root.SHStudySchedule.habitRows,guide:root.SHStudySchedule.guide,pick:c=>root.SHStudyBank.pick(c),plan:root.SHStudySchedule.plan,pace:root.SHStudySchedule.pace,start:c=>start(c.config,c.at,c.id),act,digest,frame:c=>frame(c.session,c.at)};
  if(!Object.prototype.hasOwnProperty.call(calls,method))throw Error('不支持的计时操作');
  return JSON.stringify(calls[method](input));
 }

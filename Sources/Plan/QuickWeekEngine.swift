@@ -4,7 +4,27 @@ import JavaScriptCore
 /// Pure bundled code only. No web view, script downloads or credentials.
 @MainActor
 enum QuickWeekEngine {
+    struct DayWindow: Decodable {
+        let start: Int
+        let end: Int
+        let busy: [[Int]]
+        let total: Int
+        let live: Int
+    }
+    static func window(_ options: Options, date: String, now: Int, limit: Int) throws -> DayWindow {
+        try StudyRuntime.shared.run("dayWindow",
+            ["date":date,"now":now,"limit":limit,"options":try StudyRuntime.shared.json(options)],as:DayWindow.self)
+    }
+    static func savedRoutine(_ scope: String) throws -> Any {
+        guard UserDefaults.standard.data(forKey:"sh.week.1." + scope) != nil else { return NSNull() }
+        return try StudyRuntime.shared.json(Options.read(scope))
+    }
+
     struct Options: Codable, Equatable {
+        var saturday: String?
+        var sunday: String?
+        var specialDate: String?
+        var special: String?
         var separateSchool = false
         var start = 1170
         var end = 1290
@@ -110,14 +130,10 @@ enum QuickWeekEngine {
         for offset in 0..<7 {
             guard let date = calendar.date(byAdding: .day, value: offset, to: now) else { return nil }
             let iso = TaskDate.dayKey(for: date)
-            let weekday = calendar.component(.weekday, from: date)
-            let school = options.separateSchool && (2...6).contains(weekday)
-            let earliest = school ? options.schoolStart : options.start
-            let latest = school ? options.schoolEnd : options.end
             let current = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
-            let start = offset == 0 ? min(latest, max(earliest, current)) : earliest
             let budget = offset == 0 ? (isRest() ? 0 : min(600, max(0, minutes))) : options.later
-            days.append(["date": iso, "start": start, "end": min(latest, start + budget), "reserve": options.reserve])
+            guard let slot = try? window(options, date:iso, now:offset == 0 ? current : 0, limit:budget) else { return nil }
+            days.append(["date":iso,"start":slot.start,"end":slot.end,"busy":slot.busy,"reserve":0])
             for task in all {
                 var origin = iso
                 let old = !task.matchesDay(date)

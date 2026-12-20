@@ -79,7 +79,8 @@ enum StudySchedule {
         }
         let samples = history(store, now: now)
         let habits = try StudyHabits.shared.features(store, history:samples, now:now)
-        return ["tasks":items, "budget":minutes, "start":start, "energy":energy, "rest":rest,
+        return ["routine":try QuickWeekEngine.savedRoutine(store.spaceFileToken),
+                "tasks":items, "budget":minutes, "start":start, "energy":energy, "rest":rest,
                 "continuous":continuous, "wrap":evening ? 3 : 0, "today":TaskDate.dayKey(for: now),
                 "habits":try StudyRuntime.shared.json(habits)]
     }

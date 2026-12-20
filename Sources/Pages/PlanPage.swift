@@ -406,7 +406,7 @@ struct AddTaskSheet: View {
             Text("扣除已有任务，分成 " + String(parts.count) + " 段。每段单独计时，完成后再打勾。").font(.subheadline)
             ForEach(parts.indices,id:\.self) { i in
                 let p = parts[i]
-                HStack { Text(p.date); Text(p.label); Spacer(); Text("\(p.minutes) 分") }.font(.footnote.monospacedDigit())
+                HStack { Text(p.date); if let time = p.time { Text(time) }; Text(p.label); Spacer(); Text("\(p.minutes) 分") }.font(.footnote.monospacedDigit())
             }
         case .failure(let error): Text(error.localizedDescription).foregroundStyle(DS.Palette.accent)
         }

@@ -2,25 +2,39 @@ import SwiftUI
 
 struct StagePlan: Decodable {
     let date: String
+    let time: String?
     let minutes: Int
     let label: String
 
     @MainActor static func preview(_ store: LocalStore, start: Date, due: Date, total: Int, daily: Int) throws -> [StagePlan] {
-        var load = [String:Int]()
-        let year = Calendar.current.component(.year, from: Date())
-        for task in store.allTasks() {
-            if ["done","stopped","已完成","已终止"].contains(store.status(for: task.id)) { continue }
-            if !task.studySegments.isEmpty {
-                for s in task.studySegments { load[s.date,default:0] += s.end - s.start }
-                continue
-            }
-            let parts = task.date.split(separator: ".").compactMap { Int($0) }
-            let key = task.fullDate ?? (parts.count == 2 ? String(format: "%04d-%02d-%02d", year, parts[0], parts[1]) : task.date)
-            let elapsed = store.timer(for: task.id).elapsedMs(now: Date()) / 60000
-            load[key,default:0] += max(0, min(task.plannedMinutes ?? 25, 1440) - elapsed)
+        let now = Date()
+        let cal = Calendar.current
+        let year = cal.component(.year, from: now)
+        let clock = cal.component(.hour, from: now) * 60 + cal.component(.minute, from: now)
+        let raw = (store.rawValue(forKey:"计划") as? [String:Any])?["任务"] as? [[String:Any]] ?? []
+        let byKey = Dictionary(grouping: raw) { row in
+            (row["日期"] as? String ?? "") + "|" + (row["时段"] as? String ?? "") + "|" + (row["名称"] as? String ?? "")
         }
-        return try StudyRuntime.shared.run("phases", ["start":TaskDate.dayKey(for:start),"due":TaskDate.dayKey(for:due),
-                                                      "minutes":total,"daily":daily,"load":load], as:[StagePlan].self)
+        var existing = [[String:Any]]()
+        for task in store.allTasks() {
+            let row = byKey[task.id]?.first ?? [:]
+            if row["completed"] as? Bool == true || ["done","stopped","已完成","已终止"].contains(store.status(for:task.id)) { continue }
+            let parts = task.date.split(separator: ".").compactMap { Int($0) }
+            let date = task.fullDate ?? (parts.count == 2 ? String(format: "%04d-%02d-%02d",year,parts[0],parts[1]) : task.date)
+            let pieces: [[String:Any]] = task.studySegments.map { ["date":$0.date,"start":$0.start,"end":$0.end] }
+            let elapsed = store.timer(for:task.id).elapsedMs(now:now)
+            let remaining = row["remainingMin"] as? Int
+            let anchor = remaining == nil || !pieces.isEmpty ? 0 : row["remainingAtMs"] as? Int ?? 0
+            let used = max(0,elapsed - anchor) / 60000
+            let duration = remaining ?? task.plannedMinutes ?? 25
+            existing.append(["date":date,"time":task.time ?? "","fixed":row["fixed"] as? Bool ?? false,
+                             "segments":pieces,"plan":duration,"used":used])
+        }
+        return try StudyRuntime.shared.run("phases", [
+            "start":TaskDate.dayKey(for:start),"due":TaskDate.dayKey(for:due),
+            "today":TaskDate.dayKey(for:now),"now":clock,"existing":existing,
+            "routine":try QuickWeekEngine.savedRoutine(store.spaceFileToken),
+            "daily":daily,"minutes":total], as:[StagePlan].self)
     }
 
     @MainActor static func save(_ store: LocalStore, parts: [StagePlan], name: String, slot: String, due: Date, floor: String) throws -> String {
@@ -45,10 +59,12 @@ struct StagePlan: Decodable {
             if first.isEmpty { first = date }
             let title = name + " · " + p.label
             let uid = TaskIdentityHelper.makeUUID()
-            let key = date + "|" + slot + "|" + title
+            let hour = p.time.flatMap { Int($0.prefix(2)) }
+            let period = hour.map { $0 < 12 ? "上午" : $0 < 18 ? "下午" : "晚上" } ?? slot
+            let key = date + "|" + period + "|" + title
             guard !existing.contains(key) else { throw StudyRuntime.Failure("已有同名阶段，请核对计划。") }
-            rows.append(["日期":date, "fullDate":p.date, "名称":title, "时段":slot, "类型":"长期阶段",
-                         "预计分钟":p.minutes, "保底":floor, "时间":"", "提醒":false, "id":uid, "taskId":uid,
+            rows.append(["日期":date, "fullDate":p.date, "名称":title, "时段":period, "类型":"长期阶段",
+                         "预计分钟":p.minutes, "保底":floor, "时间":p.time ?? "", "提醒":false, "id":uid, "taskId":uid,
                          "goalId":id, "legacyRefs":[key]])
             steps.append(["label":p.label,"key":key,"taskId":uid,"date":p.date,"minutes":p.minutes])
         }
