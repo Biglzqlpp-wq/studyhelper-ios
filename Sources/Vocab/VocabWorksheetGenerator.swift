@@ -123,23 +123,8 @@ enum VocabWorksheetEngine {
         }
     }
 
-    static func parseQuestionNos(_ input: String, maxNo: Int) -> [Int] {
-        guard maxNo > 0 else { return [] }
-        let normalized = input.replacingOccurrences(of: "[，,、；;]+", with: " ", options: .regularExpression)
-        let tokens = normalized.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        var result: Set<Int> = []
-        for tk in tokens {
-            let rangeParts = tk.components(separatedBy: CharacterSet(charactersIn: "-~到"))
-            if rangeParts.count == 2,
-               let a0 = Int(rangeParts[0]),
-               let b0 = Int(rangeParts[1]) {
-                let lo = min(a0, b0), hi = max(a0, b0)
-                for k in lo...hi where k >= 1 && k <= maxNo { result.insert(k) }
-            } else if let n = Int(tk), n >= 1 && n <= maxNo {
-                result.insert(n)
-            }
-        }
-        return result.sorted()
+    @MainActor static func parseQuestionNos(_ input:String,maxNo:Int) -> [Int] {
+        VocabReview.parse(input,count:maxNo).nos
     }
 
     private static let confusableMap: [String: String] = [
@@ -443,6 +428,46 @@ enum PureSwiftDocxBuilder {
 // MARK: - iOS 单页 A4 单词检测单 & 二刷闭环视图
 
 struct VocabWorksheetView: View {
+    @EnvironmentObject private var store:LocalStore
+    @State private var owner=""
+    @State private var originalTitle=""
+    @State private var priorWords:[VocabReviewWord]=[]
+    @State private var reviewMessage=""
+    @State private var invalidNumbers=false
+    @State private var scheduledDay=""
+    @State private var scheduledTime=""
+    private var selectedWords:[VocabReviewWord] {
+        items.filter { wrongNos.contains($0.no) }.map {
+            VocabReviewWord(no:$0.no,word:$0.word.trimmingCharacters(in:.whitespacesAndNewlines),
+                            cn:$0.cn.trimmingCharacters(in:.whitespacesAndNewlines),blank:$0.blank.rawValue)
+        }
+    }
+    private func refreshClock() {
+        guard let day=Calendar.current.date(byAdding:.day,value:1,to:Date()) else{return}
+        scheduledDay=TaskDate.dayKey(for:day)
+        scheduledTime=(try? VocabReview.time(store,day:scheduledDay)) ?? ""
+    }
+    private var scheduleButton:some View {
+        let picked=wrongNos.isEmpty ? priorWords : selectedWords
+        let count=picked.count
+        let fromOriginal=wrongNos.isEmpty && !priorWords.isEmpty
+        return VStack(alignment:.leading,spacing:6) {
+            if invalidNumbers { Text("请核对题号，范围是 1 到 \(items.count)。").font(.caption).foregroundStyle(DS.Palette.accent) }
+            Button {
+                guard owner==store.spaceID else {reviewMessage="账号已切换，请重新生成检测单。";return}
+                do {reviewMessage=try VocabReview.schedule(store,owner:owner,title:originalTitle,words:picked)}
+                catch {reviewMessage=error.localizedDescription}
+                refreshClock()
+            } label: {
+                Text((fromOriginal ? "原卷 " : "")+String(count)+" 词入错题本 · 明早 "+scheduledTime+" 二刷 10 分钟")
+            }
+            .buttonStyle(LSButtonStyle(kind:.ghost))
+            .disabled(invalidNumbers || count==0 || owner != store.spaceID)
+            if !reviewMessage.isEmpty {Text(reviewMessage).font(.caption).foregroundStyle(DS.Palette.brass)}
+            else if scheduledTime.isEmpty && count>0 {Text("明早没有连续的 10 分钟，请核对作息。").font(.caption)}
+        }
+    }
+
     let editionName: String
     let volume: TextbookVolume
     let unit: TextbookUnit
@@ -495,7 +520,19 @@ struct VocabWorksheetView: View {
         }
         .onAppear {
             if items.isEmpty { generateWhole(newSeed: false) }
+            refreshClock()
         }
+        .onChange(of:store.spaceID) { _,_ in
+            priorWords=[];items=[];wrongNos=[];wrongInput=""
+            quizFileURL=nil;ansFileURL=nil;reviewMessage="";statusMsg="账号已切换，请重新生成检测单。"
+        }
+        .onChange(of:wrongInput) { _,input in
+            let parsed=VocabReview.parse(input,count:items.count)
+            invalidNumbers=parsed.invalid
+            wrongNos=Set(parsed.nos)
+            reviewMessage=""
+        }
+        .onChange(of:store.dataVersion) { _,_ in refreshClock() }
     }
 
     private var configCard: some View {
@@ -667,6 +704,7 @@ struct VocabWorksheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 7))
                 }
 
+                scheduleButton
                 Toggle("错词二刷时混入约 35% 旧词防猜题", isOn: $mixOldWords)
                     .font(.caption)
                     .foregroundStyle(DS.Palette.text2)
@@ -712,6 +750,7 @@ struct VocabWorksheetView: View {
     }
 
     private func generateWhole(newSeed: Bool) {
+        owner=store.spaceID;originalTitle=sheetTitle;priorWords=[];invalidNumbers=false;reviewMessage=""
         let s = newSeed ? VocabWorksheetEngine.makeNewSeed() : (seedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? VocabWorksheetEngine.makeNewSeed() : seedText.trimmingCharacters(in: .whitespacesAndNewlines))
         seedText = s
         modeLabel = newSeed ? "整单元重新洗牌" : "整单元首刷"
@@ -727,6 +766,7 @@ struct VocabWorksheetView: View {
             (no >= 1 && no <= items.count) ? items[no - 1] : nil
         }
         guard !pickedWrong.isEmpty else { return }
+        priorWords=selectedWords
         var forced: [String: WorksheetBlankSide] = [:]
         var pool: [(String, String)] = []
         for it in pickedWrong {

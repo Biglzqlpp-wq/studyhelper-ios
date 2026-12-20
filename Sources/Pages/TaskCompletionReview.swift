@@ -2,53 +2,8 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-/// 完成凭证照片本地存储（按账号空间隔离，持久化至 Documents/CompletionProofs）
-@MainActor
-final class CompletionProofStore: ObservableObject {
-    static let shared = CompletionProofStore()
-    @Published private(set) var revision: Int = 0
-
-    private func proofURL(space: String, key: String) -> URL {
-        let safeSpace = space.replacingOccurrences(of: "/", with: "_")
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("CompletionProofs", isDirectory: true)
-            .appendingPathComponent(safeSpace, isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let hash = String(abs(key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hashValue))
-        return dir.appendingPathComponent("proof-\(hash).jpg")
-    }
-
-    func image(space: String, key: String) -> UIImage? {
-        let u = proofURL(space: space, key: key)
-        return UIImage(contentsOfFile: u.path)
-    }
-
-    func save(data: Data, space: String, key: String) {
-        let finalData: Data
-        if let img = UIImage(data: data), let jpg = img.jpegData(compressionQuality: 0.78) {
-            finalData = jpg
-        } else {
-            finalData = data
-        }
-        try? finalData.write(to: proofURL(space: space, key: key), options: .atomic)
-        revision += 1
-    }
-
+private enum CompletionTags {
     static let aiDirections = ["思路提示", "步骤拆解", "错因讲解", "批改核对", "作文润色", "单词助记"]
-
-    private func dirDefaultsKey(space: String, key: String) -> String {
-        let h = String(abs(key.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hashValue))
-        return "todayos.completion.aidirs.\(space).\(h)"
-    }
-
-    func directions(space: String, key: String) -> [String] {
-        UserDefaults.standard.stringArray(forKey: dirDefaultsKey(space: space, key: key)) ?? []
-    }
-
-    func setDirections(_ dirs: [String], space: String, key: String) {
-        UserDefaults.standard.set(dirs, forKey: dirDefaultsKey(space: space, key: key))
-        revision += 1
-    }
 }
 
 struct CompletionChoices: View {
@@ -63,15 +18,17 @@ struct CompletionChoices: View {
 
 @MainActor
 extension LocalStore {
-    func completionHistory() -> CompletionHistory {
-        CompletionHistory(rawValue(forKey:"完成记录") as? [[String:Any]] ?? [],owner:spaceFileToken,now:Date())
+    func completionHistory(rollingMonth:Bool = false) -> CompletionHistory {
+        CompletionHistory(rawValue(forKey:"完成记录") as? [[String:Any]] ?? [],owner:spaceFileToken,now:Date(),rollingMonth:rollingMonth)
     }
 
-    func editCompletion(_ item: CompletionHistory.Entry, mode: Bool?) throws {
+    func editCompletion(_ item: CompletionHistory.Entry, mode: Bool?, directions:Set<String> = []) throws {
         guard item.owner == spaceFileToken else { throw StudyChangeError.stale }
         try commitStudyEdit(owner:spaceID,version:dataVersion,keys:["完成记录"]) { data in
             guard var rows = data["完成记录"] as? [[String:Any]], item.matches(rows) else { throw StudyChangeError.stale }
             CompletionHistory.set(mode, in:&rows[item.id])
+            if mode == true { rows[item.id]["aiDirections"]=CompletionTags.aiDirections.filter { directions.contains($0) } }
+            else { rows[item.id].removeValue(forKey:"aiDirections") }
             data["完成记录"] = rows
         }
     }
@@ -104,25 +61,27 @@ extension LocalStore {
 
 struct CompletionReviewPage: View {
     @EnvironmentObject private var store: LocalStore
-    @ObservedObject private var proofs = CompletionProofStore.shared
     @State private var selected: CompletionHistory.Entry?
     @State private var issue = ""
-    @State private var uploadingKey: String? = nil
-    @State private var pickerItem: PhotosPickerItem? = nil
     @State private var previewImage: UIImage? = nil
+    @State private var rollingMonth=false
     @State private var editUsedAI: Bool = false
     @State private var editDirs: Set<String> = []
 
     var body: some View {
-        let history = store.completionHistory()
+        let history = store.completionHistory(rollingMonth:rollingMonth)
         let grouped = Dictionary(grouping:store.allTasks().filter { $0.independentReviewOf != nil },
                                  by: { $0.independentReviewOf ?? "" })
-        LSPage(no:"08",en:"REVIEW",title:"本周完成方式",sideTop:"\(history.recent.count)",sideBottom:"次完成") {
+        LSPage(no:"08",en:"REVIEW",title:"完成记录与照片",sideTop:"\(history.recent.count)",sideBottom:"次完成") {
+            Picker("查看时段",selection:$rollingMonth) {
+                Text("本周").tag(false)
+                Text("近 30 天").tag(true)
+            }.pickerStyle(.segmented)
             Text(history.summary).font(DS.Typography.body).foregroundStyle(DS.Palette.brass)
             if !issue.isEmpty { Text(issue).font(DS.Typography.small).foregroundStyle(DS.Palette.accent) }
             if history.recent.isEmpty {
-                EmptyStateView(icon:"checkmark.square",title:"本周还没有完成记录",
-                               message:"任务完成时可选择是否使用 AI，之后也可以来这里补标。")
+                EmptyStateView(icon:"checkmark.square",title:rollingMonth ? "近 30 天没有完成记录" : "本周还没有完成记录",
+                               message:rollingMonth ? "完成任务后可以在这里补标或加照片。" : "要给上周的任务补传照片，请选「近 30 天」。")
             }
             ForEach(history.recent) { item in
                 row(item, retry:grouped[item.review ?? ""]?.first)
@@ -131,13 +90,14 @@ struct CompletionReviewPage: View {
         .sheet(item: $selected) { item in
             NavigationStack {
                 Form {
+                    if !issue.isEmpty { Text(issue).foregroundStyle(DS.Palette.accent) }
                     Section("是否使用 AI 辅助") {
                         Toggle("本次使用了 AI 辅助", isOn: $editUsedAI)
                     }
                     if editUsedAI {
                         Section("AI 辅助方向（可多选）") {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
-                                ForEach(CompletionProofStore.aiDirections, id: \.self) { dir in
+                                ForEach(CompletionTags.aiDirections, id: \.self) { dir in
                                     let on = editDirs.contains(dir)
                                     Button(dir) {
                                         if on { editDirs.remove(dir) } else { editDirs.insert(dir) }
@@ -146,7 +106,7 @@ struct CompletionReviewPage: View {
                                     .foregroundStyle(on ? .white : DS.Palette.text2)
                                     .frame(maxWidth: .infinity, minHeight: 34)
                                     .background(on ? DS.Palette.accent : DS.Palette.card3)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .clipShape(Rectangle())
                                     .buttonStyle(.plain)
                                 }
                             }
@@ -156,8 +116,7 @@ struct CompletionReviewPage: View {
                     Section {
                         Button("保存标注") {
                             do {
-                                try store.editCompletion(item, mode: editUsedAI)
-                                proofs.setDirections(editUsedAI ? Array(editDirs).sorted() : [], space: store.spaceID, key: item.title)
+                                try store.editCompletion(item, mode: editUsedAI, directions:editDirs)
                                 issue = ""
                                 selected = nil
                             } catch { issue = error.localizedDescription }
@@ -166,7 +125,6 @@ struct CompletionReviewPage: View {
                         Button("设为暂不标注", role: .destructive) {
                             do {
                                 try store.editCompletion(item, mode: nil)
-                                proofs.setDirections([], space: store.spaceID, key: item.title)
                                 issue = ""
                                 selected = nil
                             } catch { issue = error.localizedDescription }
@@ -181,19 +139,7 @@ struct CompletionReviewPage: View {
             }
             .presentationDetents([.medium])
         }
-        .onChange(of:store.spaceID) { _,_ in selected = nil; issue = "" }
-        .photosPicker(isPresented: Binding(get: { uploadingKey != nil }, set: { if !$0 { uploadingKey = nil } }),
-                      selection: $pickerItem, matching: .images)
-        .onChange(of: pickerItem) { _, picked in
-            guard let picked, let key = uploadingKey else { return }
-            Task {
-                if let data = try? await picked.loadTransferable(type: Data.self) {
-                    proofs.save(data: data, space: store.spaceID, key: key)
-                }
-                pickerItem = nil
-                uploadingKey = nil
-            }
-        }
+        .onChange(of:store.spaceID) { _,_ in selected=nil; issue=""; previewImage=nil;editDirs=[];rollingMonth=false }
         .sheet(isPresented: Binding(get: { previewImage != nil }, set: { if !$0 { previewImage = nil } })) {
             NavigationStack {
                 ZStack {
@@ -222,37 +168,18 @@ struct CompletionReviewPage: View {
                     Spacer()
                     Button(item.label) {
                         editUsedAI = (item.assisted == true)
-                        editDirs = Set(proofs.directions(space: store.spaceID, key: item.title))
+                        editDirs = Set(item.record["aiDirections"] as? [String] ?? [])
                         selected = item
                     }.buttonStyle(LSButtonStyle(kind:.ghost,compact:true))
                 }
-                let savedDirs = proofs.directions(space: store.spaceID, key: item.title)
+                let savedDirs = item.record["aiDirections"] as? [String] ?? []
                 if item.assisted == true && !savedDirs.isEmpty {
                     Text("AI 辅助方向：\(savedDirs.joined(separator: " · "))")
                         .font(.caption)
                         .foregroundStyle(DS.Palette.accent)
                 }
-                HStack(spacing: 10) {
-                    if let img = proofs.image(space: store.spaceID, key: item.title) {
-                        Button {
-                            previewImage = img
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(uiImage: img).resizable().scaledToFill().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 6))
-                                Text("查看完成照片").font(.caption.bold()).foregroundStyle(DS.Palette.brass)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Button {
-                        uploadingKey = item.title
-                    } label: {
-                        Label(proofs.image(space: store.spaceID, key: item.title) == nil ? "上传完成照片" : "更换照片", systemImage: "camera.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(DS.Palette.text2)
-                    }
-                    .buttonStyle(.plain)
-                }
+                CompletionPhotoRow(item:CompletionPhotoTarget(item)) { previewImage=$0 }
+                    .id(item.owner+"/"+item.recordKey)
                 if item.assisted == true {
                     if let retry {
                         if store.status(for:retry.id) == "done" {

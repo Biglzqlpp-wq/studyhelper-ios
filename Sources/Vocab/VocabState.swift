@@ -178,13 +178,14 @@ struct VocabState {
     mutating func record(_ word: VocabWord, answer: VocabAnswer, pool: VocabPool = .gaokao, today: String = VocabDate.key()) {
         let wasNew = entries[word.id] == nil
         var entry = entries[word.id] ?? VocabEntry()
+        let alreadySeenToday=entry.doneAt==today
         entry.seen += 1
         entry.doneAt = today
 
         switch answer {
         case .known:
             entry.state = "known"
-            entry.streak += 1
+            entry.streak = alreadySeenToday ? max(1,entry.streak) : entry.streak+1
             entry.nextDue = VocabDate.days(Self.interval(forKnownStreak: entry.streak), from: today)
         case .fuzzy:
             entry.state = "fuzzy"

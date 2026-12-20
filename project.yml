@@ -23,8 +23,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper.widget
         PRODUCT_NAME: StudyHelperWidget
-        MARKETING_VERSION: "2.1.4"
-        CURRENT_PROJECT_VERSION: "130"
+        MARKETING_VERSION: "2.1.5"
+        CURRENT_PROJECT_VERSION: "131"
         CODE_SIGN_ENTITLEMENTS: StudyHelperWidget.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "WIDGET_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
@@ -88,8 +88,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper
         PRODUCT_NAME: StudyHelper
-        MARKETING_VERSION: "2.1.4"
-        CURRENT_PROJECT_VERSION: "130"
+        MARKETING_VERSION: "2.1.5"
+        CURRENT_PROJECT_VERSION: "131"
         CODE_SIGN_ENTITLEMENTS: StudyHelper.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "APP_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
@@ -124,7 +124,7 @@ targets:
           # 专注白噪音在本机合成，锁屏后继续播放。
           - audio
         NSCameraUsageDescription: 用于拍下纸质作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
-        NSPhotoLibraryUsageDescription: 用于从相册选择作业与试卷做文字识别；本机模式不上传，「电脑清理」只发送到你自己的电脑端服务。
+        NSPhotoLibraryUsageDescription: 可选择作业与试卷在本机识别。选择「电脑清理」会发送给已连接的电脑，选择同步完成照片会上传到当前账号的个人云盘。
         NSMicrophoneUsageDescription: 用于录下你的英文跟读与语音速记，在本机转成文字；录音不落盘。
         NSSpeechRecognitionUsageDescription: 用于把跟读和语音速记转成文字；优先在本机识别。
         NSFaceIDUsageDescription: 用于保护成绩、问卷与私人笔记；验证只在本机完成。

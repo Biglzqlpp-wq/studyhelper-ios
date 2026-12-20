@@ -371,20 +371,25 @@ final class LocalStore: ObservableObject {
     /// 新增任务。
     /// - reminderEnabled：是否排到点提醒。存档写 `提醒`，缺省视为开启（兼容旧数据）。
     /// - reminderTime：单独的提醒时间 HH:mm；留空则沿用任务时间。
+    @discardableResult
     func addTask(date: String, slot: String, name: String,
                  type: String = "作业", subject: String = "", minutes: Int? = nil,
                  floor: String = "", time: String = "",
-                 reminderEnabled: Bool = true, reminderTime: String = "", dueDate: String? = nil, dueTime: String? = nil) {
+                 reminderEnabled: Bool = true, reminderTime: String = "", dueDate: String? = nil, dueTime: String? = nil) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return false }
         let reminder = reminderTime.trimmingCharacters(in: .whitespacesAndNewlines)
         let legacyKey = "\(date)|\(slot)|\(trimmed)"
         let uuid = TaskIdentityHelper.makeUUID()
         let fullDate = Self.resolvedFullDate(from: date)
-        let resolvedSubject = QuickWeekEngine.subject(trimmed, explicit: subject, kind: type)
-        mutate { root in
+        let resolvedSubject = subject=="其他" ? subject : QuickWeekEngine.subject(trimmed, explicit: subject, kind: type)
+        do {
+          try commitStudyEdit(owner:spaceID,version:dataVersion,keys:["计划"]) { root in
+            guard root["计划"] == nil || root["计划"] is [String:Any] else {throw StudyChangeError.invalid}
             var plan = root["计划"] as? [String: Any] ?? ["计划名称": "我的计划"]
+            guard plan["任务"] == nil || plan["任务"] is [[String:Any]] else {throw StudyChangeError.invalid}
             var tasks = plan["任务"] as? [[String: Any]] ?? []
+            guard !tasks.contains(where:{Self.taskID($0)==legacyKey}) else {throw StudyChangeError.invalid}
             var item: [String: Any] = [
                 "id": uuid,
                 "taskId": uuid,
@@ -393,6 +398,7 @@ final class LocalStore: ObservableObject {
                 "类型": type, "subject": resolvedSubject, "保底": floor, "时间": time,
                 "提醒": reminderEnabled
             ]
+            if !subject.isEmpty { item["subjectLocked"]=true }
             if let fullDate { item["fullDate"] = fullDate }
             if let dueDate { item["dueDate"] = dueDate }
             if let dueTime { item["dueTime"] = dueTime }
@@ -401,6 +407,12 @@ final class LocalStore: ObservableObject {
             tasks.append(item)
             plan["任务"] = tasks
             root["计划"] = plan
+          }
+          return true
+        } catch {
+            lastError=error.localizedDescription
+            GlobalToastCenter.shared.show(error.localizedDescription)
+            return false
         }
     }
 
@@ -458,6 +470,31 @@ final class LocalStore: ObservableObject {
             writeTimer(id: task.id, status: "todo", elapsedMs: elapsed, lastStart: nil)
         } else {
             finishTask(task, status: "done", elapsedMs: elapsed, assisted:assisted)
+        }
+    }
+
+    func changeSubject(_ task:PlanTask, to selected:String, owner:String) throws {
+        guard selected.isEmpty || selected=="其他" || QuickWeekEngine.knownSubjects.contains(selected) else {throw StudyChangeError.invalid}
+        try commitStudyEdit(owner:owner,version:dataVersion,keys:["计划","完成记录"]) { root in
+            guard var plan=root["计划"] as? [String:Any],var tasks=plan["任务"] as? [[String:Any]],
+                  root["完成记录"] == nil || root["完成记录"] is [[String:Any]] else {throw StudyChangeError.invalid}
+            let hits=tasks.indices.filter{ Self.taskID(tasks[$0])==task.id }
+            guard hits.count==1,let i=hits.first, let live=Self.parseTask(tasks[i]),live.stableId==task.stableId,
+                  live.subject==task.subject,live.subjectLocked==task.subjectLocked else {throw StudyChangeError.stale}
+            let subject=selected.isEmpty ? QuickWeekEngine.subject(task.name,kind:task.type) : selected
+            tasks[i]["subject"]=subject
+            tasks[i]["subjectLocked"] = !selected.isEmpty
+            plan["任务"]=tasks
+            root["计划"]=plan
+            if var rows=root["完成记录"] as? [[String:Any]] {
+                for j in rows.indices {
+                    let savedID=rows[j]["taskId"] as? String ?? ""
+                    guard !savedID.isEmpty,let uuid=live.taskUUID,uuid.caseInsensitiveCompare(savedID) == .orderedSame else {continue}
+                    rows[j]["subject"]=subject
+                    rows[j]["subjectLocked"] = !selected.isEmpty
+                }
+                root["完成记录"]=rows
+            }
         }
     }
 
@@ -609,7 +646,7 @@ final class LocalStore: ObservableObject {
                     root["计划"] = plan
                 }
                 Self.setTimer(&root,id:task.id,status:status,elapsedMs:elapsedMs,lastStart:nil)
-                let resolvedSubject = QuickWeekEngine.subject(task.name, explicit: live.subject ?? task.subject, kind: task.type)
+                let resolvedSubject = QuickWeekEngine.subject(for: live)
                 var records = root["完成记录"] as? [[String:Any]] ?? []
                 var record: [String:Any] = [
                     "id":UUID().uuidString, "taskId":resolvedTaskUUID, "task":task.name, "date":task.date,
@@ -617,6 +654,7 @@ final class LocalStore: ObservableObject {
                     "completedAt":TaskDate.stampFormatter.string(from:Date()),
                     "minutes":(Double(elapsedMs) / 60_000 * 10).rounded() / 10, "from":from
                 ]
+                if live.subjectLocked { record["subjectLocked"]=true }
                 if let estimate = task.plannedMinutes { record["plannedMinutes"] = estimate }
                 if let source = live.independentReviewOf { record["independentReviewOf"] = source }
                 if status == "done" {
@@ -842,7 +880,8 @@ final class LocalStore: ObservableObject {
         let legacyRefs = (dict["legacyRefs"] as? [String]) ?? []
         let rawType = dict["类型"] as? String
         let rawSubject = (dict["subject"] as? String) ?? (dict["科目"] as? String)
-        let resolvedSubject = QuickWeekEngine.subject(name, explicit: rawSubject, kind: rawType)
+        let locked = Self.boolValue(dict["subjectLocked"]) == true
+        let resolvedSubject = locked && rawSubject == "其他" ? "其他" : QuickWeekEngine.subject(name, explicit: rawSubject, kind: rawType)
         return PlanTask(
             date: date,
             slot: dict["时段"] as? String ?? "",
@@ -865,7 +904,9 @@ final class LocalStore: ObservableObject {
             dueDate: dict["dueDate"] as? String,
             dueTime: dict["dueTime"] as? String,
             markedComplete: Self.boolValue(dict["completed"]) ?? false,
-            independentReviewOf: dict["independentReviewOf"] as? String
+            independentReviewOf: dict["independentReviewOf"] as? String,
+            subjectLocked:locked,
+            vocabBatch:dict["vocabBatch"] as? String
         )
     }
 

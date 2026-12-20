@@ -546,6 +546,7 @@ struct MistakeBookPage: View {
                sideTop: "TO REVIEW", sideBottom: "\(rows.filter { !$0.mastered }.count)") {
 
             statsCard
+            VocabMistakeList()
             recallLane
             weeklyCard
 

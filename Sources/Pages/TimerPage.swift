@@ -90,6 +90,9 @@ struct TimerPage: View {
                 } else { controls(task) }
 
                 LSStatStrip(items: stats)
+                NavigationLink { CompletionReviewPage() } label: {
+                    Label("完成照片与 AI 辅助标注",systemImage:"photo.badge.plus")
+                }.buttonStyle(LSButtonStyle(kind:.ghost))
 
                 if !store.schoolSummary().rows.isEmpty {
                     Text(store.schoolSummary().label).font(.footnote).foregroundStyle(DS.Palette.text3)

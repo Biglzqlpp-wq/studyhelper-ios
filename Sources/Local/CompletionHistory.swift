@@ -37,10 +37,10 @@ struct CompletionHistory {
         return key
     }
 
-    init(_ records: [[String:Any]], owner: String, now: Date) {
+    init(_ records: [[String:Any]], owner: String, now: Date, rollingMonth:Bool = false) {
         let calendar = Calendar(identifier:.gregorian)
         let offset = (calendar.component(.weekday,from:now)+5)%7
-        let start = TaskDate.dayKey(for:calendar.date(byAdding:.day,value: -offset,to:now) ?? now)
+        let start = TaskDate.dayKey(for:calendar.date(byAdding:.day,value:rollingMonth ? -29 : -offset,to:now) ?? now)
         let today = TaskDate.dayKey(for:now)
         var rows: [Entry] = []
         for (index, r) in records.enumerated() {

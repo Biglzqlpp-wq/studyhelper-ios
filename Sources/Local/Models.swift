@@ -32,6 +32,8 @@ struct PlanTask: Identifiable, Hashable {
     var dueTime: String? = nil
     var markedComplete: Bool = false
     var independentReviewOf: String? = nil
+    var subjectLocked: Bool = false
+    var vocabBatch:String? = nil
 
     func onSegmentDay(_ date: String) -> PlanTask? {
         guard let part = studySegments.first(where: {

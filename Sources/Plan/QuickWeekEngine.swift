@@ -97,6 +97,14 @@ enum QuickWeekEngine {
         return context.exception == nil ? context : nil
     }()
 
+    static func workload(_ method:String,_ input:[String:Any]) -> [String:Any]? {
+        guard let context,let api=context.objectForKeyedSubscript("SHWorkload"), !api.isUndefined else {return nil}
+        context.exception=nil
+        let response=api.invokeMethod(method,withArguments:[input])
+        guard context.exception == nil else {return nil}
+        return response?.toDictionary() as? [String:Any]
+    }
+
     static func clock(_ n: Int) -> String { String(format: "%02d:%02d", n / 60, n % 60) }
     static let knownSubjects = ["语文", "数学", "英语", "物理", "化学", "地理", "生物", "历史", "政治"]
 
@@ -139,7 +147,7 @@ enum QuickWeekEngine {
     }
 
     static func subject(for task: PlanTask) -> String {
-        subject(task.name, explicit: task.subject, kind: task.type)
+        task.subjectLocked ? (task.subject ?? "其他") : subject(task.name, explicit: task.subject, kind: task.type)
     }
     static func isRest() -> Bool {
         UserDefaults.standard.string(forKey: "todayos.ios.homeLayoutMode.v2") == "recovery"

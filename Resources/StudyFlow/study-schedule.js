@@ -509,5 +509,41 @@ function phases(input) {
  return parts.map((p,i)=>({...p,label:(i+1)+'/'+parts.length+' · '+(parts.length===1?'完成':i===0?'起步':i===parts.length-1?'验收':'推进')}));
 }
 
-root.SHStudySchedule=Object.freeze({dayWindow,phaseLoad,phases,plan,estimate,pace,subject,paper,habitRows,guide});
+
+function quizNumbers({input,maxNo}){
+ const raw=String(input||'').normalize('NFKC').trim();
+ if(raw.length>1200||!Number.isInteger(maxNo)||maxNo<1||maxNo>500)return {nos:[],invalid:!!raw};
+ const parts=raw.replace(/(\d)\s*[-~到至—–]\s*(?=\d)/g,'$1-').split(/[\s，,、;；]+/).filter(Boolean);
+ const picked=new Set();
+ for(const part of parts){
+   const m=/^(\d{1,3})(?:-(\d{1,3}))?$/.exec(part);
+   if(!m)return {nos:[],invalid:true};
+   const a=+m[1],b=Number(m[2]||m[1]);
+   if(!a||!b||Math.max(a,b)>maxNo)return {nos:[],invalid:true};
+   for(let n=Math.min(a,b);n<=Math.max(a,b);n++)picked.add(n);
+ }
+ return {nos:[...picked].sort((a,b)=>a-b),invalid:!!raw&&!picked.size};
+}
+function reviewTime({date,routine,tasks=[]}){
+ const weekday=new Date(date+'T00:00:00Z').getUTCDay(),weekend=weekday===0||weekday===6;
+ const options=routine||{},occupied=[];
+ for(const t of tasks){
+  if(t.date===date){
+   const n=minutes(t.time);
+   if(n!=null)occupied.push([n,n+clamp(int(t.minutes)||25,1,1440)]);
+  }
+  for(const part of (t.segments||[]))if(part.date===date)occupied.push([part.start,part.end]);
+ }
+ const special=options.specialDate===date&&!!options.special;
+ const weekendSlots=options.separateSchool&&weekend&&(weekday===0?options.sunday:options.saturday);
+ const morning=options.start>=0&&options.start<720;
+ const defaultOpen=weekend?540:400;
+ const prefer=(special||weekendSlots||morning)?options:
+    {start:defaultOpen,end:weekend?690:430,reserve:0};
+ const free=dayWindow({date,options:prefer,blocks:occupied}).slots;
+ const window=free.find(([a,b])=>Math.min(b,720)-Math.max(360,a)>=10);
+ return {time:window?slotClock(Math.max(360,window[0])):'',weekend,restricted:!!(special||weekendSlots)};
+}
+
+root.SHStudySchedule=Object.freeze({reviewTime,quizNumbers,dayWindow,phaseLoad,phases,plan,estimate,pace,subject,paper,habitRows,guide});
 })(typeof globalThis!=='undefined'?globalThis:this);

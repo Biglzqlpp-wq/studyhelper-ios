@@ -72,7 +72,7 @@ struct PlanPage: View {
             NextReminderLink()
             NavigationLink { CompletionReviewPage() } label: {
                 HStack {
-                    Text("本周完成方式")
+                    Text("本周完成与照片")
                     Spacer()
                     Text(store.completionHistory().summary).multilineTextAlignment(.trailing)
                     Image(systemName:"chevron.right")
@@ -287,6 +287,13 @@ struct PlanPage: View {
                 .accessibilityLabel(status == "done" ? "取消完成 \(task.name)" : "标记完成 \(task.name)")
 
                 VStack(alignment: .leading, spacing: 6) {
+                    TaskSubjectMenu(task:task,owner:store.spaceID)
+                    if task.vocabBatch != nil {
+                        NavigationLink { VocabDrillPage(task:task,owner:store.spaceID) } label: {
+                            Label("按原题号复练",systemImage:"text.book.closed")
+                                .font(.caption.bold()).foregroundStyle(DS.Palette.brass)
+                        }.buttonStyle(.plain)
+                    }
                     Text(task.name)
                         .font(DS.Typography.body)
                         .foregroundStyle(status == "done" ? DS.Palette.text4 : DS.Palette.text1)
@@ -534,6 +541,8 @@ struct AddTaskSheet: View {
 
                     if !isGoal {
                     if mode == "短期任务" { field("类型", text: $type, placeholder: "自主学习 / 教辅 / 生活") }
+                    TaskDurationHint(name:name,kind:mode=="作业" ? "作业" : type,subject:selectedSubject,slot:slot,
+                                     day:TaskDate.dayKey(for:start),minutes:$minutes)
                     HStack(spacing: 10) {
                         field("预计分钟", text: $minutes, placeholder: "45", keyboard: .numberPad)
                         field("时间（HH:mm）", text: $time, placeholder: "18:30")
@@ -672,7 +681,7 @@ struct AddTaskSheet: View {
                 return
             }
         }
-        store.addTask(date: localDate,
+        guard store.addTask(date: localDate,
                       slot: slot,
                       name: title,
                       type: mode == "作业" ? "作业" : type,
@@ -683,7 +692,10 @@ struct AddTaskSheet: View {
                       reminderEnabled: reminderEnabled,
                       reminderTime: normalized ?? "",
                       dueDate:hasDeadline ? TaskDate.dayKey(for:deadline) : nil,
-                      dueTime:hasDeadline ? ReminderLogic.time(dueMinute) : nil)
+                      dueTime:hasDeadline ? ReminderLogic.time(dueMinute) : nil) else {
+            issue=store.lastError ?? "任务未保存，请检查是否重复或设备空间不足。"
+            return
+        }
         onSaved?(localDate)
         dismiss()
     }

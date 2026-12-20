@@ -329,7 +329,10 @@ struct TextbookVocabLabView: View {
     @State private var passedWords: Set<String> = []
     @State private var rtSamples: [Double] = []
     @State private var sessionWords: [TextbookWordItem] = []
-    @State private var vocabProofPicker: PhotosPickerItem? = nil
+    @State private var sessionRun=UUID()
+    @State private var sessionOwner=""
+    @State private var sessionUnit=""
+    @State private var sessionDay=""
     @State private var vocabProofImage: UIImage? = nil
 
     private var currentEdition: TextbookEdition {
@@ -355,6 +358,11 @@ struct TextbookVocabLabView: View {
             case .report:
                 reportSection
             }
+        }
+        .onChange(of:store.spaceID) { _,_ in
+            phase = .browse;sessionOwner="";vocabProofImage=nil
+            steps=[];sessionWords=[];cursor=0;feedbackText=nil
+            wrongWords=[];passedWords=[];slowWords=[];overconfident=[];spellInput=""
         }
     }
 
@@ -708,45 +716,28 @@ struct TextbookVocabLabView: View {
                     .font(.caption).foregroundStyle(DS.Palette.text3)
 
                 HStack(spacing: 10) {
-                    reportStat(title: "真实掌握", val: "\(passedWords.count)/\(sessionWords.count)")
+                    reportStat(title: "本轮拼对", val: "\(passedWords.count)/\(sessionWords.count)")
                     reportStat(title: "平均提取耗时", val: avgRt)
                     reportStat(title: "眼熟陷阱词", val: "\(overconfident.count)")
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("• 熟悉感错觉（高信心却答错）：\(overconfident.isEmpty ? "无（元认知校准准确）" : overconfident.joined(separator: ", "))")
-                    Text("• 慢提取词（>5s 尚未自动化）：\(slowWords.isEmpty ? "无" : slowWords.joined(separator: ", "))")
+                    Text("• 可再巩固（按词长参考用时）：\(slowWords.isEmpty ? "无" : slowWords.joined(separator: ", "))")
                     Text("• 已排入遗忘曲线巩固：\(wrongWords.isEmpty ? "全部通过" : wrongWords.joined(separator: ", "))")
                 }
                 .font(.caption)
                 .foregroundStyle(DS.Palette.text2)
 
-                HStack(spacing: 10) {
-                    PhotosPicker(selection: $vocabProofPicker, matching: .images) {
-                        Label(vocabProofImage == nil ? "上传完成/默写照片" : "更换完成照片", systemImage: "camera.fill")
-                            .font(.caption.bold())
-                            .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(DS.Palette.brass.opacity(0.14))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                if sessionOwner == store.spaceFileToken {
+                    CompletionPhotoRow(item:CompletionPhotoTarget(owner:sessionOwner,unit:sessionUnit,day:sessionDay)) {
+                        vocabProofImage=$0
                     }
-                    if let img = vocabProofImage {
-                        Image(uiImage: img)
-                            .resizable().scaledToFill()
-                            .frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                    }
-                    Spacer()
-                }
-                .onChange(of: vocabProofPicker) { _, picked in
-                    guard let picked else { return }
-                    Task {
-                        if let data = try? await picked.loadTransferable(type: Data.self) {
-                            let key = "英语背词-\(currentEdition.name)-\(currentVolume.name)-\(currentUnit.name)"
-                            CompletionProofStore.shared.save(data: data, space: store.spaceID, key: key)
-                            vocabProofImage = UIImage(data: data)
+                    .id(sessionOwner+"/"+sessionDay+"/"+sessionUnit)
+                    .sheet(isPresented:Binding(get:{vocabProofImage != nil},set:{if !$0 {vocabProofImage=nil}})) {
+                        if let img=vocabProofImage {
+                            Image(uiImage:img).resizable().scaledToFit().padding()
                         }
-                        vocabProofPicker = nil
                     }
                 }
 
@@ -789,6 +780,11 @@ struct TextbookVocabLabView: View {
 
     private func beginPsychSession(words: [TextbookWordItem]) {
         guard !words.isEmpty else { return }
+        sessionRun=UUID()
+        sessionDay=TaskDate.dayKey(for:Date())
+        sessionUnit=currentEdition.id+"/"+currentVolume.id+"/"+currentUnit.id
+        sessionOwner=store.spaceFileToken
+        vocabProofImage=nil
         sessionWords = words
         var built: [PsychStep] = []
         built.append(contentsOf: words.map { PsychStep(item: $0, stage: .recognition) })
@@ -832,6 +828,8 @@ struct TextbookVocabLabView: View {
     }
 
     private func handleRecognition(chosen: TextbookWordItem, target: TextbookWordItem) {
+        guard feedbackText==nil, sessionOwner==store.spaceFileToken,steps.indices.contains(cursor) else {return}
+        let activeRun=sessionRun,activeIndex=cursor
         let rt = Date().timeIntervalSince(stepStart)
         rtSamples.append(rt)
         let ok = chosen.id == target.id
@@ -846,7 +844,7 @@ struct TextbookVocabLabView: View {
             feedbackText = "✗ 正确：\(target.cn)（已排入 +3 间隔延迟重测）"
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + (ok ? 0.45 : 1.1)) {
-            advanceStep()
+            if activeRun==sessionRun && activeIndex==cursor && sessionOwner==store.spaceFileToken {advanceStep()}
         }
     }
 
@@ -857,9 +855,11 @@ struct TextbookVocabLabView: View {
     }
 
     private func finishProduction(step: PsychStep, ok: Bool) {
+        guard feedbackText==nil, sessionOwner==store.spaceFileToken,steps.indices.contains(cursor) else {return}
+        let activeRun=sessionRun,activeIndex=cursor
         let rt = Date().timeIntervalSince(stepStart)
         rtSamples.append(rt)
-        let slow = ok && rt > 5.0
+        let slow = ok && rt > max(5.0,2.75+0.45*Double(step.item.word.count))
         if slow && !slowWords.contains(step.item.word) { slowWords.append(step.item.word) }
         if ok {
             DSHaptics.success()
@@ -868,6 +868,7 @@ struct TextbookVocabLabView: View {
             feedbackText = String(format: "✓ 拼写正确（%.1fs%@）", rt, slow ? " · 偏慢需巩固" : " · 流畅提取")
         } else {
             DSHaptics.tap()
+            passedWords.remove(step.item.word)
             if !wrongWords.contains(step.item.word) { wrongWords.append(step.item.word) }
             if !step.isRetest { scheduleRetest(item: step.item, reason: "拼写错误") }
             feedbackOK = false
@@ -881,7 +882,7 @@ struct TextbookVocabLabView: View {
         store.setRawValue(st.payload, forKey: "ios.vocab")
 
         DispatchQueue.main.asyncAfter(deadline: .now() + (ok ? 0.65 : 1.35)) {
-            advanceStep()
+            if activeRun==sessionRun && activeIndex==cursor && sessionOwner==store.spaceFileToken {advanceStep()}
         }
     }
 

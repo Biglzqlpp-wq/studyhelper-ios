@@ -26,6 +26,13 @@ struct CompletionHistoryTest {
         precondition(item["aiAssisted"] == nil)
         CompletionHistory.set(true,in:&item)
         precondition(item["independentReviewId"] as? String == key)
+        let monday=TaskDate.dayFormatter.date(from:"2027-01-04")!
+        let monthly=CompletionHistory(records,owner:"a",now:monday,rollingMonth:true)
+        let current=CompletionHistory(records,owner:"a",now:monday)
+        precondition(monthly.recent.count==44 && current.recent.count==1)
+        precondition(monthly.recent[0].owner=="a" && monthly.recent[0].at.hasPrefix("2027-01-04"))
+        let later=TaskDate.dayFormatter.date(from:"2027-01-27")!
+        precondition(CompletionHistory([item],owner:"a",now:later,rollingMonth:true).recent.isEmpty)
         print("Completion history checks passed")
     }
 }

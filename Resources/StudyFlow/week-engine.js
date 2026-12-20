@@ -324,3 +324,165 @@ function materialAdvice(t,history){
 window.SHMaterialAdvice=materialAdvice;
 window.SHWeekPreview=weekPreview;
 })();
+
+// Shared by WebView2 and iOS JavaScriptCore. Never persist a second copy of a timer.
+(function(){
+'use strict';
+  var SUBJECTS = ['语文', '数学', '英语', '物理', '化学', '生物', '地理', '历史', '政治'];
+  var SUBJECT_PATTERNS = [
+    ['语文', /文言文|古诗|古诗词|古文|名句|现代文|小说阅读|散文阅读|论述类|实用类|议论文|作文素材|病句|成语|语用|名著|红楼梦|乡土中国/i],
+    ['英语', /单词|词汇|选必[一二三四]?\s*unit|unit\s*\d|完形|七选五|读后续写|应用文|听力|长难句|短文改错|语法填空|默写|english|vocab|dictation/i],
+    ['数学', /函数|导数|求导|立体几何|解析几何|圆锥曲线|数列|三角函数|三角公式|解三角形|向量|不等式|概率统计|复数|二项式|微积分|椭圆|双曲线|抛物线|空间几何/i],
+    ['物理', /受力|牛顿|力学|运动学|加速度|斜面|动能|势能|动量|冲量|机械能|电场|磁场|电磁|电路|欧姆|安培|洛伦兹|楞次|法拉第|光学|折射|干涉|衍射|波动|热力学|天体|万有引力|弹簧|滑块/i],
+    ['化学', /化学式|方程式|氧化还原|离子|摩尔|物质的量|元素周期|有机化学|无机化学|烷烃|烯烃|羧酸|电解|原电池|电化学|沉淀|酸碱|盐类水解|平衡常数|滴定/i],
+    ['地理', /经纬|地方时|区时|日界线|气压|风带|季风|洋流|气候|地形|地貌|岩石圈|板块|水循环|土壤|植被|城市化|区位|等高线|等压线|等温线|地球运动|正午太阳/i],
+    ['生物', /细胞|有丝分裂|减数分裂|遗传|基因|dna|rna|蛋白质|光合作用|呼吸作用|神经调节|体液调节|免疫|生态系统|种群|群落|基因工程/i],
+    ['历史', /朝代|纲要|辛亥|洋务|戊戌|改革开放|工业革命|文艺复兴|启蒙运动|殖民|条约|变法|宗法|分封|史料/i],
+    ['政治', /哲学|唯物|辩证|矛盾观|经济生活|政治生活|文化生活|法律与生活|逻辑与思维|当代国际|人大|政协|宪法|思政/i]
+  ];
+
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+function classify(input) {
+  const name=String(input.name||input.task||'').slice(0,160), type=String(input.type||input.kind||'');
+  const explicit=input.subject||input['科目'];
+  const all=SUBJECTS.concat(['信息技术','通用技术','其他']);
+  const locked=input.subjectLocked===true && all.includes(explicit);
+  const tags=[];
+  for (const part of name.split(/[+＋、；;，,\/&\n]|(?:然后|再做|以及|和|与)(?=语文|数学|英语|物理|地理|化学|生物|历史|政治)/)){
+    const direct=SUBJECTS.filter(s=>part.includes(s)).sort((a,b)=>part.indexOf(a)-part.indexOf(b));
+    // "古诗默写" and "物理化学性质" are not mixed assignment lists.
+    const hit=direct[0]||SUBJECT_PATTERNS.find(pair=>pair[1].test(part))?.[0];
+    if(hit&&!tags.includes(hit))tags.push(hit);
+  }
+  const preset=all.includes(explicit)&&explicit!=='其他'?explicit:null;
+  const primary=locked?explicit:((tags.length>1?tags[0]:preset)||tags[0]||SUBJECTS.find(x=>type.includes(x))||'其他');
+  return {primary,tags:locked||tags.length<2?[primary]:tags,mixed:!locked&&tags.length>1};
+}
+function day(s) {
+  const key=String(s||'').slice(0,10).replace(/\//g,'-');
+  if(!/^\d{4}-\d\d-\d\d$/.test(key))return '';
+  const d=new Date(key+'T00:00:00Z');
+  return isFinite(d.getTime())&&d.toISOString().slice(0,10)===key?key:'';
+}
+function identity(r){
+  return String(r.id||JSON.stringify([r.task,r.date,r.slot,r.type,r.completedAt||r.at]));
+}
+const good=n=>Number.isFinite(n)&&n>0&&n<=1440;
+function history(input){
+  const seen=new Set(), out=[], today=day(input.today);
+  for(const r of input.records||[]){
+    if(!r||!['done','completed','已完成'].includes(r.status))continue;
+    const school=r.from==='school-v1', at=String(r.completedAt||r.at||'');
+    const date=day(school?r.schoolDate||at:at);
+    if(!date||date>today)continue;
+    let minutes=Number(r.minutes??r.min);
+    if(school&&r.schoolMode==='merge'&&good(Number(r.schoolMinutes)))minutes=(minutes||0)+Number(r.schoolMinutes);
+    if(!good(minutes))continue;
+    const id=identity(r);if(seen.has(id))continue;
+    seen.add(id);
+    const label=classify(r);
+    out.push({id:'timer:'+id,date,subject:label.mixed?'多科待分':label.primary,minutes,source:school?'school':'timer',
+      at,note:String(r.task||r.name||''),estimated:school||!!(r.estimated||r.studySampleV1?.estimated||r.interrupted||r.studySampleV1?.interrupted),
+      ai:r.aiAssisted===true,kind:String(r.type||r.kind||''),slot:r.slot||''});
+  }
+  return out;
+}
+function ledger(input){
+  const today=day(input.today);
+  const data=history(input), ids=new Set(data.map(x=>x.id)),seen=new Set();
+  const like=r=>[r.date,r.subject,Math.round(r.minutes)].join('|');
+  const matches=new Map();
+  for(const r of data)matches.set(like(r),1+(matches.get(like(r))||0));
+  const manual=[];let idx=0;
+  for(const r of input.manual||[]){
+    if(!r||!day(r.date)||day(r.date)>today||!r.subject||!good(Number(r.minutes)))continue;
+    const id=String(r.id||('manual:'+idx++));
+    if(seen.has(id))continue;
+    seen.add(id);
+    const row={id,date:day(r.date),subject:String(r.subject),minutes:Number(r.minutes),source:String(r.source||'manual'),at:String(r.at||''),note:String(r.note||'')};
+    if(row.source==='timer'){
+      const key=like(row), count=matches.get(key)||0;
+      if(ids.has(id)||ids.has('timer:'+(r.recordId||id))||(!r.recordId&&count)){
+        if(count)matches.set(key,count-1);
+        continue;
+      }
+    }
+    manual.push(row);
+  }
+  // Round after summing fractions per day and subject. Keep small sessions together.
+  const buckets=new Map();
+  for(const e of data){
+    const k=[e.date,e.subject,e.source].join('|');
+    if(!buckets.has(k))buckets.set(k,{...e,minutes:0});
+    buckets.get(k).minutes+=e.minutes;
+  }
+  const entries=manual.concat([...buckets.values()]).map(x=>({...x,minutes:Math.round(x.minutes)})).filter(x=>x.minutes>0);
+  const gaps=SUBJECTS.filter(s=>entries.some(e=>e.subject===s)&&!entries.some(e=>e.subject===s&&(Date.parse(today)-Date.parse(e.date))<3*86400000));
+  return {entries,gaps};
+}
+function detail(name,sub){
+  const t=String(name).normalize('NFKC').toLowerCase().trim();
+  const form=/单词|错词|词汇|vocab/.test(t)||sub==='英语'&&/默写|听写|unit\s?\d/.test(t)?'词汇':
+    /大题|解答题|压轴|计算题|实验题/.test(t)?'大题':
+    /选择|填空|小题|判断/.test(t)?'小题':
+    /错题|重做|错因|订正|二刷|复练/.test(t)?'订正':
+    /背诵|默写|早读|古诗|公式|过一遍/.test(t)?'记忆':
+    /作文|续写|写作/.test(t)?'写作':
+    /套卷|整卷|整套|限时卷/.test(t)?'套卷':
+    /阅读|完形|七选五/.test(t)?'阅读':'练习';
+  const match=t.match(/(?:^|[^\d第.])(\d{1,3})\s*(?:道|小题|个词|个单词|词|页|篇|题|组|套)/)
+    || t.match(/(?:单词|词汇|错词|刷题|习题|大题|小题|选择题|填空题|阅读)\s*[×x:]?\s*(\d{1,3})(?!\d|[:.分时])/);
+  const q=Number(match?.[1])||0;
+  const unit=match?.[0]?.match(/页|篇|套|组/)?.[0]||(form==='词汇'?'词':'题');
+  const rates={词汇:0.46,大题:10,小题:2.6,订正:6,记忆:3,写作:34,套卷:100,阅读:9,练习:/数学|物理/.test(sub)?5:3.5};
+  const base={词汇:12,大题:24,小题:18,订正:15,记忆:12,写作:36,套卷:100,阅读:18,练习:/数学|物理/.test(sub)?25:20};
+  const rate=unit==='页'?7:unit==='篇'&&form!=='写作'?10:unit==='组'?12:unit==='套'?100:rates[form];
+  return {q,unit,form,initial:q?2+q*rate:base[form],stem:t.replace(/[0-9\s+·._/-]+/g,'')};
+}
+function median(rows) {
+  let left=rows.reduce((t,x)=>t+x.w,0)/2;
+  for(const x of rows.slice().sort((a,b)=>a.v-b.v))if((left-=x.w)<=0)return x.v;
+  return rows[0].v;
+}
+function suggest(input){
+  const task=input.task||{}, label=classify(task), text=String(task.name||'').trim();
+  const today=day(input.today),targetDay=day(task.date)||today;
+  const fallback={...label,minutes:0,min:0,max:0,samples:0,reason:''};
+  if(!text||!today)return fallback;
+  if(label.mixed) return {...fallback,reason:'建议分开计时。合并保存会单列为「多科待分」，可点学科指定归属。'};
+  const sub=label.primary, f=detail(text,sub);
+  const fixed=text.normalize('NFKC').match(/(?:^|[^\d])(\d{1,3})\s*(?:分钟|min\b)/i);
+  if(fixed&&+fixed[1])return {...fallback,minutes:+fixed[1],min:+fixed[1],max:+fixed[1],reason:'按任务中写的时长'};
+  const weekend=d=>[0,6].includes(new Date(d+'T00:00:00Z').getUTCDay());
+  const samples=[];
+  for(const row of history(input)){
+    if(row.subject!==sub||row.estimated||row.source!=='timer'||row.minutes<1.5||row.minutes>240)continue;
+    const age=(Date.parse(today)-Date.parse(row.date))/86400000;
+    if(age>90)continue;
+    const old=detail(row.note,sub);
+    if(old.form!==f.form||(!f.q)!==(!old.q)||f.unit!==old.unit)continue;
+    const same=f.stem===old.stem&&f.stem.length>=2;
+    if(!same&&(!f.q&&(sub==='其他'||f.form==='练习')))continue;
+    if(f.q&&(f.q/old.q>4||f.q/old.q<0.25))continue;
+    const v=f.q?2+Math.max(0.25,row.minutes-2)*f.q/old.q:row.minutes;
+    // Similar routines matter more; weekends are not intrinsically "faster".
+    const w=(same?1.7:1)*(weekend(row.date)===weekend(targetDay)?1.35:1)*
+      (row.slot&&row.slot===task.slot?1.15:1)*(row.ai?0.6:1)*Math.pow(0.5,age/35);
+    samples.push({v,w,date:row.date});
+  }
+  let used=samples.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,24);
+  if(used.length>=4){
+    const mid=median(used),mad=median(used.map(x=>({w:x.w,v:Math.abs(x.v-mid)})));
+    used=used.filter(x=>Math.abs(x.v-mid)<=Math.max(4,0.45*mid,mad*3));
+  }
+  const n=used.length, prior=clamp(f.initial,3,240);
+  const weight=used.reduce((sum,x)=>sum+Math.min(1,x.w),0);
+  const gain=weight/(weight+2);
+  const centre=n?clamp(median(used),prior*.35,prior*2.8)*gain+prior*(1-gain):prior;
+  const minutes=clamp(Math.round(centre),3,240);
+  const spread=clamp(n>=3?median(used.map(x=>({w:x.w,v:Math.abs(x.v-centre)})))*1.5:minutes*.3,Math.max(2,minutes*.14),minutes*.5+1);
+  const reason=(f.q?f.q+f.unit+' · ':'')+(n?'参考 '+n+' 次同科'+f.form+'实测':'按'+f.form+'起估，暂无同类实测');
+  return {...label,minutes,min:Math.max(1,Math.floor(minutes-spread)),max:Math.ceil(minutes+spread),samples:n,reason};
+}
+window.SHWorkload={classify,ledger,suggest};
+})();

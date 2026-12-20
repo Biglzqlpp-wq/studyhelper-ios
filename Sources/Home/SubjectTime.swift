@@ -1,6 +1,6 @@
 import Foundation
 
-/// 科目用时（自报口径）。`ios.subjectTime`，字段对齐 PRD 6.5。
+/// 科目用时。计时从完成记录派生，手动和复习用时保留在 `ios.subjectTime`，字段对齐 PRD 6.5。
 struct SubjectTimeEntry: Identifiable, Equatable {
     let id: String
     let date: String        // yyyy-MM-dd
@@ -21,6 +21,7 @@ struct SubjectTotal: Identifiable {
         let names = sources.map { source in
             switch source {
             case "timer": return "计时"
+            case "school": return "校内补录"
             case "ocr": return "截图导入"
             case "review": return "考点复习"
             default: return "手动"
@@ -33,11 +34,20 @@ struct SubjectTotal: Identifiable {
 @MainActor
 enum SubjectTimeData {
     static let storageKey = "ios.subjectTime"
-    static let subjects = ["语文", "数学", "英语", "物理", "化学", "生物", "地理"]
+    static let subjects = QuickWeekEngine.knownSubjects
+    private static weak var lastStore:LocalStore?
+    private static var lastVersion = -1
+    private static var lastDay=""
+    private static var cached:[SubjectTimeEntry]=[]
 
     static func load(_ store: LocalStore) -> [SubjectTimeEntry] {
-        guard let rows = store.rawValue(forKey: storageKey) as? [[String: Any]] else { return [] }
-        return rows.compactMap { row in
+        let today=TaskDate.dayKey(for:Date())
+        if lastStore===store && lastDay==today && lastVersion==store.dataVersion {return cached}
+        let manual=store.rawValue(forKey:storageKey) as? [[String:Any]] ?? []
+        let records=store.rawValue(forKey:"完成记录") as? [[String:Any]] ?? []
+        let view=QuickWeekEngine.workload("ledger",["today":today,"records":records,"manual":manual])
+        let rows=view?["entries"] as? [[String:Any]] ?? manual
+        cached=rows.compactMap { row in
             guard let date = row["date"] as? String,
                   let subject = row["subject"] as? String,
                   let minutes = row["minutes"] as? NSNumber else { return nil }
@@ -49,6 +59,10 @@ enum SubjectTimeData {
                                     at: row["at"] as? String ?? "",
                                     note: row["note"] as? String ?? "")
         }
+        lastStore=store
+        lastDay=today
+        lastVersion=store.dataVersion
+        return cached
     }
 
     static func add(subject: String, minutes: Int, date: String,
@@ -88,7 +102,7 @@ enum SubjectTimeData {
 
     /// 有记录但最近 `days` 天断档的科目。
     static func gaps(_ store: LocalStore, days: Int = 3, today: String = VocabDate.key()) -> [String] {
-        let entries = load(store)
+        let entries = load(store).filter { $0.date<=today && $0.minutes>0 }
         guard !entries.isEmpty else { return [] }
         let from = VocabDate.days(-(days - 1), from: today)
         let recent = Set(entries.filter { $0.date >= from }.map(\.subject))

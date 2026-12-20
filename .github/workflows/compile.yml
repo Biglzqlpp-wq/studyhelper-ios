@@ -17,6 +17,7 @@ jobs:
         run: |
           node Tests/Standalone/StudyScheduleTest.cjs
           node Tests/Standalone/StudyClockTest.cjs
+          node Tests/Standalone/WorkloadTest.cjs
       - name: 选择 Xcode 26
         run: |
           if [ -d "/Applications/Xcode_26.3.app" ]; then
