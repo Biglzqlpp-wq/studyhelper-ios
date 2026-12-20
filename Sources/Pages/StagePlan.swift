@@ -37,7 +37,7 @@ struct StagePlan: Decodable {
             "daily":daily,"minutes":total], as:[StagePlan].self)
     }
 
-    @MainActor static func save(_ store: LocalStore, parts: [StagePlan], name: String, slot: String, due: Date, floor: String) throws -> String {
+    @MainActor static func save(_ store: LocalStore, parts: [StagePlan], name: String, slot: String, due: Date, floor: String, reminder: Bool = true) throws -> String {
         guard !parts.isEmpty else { throw StudyRuntime.Failure("请先预览分段。") }
         var goals = store.rawValue(forKey:"长期任务") as? [[String:Any]] ?? []
         guard store.rawValue(forKey:"长期任务") == nil || store.rawValue(forKey:"长期任务") is [[String:Any]],
@@ -64,7 +64,7 @@ struct StagePlan: Decodable {
             let key = date + "|" + period + "|" + title
             guard !existing.contains(key) else { throw StudyRuntime.Failure("已有同名阶段，请核对计划。") }
             rows.append(["日期":date, "fullDate":p.date, "名称":title, "时段":period, "类型":"长期阶段",
-                         "预计分钟":p.minutes, "保底":floor, "时间":p.time ?? "", "提醒":false, "id":uid, "taskId":uid,
+                         "预计分钟":p.minutes, "保底":floor, "时间":p.time ?? "", "提醒":reminder, "id":uid, "taskId":uid,
                          "goalId":id, "legacyRefs":[key]])
             steps.append(["label":p.label,"key":key,"taskId":uid,"date":p.date,"minutes":p.minutes])
         }

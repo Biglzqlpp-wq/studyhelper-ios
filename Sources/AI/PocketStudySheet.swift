@@ -162,9 +162,8 @@ struct PocketStudySheet: View {
             cancel(); mode = .advice; message = ""; choice = nil; cloudReply = ""
             if quickSelection == value { quickSelection = nil; analyse() }
         }
-        .confirmationDialog("将「\(choice?.task?.name ?? "")」记为完成？", isPresented: $confirmDone, titleVisibility: .visible) {
-            Button("确认完成") { act(confirmed: true) }
-            Button("取消", role: .cancel) {}
+        .confirmationDialog("这次是否用了 AI 辅助？", isPresented:$confirmDone, titleVisibility:.visible) {
+            CompletionChoices { mode in act(confirmed:true,assisted:mode) }
         }
     }
 
@@ -647,7 +646,7 @@ struct PocketStudySheet: View {
         return Choice(tag: "本机建议 · \(duration) 分钟", title: task.name, note: step + detail, button: "开始 \(duration) 分钟专注", task: task, minutes: duration)
     }
 
-    private func act(confirmed: Bool) {
+    private func act(confirmed: Bool, assisted: Bool? = nil) {
         guard owner == store.spaceID, signature == stamp, let action = choice else {
             analyse(); message = "时间或计划有变化，请再核对一次。"; return
         }
@@ -661,7 +660,10 @@ struct PocketStudySheet: View {
         if action.complete {
             guard !timer.isRunning, engine.snapshot?.taskID != task.id else { show(.focus); return }
             if !confirmed { confirmDone = true; return }
-            store.finishTask(task, status: "done", elapsedMs: timer.elapsedMs, from: "ios-assistant")
+            guard store.finishTask(task,status:"done",elapsedMs:timer.elapsedMs,from:"ios-assistant",assisted:assisted) else {
+                message = "任务状态已变化，请回到计划核对。"
+                return
+            }
             dismiss(); return
         }
         guard engine.snapshot == nil else { show(.focus); return }

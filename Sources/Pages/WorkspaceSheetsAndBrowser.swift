@@ -263,6 +263,13 @@ struct IdeaSparkSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if ideaStore.storageIssue {
+                        Text("本机记录格式或存储异常，已暂停写入。请核对备份。").font(DS.Typography.small)
+                    } else if ideaStore.canImport {
+                        Button("确认旧版灵感属于我，导入当前账号") {
+                            ideaStore.importPrevious()
+                        }.buttonStyle(LSButtonStyle(kind:.ghost))
+                    }
                     // 输入区卡片
                     DSCard(padding: 14) {
                         VStack(alignment: .leading, spacing: 10) {
@@ -460,6 +467,13 @@ struct KnowledgeRaidManagerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if raidStore.storageIssue {
+                        Text("本机记录格式或存储异常，已暂停写入。请核对备份。").font(DS.Typography.small)
+                    } else if raidStore.canImport {
+                        Button("确认旧版攻关清单属于我，导入当前账号") {
+                            raidStore.importPrevious()
+                        }.buttonStyle(LSButtonStyle(kind:.ghost))
+                    }
                     DSCard(padding: 14) {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("设定新固定攻关知识点")

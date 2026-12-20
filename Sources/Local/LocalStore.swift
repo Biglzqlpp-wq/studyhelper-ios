@@ -374,7 +374,7 @@ final class LocalStore: ObservableObject {
     func addTask(date: String, slot: String, name: String,
                  type: String = "作业", minutes: Int? = nil,
                  floor: String = "", time: String = "",
-                 reminderEnabled: Bool = true, reminderTime: String = "") {
+                 reminderEnabled: Bool = true, reminderTime: String = "", dueDate: String? = nil, dueTime: String? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let reminder = reminderTime.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -393,6 +393,8 @@ final class LocalStore: ObservableObject {
                 "提醒": reminderEnabled
             ]
             if let fullDate { item["fullDate"] = fullDate }
+            if let dueDate { item["dueDate"] = dueDate }
+            if let dueTime { item["dueTime"] = dueTime }
             if reminderEnabled, !reminder.isEmpty { item["提醒时间"] = reminder }
             if let minutes { item["预计分钟"] = minutes }
             tasks.append(item)
@@ -447,13 +449,29 @@ final class LocalStore: ObservableObject {
     /// 勾选/取消勾选完成。
     /// 勾上走 `finishTask`：结算当前这段并补一条完成记录（与计时页「完成」一致）；
     /// 取消只把状态退回待办，已累计时长保留，避免误点丢数据。
-    func toggleTaskDone(_ task: PlanTask) {
+    func toggleTaskDone(_ task: PlanTask, assisted: Bool? = nil) {
         let timer = timer(for: task.id)
         let elapsed = timer.elapsedMs(now: Date())
         if timer.status == "done" {
             writeTimer(id: task.id, status: "todo", elapsedMs: elapsed, lastStart: nil)
         } else {
-            finishTask(task, status: "done", elapsedMs: elapsed)
+            finishTask(task, status: "done", elapsedMs: elapsed, assisted:assisted)
+        }
+    }
+
+    func setReminder(_ task: PlanTask, enabled: Bool, at: String) throws {
+        guard at.isEmpty || ReminderLogic.minute(at) != nil else { throw StudyChangeError.invalid }
+        try commitStudyEdit(owner:spaceID, version:dataVersion, keys:["计划"]) { data in
+            guard var plan = data["计划"] as? [String:Any], var rows = plan["任务"] as? [[String:Any]] else { throw StudyChangeError.invalid }
+            let matches = rows.indices.filter { Self.parseTask(rows[$0]) == task }
+            guard matches.count == 1, let i = matches.first else { throw StudyChangeError.stale }
+            rows[i]["提醒"] = enabled
+            if enabled {
+                if at.isEmpty { rows[i].removeValue(forKey:"提醒时间") }
+                else { rows[i]["提醒时间"] = at }
+            }
+            plan["任务"] = rows
+            data["计划"] = plan
         }
     }
 
@@ -505,84 +523,110 @@ final class LocalStore: ObservableObject {
     func writeTimer(id: String, status: String, elapsedMs: Int, lastStart: Int?, note: String? = nil,
                     roundMinutes: Int? = nil) {
         mutate { root in
-            var states = root["任务状态"] as? [String: Any] ?? [:]
-            states[id] = status
-            root["任务状态"] = states
-
-            var timers = root["任务计时"] as? [String: Any] ?? [:]
-            var entry = timers[id] as? [String: Any] ?? [:]
-            entry["status"] = status
-            entry["elapsedMs"] = elapsedMs
-            if let lastStart {
-                entry["lastStart"] = lastStart
-            } else {
-                entry["lastStart"] = NSNull()
-            }
-            if status == "running" {
-                entry["timerDevice"] = "ios"
-                if elapsedMs == 0 || entry["studyHour"] == nil { entry["studyHour"] = Calendar.current.component(.hour, from: Date()) }
-                if let roundMinutes {
-                    let minutes = max(0,min(480,roundMinutes))
-                    entry["roundMinutes"] = minutes
-                    if minutes > 0 {
-                        entry["roundTargetMs"] = min(Int.max - 28_800_000, max(0,elapsedMs)) + minutes * 60_000
-                    } else { entry.removeValue(forKey: "roundTargetMs") }
-                }
-                entry.removeValue(forKey: "roundFinishedAt")
-            } else if status == "paused" {
-                if roundMinutes == 0 {
-                    for key in ["roundTargetMs", "roundMinutes", "roundFinishedAt"] { entry.removeValue(forKey: key) }
-                } else if let target = entry["roundTargetMs"] as? Int, elapsedMs >= target {
-                    entry.removeValue(forKey: "roundTargetMs")
-                    entry["roundFinishedAt"] = Int(Date().timeIntervalSince1970 * 1000)
-                }
-            } else {
-                for k in ["roundTargetMs","roundFinishedAt","roundMinutes"] { entry.removeValue(forKey: k) }
-                if status == "todo" {
-                    entry.removeValue(forKey: "studyHour")
-                    if elapsedMs == 0, var plan = root["计划"] as? [String: Any],
-                       var rows = plan["任务"] as? [[String: Any]], let i = rows.firstIndex(where: { Self.taskID($0) == id }),
-                       rows[i]["studyMaterialV1"] != nil {
-                        for k in ["studyMaterialV1","remainingAtMs","remainingMin"] { rows[i].removeValue(forKey: k) }
-                        plan["任务"] = rows; root["计划"] = plan
-                    }
-                }
-            }
-            if entry["note"] == nil { entry["note"] = "" }
-            if let note { entry["note"] = note }
-            if entry["teach"] == nil { entry["teach"] = NSNull() }
-            if entry["teachRewarded"] == nil { entry["teachRewarded"] = false }
-            timers[id] = entry
-            root["任务计时"] = timers
+            Self.setTimer(&root, id:id, status:status, elapsedMs:elapsedMs, lastStart:lastStart, note:note, roundMinutes:roundMinutes)
         }
     }
 
-    /// 完成/终止：先结算这一段，补写或继承任务持久 UUID，再记入完成记录与 P0 学习事件总线。
-    func finishTask(_ task: PlanTask, status: String, elapsedMs: Int, from: String = "ios") {
-        let current = timer(for:task.id)
-        guard !(current.isRunning && current.timerDevice == "windows"),
-              status != "done" || current.status != "done" else { return }
-        let resolvedTaskUUID = ensureTaskUUID(for: task)
-        writeTimer(id: task.id, status: status, elapsedMs: elapsedMs, lastStart: nil)
-        mutate { root in
-            var records = root["完成记录"] as? [[String: Any]] ?? []
-            var record: [String: Any] = [
-                "taskId": resolvedTaskUUID,
-                "task": task.name,
-                "date": task.date,
-                "slot": task.slot,
-                "type": task.type ?? "",
-                "status": status == "done" ? "已完成" : "已终止",
-                "completedAt": TaskDate.stampFormatter.string(from: Date()),
-                "minutes": (Double(elapsedMs) / 60_000 * 10).rounded() / 10,
-                "from": from
-            ]
-            if let estimate = task.plannedMinutes { record["plannedMinutes"] = estimate }
-            if status == "done", let sample = Self.completedSample(task: task, root: root, elapsedMs: elapsedMs) {
-                record["studySampleV1"] = sample
+    private static func setTimer(_ root: inout [String:Any], id: String, status: String, elapsedMs: Int, lastStart: Int?,
+                                 note: String? = nil, roundMinutes: Int? = nil) {
+        var states = root["任务状态"] as? [String: Any] ?? [:]
+        states[id] = status
+        root["任务状态"] = states
+
+        var timers = root["任务计时"] as? [String: Any] ?? [:]
+        var entry = timers[id] as? [String: Any] ?? [:]
+        entry["status"] = status
+        entry["elapsedMs"] = elapsedMs
+        if let lastStart {
+            entry["lastStart"] = lastStart
+        } else {
+            entry["lastStart"] = NSNull()
+        }
+        if status == "running" {
+            entry["timerDevice"] = "ios"
+            if elapsedMs == 0 || entry["studyHour"] == nil { entry["studyHour"] = Calendar.current.component(.hour, from: Date()) }
+            if let roundMinutes {
+                let minutes = max(0,min(480,roundMinutes))
+                entry["roundMinutes"] = minutes
+                if minutes > 0 {
+                    entry["roundTargetMs"] = min(Int.max - 28_800_000, max(0,elapsedMs)) + minutes * 60_000
+                } else { entry.removeValue(forKey: "roundTargetMs") }
             }
-            records.append(record)
-            root["完成记录"] = records
+            entry.removeValue(forKey: "roundFinishedAt")
+        } else if status == "paused" {
+            if roundMinutes == 0 {
+                for key in ["roundTargetMs", "roundMinutes", "roundFinishedAt"] { entry.removeValue(forKey: key) }
+            } else if let target = entry["roundTargetMs"] as? Int, elapsedMs >= target {
+                entry.removeValue(forKey: "roundTargetMs")
+                entry["roundFinishedAt"] = Int(Date().timeIntervalSince1970 * 1000)
+            }
+        } else {
+            for k in ["roundTargetMs","roundFinishedAt","roundMinutes"] { entry.removeValue(forKey: k) }
+            if status == "todo" {
+                entry.removeValue(forKey: "studyHour")
+                if elapsedMs == 0, var plan = root["计划"] as? [String: Any],
+                   var rows = plan["任务"] as? [[String: Any]], let i = rows.firstIndex(where: { Self.taskID($0) == id }),
+                   rows[i]["studyMaterialV1"] != nil {
+                    for k in ["studyMaterialV1","remainingAtMs","remainingMin"] { rows[i].removeValue(forKey: k) }
+                    plan["任务"] = rows; root["计划"] = plan
+                }
+            }
+        }
+        if entry["note"] == nil { entry["note"] = "" }
+        if let note { entry["note"] = note }
+        if entry["teach"] == nil { entry["teach"] = NSNull() }
+        if entry["teachRewarded"] == nil { entry["teachRewarded"] = false }
+        timers[id] = entry
+        root["任务计时"] = timers
+    }
+
+    /// Commit status, timer, stable identity and the completion record together.
+    @discardableResult
+    func finishTask(_ task: PlanTask, status: String, elapsedMs: Int, from: String = "ios", assisted: Bool? = nil) -> Bool {
+        let current = timer(for:task.id)
+        guard ["done","stopped"].contains(status), elapsedMs >= 0,
+              !(current.isRunning && current.timerDevice == "windows"),
+              !["done","stopped"].contains(current.status), !task.markedComplete else { return false }
+        let resolvedTaskUUID = TaskIdentityHelper.normalizedUUID(task.taskUUID) ?? TaskIdentityHelper.makeUUID()
+        do {
+            try commitStudyEdit(owner:spaceID,version:dataVersion,keys:["计划","任务状态","任务计时","完成记录"]) { root in
+                guard var plan = root["计划"] as? [String:Any], var tasks = plan["任务"] as? [[String:Any]],
+                      root["完成记录"] == nil || root["完成记录"] is [[String:Any]],
+                      root["任务计时"] == nil || root["任务计时"] is [String:Any],
+                      root["任务状态"] == nil || root["任务状态"] is [String:Any] else { throw StudyChangeError.invalid }
+                if let entry = (root["任务计时"] as? [String:Any])?[task.id], !(entry is [String:Any]) { throw StudyChangeError.invalid }
+                let hits = tasks.indices.filter { Self.taskID(tasks[$0]) == task.id }
+                guard hits.count == 1, let index = hits.first, let live = Self.parseTask(tasks[index]),
+                      live.stableId == task.stableId, task.fullDate == live.fullDate, !live.markedComplete else { throw StudyChangeError.stale }
+                if live.taskUUID == nil {
+                    tasks[index]["id"] = resolvedTaskUUID
+                    if tasks[index]["taskId"] == nil { tasks[index]["taskId"] = resolvedTaskUUID }
+                    let refs = tasks[index]["legacyRefs"] as? [String] ?? []
+                    tasks[index]["legacyRefs"] = TaskIdentityHelper.mergedLegacyRefs(refs,currentKey:task.id)
+                    plan["任务"] = tasks
+                    root["计划"] = plan
+                }
+                Self.setTimer(&root,id:task.id,status:status,elapsedMs:elapsedMs,lastStart:nil)
+                var records = root["完成记录"] as? [[String:Any]] ?? []
+                var record: [String:Any] = [
+                    "id":UUID().uuidString, "taskId":resolvedTaskUUID, "task":task.name, "date":task.date,
+                    "slot":task.slot, "type":task.type ?? "", "status":status == "done" ? "已完成" : "已终止",
+                    "completedAt":TaskDate.stampFormatter.string(from:Date()),
+                    "minutes":(Double(elapsedMs) / 60_000 * 10).rounded() / 10, "from":from
+                ]
+                if let estimate = task.plannedMinutes { record["plannedMinutes"] = estimate }
+                if let source = live.independentReviewOf { record["independentReviewOf"] = source }
+                if status == "done" {
+                    CompletionHistory.set(assisted, in:&record)
+                    if let sample = Self.completedSample(task: task, root: root, elapsedMs: elapsedMs) { record["studySampleV1"] = sample }
+                }
+                records.append(record)
+                root["完成记录"] = records
+            }
+        } catch {
+            lastError = error.localizedDescription
+            GlobalToastCenter.shared.show(error.localizedDescription)
+            return false
         }
         let actionResult: LearningActionResult = status == "done" ? .completed : .endedEarly
         if let event = LearningEventV1.actionEnded(taskId: resolvedTaskUUID,
@@ -591,29 +635,7 @@ final class LocalStore: ObservableObject {
                                                   durationSec: max(0, elapsedMs / 1000)) {
             LearningEventStore.shared.record(event, enqueueReviewEvidence: false)
         }
-    }
-
-    private func ensureTaskUUID(for task: PlanTask) -> String {
-        if let existing = TaskIdentityHelper.normalizedUUID(task.taskUUID) {
-            return existing
-        }
-        let legacyKey = task.id
-        var resolved = TaskIdentityHelper.makeUUID()
-        mutate { root in
-            guard var plan = root["计划"] as? [String: Any],
-                  var tasks = plan["任务"] as? [[String: Any]],
-                  let index = tasks.firstIndex(where: { Self.taskID($0) == legacyKey }) else { return }
-            if let existing = TaskIdentityHelper.normalizedUUID(tasks[index]["id"] as? String) {
-                resolved = existing
-            } else {
-                tasks[index]["id"] = resolved
-            }
-            let existingRefs = tasks[index]["legacyRefs"] as? [String] ?? []
-            tasks[index]["legacyRefs"] = TaskIdentityHelper.mergedLegacyRefs(existingRefs, currentKey: legacyKey)
-            plan["任务"] = tasks
-            root["计划"] = plan
-        }
-        return resolved
+        return true
     }
 
     // MARK: - 睡眠（主存档 ios.sleep + 独立文件）
@@ -831,7 +853,11 @@ final class LocalStore: ObservableObject {
                 guard let iso = part["date"] as? String, iso.count == 10, let begin = part["start"] as? Int,
                       let end = part["end"] as? Int, begin >= 0, end > begin, end <= 1440 else { return nil }
                 return PlanTask.StudySegment(date: iso, start: begin, end: end)
-            }
+            },
+            dueDate: dict["dueDate"] as? String,
+            dueTime: dict["dueTime"] as? String,
+            markedComplete: Self.boolValue(dict["completed"]) ?? false,
+            independentReviewOf: dict["independentReviewOf"] as? String
         )
     }
 

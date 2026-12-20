@@ -71,6 +71,25 @@ struct StudyHelperApp: App {
                             .privacySensitive(privacy.enabled)
                             .preferredColorScheme(tone.scheme)
                     }
+                    .sheet(item:$router.reminder) { target in
+                        ZStack {
+                            if privacy.enabled && privacy.shieldVisible {
+                                PrivacyShieldView()
+                            } else {
+                                NavigationStack { ReminderTasksPage(target:target) }
+                            }
+                        }
+                        .environmentObject(store)
+                        .environmentObject(sync)
+                        .environmentObject(syncV2)
+                        .environmentObject(auth)
+                        .environmentObject(review)
+                        .environmentObject(placement)
+                        .environmentObject(router)
+                        .environmentObject(content)
+                        .privacySensitive(privacy.enabled)
+                        .preferredColorScheme(tone.scheme)
+                    }
                     .onChange(of: store.dataVersion) { _, _ in
                         StudyHabits.shared.schedule(store:store, sync:sync)
                         WidgetSnapshotPublisher.publish(store: store)
@@ -81,6 +100,8 @@ struct StudyHelperApp: App {
                         store.bootstrap()
                         boot.localCount = store.todayTasks().count
                         StudyHabits.shared.activate(store)
+                        KnowledgeRaidStore.shared.activate(store.spaceFileToken)
+                        IdeaSparkStore.shared.activate(store.spaceFileToken)
                         TodayHandoffManager.shared.activate(store.spaceID)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         // 先探测 v2：可用时由它接管实体同步，并让旧引擎停写整份快照。
@@ -124,6 +145,8 @@ struct StudyHelperApp: App {
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
+                        KnowledgeRaidStore.shared.activate(store.spaceFileToken)
+                        IdeaSparkStore.shared.activate(store.spaceFileToken)
                         TodayHandoffManager.shared.activate(store.spaceID)
                         StudyHabits.shared.schedule(store:store, sync:sync)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)

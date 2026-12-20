@@ -119,6 +119,7 @@ struct StudyWeekPeek: View {
     @State private var destination: StudioDestination?
     @State private var applied = false
     @State private var showStrategy = false
+    @State private var reviewCompletions = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -150,6 +151,9 @@ struct StudyWeekPeek: View {
         .presentationDragIndicator(.visible)
         .onAppear { studio.activate(store); load() }
         .onChange(of: store.spaceID) { _, _ in dismiss() }
+        .sheet(isPresented:$reviewCompletions, onDismiss:load) {
+            NavigationStack { CompletionReviewPage() }.environmentObject(store)
+        }
         .sheet(item: $destination, onDismiss: load) { StudioSheet(target: $0) }
     }
 
@@ -171,6 +175,10 @@ struct StudyWeekPeek: View {
                 }
             }.font(.caption).foregroundStyle(DS.Palette.text3)
             Divider()
+            let history = store.completionHistory()
+            link(history.summary,history.ai > 0 ? "查看本周完成方式与独立复练" : "查看或补标完成方式") {
+                reviewCompletions = true
+            }
             if week.attempts > 0 {
                 Text("逐题 \(week.attempts) 题 · 复做解决 \(week.recovered) 题 · 超时答完 \(week.slow) 题")
                     .font(.footnote).foregroundStyle(DS.Palette.text2)

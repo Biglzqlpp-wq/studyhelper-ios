@@ -154,6 +154,38 @@ struct VocabPage: View {
 
     @ViewBuilder
     private var wordsContent: some View {
+        NavigationLink {
+            TextbookVocabLabView()
+                .environmentObject(store)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "books.vertical.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(DS.Palette.brass)
+                    .frame(width: 34, height: 34)
+                    .background(DS.Palette.brass.opacity(0.14))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("教材单元背词 · 心理学四阶检验")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(DS.Palette.text1)
+                    Text("选人教/外研/译林册次与单元 · 辨认 → JOL校准 → 拼写耗时 → +3重测")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.text3)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(DS.Palette.brass)
+            }
+            .padding(12)
+            .background(DS.Palette.card)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+
         LSStatStrip(items: [
             .init(value: "\(todayRow.newCount)/\(dailyNew)", label: "高考新词", hot: true),
             .init(value: "\(todayRow.shortNewCount)/\(dailyNewShort)", label: "短期新词", hot: dailyNewShort > 0),

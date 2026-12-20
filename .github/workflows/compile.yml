@@ -28,6 +28,10 @@ jobs:
         run: |
           swiftc Sources/AI/TodayButlerPlanner.swift Tests/Standalone/TodayButlerPlannerSelfTest.swift -o /tmp/todayos-butler-test
           /tmp/todayos-butler-test
+          swiftc -parse-as-library Sources/Local/Models.swift Sources/Notify/ReminderLogic.swift Tests/Standalone/ReminderTest.swift -o /tmp/study-reminders
+          TZ=Asia/Shanghai /tmp/study-reminders
+          swiftc -parse-as-library Sources/Local/Models.swift Sources/Local/CompletionHistory.swift Tests/Standalone/CompletionHistoryTest.swift -o /tmp/completion-history
+          TZ=Asia/Shanghai /tmp/completion-history
           swiftc Sources/Focus/StudyRuntime.swift Sources/TodayOS/LedgerMath.swift Tests/Standalone/StudioRuntimeTest.swift -framework JavaScriptCore -o /tmp/study-studio-test
           /tmp/study-studio-test
           mkdir -p "$RUNNER_TEMP/sleep"

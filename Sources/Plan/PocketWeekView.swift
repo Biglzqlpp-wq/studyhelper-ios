@@ -134,6 +134,7 @@ struct PocketWeekView: View {
                         var preferences = options
                         preferences.carry = nil
                         preferences.save(store.spaceFileToken)
+                        Task { await ReminderScheduler.shared.reschedule(store: store) }
                         planner.budgetMinutes = budget
                         status = "已保存，不会自动更改任务。"
                     }.disabled(!options.valid)
@@ -218,6 +219,9 @@ extension LocalStore {
                           let a = p["start"] as? Int, let b = p["end"] as? Int, a >= 0, b > a, b <= 1440,
                           day <= ((rows[i]["dueDate"] as? String).flatMap({ $0.isEmpty ? nil : $0 }) ?? "9999-12-31") else {
                         throw StudyChangeError.invalid
+                    }
+                    if day == rows[i]["dueDate"] as? String, let text = rows[i]["dueTime"] as? String, !text.isEmpty {
+                        guard let minute = ReminderLogic.minute(text), b <= minute else { throw StudyChangeError.invalid }
                     }
                     total += b - a
                 }

@@ -7,6 +7,7 @@ final class AppRouter: ObservableObject {
     static let shared = AppRouter()
 
     @Published var route: SystemDeepLink?
+    @Published var reminder: ReminderDestination?
 
     private init() {}
 

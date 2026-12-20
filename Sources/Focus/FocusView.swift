@@ -71,8 +71,7 @@ struct FocusView: View {
         .confirmationDialog("将「\(completing?.name ?? "")」记为完成？",
                             isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } }),
                             titleVisibility: .visible, presenting: completing) { task in
-            Button("完成任务") { finish(task) }
-            Button("取消", role: .cancel) {}
+            CompletionChoices { mode in finish(task,assisted:mode) }
         }
         .onChange(of: store.spaceID) { _, _ in completing = nil }
         .onDisappear {
@@ -155,13 +154,13 @@ struct FocusView: View {
         GeminiPetStore.shared.setPoseForFocus(active: true)
     }
 
-    private func finish(_ task: PlanTask) {
+    private func finish(_ task: PlanTask, assisted: Bool?) {
         guard let snap = engine.snapshot, snap.taskID == task.id,
               store.timer(for: task.id).timerDevice != "windows",
               !["done", "stopped"].contains(store.status(for: task.id)) else { return }
         let seconds = max(0, (snap.allocatedSeconds ?? snap.totalMinutes * 60) - snap.remaining(at: Date()))
         engine.finish(store: store, completed: true, reason: "专注完成")
-        store.finishTask(task, status: "done", elapsedMs: store.timer(for: task.id).elapsedMs, from: "focuslock-ios")
+        guard store.finishTask(task, status:"done", elapsedMs:store.timer(for:task.id).elapsedMs, from:"focuslock-ios", assisted:assisted) else { return }
         if seconds >= 60 { GeminiPetStore.shared.rewardFocus(minutes: seconds / 60) }
         GeminiPetStore.shared.setPoseForFocus(active: false)
         DSHaptics.success()

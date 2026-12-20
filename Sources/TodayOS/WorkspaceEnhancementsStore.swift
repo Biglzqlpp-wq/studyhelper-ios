@@ -25,10 +25,40 @@ final class KnowledgeRaidStore: ObservableObject {
 
     @Published private(set) var items: [KnowledgeRaidItem] = []
 
-    private let storageKey = "todayos.ios.raids.v1"
+    private let oldKey = "todayos.ios.raids.v1"
+    private var storageKey = ""
+    @Published private(set) var canImport = false
+    @Published private(set) var storageIssue = false
 
-    private init() {
-        load()
+    private init() {}
+
+    func activate(_ owner: String) {
+        let key = oldKey + "." + owner
+        guard key != storageKey else { return }
+        storageKey = key
+        let defaults = UserDefaults.standard
+        canImport = defaults.data(forKey:oldKey) != nil && defaults.string(forKey:oldKey + ".claimed") == nil
+        items = []
+        storageIssue = false
+        if let data = defaults.data(forKey:key) {
+            do { items = try JSONDecoder().decode([KnowledgeRaidItem].self,from:data) }
+            catch { storageIssue = true }
+        }
+    }
+
+    func importPrevious() {
+        let defaults = UserDefaults.standard
+        guard canImport, !storageKey.isEmpty, !storageIssue, defaults.string(forKey:oldKey + ".claimed") == nil,
+              let data = defaults.data(forKey:oldKey),
+              let old = try? JSONDecoder().decode([KnowledgeRaidItem].self,from:data) else { return }
+        var known = Set(items.map { $0.id })
+        let combined = items + old.filter { known.insert($0.id).inserted }
+        guard let encoded = try? JSONEncoder().encode(combined) else { return }
+        defaults.set(encoded,forKey:storageKey)
+        guard defaults.data(forKey:storageKey) == encoded else { storageIssue = true; return }
+        items = combined
+        defaults.set(storageKey,forKey:oldKey + ".claimed")
+        canImport = false
     }
 
     var lockedItem: KnowledgeRaidItem? {
@@ -36,6 +66,7 @@ final class KnowledgeRaidStore: ObservableObject {
     }
 
     func add(subject: String, topic: String, note: String, targetRounds: Int) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         let cleanTopic = topic.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanTopic.isEmpty else { return }
         for i in items.indices { items[i].isLocked = false }
@@ -52,6 +83,7 @@ final class KnowledgeRaidStore: ObservableObject {
     }
 
     func lock(id: String) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         for i in items.indices {
             items[i].isLocked = (items[i].id == id)
         }
@@ -59,6 +91,7 @@ final class KnowledgeRaidStore: ObservableObject {
     }
 
     func incrementRound(id: String) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         items[idx].doneRounds += 1
         items[idx].updatedAt = Date().timeIntervalSince1970
@@ -66,6 +99,7 @@ final class KnowledgeRaidStore: ObservableObject {
     }
 
     func remove(id: String) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         items.removeAll(where: { $0.id == id })
         if !items.isEmpty && !items.contains(where: { $0.isLocked }) {
             items[0].isLocked = true
@@ -73,28 +107,10 @@ final class KnowledgeRaidStore: ObservableObject {
         save()
     }
 
-    private func load() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
-           let decoded = try? JSONDecoder().decode([KnowledgeRaidItem].self, from: data) {
-            items = decoded
-            return
-        }
-        items = [
-            KnowledgeRaidItem(
-                subject: "数学",
-                topic: "圆锥曲线韦达定理与非对称化简",
-                note: "先列联立判别式，再写坐标代换，避免半路算漏系数",
-                targetRounds: 5,
-                doneRounds: 1,
-                isLocked: true
-            )
-        ]
-    }
-
     private func save() {
-        if let data = try? JSONEncoder().encode(items) {
-            UserDefaults.standard.set(data, forKey: storageKey)
-        }
+        guard !storageKey.isEmpty, !storageIssue, let data = try? JSONEncoder().encode(items) else { return }
+        UserDefaults.standard.set(data,forKey:storageKey)
+        if UserDefaults.standard.data(forKey:storageKey) != data { storageIssue = true }
     }
 }
 
@@ -134,13 +150,44 @@ final class IdeaSparkStore: ObservableObject {
 
     @Published private(set) var items: [IdeaSparkItem] = []
 
-    private let storageKey = "todayos.ios.ideas.v1"
+    private let oldKey = "todayos.ios.ideas.v1"
+    private var storageKey = ""
+    @Published private(set) var canImport = false
+    @Published private(set) var storageIssue = false
 
-    private init() {
-        load()
+    private init() {}
+
+    func activate(_ owner: String) {
+        let key = oldKey + "." + owner
+        guard key != storageKey else { return }
+        storageKey = key
+        let defaults = UserDefaults.standard
+        canImport = defaults.data(forKey:oldKey) != nil && defaults.string(forKey:oldKey + ".claimed") == nil
+        items = []
+        storageIssue = false
+        if let data = defaults.data(forKey:key) {
+            do { items = try JSONDecoder().decode([IdeaSparkItem].self,from:data) }
+            catch { storageIssue = true }
+        }
+    }
+
+    func importPrevious() {
+        let defaults = UserDefaults.standard
+        guard canImport, !storageKey.isEmpty, !storageIssue, defaults.string(forKey:oldKey + ".claimed") == nil,
+              let data = defaults.data(forKey:oldKey),
+              let old = try? JSONDecoder().decode([IdeaSparkItem].self,from:data) else { return }
+        var known = Set(items.map { $0.id })
+        let combined = items + old.filter { known.insert($0.id).inserted }
+        guard let encoded = try? JSONEncoder().encode(combined) else { return }
+        defaults.set(encoded,forKey:storageKey)
+        guard defaults.data(forKey:storageKey) == encoded else { storageIssue = true; return }
+        items = combined
+        defaults.set(storageKey,forKey:oldKey + ".claimed")
+        canImport = false
     }
 
     func add(text: String, tag: IdeaSparkTag) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         let entry = IdeaSparkItem(tag: tag, text: clean)
@@ -149,18 +196,21 @@ final class IdeaSparkStore: ObservableObject {
     }
 
     func togglePin(id: String) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         items[idx].isPinned.toggle()
         save()
     }
 
     func markSynced(id: String) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         items[idx].syncedToInbox = true
         save()
     }
 
     func remove(id: String) {
+        guard !storageKey.isEmpty, !storageIssue else { return }
         items.removeAll(where: { $0.id == id })
         save()
     }
@@ -176,17 +226,10 @@ final class IdeaSparkStore: ObservableObject {
             }
     }
 
-    private func load() {
-        if let data = UserDefaults.standard.data(forKey: storageKey),
-           let decoded = try? JSONDecoder().decode([IdeaSparkItem].self, from: data) {
-            items = decoded
-        }
-    }
-
     private func save() {
-        if let data = try? JSONEncoder().encode(items) {
-            UserDefaults.standard.set(data, forKey: storageKey)
-        }
+        guard !storageKey.isEmpty, !storageIssue, let data = try? JSONEncoder().encode(items) else { return }
+        UserDefaults.standard.set(data,forKey:storageKey)
+        if UserDefaults.standard.data(forKey:storageKey) != data { storageIssue = true }
     }
 }
 

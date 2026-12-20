@@ -141,7 +141,8 @@ function weekPreview(input){
     return {date:d.date,slots,...(held.length?{held}:{}),capacity:slots.reduce((n,[a,b])=>n+b-a,0),used:0,plan:[]};
   });
   const ids=new Set(),waiting=new Map(),unplaced=[],alternatives=[];
-  const ordered=(a,b)=>a.due-b.due || b.score-a.score || a.index-b.index;
+  const ordered=(a,b)=>a.due-b.due || a.latest-b.latest || b.score-a.score || a.index-b.index;
+  function windowEnd(d,t,end){return d.date===t.deadlineDay?Math.min(end,t.latest):end}
   for(const [index,t] of tasks.entries()){
     check(t && typeof t==='object' && !Array.isArray(t),'task');
     validateTask(t);
@@ -151,6 +152,9 @@ function weekPreview(input){
     if(t.completed||retained.has(t.id))continue;
     const date=t.date??days[0].date;
     const target=day(date), due=t.dueDate?day(t.dueDate):Infinity;
+    const clock=t.dueDate&&t.dueTime?String(t.dueTime):'';
+    check(!clock||/^([01]?\d|2[0-3]):[0-5]\d$/.test(clock),'deadline');
+    const latest=clock?Number(clock.split(':')[0])*60+Number(clock.slice(-2)):1440;
     const locked=!!(t.fixed||t.started||t.locked);
     const earliest=Math.max(first,t.earliestStart?day(t.earliestStart):first,t.allowEarly&&!locked?first:target);
     const pin=locked?Math.max(first,target):null;
@@ -163,7 +167,7 @@ function weekPreview(input){
     const minimum=t.minSegment??10;
     check(integer(minimum,180)&&minimum>=1,'minSegment');
     const entry={id:t.id,index,name:String(t.name||t.id).slice(0,200),minutes:duration.minutes,duration,splittable,minimum,locked,required:!!t.required,
-      subject:String(t.subject||'综合'),date,earliest,due,pin,fixedStart:t.fixedStart,score:score+1,reasons};
+      subject:String(t.subject||'综合'),date,earliest,due,latest,deadlineDay:t.dueDate,pin,fixedStart:t.fixedStart,score:score+1,reasons};
     if(t.kind==='fallback'&&!locked&&!t.required)alternatives.push(entry);
     else waiting.set(t.id,entry);
   }
@@ -188,7 +192,7 @@ function weekPreview(input){
       .sort((a,b)=>Number(b.fixedStart!==undefined)-Number(a.fixedStart!==undefined)||ordered(a,b));
     for(const t of fixed){
       if(t.earliest>now||t.due<now){fail(t,'DATE_CONFLICT');continue;}
-      const i=d.slots.findIndex(([a,b])=>(t.fixedStart??a)>=a && (t.fixedStart??a)+t.minutes<=b);
+      const i=d.slots.findIndex(([a,b])=>(t.fixedStart??a)>=a && (t.fixedStart??a)+t.minutes<=windowEnd(d,t,b));
       if(i<0){fail(t,'LOCK_CONFLICT',Math.max(0,t.minutes-Math.max(0,...d.slots.map(([a,b])=>b-a))));continue;}
       place(d,t,i,t.fixedStart??d.slots[i][0],'LOCKED');
     }
@@ -208,7 +212,7 @@ function weekPreview(input){
     const change=last&&last.subject!==t.subject?switchMin:0;
     const rest=streak>=focusMin?breakMin:0;
     const start=last?Math.max(a,last.end+Math.max(change,rest)):a;
-    const room=b-start;
+    const room=windowEnd(d,t,b)-start;
     if(room<=0)return null;
     const cap=allowPart?Math.min(limit,room,breakMin?focusMin:1440):room;
     let n=Math.min(cap,t.minutes);
@@ -261,11 +265,11 @@ function weekPreview(input){
     const now=first+index;
     const pending=[...waiting.values()].filter(t=>!t.locked&&t.earliest<=now&&t.due>=now);
     for(const [start,end] of [...d.slots]){
-      const pool=pending.filter(t=>waiting.has(t.id)&&!t.required&&!t.splittable&&t.minutes<=max&&t.minutes<=end-start)
+      const pool=pending.filter(t=>waiting.has(t.id)&&!t.required&&!t.splittable&&t.minutes<=max&&t.minutes<=windowEnd(d,t,end)-start)
         .map(t=>({...t,score:t.score+(t.due===now?40:0)+(t.date===d.date?3:0)})).sort(ordered);
       let pos=start;
       let ranked=choose(pool,end-start);
-      if(switchMin || breakMin){
+      if(switchMin || breakMin || pool.some(t=>t.due===now&&t.latest<1440)){
         const ids=new Set(ranked.map(t=>t.id));
         ranked.push(...pool.filter(t=>!ids.has(t.id)));
       }
@@ -273,7 +277,10 @@ function weekPreview(input){
         const i=d.slots.findIndex(x=>x[0]===pos);
         if(i<0)break;
         const last=d.plan.filter(x=>x.end<=pos).sort((a,b)=>b.end-a.end)[0];
-        if(switchMin && last) ranked.sort((a,b)=>Number(b.subject===last.subject)-Number(a.subject===last.subject));
+        if(switchMin || ranked.some(t=>t.due===now&&t.latest<1440)){
+          ranked.sort((a,b)=>(a.due===now?a.latest:1440)-(b.due===now?b.latest:1440)||
+            (switchMin && last?Number(b.subject===last.subject)-Number(a.subject===last.subject):0));
+        }
         const t=ranked.shift(),f=fit(d,i,t,max,false);
         if(!f)continue;
         put(d,i,t,f,t.date>d.date?'EARLY':t.due===now?'DUE':'VALUE');
@@ -291,7 +298,7 @@ function weekPreview(input){
     delete d.slots;
   }
   const alt=alternatives.filter(t=>t.earliest<=first&&t.due>=first&&t.minutes<=max&&
-    result[0].plan.some(x=>!x.locked && !x.required && x.minutes>=t.minutes)).sort(ordered)[0];
+    result[0].plan.some(x=>!x.locked && !x.required && x.minutes>=t.minutes && x.start+t.minutes<=windowEnd(result[0],t,x.end))).sort(ordered)[0];
   return {algorithm:'week-preview-v1',readOnly:true,days:result,unplaced,
     fallback:alt?{id:alt.id,name:alt.name,minutes:alt.minutes}:null};
 }

@@ -9,10 +9,10 @@ enum StudySchedule {
         var samples = [[String: Any]]()
         for r in records.reversed() where samples.count < 180 {
             guard let name = r["task"] as? String, let stamp = r["completedAt"] as? String,
-                  let date = TaskDate.dayFormatter.date(from: String(stamp.prefix(10))),
+                  let date = TaskDate.dayFormatter.date(from: stamp.prefix(10).replacingOccurrences(of:"/",with:"-")),
                   let age = Calendar.current.dateComponents([.day], from: date, to: now).day,
                   (0...56).contains(age), ["done", "已完成"].contains(r["status"] as? String ?? ""),
-                  r["from"] as? String != "school-v1", let ms = r["minutes"] as? NSNumber, ms.doubleValue >= 2 else { continue }
+                  r["aiAssisted"] as? Bool != true, r["from"] as? String != "school-v1", let ms = r["minutes"] as? NSNumber, ms.doubleValue >= 2 else { continue }
             let origin = byID[r["taskId"] as? String ?? ""]?.first
             let planned = r["plannedMinutes"] as? Int ?? origin?.plannedMinutes ?? 0
             let info = r["studySampleV1"] as? [String:Any]
@@ -62,7 +62,7 @@ enum StudySchedule {
             entry["earliest"] = row["earliestStart"] as? String
             if let dateText = row["dueDate"] as? String, let date = TaskDate.dayFormatter.date(from: dateText),
                let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: date).day {
-                entry["due"] = (days + 1) * 1440
+                entry["due"] = days * 1440 + (ReminderLogic.minute(task.dueTime ?? "") ?? 1440)
             }
             items.append(entry)
         }

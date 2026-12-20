@@ -5,6 +5,7 @@ import JavaScriptCore
 @MainActor
 enum QuickWeekEngine {
     struct DayWindow: Decodable {
+        let slots: [[Int]]
         let start: Int
         let end: Int
         let busy: [[Int]]
@@ -178,7 +179,7 @@ enum QuickWeekEngine {
                         data["fixedStart"] = h * 60 + m
                     }
                 }
-                for key in ["purpose","earliestStart","dueDate"] {
+                for key in ["purpose","earliestStart","dueDate","dueTime"] {
                     if let v = row[key] as? String, !v.isEmpty { data[key] = v }
                 }
                 tasks.append(task)

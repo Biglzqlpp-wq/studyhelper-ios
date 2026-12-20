@@ -1,192 +1,115 @@
 import SwiftUI
+import UIKit
 
-/// 提醒中心：通知总开关、夜间免打扰、排程预览与重排。
 struct ReminderCenterPage: View {
     @EnvironmentObject private var store: LocalStore
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
     @ObservedObject private var scheduler = ReminderScheduler.shared
-
     @AppStorage(ReminderSettingsKey.enabled) private var enabled = true
     @AppStorage(ReminderSettingsKey.quietFrom) private var quietFrom = "22:30"
     @AppStorage(ReminderSettingsKey.quietTo) private var quietTo = "06:30"
     @AppStorage(ReminderSettingsKey.extraTen) private var extraTen = false
+    @AppStorage(ReminderSettingsKey.early) private var early = false
+    @AppStorage(ReminderSettingsKey.paper) private var paper = false
+    @AppStorage(ReminderSettingsKey.names) private var names = false
+    @AppStorage(ReminderSettingsKey.useRoutine) private var routine = true
 
     var body: some View {
-        LSPage(no: "04", en: "NOTIFY", title: "提醒中心",
-               subtitle: "到点提醒，按预算排队，不轰炸。",
-               sideTop: "\(scheduler.pendingCount) / 60", sideBottom: "LOCAL") {
-
-            statusCard
-            rulesCard
-            previewSection
-
-            Button {
-                Task {
-                    await scheduler.reschedule(store: store)
-                    ScheduledTaskActivity.shared.reschedule(store: store)
-                }
-            } label: {
-                Text("立即重排 RESCHEDULE").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(LSButtonStyle())
-
-            Text("免费自签不能使用「时效性通知」。若开启了专注模式，请把本 App 加入允许列表，否则普通提醒可能延后。")
-                .font(DS.Typography.small)
-                .foregroundStyle(DS.Palette.text5)
-                .lineSpacing(3)
-                .padding(.horizontal, 2)
-        }
-        .task { await scheduler.refreshStatus() }
-        .onChange(of: enabled) { _, _ in
-            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
-        }
-        .onChange(of: quietFrom) { _, _ in
-            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
-        }
-        .onChange(of: quietTo) { _, _ in
-            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
-        }
-        .onChange(of: extraTen) { _, _ in
-            Task { await scheduler.reschedule(tasks: ReminderScheduler.activeTasks(store)) }
-        }
-    }
-
-    // MARK: - 状态
-
-    private var statusCard: some View {
-        DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                LSCardHeader(kicker: "STATUS / 通知状态",
-                             tag: scheduler.authorized ? "AUTHORIZED" : "NEED AUTH")
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(enabled ? "提醒已开启" : "提醒已关闭")
-                            .font(DS.Typography.body)
-                            .foregroundStyle(DS.Palette.text1)
-                        Text(scheduler.lastSummary)
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.text4)
-                    }
-                    Spacer()
-                    Toggle("", isOn: $enabled)
-                        .labelsHidden()
-                        .tint(DS.Palette.accent)
-                }
-
-                if !scheduler.authorized {
-                    Button {
-                        Task {
-                            await scheduler.requestAuthorization()
-                            await scheduler.reschedule(store: store)
-                        }
-                    } label: {
-                        Text("开启系统通知权限").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle(kind: .ghost))
-                }
-
-                HStack(spacing: 6) {
-                    Chip(text: "待发 \(scheduler.pendingCount) 条", tint: DS.Palette.accent)
-                    Chip(text: "上限 60 条")
-                    Chip(text: "系统上限 64")
-                }
-            }
-        }
-    }
-
-    // MARK: - 规则
-
-    private var rulesCard: some View {
-        DSCard {
-            VStack(alignment: .leading, spacing: 11) {
-                LSCardHeader(kicker: "RULES / 提醒规则")
-
-                Text("每个任务默认 4 个提醒点：提前 1 天 / 2 小时 / 10 分钟 / 到点。开启补提醒会再加一条 +10 分钟。加入任务时取消勾选「到点提醒」的任务不参与排程；填了「提醒时间」的按该时间算。")
-                    .font(DS.Typography.small)
-                    .foregroundStyle(DS.Palette.text4)
-                    .lineSpacing(3)
-
-                Toggle(isOn: $extraTen) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("+10 分钟补提醒")
-                            .font(DS.Typography.body)
-                            .foregroundStyle(DS.Palette.text2)
-                        Text("每个任务最多 5 条")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.text5)
-                    }
-                }
-                .tint(DS.Palette.accent)
-
-                Rectangle().fill(DS.Palette.separator).frame(height: 1)
-
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("免打扰开始")
-                            .font(DS.Typography.label)
-                            .tracking(1.2)
-                            .foregroundStyle(DS.Palette.text4)
-                        TextField("22:30", text: $quietFrom)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(DS.Palette.text1)
-                            .padding(9)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("免打扰结束")
-                            .font(DS.Typography.label)
-                            .tracking(1.2)
-                            .foregroundStyle(DS.Palette.text4)
-                        TextField("06:30", text: $quietTo)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(DS.Palette.text1)
-                            .padding(9)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    }
-                }
-
-                Text("免打扰时段内的提醒会被跳过；格式为 HH:mm，可跨午夜。")
-                    .font(DS.Typography.label)
-                    .foregroundStyle(DS.Palette.text5)
-            }
-        }
-    }
-
-    // MARK: - 预览
-
-    private var previewSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LSSection(index: "01", title: "接下来会提醒", trailing: "最多 8 条")
-
-            let items = scheduler.preview(tasks: ReminderScheduler.activeTasks(store))
-            DSCard(padding: 12) {
-                if items.isEmpty {
-                    EmptyStateView(icon: "bell.slash",
-                                   title: "近期没有排程",
-                                   message: "给任务填上日期和提醒时间（HH:mm），提醒会自动排进来。")
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(items) { item in
-                            HStack(spacing: 8) {
-                                Rectangle()
-                                    .fill(DS.Palette.accent)
-                                    .frame(width: 2, height: 16)
-                                Text(item.title)
-                                    .font(DS.Typography.small)
-                                    .foregroundStyle(DS.Palette.text2)
-                                    .lineLimit(1)
-                                Spacer()
+        LSPage(no:"04", en:"NOTIFY", title:"计划提醒", sideTop:"\(scheduler.pendingCount)", sideBottom:"系统待发") {
+            DSCard {
+                VStack(alignment:.leading, spacing:10) {
+                    Toggle("计划与待办",isOn:$enabled).tint(DS.Palette.accent)
+                    Text(scheduler.lastSummary).font(DS.Typography.small).foregroundStyle(DS.Palette.text3)
+                    if let failure = scheduler.failure { Text(failure).foregroundStyle(DS.Palette.accent) }
+                    if !scheduler.authorized && enabled {
+                        Button {
+                            if scheduler.denied, let url = URL(string:UIApplication.openNotificationSettingsURLString) {
+                                openURL(url)
+                            } else {
+                                Task {
+                                    await scheduler.requestAuthorization()
+                                    await scheduler.reschedule(store:store)
+                                }
                             }
-                            .padding(.vertical, 8)
-                            .overlay(alignment: .bottom) {
-                                Rectangle().fill(DS.Palette.separator).frame(height: 1)
-                            }
-                        }
+                        } label: {
+                            Text(scheduler.denied ? "打开系统通知设置" : "允许 iPhone 通知").frame(maxWidth:.infinity)
+                        }.buttonStyle(LSButtonStyle())
                     }
                 }
             }
+            if enabled {
+                preview
+                rules
+            }
+            Button { update() } label: {
+                Label("重新检查系统排程",systemImage:"arrow.clockwise").frame(maxWidth:.infinity)
+            }.buttonStyle(LSButtonStyle(kind:.ghost))
+            Text("提醒在 iPhone 本机安排。电脑上的新增、改期或完成会在手机同步后生效。系统专注模式可能延后显示。")
+                .font(DS.Typography.small).foregroundStyle(DS.Palette.text4)
         }
+        .task { await scheduler.reschedule(store:store) }
+        .onChange(of:phase) { _, next in if next == .active { update() } }
+        .onChange(of:[enabled, early, extraTen, paper, routine, names]) { _,_ in update() }
+        .onChange(of:[quietFrom,quietTo]) { _,_ in update() }
+    }
+
+    private var preview: some View {
+        VStack(alignment:.leading,spacing:9) {
+            LSSection(index:"01", title:"接下来", trailing:"最近 8 条")
+            if scheduler.queue.isEmpty {
+                Text(scheduler.authorized ? "新建任务时开启到点提醒，或长按已有任务调整。" : "开启权限后，这里会显示系统实际接收的提醒。")
+                    .font(DS.Typography.small).foregroundStyle(DS.Palette.text4)
+            } else {
+                ForEach(Array(scheduler.queue.prefix(8))) { item in
+                    NavigationLink { ReminderTasksPage(target:.init(keys:item.keys)) } label: {
+                        HStack(spacing:12) {
+                            Rectangle().fill(DS.Palette.brass).frame(width:2,height:30)
+                            VStack(alignment:.leading,spacing:4) {
+                                Text(item.fire.formatted(.dateTime.month().day().hour().minute()))
+                                    .monospacedDigit().foregroundStyle(DS.Palette.brass)
+                                Text(item.title).foregroundStyle(DS.Palette.text1)
+                            }
+                            Spacer()
+                            Image(systemName:"chevron.right")
+                        }.font(DS.Typography.small).padding(10).background(DS.Palette.card)
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var rules: some View {
+        DSCard {
+            VStack(alignment:.leading,spacing:10) {
+                LSCardHeader(kicker:"RULES / 提醒时机")
+                Text("计划开始、分段学习和待办截止时提醒。同一时刻的任务合在一起。")
+                    .font(DS.Typography.small).foregroundStyle(DS.Palette.text3)
+                Toggle("提前 10 分钟",isOn:$early)
+                Toggle("未开始时，10 分钟后再提醒",isOn:$extraTen)
+                Toggle("工作日前一晚备好纸质材料",isOn:$paper)
+                Toggle("在通知里显示任务名",isOn:$names)
+                Rectangle().fill(DS.Palette.separator).frame(height:1)
+                Toggle("只在已保存的可用时段提醒",isOn:$routine)
+                DatePicker("免打扰开始",selection:clock($quietFrom, defaultMinute:1350),displayedComponents:.hourAndMinute)
+                DatePicker("免打扰结束",selection:clock($quietTo, defaultMinute:390),displayedComponents:.hourAndMinute)
+                Text(quietFrom == quietTo ? "起止相同，夜间免打扰已关闭。" : "免打扰期间跳过提醒。已保存的七天安排包含周末和临时调课。")
+                    .font(DS.Typography.small).foregroundStyle(DS.Palette.text4)
+            }.font(DS.Typography.body).tint(DS.Palette.accent)
+        }
+    }
+
+    private func update() {
+        Task { await scheduler.reschedule(store:store) }
+    }
+
+    private func clock(_ raw: Binding<String>, defaultMinute: Int) -> Binding<Date> {
+        Binding(get:{
+            let m = ReminderLogic.minute(raw.wrappedValue) ?? defaultMinute
+            return Calendar.current.date(bySettingHour:m/60, minute:m%60, second:0, of:Date()) ?? Date()
+        }, set:{ value in
+            let c = Calendar.current
+            raw.wrappedValue = ReminderLogic.time(c.component(.hour,from:value)*60 + c.component(.minute,from:value))
+        })
     }
 }

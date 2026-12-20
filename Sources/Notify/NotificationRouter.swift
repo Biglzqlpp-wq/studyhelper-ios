@@ -2,9 +2,7 @@ import Combine
 import Foundation
 import UserNotifications
 
-/// 通知点击与前台展示的统一入口。
-/// 「完成」快捷动作会直接结算对应任务，并重排剩余提醒；
-/// 同时监听存档变化，任务新增/改期/完成后自动重排（2 秒防抖）。
+/// Opening is always foreground-only. Completion is verified in the current account.
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationRouter()
 
@@ -18,18 +16,19 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
 
-        let done = UNNotificationAction(identifier: ReminderScheduler.doneActionIdentifier,
-                                        title: "标记完成",
-                                        options: [.authenticationRequired])
+        let open = UNNotificationAction(identifier: ReminderScheduler.openActionIdentifier,
+                                        title: "查看待办与计时",
+                                        options: [.foreground,.authenticationRequired])
         let category = UNNotificationCategory(identifier: ReminderScheduler.categoryIdentifier,
-                                              actions: [done],
+                                              actions: [open],
                                               intentIdentifiers: [],
                                               options: [])
         center.setNotificationCategories([category])
 
+        cancellables.removeAll()
         lastFingerprint = Self.fingerprint(store)
         store.objectWillChange
-            .debounce(for: .seconds(2), scheduler: RunLoop.main)
+            .debounce(for: .milliseconds(350), scheduler: RunLoop.main)
             .sink { [weak self, weak store] _ in
                 guard let self, let store else { return }
                 Task { @MainActor in self.handleStoreChange(store) }
@@ -52,9 +51,13 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     /// 只关心会影响排程的字段，避免同步/计时抖动造成无意义重排。
     @MainActor
     private static func fingerprint(_ store: LocalStore) -> String {
-        store.allTasks().map { task in
-            "\(task.id)|\(task.time ?? "")|\(task.reminderEnabled)|\(task.reminderTime ?? "")|\(store.timer(for: task.id).status)"
-        }.joined(separator: ";")
+        var value = Hasher()
+        value.combine(store.spaceFileToken)
+        for task in store.allTasks() {
+            value.combine(task)
+            value.combine(store.status(for:task.id))
+        }
+        return String(value.finalize())
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
@@ -71,18 +74,15 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
-        guard response.actionIdentifier == ReminderScheduler.doneActionIdentifier else { return }
-        let info = response.notification.request.content.userInfo
-        guard let taskID = info["taskID"] as? String else { return }
-
-        let handled: Bool = await MainActor.run {
-            guard let store = self.store,
-                  let task = store.allTasks().first(where: { $0.id == taskID }) else { return false }
-            let elapsed = store.timer(for: taskID).elapsedMs(now: Date())
-            store.finishTask(task, status: "done", elapsedMs: elapsed, from: "notification")
-            return true
+        let request = response.notification.request
+        guard request.identifier.hasPrefix(ReminderScheduler.identifierPrefix),
+              response.actionIdentifier == UNNotificationDefaultActionIdentifier ||
+              response.actionIdentifier == ReminderScheduler.openActionIdentifier else { return }
+        let keys = request.content.userInfo["targets"] as? [String] ?? []
+        await MainActor.run {
+            let router = AppRouter.shared
+            router.route = nil
+            router.reminder = ReminderDestination(keys: keys)
         }
-        guard handled, let store = self.store else { return }
-        await ReminderScheduler.shared.reschedule(store: store)
     }
 }

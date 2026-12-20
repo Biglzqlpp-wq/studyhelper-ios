@@ -9,6 +9,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
     case dataBoard         = "data"      // 战情数据舱：首屏全宽 8 视图高清坐标 + 态势条 + 隐性滑坡预警
     case morningRecite     = "recite"    // 早读背诵馆：暖纸琥珀护眼大字排版 + 挖空/生词/语音复盘
 
+    case recovery = "recovery"
     var id: String { rawValue }
 
     var code: String {
@@ -18,6 +19,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "DRILL"
         case .dataBoard:         return "TELEMETRY"
         case .morningRecite:     return "RECITE"
+        case .recovery:          return "REST"
         }
     }
 
@@ -28,6 +30,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "提分攻坚"
         case .dataBoard:         return "数据看板"
         case .morningRecite:     return "早读背诵"
+        case .recovery:          return "课间休整"
         }
     }
 
@@ -38,6 +41,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "target"
         case .dataBoard:         return "chart.xyaxis.line"
         case .morningRecite:     return "book.pages.fill"
+        case .recovery:          return "cup.and.saucer.fill"
         }
     }
 
@@ -48,6 +52,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return DS.Palette.brass
         case .dataBoard:         return Color(hex: 0x5BA4E6)
         case .morningRecite:     return Color(hex: 0xE8B058)
+        case .recovery:          return DS.Palette.brass
         }
     }
 
@@ -58,6 +63,7 @@ enum HomeLayoutMode: String, CaseIterable, Identifiable {
         case .drillReview:       return "主攻考点 · 练习工具"
         case .dataBoard:         return "学科趋势 · 成绩变化"
         case .morningRecite:     return "拍书挖空 · 真题生词"
+        case .recovery:          return "呼吸 · 休息 · 返回学习"
         }
     }
 }
@@ -91,6 +97,7 @@ struct OverviewPage: View {
 
     @State private var swapIndex: Int = 0
     @State private var showAllTasks: Bool = false
+    @State private var taskToComplete: PlanTask?
     @State private var showStatusSheet: Bool = false
     @State private var showLightenSheet: Bool = false
     @State private var showRescheduleSheet: Bool = false
@@ -132,6 +139,12 @@ struct OverviewPage: View {
     // 15 分钟温柔充电闹钟
     @State private var relaxClockActive: Bool = false
     @State private var relaxClockRemainSec: Int = 0
+    @State private var restDeadline = Date()
+    @State private var readingDeadline = Date()
+    @State private var readingMinutes = 5
+    @State private var readingPaused = false
+    @State private var analyticsWeek: StudioWeek?
+    @State private var moreHome = false
 
     // 0.40s PRTS 工作空间过场重载遮罩
     @State private var switchingToMode: HomeLayoutMode? = nil
@@ -155,7 +168,15 @@ struct OverviewPage: View {
 
     private var tasks: [PlanTask] { store.todayTasks() }
     private var doneTasks: [PlanTask] { tasks.filter { store.status(for: $0.id) == "done" } }
-    private var pendingTasks: [PlanTask] { tasks.filter { store.status(for: $0.id) != "done" } }
+    private var pendingTasks: [PlanTask] {
+        tasks.filter { !$0.markedComplete && !["done","stopped"].contains(store.status(for:$0.id)) }
+    }
+    private var readingTask: PlanTask? {
+        pendingTasks.first { task in
+            let text = task.name + (task.type ?? "")
+            return ["英语","语文","背诵","单词","朗读","默写","早读","古诗"].contains(where: { text.contains($0) })
+        }
+    }
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
@@ -184,115 +205,13 @@ struct OverviewPage: View {
             ? plannerV3.totalPendingMinutes(tasks: tasks, store: store)
             : pacer.remainingMinutes
 
-        LSPage(no: "01", en: mode.code, title: greeting,
+        LSPage(no: "01", en: mode.code, title: mode == .overview ? greeting : mode.title,
                sideTop: headDate, sideBottom: headWeekday, back: false) {
 
             if mode == .overview {
                 OverviewSummary(pendingMinutes: pendingMinutes,
                                 openGuide: { showOnboardingSheet = true }, openWeek: { showWeeklyDigestModal = true })
-            } else {
-            // 1. 每日名句紧贴「晚上好 / 上午好」正下方
-            DailyQuoteCard(compact: true)
-
-            // 2. 核心数据总览卡（今日进度 + 心流就绪度 + 我的总余额，融合星狼氛围底纹）
-            homeDataDashboardCard(pendingMinutes: pendingMinutes)
-            HStack(spacing: 12) {
-                NavigationLink { TimerPage(initialMode:"evening") } label: {
-                    Label("晚自习", systemImage: "moon.stars").frame(maxWidth:.infinity)
-                }.buttonStyle(LSButtonStyle(kind:.ghost))
-                Button { showWeeklyDigestModal = true } label: {
-                    Label("周报", systemImage: "chart.bar").frame(maxWidth:.infinity)
-                }.buttonStyle(LSButtonStyle(kind:.ghost))
-            }
-
-            // 3. 首选行动引导与高频快捷栏（精简重复入口，只在需要时展示接力/预警）
-            if !quickReason.isEmpty, let hero = heroTask {
-                Button {
-                    DSHaptics.tap()
-                    quickFlow.activeSheet = .pocketAdvisor
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(DS.Palette.brass)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("此刻首选：\(hero.name)")
-                                .font(.system(size: 12.5, weight: .bold))
-                                .foregroundStyle(DS.Palette.text1)
-                                .lineLimit(1)
-                            Text(quickReason)
-                                .font(.system(size: 11))
-                                .foregroundStyle(DS.Palette.text3)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 4)
-                        Text("开干 ›")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(DS.Palette.brass)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(DS.Palette.card)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(DS.Palette.brass.opacity(0.34), lineWidth: 1)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-
-            topStatusAndActionsBar
-
-            // 按需浮现：跨端接力 / 连续引导 / 消费提醒（无事不占位）
-            HandoffContinuityStrip()
-            if let relay = deepEngine.continuityRelay {
-                Button {
-                    DSHaptics.light()
-                    IndustrialNavState.shared.sidebarRoute = relay.route
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(relay.badge)
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 6).padding(.vertical, 2.5)
-                            .background(DS.Palette.brass)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
-                        Text(relay.title)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(DS.Palette.text1)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text("\(relay.actionLabel) ›")
-                            .font(.system(size: 11.5, weight: .bold))
-                            .foregroundStyle(DS.Palette.accent)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(DS.Palette.accentSoft)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(DS.Palette.accent.opacity(0.35), lineWidth: 0.9)
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-
-            if let warn = deepEngine.impulseSpendWarning {
-                HStack(spacing: 7) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(DS.Palette.warning)
-                    Text(warn)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(DS.Palette.text2)
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(DS.Palette.warning.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            }
-
+                NextReminderLink(compact: true)
             }
             // 4. 工作视图横滑切换栏（唯一入口，与下方主内容无缝联动）
             SectionTopBar(
@@ -309,15 +228,45 @@ struct OverviewPage: View {
                 OverviewDetails()
                 DailyQuoteCard(compact: true)
             case .nightStudy:
-                nightStudyLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
+                let next = pendingTasks.first(where:{ store.timer(for:$0.id).isRunning }) ?? heroTask ?? pendingTasks.first
+                nightStudyLayout(heroTask:next,pendingMinutes:pendingMinutes)
             case .drillReview:
+                let history = store.completionHistory()
+                if history.ai > 0 {
+                    NavigationLink { CompletionReviewPage() } label: {
+                        Label("本周使用 AI 辅助 \(history.ai) 次 · 选一道独立复练",systemImage:"pencil.and.list.clipboard")
+                            .frame(maxWidth:.infinity)
+                    }.buttonStyle(LSButtonStyle(kind:.ghost))
+                }
                 drillReviewLayout(heroTask: heroTask, pendingMinutes: pendingMinutes)
             case .dataBoard:
+                if let week = analyticsWeek {
+                    DSCard {
+                        VStack(alignment:.leading,spacing:12) {
+                            Text("近七天 · 本机学习记录").font(DS.Typography.cardTitle)
+                            StudyTrend(week:week)
+                            Text(store.completionHistory().summary).font(DS.Typography.label).foregroundStyle(DS.Palette.brass)
+                            Button("打开本周速览") { showWeeklyDigestModal = true }.buttonStyle(LSButtonStyle(kind:.ghost))
+                        }
+                    }
+                }
                 dataBoardLayout(pendingCount: max(pendingTasks.count, pacer.pendingItems.count), pendingMinutes: pendingMinutes)
             case .morningRecite:
-                morningReciteLayout(heroTask: heroTask)
+                morningReciteLayout(heroTask:readingTask)
+            case .recovery:
+                recoverySanctuaryLayout()
+            }
+            if mode != .overview && mode != .recovery {
+                DisclosureGroup("其他状态与快捷操作",isExpanded:$moreHome) {
+                    supplementalHome(heroTask:heroTask,pendingMinutes:pendingMinutes)
+                }.tint(DS.Palette.brass)
             }
         }
+        .task(id:homeModeRaw + String(store.dataVersion) + store.spaceFileToken) {
+            guard mode == .dataBoard else { return }
+            analyticsWeek = try? StudySchedule.week(store)
+        }
+        .onChange(of:homeModeRaw) { _,_ in moreHome = false }
         .overlay {
             if let target = switchingToMode {
                 workspaceReloadVeil(target: target)
@@ -336,7 +285,11 @@ struct OverviewPage: View {
             if sheet == nil { refreshQuickFirst() }
         }
         .animation(.easeInOut(duration: 0.2), value: homeModeRaw)
-        .onChange(of: store.spaceID) { _, _ in homeModeRaw = "overview" }
+        .onChange(of: store.spaceID) { _, _ in
+            homeModeRaw = "overview"; analyticsWeek = nil
+            relaxClockActive=false; start5Active=false; readingPaused=false; start5DoneSheet=false
+            switchingToMode=nil; showWeeklyDigestModal=false; showIdeaSheet=false; showRaidSheet=false
+        }
         .refreshable {
             async let headlines: Void = NewsStore.shared.refresh(NewsStore.front, manual: true)
             await sync.syncNow(reason: "refresh")
@@ -365,7 +318,12 @@ struct OverviewPage: View {
                       StudyStudioStore.shared.active == nil, ((try? StudySchedule.week(store).total) ?? 0) > 0 {
                 let owner = store.spaceFileToken
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                    if owner == store.spaceFileToken && !showOnboardingSheet { showWeeklyDigestModal = true }
+                    if owner == store.spaceFileToken && mode == .overview && !showOnboardingSheet &&
+                        !showWeeklyDigestModal && !showStatusSheet && quickFlow.activeSheet == nil &&
+                        AppRouter.shared.reminder == nil && AppRouter.shared.route == nil &&
+                        StudyStudioStore.shared.active == nil && !store.allTasks().contains(where:{ store.timer(for:$0.id).isRunning }) {
+                        showWeeklyDigestModal = true
+                    }
                 }
             }
         }
@@ -388,27 +346,25 @@ struct OverviewPage: View {
                 if quickFlow.activeSheet == nil { refreshQuickFirst() }
             }
             if start5Active {
-                if start5SecLeft > 0 { start5SecLeft -= 1 }
-                else {
+                start5SecLeft = max(0,Int(ceil(readingDeadline.timeIntervalSince(date))))
+                if start5SecLeft == 0 {
                     start5Active = false
                     DSHaptics.success()
-                    os.logAction(mode: "5min", task: "5 分钟轻量启动", durationMin: 5, outcome: "done")
-                    start5DoneSheet = true
+                    os.logAction(mode:"5min",task:"早读",durationMin:readingMinutes,outcome:"done")
+                    start5DoneSheet = mode == .morningRecite
                 }
             }
             if relaxClockActive {
-                if relaxClockRemainSec > 0 {
-                    relaxClockRemainSec -= 1
-                } else {
-                    relaxClockActive = false
-                    DSHaptics.success()
-                }
+                relaxClockRemainSec = max(0,Int(ceil(restDeadline.timeIntervalSince(date))))
+                if relaxClockRemainSec == 0 { relaxClockActive=false; DSHaptics.success() }
             }
         }
-        .confirmationDialog("这 5 分钟启动完成了，接下来？", isPresented: $start5DoneSheet, titleVisibility: .visible) {
+        .confirmationDialog("这轮早读结束了，接下来？", isPresented: $start5DoneSheet, titleVisibility: .visible) {
             Button("顺手延长 10 分钟继续学") {
                 os.logAction(mode: "extend", task: "延长学习", durationMin: 10, outcome: "extended", restarted: true)
                 start5SecLeft = 600
+                readingMinutes = 10
+                readingDeadline = Date().addingTimeInterval(600)
                 start5Active = true
             }
             Button("换下一项任务") { swapIndex += 1 }
@@ -620,6 +576,112 @@ struct OverviewPage: View {
     }
 
     /// 首页合并式核心数据仪表卡（今日完成度 + 心流就绪度 + 我的总余额，融合星狼氛围底纹）
+    private func supplementalHome(heroTask: PlanTask?, pendingMinutes: Int) -> some View {
+        VStack(spacing:12) {
+            // 1. 每日名句紧贴「晚上好 / 上午好」正下方
+
+            // 2. 核心数据总览卡（今日进度 + 心流就绪度 + 我的总余额，融合星狼氛围底纹）
+            homeDataDashboardCard(pendingMinutes: pendingMinutes)
+            HStack(spacing: 12) {
+                NavigationLink { TimerPage(initialMode:"evening") } label: {
+                    Label("晚自习", systemImage: "moon.stars").frame(maxWidth:.infinity)
+                }.buttonStyle(LSButtonStyle(kind:.ghost))
+                Button { showWeeklyDigestModal = true } label: {
+                    Label("周报", systemImage: "chart.bar").frame(maxWidth:.infinity)
+                }.buttonStyle(LSButtonStyle(kind:.ghost))
+            }
+
+            // 3. 首选行动引导与高频快捷栏（精简重复入口，只在需要时展示接力/预警）
+            if !quickReason.isEmpty, let hero = heroTask {
+                Button {
+                    DSHaptics.tap()
+                    quickFlow.activeSheet = .pocketAdvisor
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("此刻首选：\(hero.name)")
+                                .font(.system(size: 12.5, weight: .bold))
+                                .foregroundStyle(DS.Palette.text1)
+                                .lineLimit(1)
+                            Text(quickReason)
+                                .font(.system(size: 11))
+                                .foregroundStyle(DS.Palette.text3)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Text("开干 ›")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(DS.Palette.brass)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(DS.Palette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(DS.Palette.brass.opacity(0.34), lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+
+            topStatusAndActionsBar
+
+            // 按需浮现：跨端接力 / 连续引导 / 消费提醒（无事不占位）
+            HandoffContinuityStrip()
+            if let relay = deepEngine.continuityRelay {
+                Button {
+                    DSHaptics.light()
+                    IndustrialNavState.shared.sidebarRoute = relay.route
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(relay.badge)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 6).padding(.vertical, 2.5)
+                            .background(DS.Palette.brass)
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                        Text(relay.title)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(DS.Palette.text1)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("\(relay.actionLabel) ›")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(DS.Palette.accent)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(DS.Palette.accentSoft)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(DS.Palette.accent.opacity(0.35), lineWidth: 0.9)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let warn = deepEngine.impulseSpendWarning {
+                HStack(spacing: 7) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.Palette.warning)
+                    Text(warn)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(DS.Palette.text2)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(DS.Palette.warning.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+
+        }
+    }
+
     private func homeDataDashboardCard(pendingMinutes: Int) -> some View {
         let isDay = (colorScheme == .light)
         let total = tasks.count
@@ -813,7 +875,9 @@ struct OverviewPage: View {
         withAnimation(.easeOut(duration: 0.30)) {
             switchProgress = 1.0
         }
+        let identity = store.spaceFileToken
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            guard identity == store.spaceFileToken && switchingToMode == target else { return }
             homeModeRaw = target.rawValue
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) {
@@ -901,7 +965,7 @@ struct OverviewPage: View {
 
                     Text(activeHW != nil
                          ? "\(activeHW!.title) · 今晚预计 \(pacer.predictedFinishTimeString) 全部写完"
-                         : (heroTask?.name ?? "先花 15 秒录一下今晚各科作业"))
+                         : (heroTask?.name ?? "把今晚要完成的第一件事写下来"))
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text2)
                         .multilineTextAlignment(.center)
@@ -930,6 +994,17 @@ struct OverviewPage: View {
                             .frame(minHeight: 46)
                             .buttonStyle(LSButtonStyle(kind: .ghost))
                         }
+                    } else if let next = heroTask {
+                        let state = store.timer(for:next.id)
+                        if !state.note.isEmpty {
+                            Text("上次停在 " + state.note).font(DS.Typography.small).foregroundStyle(DS.Palette.brass)
+                        }
+                        NavigationLink { TimerPage(initialTaskID:next.id) } label: {
+                            Label(state.isRunning ? "回到计时" : "打开这项任务",systemImage:"timer").frame(maxWidth:.infinity)
+                        }.buttonStyle(LSButtonStyle())
+                        NavigationLink { TimerPage(initialMode:"evening") } label: {
+                            Text("按空档安排整晚").frame(maxWidth:.infinity)
+                        }.buttonStyle(LSButtonStyle(kind:.ghost))
                     } else {
                         NavigationLink {
                             AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date()))
@@ -1210,20 +1285,30 @@ struct OverviewPage: View {
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(Color(hex: 0xE8B058))
 
-                    if start5Active {
+                    if start5Active || readingPaused {
+                        ProgressView(value:Double(readingMinutes*60-start5SecLeft),total:Double(readingMinutes*60)).tint(DS.Palette.brass)
                         Text(String(format: "%02d:%02d", start5SecLeft / 60, start5SecLeft % 60))
                             .font(DS.Typography.numericLarge)
                             .foregroundStyle(DS.Palette.text1)
                         HStack(spacing: 8) {
-                            Button("完成这 5 分钟") {
-                                DSHaptics.success()
+                            Button("提前结束") {
                                 start5Active = false
-                                start5DoneSheet = true
+                                readingPaused = false
+                                let used = max(0,readingMinutes*60-start5SecLeft)
+                                if used >= 60 { os.logAction(mode:"5min",task:"早读",durationMin:used/60,outcome:"early_stop") }
                             }
                             .frame(maxWidth: .infinity, minHeight: 46)
                             .buttonStyle(LSButtonStyle(kind: .primary))
 
-                            Button("暂停") { start5Active = false }
+                            Button(readingPaused ? "继续" : "暂停") {
+                                if readingPaused {
+                                    readingDeadline = Date().addingTimeInterval(Double(start5SecLeft))
+                                } else {
+                                    start5SecLeft = max(0,Int(ceil(readingDeadline.timeIntervalSinceNow)))
+                                }
+                                readingPaused.toggle()
+                                start5Active = !readingPaused
+                            }
                                 .frame(minHeight: 46)
                                 .buttonStyle(LSButtonStyle(kind: .ghost))
                         }
@@ -1307,6 +1392,7 @@ struct OverviewPage: View {
                                 relaxClockActive = false
                                 relaxClockRemainSec = 0
                             } else {
+                                restDeadline = Date().addingTimeInterval(900)
                                 relaxClockRemainSec = 15 * 60
                                 relaxClockActive = true
                             }
@@ -1638,7 +1724,10 @@ struct OverviewPage: View {
                         HStack(spacing: 6) {
                             Button {
                                 DSHaptics.tap()
-                                store.toggleTaskDone(task)
+                                if st == "done" { store.toggleTaskDone(task) }
+                                else if store.timer(for:task.id).isRunning || st == "stopped" {
+                                    GlobalToastCenter.shared.show("请在计时器核对当前状态")
+                                } else { taskToComplete = task }
                             } label: {
                                 TaskSummaryRow(task: task, status: st)
                                     .padding(.vertical, 4)
@@ -1679,6 +1768,15 @@ struct OverviewPage: View {
                 }
             }
         }
+        .confirmationDialog("这项任务是否用了 AI 辅助？",
+                            isPresented:Binding(get:{ taskToComplete != nil },set:{ if !$0 { taskToComplete=nil } }),
+                            titleVisibility:.visible,presenting:taskToComplete) { task in
+            CompletionChoices { mode in
+                let timer = store.timer(for:task.id)
+                if !timer.isRunning { store.finishTask(task,status:"done",elapsedMs:timer.elapsedMs,assisted:mode) }
+            }
+        }
+        .onChange(of:store.spaceID) { _,_ in taskToComplete=nil }
     }
 
     private var singleDailyQuickDrillCard: some View {
@@ -1800,6 +1898,9 @@ struct OverviewPage: View {
 
     private func begin5MinStart(taskName: String) {
         start5SecLeft = 300
+        readingMinutes = 5
+        readingPaused = false
+        readingDeadline = Date().addingTimeInterval(300)
         start5Active = true
         os.logAction(mode: "5min", task: taskName, durationMin: 5, outcome: "started")
     }

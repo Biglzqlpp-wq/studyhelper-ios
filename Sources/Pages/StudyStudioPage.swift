@@ -20,6 +20,7 @@ struct StudyStudioPage: View {
     @State private var revising = false
     @State private var destination: StudioDestination?
     @State private var confirmEnd = false
+    @State private var completing: StudioSession?
     @State private var chosen = ""
     @State private var point = ""
     @State private var remark = ""
@@ -46,7 +47,7 @@ struct StudyStudioPage: View {
         }
         .onAppear { prepare() }
         .onChange(of: mode) { _, _ in prepare() }
-        .onChange(of: store.spaceID) { _, _ in destination = nil; prepare() }
+        .onChange(of: store.spaceID) { _, _ in completing = nil; destination = nil; prepare() }
         .onChange(of: studio.lastFinished) { _, id in
             if let id { destination = .review(id) }
         }
@@ -55,6 +56,17 @@ struct StudyStudioPage: View {
         .sheet(item: $destination, onDismiss: {
             if studio.active == nil && mode == "evening" { makePlan() }
         }) { StudioSheet(target: $0) }
+        .confirmationDialog("这项任务是否用了 AI 辅助？",
+                            isPresented:Binding(get:{ completing != nil },set:{ if !$0 { completing=nil } }),
+                            titleVisibility:.visible,presenting:completing) { intent in
+            CompletionChoices { mode in
+                guard let active = studio.active, active.id == intent.id, active.index == intent.index,
+                      active.phase == "linked", active.step.id == intent.step.id,
+                      let task = studio.task(store), task.id == intent.step.id,
+                      ["paused","running"].contains(store.status(for:task.id)) else { return }
+                studio.advance(store,complete:true,assisted:mode)
+            }
+        }
         .confirmationDialog("结束后保留已计时间，未开始的部分退出本次安排。",
                             isPresented: $confirmEnd, titleVisibility: .visible) {
             Button("结束本次计时") { studio.advance(store, end: true) }
@@ -502,7 +514,7 @@ struct StudyStudioPage: View {
             if !s.isDrill {
                 HStack {
                     if s.phase == "linked", let timer, ["paused","running"].contains(timer.status) {
-                        Button("完成任务") { studio.advance(store, complete:true) }.buttonStyle(LSButtonStyle())
+                        Button("完成任务") { completing = s }.buttonStyle(LSButtonStyle())
                     }
                     if s.index + 1 < s.steps.count {
                         Button(s.step.kind == "break" ? "跳过休息" : s.phase == "ready" ? "跳过此段" : "下一段") {

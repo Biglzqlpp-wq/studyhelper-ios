@@ -280,7 +280,7 @@ final class StudyStudioStore: ObservableObject {
         act("linked", ["elapsed": store.timer(for: task.id).elapsedMs], store: store)
     }
 
-    func advance(_ store: LocalStore, end: Bool = false, complete: Bool = false) {
+    func advance(_ store: LocalStore, end: Bool = false, complete: Bool = false, assisted: Bool? = nil) {
         guard let s = active, scope == store.spaceFileToken else { return }
         if let task = task(store), s.phase == "linked" {
             let current = store.timer(for: task.id)
@@ -296,7 +296,9 @@ final class StudyStudioStore: ObservableObject {
             let timer = store.timer(for: task.id)
             guard act("linked", ["elapsed": timer.elapsedMs], store: store) else { return }
             if complete && ["paused", "running"].contains(timer.status) {
-                store.finishTask(task, status: "done", elapsedMs: timer.elapsedMs)
+                guard store.finishTask(task,status:"done",elapsedMs:timer.elapsedMs,assisted:assisted) else {
+                    notice = "任务未保存，请先核对计划。"; return
+                }
             }
         }
         act(end ? "finish" : "next", store: store)

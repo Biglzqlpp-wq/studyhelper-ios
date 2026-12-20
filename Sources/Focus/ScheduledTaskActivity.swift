@@ -21,7 +21,7 @@ final class ScheduledTaskActivity {
 
         let upcoming = ReminderScheduler.activeTasks(store)
             .compactMap { task -> (PlanTask, Date)? in
-                guard let start = ReminderScheduler.taskDateTime(dayKey: task.date,
+                guard let start = ReminderScheduler.taskDateTime(dayKey: task.fullDate ?? task.date,
                                                                  time: task.time,
                                                                  now: now),
                       start > now.addingTimeInterval(120),

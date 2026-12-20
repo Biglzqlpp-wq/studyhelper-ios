@@ -169,6 +169,7 @@ struct SystemIntegrationPage: View {
                         Button {
                             Task {
                                 await ReminderScheduler.shared.requestAuthorization()
+                                await ReminderScheduler.shared.reschedule(store: store)
                                 await refreshNotificationStatus()
                                 StudyBriefScheduler.shared.reschedule(store: store, review: review)
                             }

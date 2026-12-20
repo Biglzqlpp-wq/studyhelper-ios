@@ -150,8 +150,9 @@ struct TimerPage: View {
         .confirmationDialog("将「\(task?.name ?? "")」记为完成？",
                             isPresented: Binding(get: { doneID != nil }, set: { if !$0 { doneID = nil } }),
                             titleVisibility: .visible, presenting: doneID) { id in
-            Button("完成任务") { if let task, task.id == id { finish(task) } }
-            Button("取消", role: .cancel) {}
+            CompletionChoices { mode in
+                if let task, task.id == id { finish(task,assisted:mode) }
+            }
         }
         .alert("下次从哪里继续？", isPresented: $editingNote) {
             TextField("如 第 42 页第 6 题，补辅助线", text: $checkpoint)
@@ -419,13 +420,13 @@ struct TimerPage: View {
         store.writeTimer(id:task.id,status:"paused",elapsedMs:ms,lastStart:nil)
     }
 
-    private func finish(_ task: PlanTask) {
+    private func finish(_ task: PlanTask, assisted: Bool?) {
         let current = store.timer(for: task.id)
         guard ["running","paused"].contains(current.status), !(current.isRunning && current.timerDevice == "windows") else { return }
         if focus.snapshot?.taskID == task.id { focus.finish(store:store,completed:true,reason:"完成任务") }
         let ms = store.timer(for:task.id).elapsedMs(now:Date())
-        store.finishTask(task,status:"done",elapsedMs:ms)
-        hint = ""
+        let saved = store.finishTask(task,status:"done",elapsedMs:ms,assisted:assisted)
+        hint = saved ? "" : "未完成保存，请在计划里核对任务状态。"
     }
 
     private func reset(_ task: PlanTask) {
