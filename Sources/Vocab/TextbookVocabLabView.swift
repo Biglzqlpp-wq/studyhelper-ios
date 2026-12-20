@@ -449,6 +449,24 @@ struct TextbookVocabLabView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
+
+                NavigationLink {
+                    VocabWorksheetView(
+                        editionName: currentEdition.name,
+                        volume: currentVolume,
+                        unit: currentUnit
+                    )
+                } label: {
+                    HStack {
+                        Image(systemName: "doc.text.fill")
+                        Text("生成单页 A4 检测单 (.docx) 与二刷闭环").font(.subheadline.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .foregroundStyle(DS.Palette.brass)
+                    .background(DS.Palette.card3)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
             }
         }
     }
