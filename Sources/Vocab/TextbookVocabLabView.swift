@@ -669,8 +669,8 @@ struct TextbookVocabLabView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                 Button("忘了/看答案") { finishProduction(step: step, ok: false) }
-                    .font(.subheadline.semibold())
-                    .frame(width: 112, minHeight: 42)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 112, height: 42)
                     .foregroundStyle(DS.Palette.text2)
                     .background(DS.Palette.card3)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -745,7 +745,7 @@ struct TextbookVocabLabView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                     Button("返回选单元") { phase = .browse }
-                        .font(.subheadline.semibold())
+                        .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(DS.Palette.text1)
                         .background(DS.Palette.card3)
