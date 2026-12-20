@@ -146,35 +146,59 @@ enum ScanProcessor {
 
     // MARK: - 导出
 
-    /// 每页先按 A4 排版渲染成单页 PDF，再用 PDFKit 合并，保证 PDF 是标准 A4 尺寸。
-    static func pdfData(from images: [UIImage], title: String) -> Data? {
-        guard !images.isEmpty else { return nil }
-        let document = PDFDocument()
-        let pageSize = CGSize(width: 595.2, height: 841.8)
-
-        for image in images {
-            autoreleasepool {
-                let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: pageSize))
-                let pageData = renderer.pdfData { context in
-                    context.beginPage()
-                    context.cgContext.setFillColor(UIColor.white.cgColor)
-                    context.cgContext.fill(CGRect(origin: .zero, size: pageSize))
-                    image.draw(in: aspectFitRect(image.size,
-                                                 in: CGRect(origin: .zero, size: pageSize)))
-                }
-                if let single = PDFDocument(data: pageData),
-                   let page = single.page(at: 0) {
-                    document.insert(page, at: document.pageCount)
-                }
+    enum ExportError: LocalizedError {
+        case page(Int)
+        case count(Int)
+        var errorDescription: String? {
+            switch self {
+            case .page(let n): return "第 \(n) 页无法生成，请检查该页或重拍。原稿已保留。"
+            case .count(let n): return "未生成完整的 \(n) 页文档，请预览选中页后重试。"
             }
         }
+    }
 
-        guard document.pageCount > 0 else { return nil }
-        document.documentAttributes = [
-            PDFDocumentAttribute.titleAttribute: title,
-            PDFDocumentAttribute.creatorAttribute: "StudyHelper"
-        ]
-        return document.dataRepresentation()
+    /// Render and release one processed image at a time. Never share a partial document.
+    static func pdfData(pages: [ScannedPage], title: String, numbered: Bool) throws -> Data {
+        guard !pages.isEmpty else { throw ExportError.count(0) }
+        let rect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [kCGPDFContextTitle as String: title,
+                               kCGPDFContextCreator as String: "StudyHelper"]
+        let renderer = UIGraphicsPDFRenderer(bounds: rect, format: format)
+        var failure: Int?
+        let data = renderer.pdfData { context in
+            for (index, page) in pages.enumerated() {
+                let rendered = autoreleasepool { () -> Bool in
+                    let image = page.rendered()
+                    guard image.size.width.isFinite, image.size.height.isFinite,
+                          image.size.width > 0, image.size.height > 0,
+                          image.cgImage != nil || image.ciImage != nil else { return false }
+                    context.beginPage()
+                    context.cgContext.setFillColor(UIColor.white.cgColor)
+                    context.cgContext.fill(rect)
+                    var body = rect
+                    if numbered { body.size.height -= 18 }
+                    image.draw(in: aspectFitRect(image.size, in: body))
+                    if numbered {
+                        let mark = "\(index + 1)  /  \(pages.count)" as NSString
+                        let style: [NSAttributedString.Key: Any] = [
+                            .font: UIFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium),
+                            .foregroundColor: UIColor.darkGray
+                        ]
+                        mark.draw(at: CGPoint(x: rect.midX - mark.size(withAttributes: style).width / 2,
+                                              y: rect.maxY - 24), withAttributes: style)
+                    }
+                    return true
+                }
+                if !rendered { failure = index + 1; break }
+            }
+        }
+        if let failure { throw ExportError.page(failure) }
+        guard let pdf = PDFDocument(data: data), pdf.pageCount == pages.count else {
+            throw ExportError.count(pages.count)
+        }
+        for index in pages.indices where pdf.page(at: index) == nil { throw ExportError.page(index + 1) }
+        return data
     }
 
     private static func aspectFitRect(_ imageSize: CGSize, in bounds: CGRect) -> CGRect {
@@ -193,24 +217,23 @@ enum ScanProcessor {
 
     static func writeTemporaryPDF(_ data: Data, name: String) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScanExports", isDirectory: true)
+            .appendingPathComponent("ScanExports/\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.removeItem(at: url)
-        }
         try data.write(to: url, options: .atomic)
         return url
     }
 
-    static func writeTemporaryImages(_ images: [UIImage], prefix: String) throws -> [URL] {
+    static func writeTemporaryImages(_ pages: [ScannedPage], prefix: String) throws -> [URL] {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ScanExports/\(prefix)", isDirectory: true)
+            .appendingPathComponent("ScanExports/\(prefix)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
         var urls: [URL] = []
-        for (index, image) in images.enumerated() {
-            guard let data = image.jpegData(compressionQuality: 0.92) else { continue }
+        for (index, page) in pages.enumerated() {
+            guard let data = autoreleasepool(invoking: { page.rendered().jpegData(compressionQuality: 0.92) }) else {
+                throw ExportError.page(index + 1)
+            }
             let url = directory.appendingPathComponent(String(format: "scan-%02d.jpg", index + 1))
             try data.write(to: url, options: .atomic)
             urls.append(url)

@@ -8,6 +8,8 @@ struct ScanPage: View {
     @EnvironmentObject private var sync: SyncEngine
 
     @State private var pages: [ScannedPage] = []
+    @State private var numberPDF = true
+    private var selectedPages: [ScannedPage] { pages.filter(\.included) }
     @State private var cover: ScanCover?
     @State private var replaceIndex: Int?
     @State private var previewPage: ScannedPage?
@@ -35,7 +37,7 @@ struct ScanPage: View {
 
     var body: some View {
         LSPage(no: "09", en: "SCAN", title: "扫描",
-               subtitle: "连拍多页，自动找纸边、透视校正；扫完自动变白底干净文档，可去手写。",
+               subtitle: pages.isEmpty ? "拍下整张试卷，先检查题号和图例。" : "按勾选顺序整理原稿，彩色图表优先保色。",
                sideTop: pages.isEmpty ? "NO PAGE" : "\(pages.count) PAGES",
                sideBottom: "LOCAL") {
 
@@ -46,7 +48,7 @@ struct ScanPage: View {
             if pages.isEmpty {
                 emptyCard
             } else {
-                pagesCard
+                pagesCard.disabled(busyText != nil)
                 exportCard
             }
 
@@ -131,7 +133,19 @@ struct ScanPage: View {
     private var pagesCard: some View {
         DSCard(padding: 12) {
             VStack(alignment: .leading, spacing: 0) {
-                LSCardHeader(kicker: "PAGES / 页面", tag: "\(pages.count) SHEET")
+                LSCardHeader(kicker: "PAGES / 页面", tag: "已选 \(selectedPages.count) / \(pages.count)")
+                HStack {
+                    Text("按页面顺序导出")
+                        .font(DS.Typography.small)
+                        .foregroundStyle(DS.Palette.text3)
+                    Spacer()
+                    Button(selectedPages.count == pages.count ? "取消全选" : "全选") {
+                        let next = selectedPages.count != pages.count
+                        for i in pages.indices { pages[i].included = next }
+                    }
+                    .font(DS.Typography.bodyStrong)
+                    .foregroundStyle(DS.Palette.accentBright)
+                }
                     .padding(.bottom, 8)
 
                 ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
@@ -158,7 +172,7 @@ struct ScanPage: View {
                 ZStack(alignment: .topLeading) {
                     Image(uiImage: page.thumbnail)
                         .resizable()
-                        .scaledToFill()
+                        .scaledToFit()
                         .frame(width: 74, height: 100)
                         .clipped()
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -175,6 +189,17 @@ struct ScanPage: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
+                    Button {
+                        guard pages.indices.contains(index), pages[index].id == page.id else { return }
+                        pages[index].included.toggle()
+                    } label: {
+                        Image(systemName: page.included ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(page.included ? DS.Palette.accentBright : DS.Palette.text4)
+                            .frame(width: 30, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(page.included ? "第 \(index + 1) 页已选，轻点取消" : "选入第 \(index + 1) 页")
                     Text("第 \(index + 1) 页")
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text2)
@@ -184,8 +209,20 @@ struct ScanPage: View {
                     Spacer(minLength: 4)
                 }
 
-                filterChips(index: index, page: page)
+                if !page.assessment.advice.isEmpty {
+                    Text(page.assessment.advice.joined(separator: " · "))
+                        .font(DS.Typography.small).foregroundStyle(DS.Palette.accentBright)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if page.assessment.diagram {
+                    Text(page.removeHandwriting ? "去手写可能擦除图例，请对照原图。" : "检测到彩色图线，已保留笔迹。")
+                        .font(DS.Typography.small).foregroundStyle(DS.Palette.text3)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    filterChips(index: index, page: page)
+                }
 
+                ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     smallButton("旋转", icon: "rotate.right") {
                         guard pages.indices.contains(index) else { return }
@@ -211,6 +248,7 @@ struct ScanPage: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("删除第 \(index + 1) 页")
+                }
                 }
             }
         }
@@ -297,12 +335,15 @@ struct ScanPage: View {
     private var exportCard: some View {
         DSCard {
             VStack(alignment: .leading, spacing: 10) {
-                LSCardHeader(kicker: "EXPORT / 导出", tag: "\(pages.count) PAGES")
+                LSCardHeader(kicker: "EXPORT / 导出", tag: "A4 · \(selectedPages.count) 页")
+                Toggle("PDF 页码", isOn: $numberPDF)
+                    .font(DS.Typography.small)
+                    .tint(DS.Palette.accent)
 
                 Button {
-                    exportPDF()
+                    Task { await exportPDF() }
                 } label: {
-                    Label("导出 PDF（多页合并）", systemImage: "doc.richtext")
+                    Label(selectedPages.isEmpty ? "请先勾选页面" : "导出 \(selectedPages.count) 页 PDF", systemImage: "doc.richtext")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle())
@@ -332,13 +373,13 @@ struct ScanPage: View {
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
 
-                Text("PDF / 图片都按当前档位导出为白底文档；存云盘上传的是白底 PDF。")
+                Text("仅使用勾选页。存云盘会上传所选页面合成的 PDF。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                     .lineSpacing(3)
             }
         }
-        .disabled(busyText != nil || !processingPages.isEmpty)
+        .disabled(selectedPages.isEmpty || busyText != nil || !processingPages.isEmpty)
     }
 
     private func secondaryButton(_ title: String,
@@ -389,6 +430,7 @@ struct ScanPage: View {
                                                             filter: old.filter,
                                                             rotation: old.rotation,
                                                             removeHandwriting: old.removeHandwriting)
+                                 pages[index].included = old.included
                                  replaceIndex = nil
                                  cover = nil
                                  if old.removeHandwriting {
@@ -493,7 +535,7 @@ struct ScanPage: View {
             errorText = "先扫描至少一页，再进入批注。"
             return
         }
-        let images = pages.map { $0.rendered() }
+        let images = selectedPages.map { $0.rendered() }
         guard let doc = InkDocumentStore.shared.create(title: "扫描批注", images: images) else {
             alertTitle = "手写批注"
             errorText = InkDocumentStore.shared.errorText ?? "批注稿创建失败。"
@@ -504,33 +546,20 @@ struct ScanPage: View {
                                       strokeCount: doc.strokeCount)
     }
 
-    private func exportPDF() {
-        guard !pages.isEmpty else { return }
-        guard processingPages.isEmpty else {
-            errorText = "还在生成干净文档，等这一页处理完再导出。"
-            return
-        }
+    @MainActor
+    private func exportPDF() async {
+        let snapshot = selectedPages
+        guard !snapshot.isEmpty, busyText == nil, processingPages.isEmpty else { return }
+        busyText = "正在合成 \(snapshot.count) 页 PDF…"
+        defer { busyText = nil }
         errorText = nil
-        busyText = "正在合成 PDF…"
-        let snapshot = pages
         let name = "扫描件-\(Self.stamp()).pdf"
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            let images = snapshot.map { $0.rendered() }
-            let data = ScanProcessor.pdfData(from: images, title: name)
-            DispatchQueue.main.async {
-                busyText = nil
-                guard let data else {
-                    errorText = "PDF 合成失败，请重试。"
-                    return
-                }
-                do {
-                    let url = try ScanProcessor.writeTemporaryPDF(data, name: name)
-                    shareFile = ScanShareFile(urls: [url])
-                } catch {
-                    errorText = "PDF 写入失败：\(error.localizedDescription)"
-                }
-            }
+        do {
+            let data = try await makePDFData(snapshot, title: name)
+            let url = try ScanProcessor.writeTemporaryPDF(data, name: name)
+            shareFile = ScanShareFile(urls: [url])
+        } catch {
+            errorText = error.localizedDescription
         }
     }
 
@@ -542,13 +571,12 @@ struct ScanPage: View {
         }
         errorText = nil
         busyText = "正在导出图片…"
-        let snapshot = pages
+        let snapshot = selectedPages
         let stamp = Self.stamp()
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let images = snapshot.map { $0.rendered() }
             do {
-                let urls = try ScanProcessor.writeTemporaryImages(images, prefix: "scan-\(stamp)")
+                let urls = try ScanProcessor.writeTemporaryImages(snapshot, prefix: "scan-\(stamp)")
                 DispatchQueue.main.async {
                     busyText = nil
                     if urls.isEmpty {
@@ -576,11 +604,18 @@ struct ScanPage: View {
         errorText = nil
         busyText = "正在生成 PDF…"
 
-        let images = await renderAllPages()
         let name = "扫描件-\(Self.stamp()).pdf"
-        guard let data = await makePDFData(images, title: name) else {
+        let data: Data
+        let owner = store.spaceFileToken
+        do { data = try await makePDFData(selectedPages, title: name) }
+        catch {
             busyText = nil
-            errorText = "PDF 合成失败，请重试。"
+            errorText = error.localizedDescription
+            return
+        }
+        guard owner == store.spaceFileToken else {
+            busyText = nil
+            errorText = "账号已切换，未上传扫描件。"
             return
         }
         guard let endpoint = await sync.examEndpoint() else {
@@ -602,14 +637,20 @@ struct ScanPage: View {
                 throw APIError.server(initResult.error ?? "服务端没有返回上传会话")
             }
             let chunkSize = initResult.chunkBytes > 0 ? initResult.chunkBytes : 4 * 1024 * 1024
+            guard chunkSize > 0, !data.isEmpty, (data.count - 1) / chunkSize + 1 == initResult.chunks else {
+                throw APIError.server("分片数量和文件大小不符，已停止上传。")
+            }
             for index in 0..<initResult.chunks {
+                try Task.checkCancellation()
+                guard owner == store.spaceFileToken else { throw APIError.server("账号已切换，已停止上传。") }
                 let start = index * chunkSize
                 let end = min(start + chunkSize, data.count)
-                guard start < end else { break }
-                _ = try await service.uploadChunk(uploadId: uploadId,
+                let receipt = try await service.uploadChunk(uploadId: uploadId,
                                                   index: index,
                                                   data: data.subdata(in: start..<end))
+                guard receipt.ok else { throw APIError.server(receipt.error ?? "服务端未确认分片，请重试。") }
             }
+            guard owner == store.spaceFileToken else { throw APIError.server("账号已切换，已停止上传。") }
             let finish = try await service.uploadFinish(uploadId: uploadId)
             guard finish.ok else {
                 throw APIError.server(finish.error ?? "上传收尾失败")
@@ -636,8 +677,13 @@ struct ScanPage: View {
         let noteId = UUID().uuidString
         var attachments: [[String: Any]] = []
         var savedFiles: [String] = []
+        let owner = store.spaceFileToken
         let images = await renderAllPages()
-
+        guard owner == store.spaceFileToken else {
+            busyText = nil
+            errorText = "账号已切换，未写入笔记。"
+            return
+        }
         do {
             for (index, image) in images.enumerated() {
                 guard let data = image.jpegData(compressionQuality: 0.9) else {
@@ -664,9 +710,6 @@ struct ScanPage: View {
                     "attachments": attachments,
                     "at": TaskDate.stampFormatter.string(from: Date())
                 ], at: 0)
-                if notes.count > 300 {
-                    notes.removeLast(notes.count - 300)
-                }
                 root["ios.notes"] = notes
             }
 
@@ -693,7 +736,7 @@ struct ScanPage: View {
 
     /// 多页成品图离主线程渲染，避免白底处理把界面卡住。
     private func renderAllPages() async -> [UIImage] {
-        let snapshot = pages
+        let snapshot = selectedPages
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let images = snapshot.map { $0.rendered() }
@@ -702,10 +745,13 @@ struct ScanPage: View {
         }
     }
 
-    private func makePDFData(_ images: [UIImage], title: String) async -> Data? {
-        await withCheckedContinuation { continuation in
+    private func makePDFData(_ snapshot: [ScannedPage], title: String) async throws -> Data {
+        let numbered = numberPDF
+        return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: ScanProcessor.pdfData(from: images, title: title))
+                continuation.resume(with: Result {
+                    try ScanProcessor.pdfData(pages: snapshot, title: title, numbered: numbered)
+                })
             }
         }
     }

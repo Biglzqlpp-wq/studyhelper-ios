@@ -159,7 +159,9 @@ struct DriveService {
             timeout: 120
         )
         let payload = try await send(request)
-        return try decode(DriveChunkResult.self, from: payload)
+        let result = try decode(DriveChunkResult.self, from: payload)
+        guard result.ok else { throw APIError.server(result.error ?? "服务端未接收此分片") }
+        return result
     }
 
     func uploadFinish(uploadId: String) async throws -> DriveFinishResult {

@@ -45,6 +45,7 @@ enum ScanDocumentRenderer {
                                filter: ScanFilter,
                                maxEdge: CGFloat) -> UIImage? {
         switch filter {
+        case .original: return ScanProcessor.downscaled(image, maxEdge: maxEdge)
         case .clean: return process(image, mode: .clean, maxEdge: maxEdge)
         case .enhanced: return process(image, mode: .enhanced, maxEdge: maxEdge)
         case .mono: return process(image, mode: .mono, maxEdge: maxEdge)

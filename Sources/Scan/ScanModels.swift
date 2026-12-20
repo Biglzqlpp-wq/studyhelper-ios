@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 扫描页的三档效果：白底 / 柔和 / 黑白。
-/// 三档都是「干净文档」输出——背景被归一化成白纸，区别只在灰度、淡彩与二值。
+/// 图表原色与三种纸稿效果。
 enum ScanFilter: String, CaseIterable, Identifiable {
-    case clean, enhanced, mono
+    case clean, enhanced, mono, original
 
     var id: String { rawValue }
 
@@ -13,6 +12,7 @@ enum ScanFilter: String, CaseIterable, Identifiable {
         case .clean: return "白底"
         case .enhanced: return "柔和"
         case .mono: return "黑白"
+        case .original: return "原色"
         }
     }
 
@@ -21,6 +21,7 @@ enum ScanFilter: String, CaseIterable, Identifiable {
         case .clean: return "纸面纯白、文字加深，适合阅读"
         case .enhanced: return "去阴影、保留淡彩，接近原件"
         case .mono: return "二值化，适合打印与复印"
+        case .original: return "保留原色和图例，适合地理图和实验图"
         }
     }
 
@@ -29,6 +30,7 @@ enum ScanFilter: String, CaseIterable, Identifiable {
         case .clean: return "doc.plaintext"
         case .enhanced: return "wand.and.stars"
         case .mono: return "circle.lefthalf.filled"
+        case .original: return "photo"
         }
     }
 }
@@ -45,20 +47,25 @@ struct ScannedPage: Identifiable {
     private(set) var prepared: UIImage?
     private(set) var thumbnail: UIImage
     let createdAt: Date
+    var included = true
+    let assessment: ScanAssessment
 
     init(id: UUID = UUID(),
          base: UIImage,
-         filter: ScanFilter = .clean,
+         filter: ScanFilter? = nil,
          rotation: Int = 0,
-         removeHandwriting: Bool = true,
+         removeHandwriting: Bool? = nil,
          prepared: UIImage? = nil) {
         self.id = id
         self.base = base
-        self.filter = filter
+        let inspection = ScanAssessment.inspect(base)
+        self.assessment = inspection
+        let effect = filter ?? (inspection.diagram ? .original : .clean)
+        self.filter = effect
         self.rotation = rotation
-        self.removeHandwriting = removeHandwriting
+        self.removeHandwriting = removeHandwriting ?? !inspection.diagram
         self.prepared = prepared
-        self.thumbnail = ScanProcessor.thumbnail(base, filter: filter, rotation: rotation)
+        self.thumbnail = ScanProcessor.thumbnail(base, filter: effect, rotation: rotation)
         self.createdAt = Date()
     }
 
@@ -73,6 +80,7 @@ struct ScannedPage: Identifiable {
 
     mutating func setFilter(_ newValue: ScanFilter) {
         guard newValue != filter else { return }
+        if newValue == .original { removeHandwriting = false }
         filter = newValue
         refreshThumbnail()
     }
