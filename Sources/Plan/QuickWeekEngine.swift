@@ -59,6 +59,7 @@ enum QuickWeekEngine {
         let minutes: Int
         let originalDate: String
         let locked: Bool
+        let estimateHint: String?
         let segmentCount: Int?
         let segment: Int?
     }
@@ -212,6 +213,8 @@ enum QuickWeekEngine {
                 var data: [String: Any] = [
                     "id": String(tasks.count), "date": origin, "name": task.name, "subject": subject(for: task),
                     "kind": "practice", "fixed": fixed, "started": started, "minutes": left,
+                    "slot": task.slot, "subjectLocked": task.subjectLocked,
+                    "needsEstimate": !fixed && !started && row["remainingMin"] == nil && (task.plannedMinutes ?? 0) <= 0,
                     "required": kind.contains("作业") || row["required"] as? Bool == true,
                     "wholePaper": row["wholePaper"] as? Bool == true || ["考试","试卷","整卷"].contains(where: { kind.contains($0) }),
                     "splittable": options.split && (row["splittable"] as? Bool ?? (kind == "练习" || (row["questions"] as? Int ?? 0) > 1))
@@ -234,7 +237,9 @@ enum QuickWeekEngine {
                 inputs.append(data)
             }
         }
-        let input: [String: Any] = ["days": days, "tasks": inputs, "energy": light ? "low" : planner.energy.rawValue,
+        let needsHistory = inputs.contains { $0["needsEstimate"] as? Bool == true }
+        let records = needsHistory ? (store.rawValue(forKey:"完成记录") as? [[String:Any]] ?? []) : []
+        let input: [String: Any] = ["days": days, "tasks": inputs, "workloadRecords": records, "energy": light ? "low" : planner.energy.rawValue,
                                    "pressure": options.pressure ? "high" : "normal", "switchMin": 3, "breakMin": 5]
         context.exception = nil
         guard let result = fn.call(withArguments: [input])?.toDictionary(), context.exception == nil,

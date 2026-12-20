@@ -47,6 +47,10 @@ struct PocketWeekView: View {
                                         .font(.caption.monospacedDigit())
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(block.name).font(.subheadline)
+                                        if let hint = block.estimateHint {
+                                            Text("估时 \(block.minutes) 分 · " + hint)
+                                                .font(.caption).foregroundStyle(DS.Palette.text3)
+                                        }
                                         if let count = block.segmentCount, count > 1 {
                                             Text("第 \(block.segment ?? 1) / \(count) 段").font(.caption)
                                         }

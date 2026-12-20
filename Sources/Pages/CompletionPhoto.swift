@@ -72,8 +72,8 @@ enum CompletionPhoto {
         }
         guard await current(), let file=files.first(where:{$0.name == name}),
               file.size>0,file.size<=Int64(limit) else { throw APIError.badPayload }
-        let raw = try await service.readingInput(file)
-        guard let bytes=Data(base64Encoded:raw.content), sha(bytes)==hash,
+        let bytes = try await service.fileBytes(file, limit: limit)
+        guard sha(bytes)==hash,
               bytes.starts(with:[0xff,0xd8]), await current() else { throw APIError.badPayload }
         return bytes
     }
@@ -130,10 +130,18 @@ struct CompletionPhotoRow: View {
     @State private var localHash:String?
     private var activeHash:String? { item.entry == nil ? (localHash ?? item.photoHash) : item.photoHash }
     @State private var hasPending=false
+    @State private var differentPhoto=false
+    @State private var confirmReplace=false
+    private var pendingBaseKey:String {
+        "todayos.photo.base."+CompletionPhoto.sha(Data((item.owner+"|"+item.recordKey).utf8))
+    }
     @State private var hasCache=false
     private var pending:URL { CompletionPhoto.pending(item.owner,item.recordKey) }
     private func refresh() {
         hasPending=FileManager.default.fileExists(atPath:pending.path)
+        let base = UserDefaults.standard.string(forKey: pendingBaseKey)
+        differentPhoto = hasPending && (base ?? "") != (activeHash ?? "")
+        if differentPhoto { notice = "另一端已换图，请核对本机和云盘照片。" }
         hasCache=activeHash.map { FileManager.default.fileExists(atPath:CompletionPhoto.cache(item.owner,$0).path) } ?? false
     }
     var body:some View {
@@ -148,7 +156,17 @@ struct CompletionPhotoRow: View {
             }
         }
         .onAppear { refresh() }
-        .onChange(of:item.photoHash) { _,_ in refresh() }
+        .onChange(of:item.photoHash) { _,_ in
+            confirmReplace=false
+            notice=""
+            refresh()
+        }
+        .confirmationDialog("用本机草稿替换完成记录中的照片？",isPresented:$confirmReplace,titleVisibility:.visible) {
+            Button("改用本机照片") { send(nil) }
+            Button("取消",role:.cancel) {}
+        } message: {
+            Text("原图仍保留在个人云盘。")
+        }
         .onChange(of:picker) { _,candidate in
             guard let candidate,!sending else { return }
             picker=nil
@@ -166,7 +184,13 @@ struct CompletionPhotoRow: View {
                 .font(.caption.bold()).foregroundStyle(DS.Palette.text2)
         }.buttonStyle(.plain)
         if hasPending {
-            Button("重试同步") { send(nil) }.buttonStyle(.plain).font(.caption.bold()).foregroundStyle(DS.Palette.brass)
+            if activeHash != nil {
+                Button("看云盘照片") { Task { await openPhoto(cloudOnly:true) } }
+                    .buttonStyle(.plain).font(.caption.bold()).foregroundStyle(DS.Palette.brass)
+            }
+            Button(differentPhoto ? "改用本机照片" : "重试同步") {
+                if differentPhoto { confirmReplace=true } else { send(nil) }
+            }.buttonStyle(.plain).font(.caption.bold()).foregroundStyle(DS.Palette.brass)
         }
     }
 
@@ -191,6 +215,7 @@ struct CompletionPhotoRow: View {
                     guard store.spaceFileToken==item.owner else { return }
                     stage="保存"
                     try CompletionPhoto.write(jpg,pending)
+                    UserDefaults.standard.set(activeHash ?? "", forKey:pendingBaseKey)
                 } else { jpg=try Data(contentsOf:pending) }
                 local=true
                 let hash=CompletionPhoto.sha(jpg)
@@ -198,29 +223,41 @@ struct CompletionPhotoRow: View {
                 let bytes=try await CompletionPhoto.transfer(svc,hash:hash,upload:jpg) { store.spaceFileToken==item.owner }
                 guard store.spaceFileToken==item.owner, (try? Data(contentsOf:pending))==jpg else { throw StudyChangeError.stale }
                 try CompletionPhoto.write(bytes,CompletionPhoto.cache(item.owner,hash))
-                if let entry=item.entry { try store.markPhoto(entry,hash:hash) }
+                if let entry=item.entry {
+                    if entry.photoHash != hash { try store.markPhoto(entry,hash:hash) }
+                }
                 else {
                     UserDefaults.standard.set(hash,forKey:CompletionPhotoTarget.practiceKey(item.owner,item.recordKey))
                     localHash=hash
                 }
                 // The only removed file is a verified, byte-identical temporary duplicate.
                 try FileManager.default.removeItem(at:pending)
-                notice="照片已同步。"
+                UserDefaults.standard.removeObject(forKey:pendingBaseKey)
+                notice = item.entry == nil ? "照片已存入个人云盘。" : "照片已上传，另一端同步计划后可查看。"
             } catch {
                 if store.spaceFileToken==item.owner {
-                    notice = local ? "照片已保存在本机。核对账号和连接后重试同步。" :
-                        (stage=="读取" ? "无法读取照片，请下载原图或改选 36 MB 以内的照片。" : "照片未保存，请检查设备空间后重试。")
+                    if local {
+                        if let api = error as? APIError, case .unauthorized = api {
+                            notice="照片已存本机。请在设置中重新登录当前账号，再点重试同步。"
+                        } else if let api = error as? APIError, case .server(let reason) = api {
+                            notice="照片已存本机。"+String(reason.prefix(85))
+                        } else {
+                            notice="照片已存本机。核对账号和连接后重试同步。"
+                        }
+                    } else {
+                        notice = stage=="读取" ? "无法读取照片，请下载原图或改选 36 MB 以内的照片。" : "照片未保存，请检查设备空间后重试。"
+                    }
                 }
             }
         }
     }
-    @MainActor private func openPhoto() async {
+    @MainActor private func openPhoto(cloudOnly:Bool=false) async {
         guard !sending,item.owner==store.spaceFileToken else {return}
         sending=true
         defer {sending=false;refresh()}
         do {
             let bytes:Data
-            if hasPending { bytes=try Data(contentsOf:pending) }
+            if hasPending && !cloudOnly { bytes=try Data(contentsOf:pending) }
             else if let h=activeHash {
                 let local=CompletionPhoto.cache(item.owner,h)
                 if let data=try? Data(contentsOf:local), CompletionPhoto.sha(data)==h {bytes=data}

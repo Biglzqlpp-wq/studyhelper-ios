@@ -117,6 +117,8 @@ function weekPreview(input){
   check(Array.isArray(tasks)&&tasks.length<=1000,'tasks');
   check(['low','medium','high'].includes(energy),'energy');
   const first=day(days[0].date);
+  const advise=tasks.some(t=>t?.needsEstimate===true)
+    ?window.SHWorkload.planEstimator({today:days[0].date,records:input.workloadRecords||[]}):null;
   // A task that already started keeps every remaining reservation. Intersect with
   // the user's current window before calculating free time, never clone the task.
   const reserved=new Map(days.map(d=>[d.date,[]])), retained=new Set();
@@ -160,7 +162,11 @@ function weekPreview(input){
     const pin=locked?Math.max(first,target):null;
     if(t.fixedStart!==undefined)check(locked&&integer(t.fixedStart,1439),'fixedStart');
     const {score,reasons}=scoreTask(t);
-    const duration=locked?{minutes:t.minutes,samples:0,source:'manual'}:estimate(t,history);
+    let duration=locked?{minutes:t.minutes,samples:0,source:'manual'}:estimate(t,history);
+    if(!locked && t.needsEstimate===true && !t.manualDuration && duration.source==='manual'){
+      const hint=advise(t);
+      if(hint.minutes>0)duration={minutes:hint.minutes,source:'estimate',samples:hint.samples,reason:hint.reason};
+    }
     check(integer(duration.minutes,1440)&&duration.minutes>0,'duration');
     const splittable=t.splittable===true && !locked && t.wholePaper!==true &&
       !/整卷|模拟卷|综合卷|试卷|考试/.test(t.name||'') && t.purpose!=='exam';
@@ -181,6 +187,7 @@ function weekPreview(input){
     if(a<start)split.push([a,start]);if(end<b)split.push([end,b]);
     d.slots.splice(i,1,...split);
     d.plan.push({id:t.id,name:t.name,subject:t.subject,start,end,minutes:t.minutes,duration:t.duration,locked:t.locked,required:t.required,
+      ...(t.duration?.source==='estimate'?{estimateHint:t.duration.reason}:{}),
       reason:why,signals:t.reasons,originalDate:t.date});
     d.used+=t.minutes;
     waiting.delete(t.id);
@@ -381,7 +388,7 @@ function history(input){
     const id=identity(r);if(seen.has(id))continue;
     seen.add(id);
     const label=classify(r);
-    out.push({id:'timer:'+id,date,subject:label.mixed?'多科待分':label.primary,minutes,source:school?'school':'timer',
+    out.push({id:'timer:'+id,taskId:String(r.taskId||''),date,subject:label.mixed?'多科待分':label.primary,minutes,source:school?'school':'timer',
       at,note:String(r.task||r.name||''),estimated:school||!!(r.estimated||r.studySampleV1?.estimated||r.interrupted||r.studySampleV1?.interrupted),
       ai:r.aiAssisted===true,kind:String(r.type||r.kind||''),slot:r.slot||''});
   }
@@ -420,46 +427,94 @@ function ledger(input){
   const gaps=SUBJECTS.filter(s=>entries.some(e=>e.subject===s)&&!entries.some(e=>e.subject===s&&(Date.parse(today)-Date.parse(e.date))<3*86400000));
   return {entries,gaps};
 }
-function detail(name,sub){
-  const t=String(name).normalize('NFKC').toLowerCase().trim();
-  const form=/单词|错词|词汇|vocab/.test(t)||sub==='英语'&&/默写|听写|unit\s?\d/.test(t)?'词汇':
-    /大题|解答题|压轴|计算题|实验题/.test(t)?'大题':
-    /选择|填空|小题|判断/.test(t)?'小题':
-    /错题|重做|错因|订正|二刷|复练/.test(t)?'订正':
-    /背诵|默写|早读|古诗|公式|过一遍/.test(t)?'记忆':
-    /作文|续写|写作/.test(t)?'写作':
-    /套卷|整卷|整套|限时卷/.test(t)?'套卷':
-    /阅读|完形|七选五/.test(t)?'阅读':'练习';
+function fixedTime(text) {
+  const t=text.normalize('NFKC').toLowerCase();
+  const hour=t.match(/(?:^|[^\d.])(?:(\d{1,2}(?:\.\d+)?)\s*(?:个?小时|h)|半个?小时)(?:\s*(半|\d{1,2}(?=\s*(?:分钟?|min\b)))\s*(?:分钟?|min)?)?(?![a-z])/);
+  if(hour){
+    const m=Math.round((hour[1]===undefined ? 0.5 : Number(hour[1]))*60)+(hour[2]==='半'?30:Number(hour[2]||0));
+    if(m>0&&m<=1440)return m;
+  }
+  const m=t.match(/(?:^|[^\d.])(\d{1,4})\s*(?:分钟|min\b)/);
+  return m&&Number(m[1])>0&&Number(m[1])<=1440?Number(m[1]):0;
+}
+function quantity(t,form){
+  const standard=form==='词汇'?'词':'题';
+  const range=t.match(/(?:^|[^\d.\-])(?:第\s*)?(\d{1,3})\s*[-~—–至到]\s*(\d{1,3})\s*(页|题|小题|道|篇|组)/) ||
+    t.match(/(?:^|[^a-z])p(?:age)?\.?\s*(\d{1,3})\s*[-~—–至到]\s*p?\.?\s*(\d{1,3})(?!\d)/i);
+  if(range) {
+    const q=Number(range[2])-Number(range[1])+1;
+    return {q:+range[1]>0&&q>0?q:0,unit:(range[3]||'页').replace(/小题|道/,'题')};
+  }
+  const list=t.match(/(?:第|做|订正|错题|重做|复练|刷)\s*((?:\d{1,3}\s*[,、]\s*)+\d{1,3})\s*题/);
+  if(list)return {q:new Set(list[1].split(/[,、]/).map(Number).filter(n=>n>0)).size,unit:'题'};
+  if(/第\s*\d+\s*(小题|题|页)/.test(t))return {q:1,unit:/第\s*\d+\s*页/.test(t)?'页':'题'};
   const match=t.match(/(?:^|[^\d第.])(\d{1,3})\s*(?:道|小题|个词|个单词|词|页|篇|题|组|套)/)
     || t.match(/(?:单词|词汇|错词|刷题|习题|大题|小题|选择题|填空题|阅读)\s*[×x:]?\s*(\d{1,3})(?!\d|[:.分时])/);
   const q=Number(match?.[1])||0;
-  const unit=match?.[0]?.match(/页|篇|套|组/)?.[0]||(form==='词汇'?'词':'题');
-  const rates={词汇:0.46,大题:10,小题:2.6,订正:6,记忆:3,写作:34,套卷:100,阅读:9,练习:/数学|物理/.test(sub)?5:3.5};
-  const base={词汇:12,大题:24,小题:18,订正:15,记忆:12,写作:36,套卷:100,阅读:18,练习:/数学|物理/.test(sub)?25:20};
-  const rate=unit==='页'?7:unit==='篇'&&form!=='写作'?10:unit==='组'?12:unit==='套'?100:rates[form];
+  const unit=match?.[0]?.match(/页|篇|套|组/)?.[0]||standard;
+  return {q,unit};
+}
+function detail(name,sub){
+  const t=String(name).normalize('NFKC').toLowerCase().trim();
+  const form=/上传|交卷|打印|扫描|拍照|发给老师|提交作业/.test(t)?'交材料':
+    /单词|错词|词汇|vocab/.test(t)?'词汇':
+    /大题|解答题|压轴|计算题|实验题/.test(t)?'大题':
+    /选择|填空|小题|判断/.test(t)?'小题':
+    /错题|重做|错因|订正|二刷|复练/.test(t)?'订正':
+    /作文|续写|写作/.test(t)?'写作':
+    /套卷|整卷|整套|限时卷|模拟卷/.test(t)?'套卷':
+    /阅读|完形|七选五/.test(t)?'阅读':
+    sub==='英语'&&/默写|听写|unit\s?\d/.test(t)?'词汇':
+    /背诵|默写|早读|古诗|公式|过一遍/.test(t)?'记忆':'练习';
+  const {q,unit}=quantity(t,form);
+  const rates={交材料:1,词汇:0.46,大题:10,小题:2.6,订正:6,记忆:3,写作:34,套卷:100,阅读:9,练习:/数学|物理/.test(sub)?5:3.5};
+  const base={交材料:5,词汇:12,大题:24,小题:18,订正:15,记忆:12,写作:36,套卷:100,阅读:18,练习:/数学|物理/.test(sub)?25:20};
+  const rate=form==='交材料'?1:unit==='页'?7:unit==='篇'&&form!=='写作'?10:unit==='组'?12:unit==='套'?100:rates[form];
   return {q,unit,form,initial:q?2+q*rate:base[form],stem:t.replace(/[0-9\s+·._/-]+/g,'')};
+}
+// Keep all minutes in the ledger, but only one workload sample per task/day.
+// Separate records without a stable task ID must not be merged by title.
+function trainingRows(input){
+  const buckets=new Map(),today=Date.parse(day(input.today));
+  for(const row of history(input)){
+    if(row.source!=='timer'||row.estimated||row.subject==='多科待分'||today-Date.parse(row.date)>90*86400000)continue;
+    const key=row.taskId?JSON.stringify([row.date,row.subject,row.taskId]):row.id;
+    const item=buckets.get(key);
+    if(!item)buckets.set(key,{...row,parts:1});
+    else {
+      item.minutes+=row.minutes;item.parts++;
+      item.ai=item.ai||row.ai;
+      if(item.slot!==row.slot)item.slot='';
+      if(item.note!==row.note)item.ambiguous=true;
+    }
+  }
+  const records=[];
+  for (const row of buckets.values()) {
+    if(row.ambiguous||row.minutes<1.5||row.minutes>240)continue;
+    records.push({...row,detail:detail(row.note,row.subject)});
+  }
+  return records;
 }
 function median(rows) {
   let left=rows.reduce((t,x)=>t+x.w,0)/2;
   for(const x of rows.slice().sort((a,b)=>a.v-b.v))if((left-=x.w)<=0)return x.v;
   return rows[0].v;
 }
-function suggest(input){
+function suggest(input,prepared){
   const task=input.task||{}, label=classify(task), text=String(task.name||'').trim();
   const today=day(input.today),targetDay=day(task.date)||today;
   const fallback={...label,minutes:0,min:0,max:0,samples:0,reason:''};
   if(!text||!today)return fallback;
   if(label.mixed) return {...fallback,reason:'建议分开计时。合并保存会单列为「多科待分」，可点学科指定归属。'};
   const sub=label.primary, f=detail(text,sub);
-  const fixed=text.normalize('NFKC').match(/(?:^|[^\d])(\d{1,3})\s*(?:分钟|min\b)/i);
-  if(fixed&&+fixed[1])return {...fallback,minutes:+fixed[1],min:+fixed[1],max:+fixed[1],reason:'按任务中写的时长'};
+  const fixed=fixedTime(text);
+  if(fixed)return {...fallback,minutes:fixed,min:fixed,max:fixed,reason:'按任务中写的时长'};
   const weekend=d=>[0,6].includes(new Date(d+'T00:00:00Z').getUTCDay());
   const samples=[];
-  for(const row of history(input)){
-    if(row.subject!==sub||row.estimated||row.source!=='timer'||row.minutes<1.5||row.minutes>240)continue;
+  for(const row of prepared||trainingRows(input)){
+    if(row.subject!==sub)continue;
     const age=(Date.parse(today)-Date.parse(row.date))/86400000;
-    if(age>90)continue;
-    const old=detail(row.note,sub);
+    const old=row.detail;
     if(old.form!==f.form||(!f.q)!==(!old.q)||f.unit!==old.unit)continue;
     const same=f.stem===old.stem&&f.stem.length>=2;
     if(!same&&(!f.q&&(sub==='其他'||f.form==='练习')))continue;
@@ -468,7 +523,7 @@ function suggest(input){
     // Similar routines matter more; weekends are not intrinsically "faster".
     const w=(same?1.7:1)*(weekend(row.date)===weekend(targetDay)?1.35:1)*
       (row.slot&&row.slot===task.slot?1.15:1)*(row.ai?0.6:1)*Math.pow(0.5,age/35);
-    samples.push({v,w,date:row.date});
+    samples.push({v,w,date:row.date,parts:row.parts,ai:row.ai,same,real:row.minutes});
   }
   let used=samples.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,24);
   if(used.length>=4){
@@ -476,13 +531,27 @@ function suggest(input){
     used=used.filter(x=>Math.abs(x.v-mid)<=Math.max(4,0.45*mid,mad*3));
   }
   const n=used.length, prior=clamp(f.initial,3,240);
-  const weight=used.reduce((sum,x)=>sum+Math.min(1,x.w),0);
-  const gain=weight/(weight+2);
-  const centre=n?clamp(median(used),prior*.35,prior*2.8)*gain+prior*(1-gain):prior;
+  const weight=used.reduce((sum,x)=>sum+Math.min(x.ai ? .6 : 1.25,x.w),0);
+  // A repeated, same-sized routine is more useful than a broad subject prior.
+  const exact=used.filter(x=>x.same&&!x.ai&&Math.abs(x.v-x.real)<0.1);
+  const gain=weight/(weight+(exact.length ? 0.85 : 2));
+  const sampleCentre=n?median(used):prior;
+  const centre=clamp(sampleCentre,prior*(exact.length>=2 ? .2 : .35),prior*2.8)*gain+prior*(1-gain);
   const minutes=clamp(Math.round(centre),3,240);
   const spread=clamp(n>=3?median(used.map(x=>({w:x.w,v:Math.abs(x.v-centre)})))*1.5:minutes*.3,Math.max(2,minutes*.14),minutes*.5+1);
-  const reason=(f.q?f.q+f.unit+' · ':'')+(n?'参考 '+n+' 次同科'+f.form+'实测':'按'+f.form+'起估，暂无同类实测');
-  return {...label,minutes,min:Math.max(1,Math.floor(minutes-spread)),max:Math.ceil(minutes+spread),samples:n,reason};
+  const parts=used.reduce((count,x)=>count+x.parts,0);
+  let reason=(f.q?f.q+f.unit+' · ':'')+(n?'参考 '+n+' 次同科'+f.form+'实测':'按'+f.form+'起估，暂无同类实测');
+  if(n && parts>n)reason+='（合并 '+parts+' 段）';
+  if(n && used.every(x=>x.ai))reason+=' · 均用过 AI';
+  if(n===1&&exact.length===1)reason+=' · 上次 '+Math.round(exact[0].real)+' 分';
+  const reference=exact.length ? clamp(median(exact),prior*.25,prior*3) : minutes;
+  const min=Math.max(1,Math.floor(Math.min(minutes-spread,reference)));
+  const max=Math.min(1440,Math.ceil(Math.max(minutes+spread,reference)));
+  return {...label,minutes,min,max,samples:n,reason};
 }
-window.SHWorkload={classify,ledger,suggest};
+function planEstimator(input){
+  const samples=trainingRows(input);
+  return task=>suggest({task,today:input.today},samples);
+}
+window.SHWorkload={classify,ledger,suggest,planEstimator};
 })();

@@ -15,7 +15,7 @@ enum DriveUploadError: LocalizedError {
 
 /// 云盘接口的薄客户端。鉴权沿用 user + token：
 /// 普通请求把 user 放查询串、token 放请求头；
-/// 视频 / PDF / 图片等交给系统播放器或 PDFView 的 URL 必须把 token 放查询串。
+/// 只有 AVPlayer 使用流式地址，预览、下载和书架导入统一用请求头认证。
 struct DriveService {
     let baseURL: URL
     let user: String
@@ -183,16 +183,47 @@ struct DriveService {
 
     // MARK: - 下载 / 流式地址
 
-    /// 给 AsyncImage / AVPlayer / PDFView 用的地址：token 必须在查询串里。
-    func fileURL(id: String, download: Bool = false) -> URL? {
-        var query = [
+    /// AVPlayer 需要可直接加载的地址；其他调用都用 fileRequest。
+    func streamURL(id: String) -> URL? {
+        guard !id.isEmpty, let token, !token.isEmpty else { return nil }
+        return url(path: "api/drive/file", query: [
             URLQueryItem(name: "user", value: user),
-            URLQueryItem(name: "token", value: token ?? "")
-        ]
-        if download {
-            query.append(URLQueryItem(name: "download", value: "1"))
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "token", value: token)
+        ])
+    }
+
+    func fileRequest(id: String, download: Bool) throws -> URLRequest {
+        guard !id.isEmpty else { throw APIError.badURL }
+        guard let token, !token.isEmpty else { throw APIError.unauthorized }
+        var query = [URLQueryItem(name: "id", value: id)]
+        if download { query.append(URLQueryItem(name: "download", value: "1")) }
+        var request = try makeRequest(path: "api/drive/file", query: query, timeout: 120)
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.httpShouldHandleCookies = false
+        return request
+    }
+
+    static func verifyFile(_ response: URLResponse, bytes: Int64, expected: Int64) throws {
+        guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
+        switch http.statusCode {
+        case 200: break
+        case 401: throw APIError.unauthorized
+        case 403: throw APIError.forbidden
+        case 404: throw APIError.server("文件已移动或删除，请刷新云盘再选一次。")
+        default: throw APIError.http(http.statusCode)
         }
-        return url(path: "api/drive/file", query: query)
+        guard bytes > 0, bytes == expected else {
+            throw APIError.server("文件未传完整，请检查连接后重新下载。")
+        }
+    }
+
+    func previewData(_ file: DriveFile) async throws -> Data {
+        let request = try fileRequest(id: file.id, download: false)
+        let (data, response) = try await session.data(for: request, delegate: NoRedirect())
+        try Self.verifyFile(response, bytes: Int64(data.count), expected: file.size)
+        return data
     }
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {
@@ -203,49 +234,39 @@ struct DriveService {
         }
     }
 
-    func readingInput(_ file: DriveFile) async throws -> StudyReaderInput {
-        let limit = 12 * 1024 * 1024
+    func fileBytes(_ file: DriveFile, limit: Int) async throws -> Data {
         guard file.size > 0, file.size <= Int64(limit) else { throw APIError.badPayload }
-        var request = try makeRequest(path:"api/drive/file", query:[
-            URLQueryItem(name:"id",value:file.id),URLQueryItem(name:"download",value:"1")])
-        request.setValue("*/*", forHTTPHeaderField:"Accept")
-        let client = URLSession(configuration:.ephemeral)
+        let request = try fileRequest(id: file.id, download: true)
+        let client = URLSession(configuration: .ephemeral)
         defer { client.invalidateAndCancel() }
-        let (bytes, response) = try await client.bytes(for:request, delegate:NoRedirect())
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              response.expectedContentLength <= Int64(limit) else { throw APIError.badPayload }
-        var data = Data(capacity:Int(file.size))
+        let (bytes, response) = try await client.bytes(for: request, delegate: NoRedirect())
+        guard response.expectedContentLength <= Int64(limit) else { throw APIError.badPayload }
+        var data = Data(capacity: Int(file.size))
         for try await byte in bytes {
             guard data.count < limit else { throw APIError.badPayload }
             data.append(byte)
         }
-        guard Int64(data.count) == file.size else { throw APIError.badPayload }
-        return StudyReaderInput(name:file.name,content:data.base64EncodedString())
+        try Self.verifyFile(response, bytes: Int64(data.count), expected: file.size)
+        return data
     }
 
-    /// 下载到临时目录，返回本地文件地址，交给系统分享面板。
-    func download(id: String, name: String) async throws -> URL {
-        guard let url = fileURL(id: id, download: true) else { throw APIError.badURL }
-        let (tempURL, response) = try await session.download(from: url)
-        guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
-        switch http.statusCode {
-        case 200..<300:
-            break
-        case 401:
-            throw APIError.unauthorized
-        case 403:
-            throw APIError.forbidden
-        default:
-            throw APIError.http(http.statusCode)
-        }
+    func readingInput(_ file: DriveFile) async throws -> StudyReaderInput {
+        let data = try await fileBytes(file, limit: 12 * 1024 * 1024)
+        return StudyReaderInput(name: file.name, content: data.base64EncodedString())
+    }
 
+    /// 每次下载独立存放。两份同名资料不能在导入、分享时互相替换。
+    func download(_ file: DriveFile) async throws -> URL {
+        let request = try fileRequest(id: file.id, download: true)
+        let (tempURL, response) = try await session.download(for: request, delegate: NoRedirect())
+        let size = try tempURL.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        try Self.verifyFile(response, bytes: Int64(size ?? -1), expected: file.size)
+        try Task.checkCancellation()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("DriveDownloads", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent(Self.safeFileName(name))
-        if FileManager.default.fileExists(atPath: destination.path) {
-            try FileManager.default.removeItem(at: destination)
-        }
+        let destination = directory.appendingPathComponent(Self.safeFileName(file.name))
         try FileManager.default.moveItem(at: tempURL, to: destination)
         return destination
     }
@@ -323,7 +344,7 @@ struct DriveService {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: NoRedirect())
         guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
 
         if !(200..<300).contains(http.statusCode) {
@@ -364,7 +385,7 @@ struct DriveService {
         let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
         let cleaned = name.components(separatedBy: invalid).joined(separator: "_")
         let trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "drive-file" : trimmed
+        return trimmed.isEmpty || trimmed == "." || trimmed == ".." ? "drive-file" : trimmed
     }
 }
 
@@ -433,6 +454,16 @@ final class DriveUploader: ObservableObject {
     @Published private(set) var completedCount = 0
 
     private var cancelRequested = false
+    private var retired = false
+
+    func retire() {
+        retired = true
+        cancelRequested = true
+        for item in items {
+            if case .waiting = item.status { try? FileManager.default.removeItem(at: item.localURL) }
+        }
+        items = []
+    }
 
     private struct Prepared {
         let name: String
@@ -451,6 +482,10 @@ final class DriveUploader: ObservableObject {
     func enqueue(urls: [URL], service: DriveService, limits: DriveLimits, folder: String) async {
         errorText = nil
         let prepared = await Self.prepare(urls: urls, limits: limits)
+        guard !retired, !Task.isCancelled else {
+            for file in prepared.files { try? FileManager.default.removeItem(at: file.localURL) }
+            return
+        }
         let newItems = prepared.files.map { file in
             Item(id: UUID(),
                  name: file.name,
@@ -512,15 +547,25 @@ final class DriveUploader: ObservableObject {
                 throw APIError.server(initResult.error ?? "服务端没有返回上传会话")
             }
             uploadId = uid
-            let chunkSize = initResult.chunkBytes > 0 ? initResult.chunkBytes : 4 * 1024 * 1024
+            let chunkSize = initResult.chunkBytes
+            guard chunkSize > 0, chunkSize <= 24 * 1024 * 1024, snapshot.size > 0,
+                  Int64(initResult.chunks) == (snapshot.size - 1) / Int64(chunkSize) + 1 else {
+                throw APIError.server("云盘分片参数不一致，请刷新后重传。")
+            }
             let handle = try FileHandle(forReadingFrom: snapshot.localURL)
             defer { try? handle.close() }
 
             for chunk in 0..<initResult.chunks {
                 if cancelRequested { throw CancellationError() }
                 let data = try handle.read(upToCount: chunkSize) ?? Data()
-                if data.isEmpty { break }
-                _ = try await service.uploadChunk(uploadId: uid, index: chunk, data: data)
+                let offset = Int64(chunk) * Int64(chunkSize)
+                guard Int64(data.count) == min(Int64(chunkSize), snapshot.size - offset) else {
+                    throw APIError.server("未读完整，请先把文件下载到本机再上传。")
+                }
+                let ack = try await service.uploadChunk(uploadId: uid, index: chunk, data: data)
+                guard ack.nextIndex == chunk + 1, Int64(ack.received) == offset + Int64(data.count) else {
+                    throw APIError.server("分片未完整接收，请重新上传。")
+                }
                 update(itemID) { item in
                     item.progress = Double(chunk + 1) / Double(max(initResult.chunks, 1))
                 }
@@ -528,7 +573,7 @@ final class DriveUploader: ObservableObject {
             if cancelRequested { throw CancellationError() }
 
             let finish = try await service.uploadFinish(uploadId: uid)
-            guard finish.ok else {
+            guard finish.ok, finish.file?.size == snapshot.size else {
                 throw APIError.server(finish.error ?? "上传收尾失败")
             }
             update(itemID) { item in

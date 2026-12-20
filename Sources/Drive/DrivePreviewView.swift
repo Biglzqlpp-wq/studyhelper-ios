@@ -9,7 +9,7 @@ struct DrivePreviewTarget: Identifiable {
 }
 
 /// 图片 / 视频 / PDF / 音频预览，底部统一提供「下载并分享」。
-/// 所有媒体 URL 都把 token 放在查询串里，因为 AVPlayer / PDFView 不能加自定义请求头。
+/// 图片和 PDF 经过登录与文件长度校验后再预览。
 struct DrivePreviewView: View {
     let target: DrivePreviewTarget
     let service: DriveService
@@ -292,7 +292,7 @@ struct DrivePreviewView: View {
         case .image:
             await loadImage()
         case .video, .audio:
-            if player == nil, let url = service.fileURL(id: target.file.id) {
+            if player == nil, let url = service.streamURL(id: target.file.id) {
                 player = AVPlayer(url: url)
             }
         case .pdf:
@@ -304,19 +304,11 @@ struct DrivePreviewView: View {
 
     @MainActor
     private func loadImage() async {
-        guard let url = service.fileURL(id: target.file.id) else {
-            imageError = "图片地址无效"
-            return
-        }
         imageLoading = true
         imageError = nil
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
-            if http.statusCode == 401 { throw APIError.unauthorized }
-            guard (200..<300).contains(http.statusCode) else {
-                throw APIError.http(http.statusCode)
-            }
+            let data = try await service.previewData(target.file)
+            try Task.checkCancellation()
             guard let decoded = UIImage(data: data) else { throw APIError.badPayload }
             image = decoded
         } catch {
@@ -327,20 +319,11 @@ struct DrivePreviewView: View {
 
     @MainActor
     private func loadPDF() async {
-        guard let url = service.fileURL(id: target.file.id) else {
-            pdfError = "PDF 地址无效"
-            return
-        }
         pdfLoading = true
         pdfError = nil
         do {
-            // PDFKit 的 PDFDocument(url:) 只可靠支持本地文件，远程 PDF 先下载为 Data 再解析。
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let http = response as? HTTPURLResponse else { throw APIError.badPayload }
-            if http.statusCode == 401 { throw APIError.unauthorized }
-            guard (200..<300).contains(http.statusCode) else {
-                throw APIError.http(http.statusCode)
-            }
+            let data = try await service.previewData(target.file)
+            try Task.checkCancellation()
             guard let doc = PDFDocument(data: data) else { throw APIError.badPayload }
             pdfDocument = doc
         } catch {
@@ -366,7 +349,7 @@ struct DrivePreviewView: View {
         downloading = true
         errorText = nil
         do {
-            let url = try await service.download(id: target.file.id, name: target.file.name)
+            let url = try await service.download(target.file)
             shareFile = DriveShareFile(url: url)
         } catch {
             errorText = "下载失败：\(DriveErrorText.describe(error))"

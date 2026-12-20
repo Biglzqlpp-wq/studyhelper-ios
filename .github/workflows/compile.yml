@@ -27,6 +27,8 @@ jobs:
 
       - name: 运行学习管家独立自测
         run: |
+          swiftc -parse-as-library Sources/Drive/DriveModels.swift Sources/Drive/DriveService.swift Tests/Standalone/DriveRequestTest.swift -o /tmp/todayos-drive-test
+          /tmp/todayos-drive-test
           swiftc Sources/AI/TodayButlerPlanner.swift Tests/Standalone/TodayButlerPlannerSelfTest.swift -o /tmp/todayos-butler-test
           /tmp/todayos-butler-test
           swiftc -parse-as-library Sources/Local/Models.swift Sources/Notify/ReminderLogic.swift Tests/Standalone/ReminderTest.swift -o /tmp/study-reminders

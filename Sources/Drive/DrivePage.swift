@@ -14,6 +14,8 @@ final class DriveStore: ObservableObject {
     }
 
     weak var sync: SyncEngine?
+    weak var archive: LocalStore?
+    private var listRequest = UUID()
 
     private(set) var service: DriveService?
 
@@ -72,8 +74,15 @@ final class DriveStore: ObservableObject {
             state = .failed("同步引擎未就绪，请重新进入云盘。")
             return
         }
-        guard let endpoint = await sync.examEndpoint() else {
-            state = .failed("没有可用的服务端地址，请到「我的 → 设置」检查服务端地址与登录状态。")
+        let ticket = UUID()
+        listRequest = ticket
+        let owner = archive?.spaceID
+        let endpoint = await sync.examEndpoint()
+        guard ticket == listRequest, !Task.isCancelled, owner == archive?.spaceID else { return }
+        guard let owner, let endpoint, !endpoint.token.isEmpty,
+              endpoint.user.caseInsensitiveCompare(owner) == .orderedSame else {
+            service = nil
+            state = .failed("请在设置中连接当前学习账号，然后刷新云盘。")
             return
         }
 
@@ -87,6 +96,7 @@ final class DriveStore: ObservableObject {
         do {
             let requested = folderId.isEmpty ? "root" : folderId
             let response = try await service.list(folder: requested)
+            guard ticket == listRequest, !Task.isCancelled, owner == archive?.spaceID else { return }
             usedBytes = response.usedBytes
             quotaBytes = response.quotaBytes
             maxUploadBytes = response.maxUploadBytes
@@ -100,15 +110,17 @@ final class DriveStore: ObservableObject {
             shares = response.shares
             state = .ready
         } catch {
+            guard ticket == listRequest, !Task.isCancelled, owner == archive?.spaceID else { return }
             let message = DriveErrorText.describe(error)
-            if message.contains("文件夹不存在") {
+            if !folderId.isEmpty, message.contains("文件夹不存在") {
                 // 当前目录已被别的端删除：退回根目录重试一次。
                 folderId = ""
                 await load(silent: silent)
                 return
             }
             if let api = error as? APIError, case .unauthorized = api {
-                state = .failed("登录状态已失效，请到「我的 → 设置」检查账号与 token。")
+                self.service = nil
+                state = .failed("登录已过期，请在设置中重新登录后刷新云盘。")
             } else {
                 state = .failed("云盘加载失败：\(message)")
             }
@@ -225,6 +237,15 @@ final class DriveStore: ObservableObject {
 // MARK: - 云盘页面
 
 struct DrivePage: View {
+    @EnvironmentObject private var archive: LocalStore
+
+    var body: some View {
+        AccountDrivePage(owner: archive.spaceID).id(archive.spaceFileToken)
+    }
+}
+
+private struct AccountDrivePage: View {
+    let owner: String
     @EnvironmentObject private var sync: SyncEngine
     @EnvironmentObject private var archive: LocalStore
     @State private var readerInputs: [StudyReaderInput] = []
@@ -273,10 +294,8 @@ struct DrivePage: View {
         .fullScreenCover(isPresented:$showReader,onDismiss:{ readerInputs = [] }) {
             OfflineStudyView(reader:true,inputs:readerInputs)
         }
-        .onChange(of:archive.spaceID) { _, _ in
-            baseline = nil
-            readerInputs = []
-            showReader = false
+        .onDisappear {
+            if archive.spaceID != owner { uploader.retire() }
         }
         .task {
             await setup()
@@ -1001,13 +1020,15 @@ struct DrivePage: View {
     private func download(_ file: DriveFile) async {
         guard let service = store.service, loadingFileID == nil else { return }
         loadingFileID = file.id
+        defer { loadingFileID = nil }
         do {
-            let url = try await service.download(id: file.id, name: file.name)
+            let url = try await service.download(file)
+            guard archive.spaceID == owner, store.service?.user == service.user,
+                  store.service?.token == service.token, store.service?.baseURL == service.baseURL else { return }
             sharedFile = DriveShareFile(url: url)
         } catch {
             store.setError("下载失败：\(DriveErrorText.describe(error))")
         }
-        loadingFileID = nil
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -1020,11 +1041,13 @@ struct DrivePage: View {
             guard !urls.isEmpty else { return }
             var limits = store.limits
             limits.pendingBytes = uploader.pendingBytes
+            let folder = store.folderId
             Task {
+                guard owner == archive.spaceID, service.user.caseInsensitiveCompare(owner) == .orderedSame else { return }
                 await uploader.enqueue(urls: urls,
                                        service: service,
                                        limits: limits,
-                                       folder: store.folderId)
+                                       folder: folder)
             }
         case .failure(let error):
             store.setError("选择文件失败：\(error.localizedDescription)")
@@ -1034,6 +1057,7 @@ struct DrivePage: View {
     @MainActor
     private func setup() async {
         store.sync = sync
+        store.archive = archive
         await store.load()
     }
 

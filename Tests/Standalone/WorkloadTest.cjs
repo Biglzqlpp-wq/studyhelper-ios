@@ -50,3 +50,44 @@ a.equal(morning({date:'2026-12-20',routine:{sunday:'09:35-10:35',separateSchool:
 a.equal(morning({routine:{specialDate:'2026-12-21',special:'休息'}}),'');
 a.equal(morning({tasks:[{date:'2026-12-21',segments:[{date:'2026-12-21',start:390,end:470}]}]}),'');
 console.log('Morning review PASS: 19 prompts, malformed ranges, busy slots and school exceptions.');
+
+const title='英语练习单';
+const fragments=[{...row('seg1',4.7,title),taskId:'same'},{...row('seg2',4.2,title),taskId:'same'}];
+const target=(name,samples=fragments,extra={})=>suggest({today,records:samples,task:{name,...extra}});
+const routine=target(title);
+a.equal(routine.samples,1);
+a.match(routine.reason,/合并 2 段/);
+a.match(routine.reason,/上次 9 分/);
+a.equal(ledger({today,records:fragments}).entries[0].minutes,9);
+a.equal(target(title,[...fragments,{...row('a3',8,title,'2027-01-01'),taskId:'same'}]).samples,2);
+a.equal(target(title,[row('q1',8,title),row('q2',9,title)]).samples,2);
+a.equal(target('英语卷子',[row('m',4,'英语上传卷子')]).samples,0);
+a.ok(target('英语上传卷子').minutes < target('英语整卷').minutes);
+a.match(target('地理小本 P32-35').reason,/4页/);
+a.match(target('数学第3至5题').reason,/3题/);
+a.match(target('英语第 50 页').reason,/1页/);
+a.match(target('物理第2、3、3、8题').reason,/3题/);
+a.match(target('数学第 27 题').reason,/1题/);
+a.match(target('英语阅读 Unit 4').reason,/阅读/);
+a.equal(target('英语错词 19').minutes,11);
+a.equal(target('数学 1 小时 30 分').minutes,90);
+a.equal(target('物理 1.5 小时').minutes,90);
+a.equal(target('物理 1小时30题').minutes,60);
+a.equal(target('物理 半小时').minutes,30);
+a.equal(target('物理 1h30min').minutes,90);
+a.equal(target('英语单词 30 分钟').minutes,30);
+const task={name:title,id:'t',date:today,kind:'practice',minutes:30,needsEstimate:true};
+const preview=q=>ctx.window.SHWeekPreview({days:[{date:today,start:540,end:720}],tasks:[q],workloadRecords:fragments}).days[0].plan[0];
+a.equal(preview(task).minutes,routine.minutes);
+a.equal(preview(task).estimateHint,routine.reason);
+for(const flag of ['locked','started','fixed','manualDuration']){
+ const b=preview({...task,[flag]:true});
+ a.equal(b.minutes,30);a.equal(b.estimateHint,undefined);
+}
+a.equal(preview({...task,needsEstimate:false,minutes:17}).minutes,17);
+a.equal(preview({...task,name:mix}).minutes,30);
+const windowed=[row('we',35,'数学小本','2026-12-27'),row('wd',12,'数学小本','2026-12-28')];
+const weekend=target('数学小本',windowed,{date:'2027-01-03'}), weekday=target('数学小本',windowed,{date:'2027-01-04'});
+a.ok(weekend.minutes>weekday.minutes);
+a.equal(target('英语练习单',[{...row('cut',99,title),interrupted:true}]).samples,0);
+console.log('Workload integration PASS: task-day consolidation, page and question ranges, time units, independent notes, flexible week estimates and manual locks');

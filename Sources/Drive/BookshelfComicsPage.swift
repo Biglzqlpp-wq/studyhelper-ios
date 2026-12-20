@@ -715,6 +715,8 @@ private struct CloudDriveBookImportSheet: View {
     let onImported: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var sync: SyncEngine
+    @EnvironmentObject private var archive: LocalStore
+    @State private var session = UUID()
     @State private var files: [DriveFile] = []
     @State private var service: DriveService? = nil
     @State private var loading = true
@@ -779,23 +781,42 @@ private struct CloudDriveBookImportSheet: View {
             }
         }
         .task { await loadCloudFiles() }
+        .onChange(of: archive.spaceID) { _, _ in
+            session = UUID()
+            files = []
+            service = nil
+            dismiss()
+        }
+        .onDisappear { session = UUID() }
     }
 
+    @MainActor
     private func loadCloudFiles() async {
+        let owner = archive.spaceID
+        let ticket = UUID()
+        session = ticket
         loading = true
         errorMsg = nil
-        guard let ep = await sync.examEndpoint() else {
-            errorMsg = "未连接到学习服务端，请先在「设置」中确认服务端地址与登录状态。"
-            loading = false
+        service = nil
+        files = []
+        defer { if session == ticket { loading = false } }
+        let endpoint = await sync.examEndpoint()
+        guard !Task.isCancelled, session == ticket, archive.spaceID == owner else { return }
+        guard let ep = endpoint, !ep.token.isEmpty, ep.user.caseInsensitiveCompare(owner) == .orderedSame else {
+            errorMsg = "请在设置中连接当前学习账号，然后刷新书架。"
             return
         }
         let svc = DriveService(baseURL: ep.baseURL, user: ep.user, token: ep.token)
         self.service = svc
         do {
             let res = try await svc.list(folder: nil)
+            guard !Task.isCancelled, session == ticket, archive.spaceID == owner else { return }
             files = res.files
                 .filter { f in
                     let ext = (f.name as NSString).pathExtension.lowercased()
+                    // Completion photos stay in the drive but are not books.
+                    if f.name.hasPrefix("proof-"), f.name.hasSuffix(".jpg"),
+                       CompletionPhoto.valid(String(f.name.dropFirst(6).dropLast(4))) { return false }
                     return supportedExts.contains(ext)
                 }
                 .sorted { a, b in
@@ -804,24 +825,30 @@ private struct CloudDriveBookImportSheet: View {
                     return a.sortDate > b.sortDate
                 }
         } catch {
-            errorMsg = "云盘读取失败：\(error.localizedDescription)"
+            guard session == ticket, archive.spaceID == owner else { return }
+            errorMsg = "云盘读取失败：\(DriveErrorText.describe(error))"
         }
-        loading = false
     }
 
+    @MainActor
     private func pull(_ file: DriveFile) async {
-        guard let service, downloadingID == nil else { return }
+        guard let service, downloadingID == nil,
+              service.user.caseInsensitiveCompare(archive.spaceID) == .orderedSame else { return }
+        let owner = archive.spaceID
+        let ticket = session
         downloadingID = file.id
+        defer { downloadingID = nil }
         do {
-            let localURL = try await service.download(id: file.id, name: file.name)
+            let localURL = try await service.download(file)
+            guard !Task.isCancelled, session == ticket, archive.spaceID == owner else { return }
             let tag = file.name.contains("[推送]") ? "电脑推送" : "内置云盘"
             let item = try BookshelfComicsStore.shared.importAnyFile(from: localURL, customTitle: (file.name as NSString).deletingPathExtension.replacingOccurrences(of: "[推送]", with: ""), sourceTag: tag)
             onImported(item.title)
             dismiss()
         } catch {
-            errorMsg = "导入失败：\(error.localizedDescription)"
+            guard session == ticket, archive.spaceID == owner else { return }
+            errorMsg = "导入失败：\(DriveErrorText.describe(error))"
         }
-        downloadingID = nil
     }
 }
 
