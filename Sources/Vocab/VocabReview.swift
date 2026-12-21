@@ -32,15 +32,15 @@ enum VocabReview {
         return try StudyRuntime.shared.run("reviewTime",input,as:Morning.self).time
     }
     static func schedule(_ store:LocalStore,owner:String,title:String,words:[VocabReviewWord]) throws -> String {
-        guard store.spaceID==owner, !words.isEmpty, words.count<=150 else {throw StudyChangeError.stale}
+        guard store.spaceID==owner, !words.isEmpty, words.count<=150 else {throw LocalStore.StudyChangeError.stale}
         let now=Date(),today=TaskDate.dayKey(for:now)
-        guard let next=Calendar.current.date(byAdding:.day,value:1,to:now) else {throw StudyChangeError.invalid}
+        guard let next=Calendar.current.date(byAdding:.day,value:1,to:now) else {throw LocalStore.StudyChangeError.invalid}
         let day=TaskDate.dayKey(for:next)
         let batch=digest("vocab-1\n"+day+"\n"+words.map{"\($0.no)\t\($0.word)\t\($0.cn)\t\($0.blank)"}.joined(separator:"\n"))
         guard let uuid=UUID(uuidString:[0,8,12,16,20].enumerated().map { pair -> String in
             let sizes=[8,4,4,4,12]
             return String(batch.dropFirst(pair.element).prefix(sizes[pair.offset]))
-        }.joined(separator:"-")) else { throw StudyChangeError.invalid }
+        }.joined(separator:"-")) else { throw LocalStore.StudyChangeError.invalid }
         let id=uuid.uuidString
         let date=Calendar.current.isDate(now,equalTo:next,toGranularity:.year) ? TaskDate.taskKey(for:next) : day
         let at=try time(store,day:day)
@@ -50,9 +50,9 @@ enum VocabReview {
         while existing.contains(where:{$0.name==label}) {label=name+"（\(index)）";index+=1}
         try store.commitStudyEdit(owner:owner,version:store.dataVersion,keys:["计划","错题本"]) { data in
             guard data["计划"] == nil || data["计划"] is [String:Any],
-                  data["错题本"] == nil || data["错题本"] is [[String:Any]] else {throw StudyChangeError.invalid}
+                  data["错题本"] == nil || data["错题本"] is [[String:Any]] else {throw LocalStore.StudyChangeError.invalid}
             var plan=data["计划"] as? [String:Any] ?? [:]
-            guard plan["任务"] == nil || plan["任务"] is [[String:Any]] else {throw StudyChangeError.invalid}
+            guard plan["任务"] == nil || plan["任务"] is [[String:Any]] else {throw LocalStore.StudyChangeError.invalid}
             var tasks=plan["任务"] as? [[String:Any]] ?? []
             if tasks.contains(where:{ $0["vocabBatch"] as? String == batch }){
                 throw StudyRuntime.Failure("这组错词已安排，可在计划中打开复练。")

@@ -46,28 +46,28 @@ enum CompletionPhoto {
     /// A retry after a lost response must not create another copy.
     static func transfer(_ service:DriveService, hash:String, upload:Data? = nil,
                          current:@MainActor () -> Bool) async throws -> Data {
-        guard valid(hash), await current() else { throw StudyChangeError.stale }
+        guard valid(hash), await current() else { throw LocalStore.StudyChangeError.stale }
         let name = "proof-"+hash+".jpg"
         var files = try await service.list().files
         if let upload, !files.contains(where:{$0.name == name}) {
-            guard await current(), upload.count <= limit, sha(upload)==hash else { throw StudyChangeError.stale }
+            guard await current(), upload.count <= limit, sha(upload)==hash else { throw LocalStore.StudyChangeError.stale }
             let start = try await service.uploadInit(name:name,size:Int64(upload.count),mime:"image/jpeg",folder:"")
             guard let uploadID=start.uploadId, !uploadID.isEmpty else { throw APIError.badPayload }
             do {
                 guard start.chunkBytes>0,start.chunks>0,start.chunks==(upload.count-1)/start.chunkBytes+1 else { throw APIError.badPayload }
                 for i in 0..<start.chunks {
                     try Task.checkCancellation()
-                    guard await current() else { throw StudyChangeError.stale }
+                    guard await current() else { throw LocalStore.StudyChangeError.stale }
                     let lo=i*start.chunkBytes,hi=lo+min(start.chunkBytes,upload.count-lo)
                     _ = try await service.uploadChunk(uploadId:uploadID,index:i,data:upload.subdata(in:lo..<hi))
                 }
-                guard await current() else { throw StudyChangeError.stale }
+                guard await current() else { throw LocalStore.StudyChangeError.stale }
                 _ = try await service.uploadFinish(uploadId:uploadID)
             } catch {
                 try? await service.uploadAbort(uploadId:uploadID)
                 throw error
             }
-            guard await current() else { throw StudyChangeError.stale }
+            guard await current() else { throw LocalStore.StudyChangeError.stale }
             files = try await service.list().files
         }
         guard await current(), let file=files.first(where:{$0.name == name}),
@@ -196,7 +196,7 @@ struct CompletionPhotoRow: View {
 
     @MainActor private func connected() async throws -> DriveService {
         guard item.owner==store.spaceFileToken, let ep=await sync.examEndpoint(),!ep.token.isEmpty,
-              item.owner==store.spaceFileToken, ep.user.caseInsensitiveCompare(store.spaceID) == .orderedSame else { throw StudyChangeError.stale }
+              item.owner==store.spaceFileToken, ep.user.caseInsensitiveCompare(store.spaceID) == .orderedSame else { throw LocalStore.StudyChangeError.stale }
         return DriveService(baseURL:ep.baseURL,user:ep.user,token:ep.token)
     }
     @MainActor private func send(_ chosen:PhotosPickerItem?) {
@@ -221,7 +221,7 @@ struct CompletionPhotoRow: View {
                 let hash=CompletionPhoto.sha(jpg)
                 let svc=try await connected()
                 let bytes=try await CompletionPhoto.transfer(svc,hash:hash,upload:jpg) { store.spaceFileToken==item.owner }
-                guard store.spaceFileToken==item.owner, (try? Data(contentsOf:pending))==jpg else { throw StudyChangeError.stale }
+                guard store.spaceFileToken==item.owner, (try? Data(contentsOf:pending))==jpg else { throw LocalStore.StudyChangeError.stale }
                 try CompletionPhoto.write(bytes,CompletionPhoto.cache(item.owner,hash))
                 if let entry=item.entry {
                     if entry.photoHash != hash { try store.markPhoto(entry,hash:hash) }
