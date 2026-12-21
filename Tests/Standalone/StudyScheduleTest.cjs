@@ -109,3 +109,19 @@ for(let k=0;k<361;k++){
 }
 console.log('SLOTS_OK weekend, school, special date, handoff, whole papers, partial work, 361 minute boundaries');
 }
+
+const {phases}=SHStudySchedule;
+const dailyGoal={start:'2026-12-28',due:'2027-01-03',today:'2026-12-27',daily:40,minutes:105,perDay:15};
+const dailyParts=phases(dailyGoal);
+a.equal(dailyParts.length,7);
+a.equal(dailyParts[0].date,'2026-12-28');
+a.equal(dailyParts[6].date,'2027-01-03');
+a.ok(dailyParts.every(x=>x.minutes===15));
+a.throws(()=>phases({...dailyGoal,due:'2027-01-02'}),/连续 7 天/);
+a.throws(()=>phases({...dailyGoal,existing:[{date:'2026-12-30',plan:30}]}),/12-30 只能排 10 分钟/);
+a.throws(()=>phases({...dailyGoal,today:'2026-12-29'}),/12-28 只能排 0 分钟/);
+a.throws(()=>phases({...dailyGoal,perDay:-1}));
+const twoLongDays=phases({...dailyGoal,daily:100,minutes:150,perDay:75});
+for(const d of ['2026-12-28','2026-12-29'])a.equal(twoLongDays.filter(x=>x.date===d).reduce((s,x)=>s+x.minutes,0),75);
+a.ok(twoLongDays.every(x=>x.minutes<=45));
+console.log('Daily cadence PASS: no missed, merged or shifted days, cross year, overload and manual capacity.');

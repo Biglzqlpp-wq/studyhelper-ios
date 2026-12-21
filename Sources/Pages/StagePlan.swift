@@ -6,7 +6,7 @@ struct StagePlan: Decodable {
     let minutes: Int
     let label: String
 
-    @MainActor static func preview(_ store: LocalStore, start: Date, due: Date, total: Int, daily: Int) throws -> [StagePlan] {
+    @MainActor static func preview(_ store: LocalStore, name: String, start: Date, due: Date, total: Int, daily: Int) throws -> [StagePlan] {
         let now = Date()
         let cal = Calendar.current
         let year = cal.component(.year, from: now)
@@ -30,14 +30,17 @@ struct StagePlan: Decodable {
             existing.append(["date":date,"time":task.time ?? "","fixed":row["fixed"] as? Bool ?? false,
                              "segments":pieces,"plan":duration,"used":used])
         }
+        let pattern = QuickWeekEngine.workload("cadence", ["name":name, "minutes":total])
+        let perDay = pattern?["perDay"] as? Int ?? 0
         return try StudyRuntime.shared.run("phases", [
+            "perDay":perDay,
             "start":TaskDate.dayKey(for:start),"due":TaskDate.dayKey(for:due),
             "today":TaskDate.dayKey(for:now),"now":clock,"existing":existing,
             "routine":try QuickWeekEngine.savedRoutine(store.spaceFileToken),
             "daily":daily,"minutes":total], as:[StagePlan].self)
     }
 
-    @MainActor static func save(_ store: LocalStore, parts: [StagePlan], name: String, slot: String, due: Date, floor: String, reminder: Bool = true) throws -> String {
+    @MainActor static func save(_ store: LocalStore, parts: [StagePlan], name: String, subject: String, slot: String, due: Date, floor: String, reminder: Bool = true) throws -> String {
         guard !parts.isEmpty else { throw StudyRuntime.Failure("请先预览分段。") }
         var goals = store.rawValue(forKey:"长期任务") as? [[String:Any]] ?? []
         guard store.rawValue(forKey:"长期任务") == nil || store.rawValue(forKey:"长期任务") is [[String:Any]],
@@ -49,6 +52,7 @@ struct StagePlan: Decodable {
               store.rawValue(forKey:"计划") == nil || store.rawValue(forKey:"计划") is [String:Any] else {
             throw StudyRuntime.Failure("原计划格式异常，未写入。请先检查存档。")
         }
+        let resolved = subject == "其他" ? subject : QuickWeekEngine.subject(name, explicit: subject, kind: "长期阶段")
         var steps = [[String:Any]]()
         let id = UUID().uuidString
         let year = TaskDate.dayKey(for: Date()).prefix(4)
@@ -65,12 +69,12 @@ struct StagePlan: Decodable {
             guard !existing.contains(key) else { throw StudyRuntime.Failure("已有同名阶段，请核对计划。") }
             rows.append(["日期":date, "fullDate":p.date, "名称":title, "时段":period, "类型":"长期阶段",
                          "预计分钟":p.minutes, "保底":floor, "时间":p.time ?? "", "提醒":reminder, "id":uid, "taskId":uid,
-                         "goalId":id, "legacyRefs":[key]])
+                         "subject":resolved, "subjectLocked":!subject.isEmpty, "goalId":id, "legacyRefs":[key]])
             steps.append(["label":p.label,"key":key,"taskId":uid,"date":p.date,"minutes":p.minutes])
         }
         goals.append(["id":id,"name":name,"kind":"project","due":TaskDate.dayKey(for:due),"steps":steps])
         plan["任务"] = rows
-        store.mutate {
+        try store.commitStudyEdit(owner: store.spaceID, version: store.dataVersion, keys: ["计划", "长期任务"]) {
             $0["长期任务"] = goals
             $0["计划"] = plan
         }

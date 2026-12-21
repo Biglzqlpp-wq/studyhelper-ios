@@ -91,3 +91,33 @@ const weekend=target('数学小本',windowed,{date:'2027-01-03'}), weekday=targe
 a.ok(weekend.minutes>weekday.minutes);
 a.equal(target('英语练习单',[{...row('cut',99,title),interrupted:true}]).samples,0);
 console.log('Workload integration PASS: task-day consolidation, page and question ranges, time units, independent notes, flexible week estimates and manual locks');
+
+const goal=(name,records=[])=>target(name,records,{longGoal:true});
+a.equal(goal('物理 每天 15 分钟，连续 7 天').minutes,105);
+a.equal(goal('英语 每次 20 分钟，共 8 次').minutes,160);
+a.equal(goal('英语 每周 1 小时，连续 5 周').minutes,300);
+a.equal(goal('物理每天 10 分钟，总计 2 小时').minutes,120);
+a.equal(goal('每天背 20 个英语单词').minutes,0);
+a.equal(goal('物理每天 10 分钟').minutes,0);
+a.equal(goal('数学每周 2 次，每次 20 分钟，4 周').minutes,0);
+a.equal(goal('英语长期提高').minutes,0);
+a.equal(goal('地理小本 P32-35').minutes,30);
+a.equal(goal('数学大题 35 道').minutes,352);
+a.equal(goal('数学 5 套卷').minutes,502);
+a.equal(goal('数学 32 小时').minutes,1920);
+a.equal(goal('数学 99 小时').minutes,0);
+a.equal(goal('物理大题 600 道').minutes,0);
+a.equal(goal('英语单词30 + 数学大题4道').minutes,0);
+const phase=[{...row('s',10,'数学大题 35 道'),type:'长期阶段'},row('s2',12,'数学大题 35 道 · 1/5 · 起步')];
+a.equal(goal('数学大题 35 道',phase).samples,0);
+a.equal(ledger({today,records:phase}).entries.reduce((sum,x)=>sum+x.minutes,0),22);
+a.equal(goal('数学大题 35 道',[row('base',50,'数学大题 10 道')]).samples,1);
+console.log('Long goal workload PASS: explicit totals, daily repeats, stage isolation and bounded quantities.');
+
+const cadence=ctx.window.SHWorkload.cadence;
+const repeatName='地理每天 15 分钟，连续 7 天';
+a.equal(cadence({name:repeatName,minutes:105}).perDay,15);
+a.equal(cadence({name:repeatName,minutes:120}).perDay,0);
+a.equal(cadence({name:'地理每周 15 分钟，连续 7 周',minutes:105}).perDay,0);
+a.equal(cadence({name:'数学每天 5 分钟',minutes:20}).perDay,0);
+a.equal(cadence({name:'英语 30 分钟',minutes:30}).perDay,0);

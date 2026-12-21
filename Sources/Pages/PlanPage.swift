@@ -439,13 +439,20 @@ struct AddTaskSheet: View {
     @State private var due = Calendar.current.date(byAdding: .day, value: 6, to: Date()) ?? Date()
     @State private var daily = "60"
     @State private var total = "120"
+    @State private var manualDue = false
+    @State private var draftOwner: String?
     @State private var issue = ""
     private var isGoal: Bool { mode == "长期目标" }
     private var preview: Result<[StagePlan],Error> {
-        Result { try StagePlan.preview(store, start:start, due:due, total:Int(total) ?? 0, daily:Int(daily) ?? 0) }
+        Result { try StagePlan.preview(store, name:name, start:start, due:due, total:Int(total) ?? 0, daily:Int(daily) ?? 0) }
     }
     @ViewBuilder private var goalEditor: some View {
-        DatePicker("截止",selection:$due,displayedComponents:.date)
+        DatePicker("截止",selection:Binding(get: { due }, set: { day in
+            manualDue = true
+            due = day
+        }),displayedComponents:.date)
+        TaskDurationHint(name:name,kind:"长期阶段",subject:selectedSubject,slot:slot,
+                         day:TaskDate.dayKey(for:start),minutes:$total,longGoal:true)
         HStack {
             field("总共要做几分钟",text:$total,placeholder:"120",keyboard:.numberPad)
             field("每天可用分钟",text:$daily,placeholder:"60",keyboard:.numberPad)
@@ -605,7 +612,12 @@ struct AddTaskSheet: View {
             }
             .scrollIndicators(.hidden)
         }
+        .onChange(of: start) { _, day in
+            if !manualDue { due = Calendar.current.date(byAdding:.day,value:6,to:day) ?? day }
+        }
+        .onChange(of: store.spaceID) { _, _ in dismiss() }
         .onAppear {
+            if draftOwner == nil { draftOwner = store.spaceID }
             if date.isEmpty {
                 date = defaultDate
                 if name.isEmpty { name = taskTitle }
@@ -651,12 +663,13 @@ struct AddTaskSheet: View {
     }
 
     private func save() {
+        guard draftOwner == store.spaceID else { issue = "账号已变化，请在当前账号重新添加。"; return }
         let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !title.contains("|"), title.utf16.count <= (isGoal ? 96 : 120), !title.isEmpty,
               title.rangeOfCharacter(from:.controlCharacters) == nil else { issue = "请缩短名称，并去掉竖线和换行。"; return }
         if isGoal {
             do {
-                let first = try StagePlan.save(store,parts:preview.get(),name:title,slot:slot,due:due,floor:floor,reminder:reminderEnabled)
+                let first = try StagePlan.save(store,parts:preview.get(),name:title,subject:selectedSubject,slot:slot,due:due,floor:floor,reminder:reminderEnabled)
                 onSaved?(first)
                 dismiss()
             } catch { issue = error.localizedDescription }
@@ -701,7 +714,7 @@ struct AddTaskSheet: View {
     }
 
     private var detectedSubject: String {
-        QuickWeekEngine.subject(name, explicit: selectedSubject, kind: mode == "作业" ? "作业" : type)
+        selectedSubject.isEmpty ? QuickWeekEngine.subject(name, kind: isGoal ? "长期阶段" : mode == "作业" ? "作业" : type) : selectedSubject
     }
 
     private var subjectSelectorView: some View {

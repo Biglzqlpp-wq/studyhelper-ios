@@ -432,10 +432,10 @@ function fixedTime(text) {
   const hour=t.match(/(?:^|[^\d.])(?:(\d{1,2}(?:\.\d+)?)\s*(?:个?小时|h)|半个?小时)(?:\s*(半|\d{1,2}(?=\s*(?:分钟?|min\b)))\s*(?:分钟?|min)?)?(?![a-z])/);
   if(hour){
     const m=Math.round((hour[1]===undefined ? 0.5 : Number(hour[1]))*60)+(hour[2]==='半'?30:Number(hour[2]||0));
-    if(m>0&&m<=1440)return m;
+    if(m>0)return m;
   }
   const m=t.match(/(?:^|[^\d.])(\d{1,4})\s*(?:分钟|min\b)/);
-  return m&&Number(m[1])>0&&Number(m[1])<=1440?Number(m[1]):0;
+  return m?Number(m[1]):0;
 }
 function quantity(t,form){
   const standard=form==='词汇'?'词':'题';
@@ -477,7 +477,9 @@ function detail(name,sub){
 function trainingRows(input){
   const buckets=new Map(),today=Date.parse(day(input.today));
   for(const row of history(input)){
-    if(row.source!=='timer'||row.estimated||row.subject==='多科待分'||today-Date.parse(row.date)>90*86400000)continue;
+    // A stage has the project quantity in its title but only one session of time.
+    if(row.source!=='timer'||row.estimated||row.subject==='多科待分'||row.kind==='长期阶段'||
+       / · \d+\/\d+ · (起步|推进|验收|完成)$/.test(row.note)||today-Date.parse(row.date)>90*86400000)continue;
     const key=row.taskId?JSON.stringify([row.date,row.subject,row.taskId]):row.id;
     const item=buckets.get(key);
     if(!item)buckets.set(key,{...row,parts:1});
@@ -500,15 +502,45 @@ function median(rows) {
   for(const x of rows.slice().sort((a,b)=>a.v-b.v))if((left-=x.w)<=0)return x.v;
   return rows[0].v;
 }
+function goalTiming(normalized,goal){
+  const repeat=goal&&/(?:每(?:日|天|晚|早|次|周)|一天一次)/.test(normalized);
+  const total=normalized.match(/(?:合计|总共|总计|总用时|一共|共)\s*(?:需要|用时|约)?\s*((?:\d+(?:\.\d+)?\s*(?:个?小时|h|分钟|min)|半个?小时)(?:\s*(?:半|\d{1,2}\s*(?:分钟?|min)))?)/);
+  let fixed=fixedTime(total?total[1]:normalized),reasonFixed='按任务中写的时长',perDay=0;
+  if(repeat&&!total){
+    const cycles=normalized.match(/(?:^|[^\d.])(\d{1,3})\s*(天|次|周)(?![一二三四五六日])/);
+    const period=/每周/.test(normalized)?'周':/每次/.test(normalized)?'次':'天';
+    if(!fixed||!cycles||cycles[2]!==period||+cycles[1]<1||/每周.{0,6}\d+\s*次/.test(normalized))
+      return {invalid:'请补充总时长，或写清频次，如「每天 15 分钟，连续 7 天」。'};
+    reasonFixed=period==='次'?'每次 ':period==='周'?'每周 ':'每天 ';
+    reasonFixed+=fixed+' 分钟 × '+Number(cycles[1])+period;
+    if(period==='天')perDay=fixed;
+    fixed*=Number(cycles[1]);
+  }
+  return {fixed,reasonFixed,perDay};
+}
+function cadence({name,minutes}){
+  const t=String(name||'').normalize('NFKC').toLowerCase();
+  if(!/每(?:天|日|晚|早)/.test(t))return {perDay:0};
+  const timing=goalTiming(t,true);
+  // Changing the total manually takes priority over the duration in the title.
+  return {perDay:timing.fixed===minutes?timing.perDay:0};
+}
 function suggest(input,prepared){
   const task=input.task||{}, label=classify(task), text=String(task.name||'').trim();
   const today=day(input.today),targetDay=day(task.date)||today;
   const fallback={...label,minutes:0,min:0,max:0,samples:0,reason:''};
   if(!text||!today)return fallback;
   if(label.mixed) return {...fallback,reason:'建议分开计时。合并保存会单列为「多科待分」，可点学科指定归属。'};
-  const sub=label.primary, f=detail(text,sub);
-  const fixed=fixedTime(text);
-  if(fixed)return {...fallback,minutes:fixed,min:fixed,max:fixed,reason:'按任务中写的时长'};
+  const goal=task.longGoal===true,limit=goal?5400:1440;
+  const normalized=text.normalize('NFKC').toLowerCase();
+  const sub=label.primary,f=detail(normalized,sub);
+  const splitHint={...fallback,reason:goal?'总量较大，请先拆出近期要完成的部分。':'总量较大，建议改为长期目标，分阶段安排。'};
+  const {fixed,reasonFixed,invalid}=goalTiming(normalized,goal);
+  if(invalid)return {...fallback,reason:invalid};
+  if(fixed>limit)return splitHint;
+  if(fixed)return {...fallback,minutes:fixed,min:fixed,max:fixed,reason:reasonFixed};
+  if(goal&&!f.q)return {...fallback,reason:'补充总题量、页数或总时长，就能估算整个目标。'};
+  if(goal&&f.initial>limit)return splitHint;
   const weekend=d=>[0,6].includes(new Date(d+'T00:00:00Z').getUTCDay());
   const samples=[];
   for(const row of prepared||trainingRows(input)){
@@ -530,14 +562,15 @@ function suggest(input,prepared){
     const mid=median(used),mad=median(used.map(x=>({w:x.w,v:Math.abs(x.v-mid)})));
     used=used.filter(x=>Math.abs(x.v-mid)<=Math.max(4,0.45*mid,mad*3));
   }
-  const n=used.length, prior=clamp(f.initial,3,240);
+  const n=used.length, ceiling=goal?limit:240, prior=clamp(f.initial,3,ceiling);
   const weight=used.reduce((sum,x)=>sum+Math.min(x.ai ? .6 : 1.25,x.w),0);
   // A repeated, same-sized routine is more useful than a broad subject prior.
   const exact=used.filter(x=>x.same&&!x.ai&&Math.abs(x.v-x.real)<0.1);
   const gain=weight/(weight+(exact.length ? 0.85 : 2));
   const sampleCentre=n?median(used):prior;
   const centre=clamp(sampleCentre,prior*(exact.length>=2 ? .2 : .35),prior*2.8)*gain+prior*(1-gain);
-  const minutes=clamp(Math.round(centre),3,240);
+  if(goal&&centre>limit)return splitHint;
+  const minutes=clamp(Math.round(centre),3,ceiling);
   const spread=clamp(n>=3?median(used.map(x=>({w:x.w,v:Math.abs(x.v-centre)})))*1.5:minutes*.3,Math.max(2,minutes*.14),minutes*.5+1);
   const parts=used.reduce((count,x)=>count+x.parts,0);
   let reason=(f.q?f.q+f.unit+' · ':'')+(n?'参考 '+n+' 次同科'+f.form+'实测':'按'+f.form+'起估，暂无同类实测');
@@ -546,12 +579,14 @@ function suggest(input,prepared){
   if(n===1&&exact.length===1)reason+=' · 上次 '+Math.round(exact[0].real)+' 分';
   const reference=exact.length ? clamp(median(exact),prior*.25,prior*3) : minutes;
   const min=Math.max(1,Math.floor(Math.min(minutes-spread,reference)));
-  const max=Math.min(1440,Math.ceil(Math.max(minutes+spread,reference)));
+  const max=Math.min(limit,Math.ceil(Math.max(minutes+spread,reference)));
+  if(!goal&&f.initial>240)reason='单次按上限 240 分钟起估，建议改为长期目标 · '+reason;
+  if(goal)reason='总量 '+reason;
   return {...label,minutes,min,max,samples:n,reason};
 }
 function planEstimator(input){
   const samples=trainingRows(input);
   return task=>suggest({task,today:input.today},samples);
 }
-window.SHWorkload={classify,ledger,suggest,planEstimator};
+window.SHWorkload={classify,ledger,suggest,planEstimator,cadence};
 })();

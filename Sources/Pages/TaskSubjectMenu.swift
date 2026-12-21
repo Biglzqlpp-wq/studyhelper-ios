@@ -60,9 +60,10 @@ struct TaskDurationHint:View {
     let slot:String
     let day:String
     @Binding var minutes:String
+    var longGoal = false
     @State private var hint=""
     @State private var estimate=0
-    private var key:[String] {[store.spaceID,String(store.dataVersion),name,kind,subject,slot,day]}
+    private var key:[String] {[store.spaceID,String(store.dataVersion),name,kind,subject,slot,day,String(longGoal)]}
     var body:some View {
         VStack(alignment:.leading,spacing:6) {
             if !hint.isEmpty {
@@ -79,7 +80,7 @@ struct TaskDurationHint:View {
             hint="";estimate=0
             guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {return}
             do { try await Task.sleep(for:.milliseconds(200)) } catch {return}
-            let task:[String:Any]=["name":name,"subject":subject,"subjectLocked":!subject.isEmpty,"type":kind,"slot":slot,"date":day]
+            let task:[String:Any]=["name":name,"subject":subject,"subjectLocked":!subject.isEmpty,"type":kind,"slot":slot,"date":day,"longGoal":longGoal]
             let records=store.rawValue(forKey:"完成记录") as? [[String:Any]] ?? []
             let input:[String:Any]=["today":TaskDate.dayKey(for:Date()),"records":records,"task":task]
             guard let result=QuickWeekEngine.workload("suggest",input),

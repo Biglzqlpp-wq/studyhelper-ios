@@ -459,7 +459,7 @@ function phases(input) {
  if(days<1||days>366)throw Error('截止日不能早于开始日，最多安排 366 天。');
  if(!Number.isInteger(minutes)||minutes<2||!Number.isInteger(daily)||daily<5||daily>240)throw Error('请填写总分钟和每天可用的 5 到 240 分钟。');
  let free=0;
- const slots=Array.from({length:days},(_,i)=>{
+ const calendar=Array.from({length:days},(_,i)=>{
   const date=new Date(a+i*day).toISOString().slice(0,10);
    const now=date===input.today?int(input.now):0;
    const win=dayWindow({date,now,options:input.routine,blocks:blocks[date]||[]});
@@ -469,28 +469,39 @@ function phases(input) {
    const ranges=win.slots.map(([a,b])=>{const used=Math.min(b-a,skip);skip-=used;return [a+used,b]}).filter(([a,b])=>b>a);
    free+=capacity;
    return {date,capacity,ranges,minutes:0};
- }).filter(x=>x.capacity);
- if(minutes>free)throw Error('已扣除待办，能排 '+free+' 分钟，还差 '+(minutes-free)+' 分钟。延后截止或调高每天可用时间。');
- // Prefer a few spaced sessions over a daily scatter of very short tasks. Avoid the deadline when slack permits.
- const needed=Math.ceil(minutes/Math.min(daily,35));
- const target=Math.min(slots.length,Math.max(needed,minutes>=20?2:1));
- const cutoff=slots.length>target && slots.slice(0,-1).reduce((n,s)=>n+s.capacity,0)>=minutes?slots.length-1:slots.length;
- const pool=slots.slice(0,cutoff);
- const picked=[];
- for(let i=0;i<target;i++){
-  const l=Math.floor(i*cutoff/target),r=Math.floor((i+1)*cutoff/target);
-  const best=pool.slice(l,r).sort((x,y)=>Math.min(y.capacity,Math.ceil(minutes/target))-Math.min(x.capacity,Math.ceil(minutes/target)))[0];
-  picked.push(best);
- }
- let total=picked.reduce((n,x)=>n+x.capacity,0);
- for(const s of pool.filter(x=>!picked.includes(x)).sort((x,y)=>y.capacity-x.capacity)){
-  if(total>=minutes)break;
-  total+=s.capacity;picked.push(s);
- }
- let remaining=minutes;
- picked.sort((x,y)=>x.capacity-y.capacity).forEach((s,i)=>{
-  s.minutes=Math.min(s.capacity,Math.ceil(remaining/(picked.length-i)));remaining-=s.minutes;
  });
+ const slots=calendar.filter(x=>x.capacity);
+ if(input.perDay){
+  const n=minutes/input.perDay;
+  if(!Number.isInteger(input.perDay)||input.perDay<1||!Number.isInteger(n)||n>days)
+   throw Error('按每天 '+input.perDay+' 分钟需连续 '+Math.ceil(n)+' 天，请核对起止日期。');
+  for(const slot of calendar.slice(0,n)){
+   if(slot.capacity<input.perDay)throw Error(slot.date.slice(5)+' 只能排 '+slot.capacity+' 分钟，未满每天 '+input.perDay+' 分钟。请调整起始日或当天安排。');
+   slot.minutes=input.perDay;
+  }
+ }else{
+  if(minutes>free)throw Error('已扣除待办，能排 '+free+' 分钟，还差 '+(minutes-free)+' 分钟。延后截止或调高每天可用时间。');
+  // Prefer a few spaced sessions over a daily scatter of very short tasks. Avoid the deadline when slack permits.
+  const needed=Math.ceil(minutes/Math.min(daily,35));
+  const target=Math.min(slots.length,Math.max(needed,minutes>=20?2:1));
+  const cutoff=slots.length>target && slots.slice(0,-1).reduce((n,s)=>n+s.capacity,0)>=minutes?slots.length-1:slots.length;
+  const pool=slots.slice(0,cutoff);
+  const picked=[];
+  for(let i=0;i<target;i++){
+   const l=Math.floor(i*cutoff/target),r=Math.floor((i+1)*cutoff/target);
+   const best=pool.slice(l,r).sort((x,y)=>Math.min(y.capacity,Math.ceil(minutes/target))-Math.min(x.capacity,Math.ceil(minutes/target)))[0];
+   picked.push(best);
+  }
+  let total=picked.reduce((n,x)=>n+x.capacity,0);
+  for(const s of pool.filter(x=>!picked.includes(x)).sort((x,y)=>y.capacity-x.capacity)){
+   if(total>=minutes)break;
+   total+=s.capacity;picked.push(s);
+  }
+  let remaining=minutes;
+  picked.sort((x,y)=>x.capacity-y.capacity).forEach((s,i)=>{
+   s.minutes=Math.min(s.capacity,Math.ceil(remaining/(picked.length-i)));remaining-=s.minutes;
+  });
+ }
  const parts=[];
  for(const s of slots){
   let left=s.minutes;
