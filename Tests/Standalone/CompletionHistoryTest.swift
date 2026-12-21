@@ -3,6 +3,14 @@ import Foundation
 @main
 struct CompletionHistoryTest {
     static func main() {
+        let firstLog: [String:Any] = ["taskId":"same","completedAt":"2026/12/21 20:00:00","status":"已完成","minutes":29.7]
+        let secondLog: [String:Any] = ["taskId":"same","completedAt":"2026-12-21 21:00:00","status":"done","minutes":25.8]
+        let totals = CompletionHistory.weeklyLog([firstLog,secondLog,firstLog,
+            ["completedAt":"2026/12/22 00:00:00","status":"done","minutes":10],
+            ["completedAt":"2026/12/21 18:00:00","status":"done","minutes":20,"from":"school-v1"]],
+            today:"2026-12-21")
+        precondition(totals.daily == ["2026-12-21":55.5] && totals.done["2026-12-21"] == 2)
+        precondition(totals.finished == ["same"])
         let now = TaskDate.dayFormatter.date(from:"2027-01-03")!
         var item: [String:Any] = ["task":"力学","status":"已完成","completedAt":"2026/12/28 20:00:00","minutes":25]
         let old = item

@@ -5,7 +5,9 @@ import UIKit
 
 struct WeeklyEvidencePosterSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var pacer = HomeworkPacerStore.shared
+    @EnvironmentObject private var store: LocalStore
+    @ObservedObject private var studio = StudyStudioStore.shared
+    @State private var week: StudioWeek?
     @ObservedObject private var reviewStore = ExamReviewV3Store.shared
     @ObservedObject private var eventStore = LearningEventStore.shared
 
@@ -13,8 +15,9 @@ struct WeeklyEvidencePosterSheet: View {
     @State private var hideExactScores = true
     @State private var renderedURL: URL?
 
-    private var weekMinutes: Int {
-        pacer.dailyHistory.suffix(7).reduce(0) { $0 + $1.actualMinutes }
+    private func refreshWeek() {
+        renderedURL = nil
+        week = try? StudySchedule.week(store)
     }
 
     private var independentTotal: Int {
@@ -75,6 +78,10 @@ struct WeeklyEvidencePosterSheet: View {
             }
         }
         .studyToneColorScheme()
+        .onAppear { studio.activate(store); refreshWeek() }
+        .onChange(of: store.dataVersion) { _, _ in refreshWeek() }
+        .onChange(of: studio.snapshot.records.first?.id) { _, _ in refreshWeek() }
+        .onChange(of: store.spaceID) { _, _ in renderedURL = nil; dismiss() }
     }
 
     private var posterCardView: some View {
@@ -103,7 +110,7 @@ struct WeeklyEvidencePosterSheet: View {
             }
 
             HStack(spacing: 8) {
-                metricBox(title: "本周真实作业计时", value: "\(max(weekMinutes, pacer.doneCount * 25)) 分钟", bg: cardBg, fg1: fg1, fg2: fg2)
+                metricBox(title: "本周有效专注", value: week.map { StudioSession.shortTime($0.total) } ?? "读取失败", bg: cardBg, fg1: fg1, fg2: fg2)
                 metricBox(title: "独立作答正确率", value: independentTotal > 0 ? "\(independentCorrectRate)%" : "积累中", bg: cardBg, fg1: fg1, fg2: fg2)
                 metricBox(title: "完成考后复盘", value: "\(reviewStore.sessions.count) 场", bg: cardBg, fg1: fg1, fg2: fg2)
             }
