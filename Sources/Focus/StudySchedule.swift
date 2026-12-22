@@ -142,19 +142,9 @@ enum StudySchedule {
     static func week(_ store: LocalStore, now: Date = Date()) throws -> StudioWeek {
         let cal = Calendar.current, today = TaskDate.dayKey(for: now)
         let logs = store.rawValue(forKey: "完成记录") as? [[String: Any]] ?? []
-        var daily = [String: Double](), done = [String: Int](), finished = Set<String>()
-        for r in logs where r["from"] as? String != "school-v1" {
-            guard let rawDate = r["completedAt"] as? String, rawDate.count >= 10 else { continue }
-            let date = String(rawDate.prefix(10))
-            guard date <= today else { continue }
-            let duration = (r["minutes"] as? NSNumber)?.doubleValue ?? 0
-            guard let status = r["status"] as? String, ["done","已完成","stopped","已终止"].contains(status) else { continue }
-            if let uuid = r["taskId"] as? String, !uuid.isEmpty {
-                if !finished.insert(uuid).inserted { continue }
-            }
-            if (0...1440).contains(duration) { daily[date,default: 0] += duration }
-            if ["done","已完成"].contains(status) { done[date,default: 0] += 1 }
-        }
+        let summary = CompletionHistory.weeklyLog(logs, today: today)
+        var daily = summary.daily, done = summary.done
+        let finished = summary.finished
         var visited = Set<String>()
         for offset in 0..<14 {
             guard let d = cal.date(byAdding: .day, value: -offset, to: now) else { continue }

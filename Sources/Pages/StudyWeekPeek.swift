@@ -150,6 +150,8 @@ struct StudyWeekPeek: View {
         .presentationDetents([.height(540), .large])
         .presentationDragIndicator(.visible)
         .onAppear { studio.activate(store); load() }
+        .onChange(of: store.dataVersion) { _, _ in load() }
+        .onChange(of: studio.snapshot.records.first?.id) { _, _ in load() }
         .onChange(of: store.spaceID) { _, _ in dismiss() }
         .sheet(isPresented:$reviewCompletions, onDismiss:load) {
             NavigationStack { CompletionReviewPage() }.environmentObject(store)
