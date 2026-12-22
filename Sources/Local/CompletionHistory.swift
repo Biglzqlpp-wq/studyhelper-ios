@@ -31,31 +31,6 @@ struct CompletionHistory {
         }
     }
 
-    static func weeklyLog(_ rows: [[String:Any]], today: String) -> (daily: [String:Double], done: [String:Int], finished: Set<String>) {
-        var daily = [String:Double](), done = [String:Int](), finished = Set<String>()
-        var seen = Set<String>()
-        for row in rows where row["from"] as? String != "school-v1" {
-            guard let stamp = row["completedAt"] as? String, let date = day(stamp), date <= today,
-                  let status = row["status"] as? String,
-                  ["done","completed","已完成","stopped","已终止"].contains(status) else { continue }
-            let duration = (row["minutes"] as? NSNumber)?.doubleValue ?? 0
-            guard duration.isFinite, (0...1440).contains(duration) else { continue }
-            // Separate sessions can share a task ID. Only suppress duplicate completion events.
-            let task = row["taskId"] as? String ?? ""
-            let id = row["id"] as? String ?? ""
-            if !id.isEmpty {
-                guard seen.insert("id:" + id).inserted else { continue }
-            } else if !task.isEmpty {
-                let key = "task:" + task + "|" + date + String(stamp.dropFirst(10))
-                guard seen.insert(key).inserted else { continue }
-            }
-            if !task.isEmpty { finished.insert(task) }
-            daily[date,default:0] += duration
-            if ["done","completed","已完成"].contains(status) { done[date,default:0] += 1 }
-        }
-        return (daily,done,finished)
-    }
-
     static func day(_ raw: String) -> String? {
         let key = raw.prefix(10).replacingOccurrences(of:"/",with:"-")
         guard key.count == 10, let d = TaskDate.dayFormatter.date(from:key), TaskDate.dayKey(for:d) == key else { return nil }

@@ -91,23 +91,39 @@ struct CompletionReviewPage: View {
             NavigationStack {
                 Form {
                     if !issue.isEmpty { Text(issue).foregroundStyle(DS.Palette.accent) }
-                    Section("是否使用 AI 辅助") {
-                        Toggle("本次使用了 AI 辅助", isOn: $editUsedAI)
+                    Section("完成方式") {
+                        Picker("完成方式", selection: $editUsedAI) {
+                            Text("独立完成").tag(false)
+                            Text("使用了 AI 辅助").tag(true)
+                        }
+                        .pickerStyle(.segmented)
                     }
                     if editUsedAI {
-                        Section("AI 辅助方向（可多选）") {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+                        Section("AI 辅助方向（可多选，已选 \(editDirs.count) 项）") {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                                 ForEach(CompletionTags.aiDirections, id: \.self) { dir in
                                     let on = editDirs.contains(dir)
-                                    Button(dir) {
+                                    Button {
                                         if on { editDirs.remove(dir) } else { editDirs.insert(dir) }
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                                .font(.caption)
+                                            Text(dir)
+                                                .font(.caption.weight(on ? .bold : .medium))
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundStyle(on ? Color.black : DS.Palette.text1)
+                                        .frame(maxWidth: .infinity, minHeight: 36)
+                                        .padding(.horizontal, 8)
+                                        .background(on ? DS.Palette.brass : DS.Palette.card3)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke(on ? DS.Palette.brass : DS.Palette.line, lineWidth: 1)
+                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
                                     }
-                                    .font(.caption.bold())
-                                    .foregroundStyle(on ? .white : DS.Palette.text2)
-                                    .frame(maxWidth: .infinity, minHeight: 34)
-                                    .background(on ? DS.Palette.accent : DS.Palette.card3)
-                                    .clipShape(Rectangle())
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.borderless)
                                 }
                             }
                             .padding(.vertical, 4)
@@ -137,7 +153,7 @@ struct CompletionReviewPage: View {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { selected = nil } }
                 }
             }
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
         }
         .onChange(of:store.spaceID) { _,_ in selected=nil; issue=""; previewImage=nil;editDirs=[];rollingMonth=false }
         .sheet(isPresented: Binding(get: { previewImage != nil }, set: { if !$0 { previewImage = nil } })) {
