@@ -802,7 +802,7 @@ private struct CloudDriveBookImportSheet: View {
         defer { if session == ticket { loading = false } }
         let endpoint = await sync.examEndpoint()
         guard !Task.isCancelled, session == ticket, archive.spaceID == owner else { return }
-        guard let ep = endpoint, !ep.token.isEmpty, ep.user.caseInsensitiveCompare(owner) == .orderedSame else {
+        guard let ep = endpoint, !ep.token.isEmpty, LocalStore.space(owner, matchesAccount: ep.user) else {
             errorMsg = "请在设置中连接当前学习账号，然后刷新书架。"
             return
         }
@@ -833,7 +833,7 @@ private struct CloudDriveBookImportSheet: View {
     @MainActor
     private func pull(_ file: DriveFile) async {
         guard let service, downloadingID == nil,
-              service.user.caseInsensitiveCompare(archive.spaceID) == .orderedSame else { return }
+              archive.matchesAccount(service.user) else { return }
         let owner = archive.spaceID
         let ticket = session
         downloadingID = file.id

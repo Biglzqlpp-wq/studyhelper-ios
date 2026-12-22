@@ -196,7 +196,7 @@ struct CompletionPhotoRow: View {
 
     @MainActor private func connected() async throws -> DriveService {
         guard item.owner==store.spaceFileToken, let ep=await sync.examEndpoint(),!ep.token.isEmpty,
-              item.owner==store.spaceFileToken, ep.user.caseInsensitiveCompare(store.spaceID) == .orderedSame else { throw LocalStore.StudyChangeError.stale }
+              item.owner==store.spaceFileToken, store.matchesAccount(ep.user) else { throw LocalStore.StudyChangeError.stale }
         return DriveService(baseURL:ep.baseURL,user:ep.user,token:ep.token)
     }
     @MainActor private func send(_ chosen:PhotosPickerItem?) {

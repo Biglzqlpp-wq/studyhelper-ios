@@ -40,6 +40,18 @@ final class LocalStore: ObservableObject {
         "account-" + account.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
+    /// 校验服务端登录账号是否归属当前本地空间（兼容未登录 `Fxerly` 与登录后 `account-<user>` 前缀）
+    static func space(_ spaceID: String, matchesAccount user: String) -> Bool {
+        let u = user.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !u.isEmpty else { return false }
+        return spaceID.caseInsensitiveCompare(u) == .orderedSame
+            || spaceID.caseInsensitiveCompare(accountSpace(u)) == .orderedSame
+    }
+
+    func matchesAccount(_ user: String) -> Bool {
+        Self.space(spaceID, matchesAccount: user)
+    }
+
     /// 当前本地存档分区：未登录 = `Fxerly`，登录后 = `account-<用户名>`。
     @Published private(set) var spaceID: String = LocalStore.anonymousSpace
 

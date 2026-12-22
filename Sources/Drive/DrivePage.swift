@@ -80,7 +80,7 @@ final class DriveStore: ObservableObject {
         let endpoint = await sync.examEndpoint()
         guard ticket == listRequest, !Task.isCancelled, owner == archive?.spaceID else { return }
         guard let owner, let endpoint, !endpoint.token.isEmpty,
-              endpoint.user.caseInsensitiveCompare(owner) == .orderedSame else {
+              LocalStore.space(owner, matchesAccount: endpoint.user) else {
             service = nil
             state = .failed("请在设置中连接当前学习账号，然后刷新云盘。")
             return
@@ -1043,7 +1043,7 @@ private struct AccountDrivePage: View {
             limits.pendingBytes = uploader.pendingBytes
             let folder = store.folderId
             Task {
-                guard owner == archive.spaceID, service.user.caseInsensitiveCompare(owner) == .orderedSame else { return }
+                guard owner == archive.spaceID, LocalStore.space(owner, matchesAccount: service.user) else { return }
                 await uploader.enqueue(urls: urls,
                                        service: service,
                                        limits: limits,
