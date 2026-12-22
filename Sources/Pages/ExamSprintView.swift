@@ -163,7 +163,7 @@ struct ExamSprintHomeBanner: View {
 
     var body: some View {
         NavigationLink {
-            ExamSprintView()
+            WinterExamSprintPage()
         } label: {
             DSCard(padding: 13) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -192,7 +192,7 @@ struct ExamSprintHomeBanner: View {
 
 // MARK: - 期末冲刺完整页面
 
-struct ExamSprintView: View {
+struct WinterExamSprintPage: View {
     @EnvironmentObject private var store: LocalStore
 
     @State private var tab: Int = 0

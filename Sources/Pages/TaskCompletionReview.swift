@@ -88,72 +88,8 @@ struct CompletionReviewPage: View {
             }
         }
         .sheet(item: $selected) { item in
-            NavigationStack {
-                Form {
-                    if !issue.isEmpty { Text(issue).foregroundStyle(DS.Palette.accent) }
-                    Section("完成方式") {
-                        Picker("完成方式", selection: $editUsedAI) {
-                            Text("独立完成").tag(false)
-                            Text("使用了 AI 辅助").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    if editUsedAI {
-                        Section("AI 辅助方向（可多选，已选 \(editDirs.count) 项）") {
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                                ForEach(CompletionTags.aiDirections, id: \.self) { dir in
-                                    let on = editDirs.contains(dir)
-                                    Button {
-                                        if on { editDirs.remove(dir) } else { editDirs.insert(dir) }
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                                                .font(.caption)
-                                            Text(dir)
-                                                .font(.caption.weight(on ? .bold : .medium))
-                                                .lineLimit(1)
-                                        }
-                                        .foregroundStyle(on ? Color.black : DS.Palette.text1)
-                                        .frame(maxWidth: .infinity, minHeight: 36)
-                                        .padding(.horizontal, 8)
-                                        .background(on ? DS.Palette.brass : DS.Palette.card3)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .stroke(on ? DS.Palette.brass : DS.Palette.line, lineWidth: 1)
-                                        )
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                            }
-                            .padding(.vertical, 4)
-                        }
-                    }
-                    Section {
-                        Button("保存标注") {
-                            do {
-                                try store.editCompletion(item, mode: editUsedAI, directions:editDirs)
-                                issue = ""
-                                selected = nil
-                            } catch { issue = error.localizedDescription }
-                        }
-                        .bold()
-                        Button("设为暂不标注", role: .destructive) {
-                            do {
-                                try store.editCompletion(item, mode: nil)
-                                issue = ""
-                                selected = nil
-                            } catch { issue = error.localizedDescription }
-                        }
-                    }
-                }
-                .navigationTitle("标注「\(item.title)」")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { selected = nil } }
-                }
-            }
-            .presentationDetents([.medium, .large])
+            editSheet(for: item)
+                .presentationDetents([.medium, .large])
         }
         .onChange(of:store.spaceID) { _,_ in selected=nil; issue=""; previewImage=nil;editDirs=[];rollingMonth=false }
         .sheet(isPresented: Binding(get: { previewImage != nil }, set: { if !$0 { previewImage = nil } })) {
@@ -169,6 +105,76 @@ struct CompletionReviewPage: View {
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("关闭") { previewImage = nil } }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func aiDirChip(_ dir: String) -> some View {
+        let on = editDirs.contains(dir)
+        Button {
+            if on { editDirs.remove(dir) } else { editDirs.insert(dir) }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.caption)
+                Text(dir)
+                    .font(.caption.weight(on ? .bold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(on ? Color.black : DS.Palette.text1)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .padding(.horizontal, 8)
+            .background(on ? DS.Palette.brass : DS.Palette.card3)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.borderless)
+    }
+
+    @ViewBuilder
+    private func editSheet(for item: CompletionHistory.Entry) -> some View {
+        NavigationStack {
+            Form {
+                if !issue.isEmpty { Text(issue).foregroundStyle(DS.Palette.accent) }
+                Section("完成方式") {
+                    Picker("完成方式", selection: $editUsedAI) {
+                        Text("独立完成").tag(false)
+                        Text("使用了 AI 辅助").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if editUsedAI {
+                    Section("AI 辅助方向（可多选，已选 \(editDirs.count) 项）") {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            ForEach(CompletionTags.aiDirections, id: \.self) { dir in
+                                aiDirChip(dir)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+                Section {
+                    Button("保存标注") {
+                        do {
+                            try store.editCompletion(item, mode: editUsedAI, directions: editDirs)
+                            issue = ""
+                            selected = nil
+                        } catch { issue = error.localizedDescription }
+                    }
+                    .bold()
+                    Button("设为暂不标注", role: .destructive) {
+                        do {
+                            try store.editCompletion(item, mode: nil)
+                            issue = ""
+                            selected = nil
+                        } catch { issue = error.localizedDescription }
+                    }
+                }
+            }
+            .navigationTitle("标注「\(item.title)」")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { selected = nil } }
             }
         }
     }
