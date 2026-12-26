@@ -89,30 +89,37 @@ struct AIChatClient {
     /// auto（本地优先、不可用回落云端并明示）/ harness（不可用直接报错、不回落）/ cloud。
     var channel: String = "auto"
 
-    func stream(messages: [AIChatMessage]) -> AsyncThrowingStream<AIChatEvent, Error> {
+    func stream(messages: [AIChatMessage], deviceKey: String? = nil) -> AsyncThrowingStream<AIChatEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let request = try makeRequest(messages: messages)
-                    let config = URLSessionConfiguration.default
+                    let direct = channel == "device"
+                    let request: URLRequest
+                    if direct { request = try deviceRequest(messages: messages, key: deviceKey) }
+                    else { request = try makeRequest(messages: messages) }
+                    let config = URLSessionConfiguration.ephemeral
                     // 长提问的 prefill 可能几十秒没有新数据，首包等待放宽到 120 秒。
                     config.timeoutIntervalForRequest = 120
                     config.timeoutIntervalForResource = 180
                     config.requestCachePolicy = .reloadIgnoringLocalCacheData
-                    let session = URLSession(configuration: config)
+                    let session = URLSession(configuration: config, delegate: PocketNoRedirect(), delegateQueue: nil)
                     defer { session.finishTasksAndInvalidate() }
 
                     let (bytes, response) = try await session.bytes(for: request)
                     guard let http = response as? HTTPURLResponse else {
                         throw AIChatError.server("响应格式不兼容")
                     }
-                    if http.statusCode == 401 { throw AIChatError.unauthorized }
+                    if http.statusCode == 401 {
+                        if direct { throw AIChatError.server("直连凭据无效，请在学习助手设置中更新。") }
+                        throw AIChatError.unauthorized
+                    }
                     guard (200..<300).contains(http.statusCode) else {
                         throw AIChatError.http(http.statusCode)
                     }
 
                     let type = http.value(forHTTPHeaderField: "Content-Type") ?? ""
                     if !type.contains("text/event-stream") {
+                        if direct { throw AIChatError.server("直连未返回流式回答，请稍后重试。") }
                         // 鉴权通过但上游失败时，服务端用 200 + JSON 说明原因。
                         var body = ""
                         for try await line in bytes.lines { body += line }
@@ -128,6 +135,20 @@ struct AIChatClient {
                         if payload == "[DONE]" { break }
                         guard let data = payload.data(using: .utf8),
                               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                            continue
+                        }
+                        if direct {
+                            if object["error"] != nil { throw AIChatError.server("直连服务返回错误，请稍后重试。") }
+                            guard let choice = (object["choices"] as? [[String: Any]])?.first else { continue }
+                            if let delta = choice["delta"] as? [String: Any] {
+                                if let text = delta["content"] as? String, !text.isEmpty { continuation.yield(.delta(text)) }
+                                else if let reasoning = delta["reasoning_content"] as? String, !reasoning.isEmpty {
+                                    continuation.yield(.thinking)
+                                }
+                            }
+                            if let finish = choice["finish_reason"] as? String {
+                                continuation.yield(.done(finish: finish, usage: nil))
+                            }
                             continue
                         }
                         if (object["ok"] as? Bool) == false {
@@ -201,6 +222,30 @@ struct AIChatClient {
                               fallbackReason: effective["fallbackReason"] as? String ?? "")
     }
 
+    private func deviceRequest(messages: [AIChatMessage], key: String?) throws -> URLRequest {
+        guard let key, !key.isEmpty, let url = URL(string: "https://api.deepseek.com/chat/completions") else {
+            throw AIChatError.server("请先在学习助手中设置本机直连密钥，或选择电脑通道。")
+        }
+        let history = messages.suffix(12).map { ["role": $0.role.rawValue, "content": $0.text] }
+        guard history.reduce(0, { $0 + ($1["content"] ?? "").utf8.count }) <= 48_000 else {
+            throw AIChatError.server("对话较长，请新建对话或缩短问题后再发送。")
+        }
+        var body: [String: Any] = [
+            "stream": true,
+            "max_tokens": model == StudyChatOptions.quick ? 2048 : 4096,
+            "messages": [["role": "system", "content": "你是高中学习助手。用简体中文，分步骤讲解，数学符号写清楚，按需用 Markdown。"]] + history
+        ]
+        StudyChatOptions.configureDirect(&body, choice: model, strength: effort)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
     private func makeRequest(messages: [AIChatMessage]) throws -> URLRequest {
         let base = baseURL.absoluteString.hasSuffix("/")
             ? String(baseURL.absoluteString.dropLast())
@@ -211,8 +256,8 @@ struct AIChatClient {
         let body: [String: Any] = [
             "user": user,
             "token": token ?? "",
-            "model": model,
-            "effort": effort,
+            "model": StudyChatOptions.serviceModel(model),
+            "effort": StudyChatOptions.effort(model, effort),
             "channel": channel,
             "stream": true,
             "messages": messages.map { ["role": $0.role.rawValue, "content": $0.text] }

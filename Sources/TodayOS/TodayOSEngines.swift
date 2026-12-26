@@ -189,6 +189,7 @@ struct AIMetricsDaily: Codable {
 
 struct AIGenConfig: Codable, Equatable {
     var model: String = "deepseek-chat"
+    var reasoningEffort: String? = nil
     var maxTokens: Int = 4096
     var temperature: Double = 0.8
     var topP: Double = 0.95
@@ -680,7 +681,8 @@ final class TodayOSStore: ObservableObject {
                 ["role": "user", "content": cleanQ]
             ]
         ]
-        if cfg.model != "deepseek-reasoner" {
+        StudyChatOptions.configureDirect(&payload, choice: cfg.model, strength: cfg.reasoningEffort)
+        if cfg.model == StudyChatOptions.quick {
             payload["temperature"] = cfg.temperature
             payload["top_p"] = cfg.topP
         }

@@ -1,10 +1,11 @@
 import Combine
+import CryptoKit
 import Foundation
 import SwiftUI
 
 // =========================================================
 // 问 AI 历史对话：本机保存、可回看、可接着旧对话继续问
-// 只落盘纯文本，不存图片；同一台设备共用一份历史。
+// 只落盘纯文本，不存图片；按账号独立存放，旧的共享历史不自动上传。
 // =========================================================
 
 struct AIChatStoredMessage: Codable, Equatable {
@@ -31,8 +32,9 @@ final class AIChatHistoryStore: ObservableObject {
     /// 上次打开过哪段对话：重新进入问 AI 页时自动接上。
     private(set) var lastOpenedID: String?
 
-    private static let lastOpenedKey = "ios.ai.chat.lastConversation"
+    private let lastOpenedKey: String
     private var loaded = false
+    @Published private(set) var historyReadFailed = false
     private let fileURL: URL
 
     // 云端同步（复用网页端已有的 /api/ask/session 会话接口，按账号隔离）
@@ -48,23 +50,39 @@ final class AIChatHistoryStore: ObservableObject {
         return f
     }()
 
-    init() {
+    init(space: String) {
+        let scope = SHA256.hash(data: Data(space.utf8)).map { String(format: "%02x", $0) }.joined()
+        lastOpenedKey = "ios.ai.chat.lastConversation." + scope
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let dir = base.appendingPathComponent("StudyHelper", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("ai-chat-history.json")
-        lastOpenedID = UserDefaults.standard.string(forKey: Self.lastOpenedKey)
+        fileURL = dir.appendingPathComponent("ai-chat-history-" + scope + ".json")
+        lastOpenedID = UserDefaults.standard.string(forKey: lastOpenedKey)
     }
 
     func load() {
         guard !loaded else { return }
         loaded = true
-        guard let data = try? Data(contentsOf: fileURL) else { return }
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        guard let data = try? Data(contentsOf: fileURL) else { historyReadFailed = true; return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         if let rows = try? decoder.decode([AIChatConversation].self, from: data) {
             conversations = rows.sorted { $0.updatedAt > $1.updatedAt }
-        }
+        } else { historyReadFailed = true }
+    }
+
+    var hasLegacyHistory: Bool {
+        FileManager.default.fileExists(atPath: legacyFile.path)
+    }
+    private var legacyFile: URL {
+        fileURL.deletingLastPathComponent().appendingPathComponent("ai-chat-history.json")
+    }
+
+    func legacyHistory() throws -> [AIChatConversation] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode([AIChatConversation].self, from: Data(contentsOf: legacyFile))
     }
 
     func conversation(id: String) -> AIChatConversation? {
@@ -74,6 +92,8 @@ final class AIChatHistoryStore: ObservableObject {
     /// 保存/更新一段对话。返回该对话 id；没有可存的内容时返回 nil。
     @discardableResult
     func upsert(id: String?, messages: [AIChatMessage]) -> String? {
+        load()
+        guard !historyReadFailed else { return nil }
         let stored = messages.compactMap { message -> AIChatStoredMessage? in
             let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return nil }
@@ -113,7 +133,7 @@ final class AIChatHistoryStore: ObservableObject {
 
     func markOpened(_ id: String?) {
         lastOpenedID = id
-        UserDefaults.standard.set(id, forKey: Self.lastOpenedKey)
+        UserDefaults.standard.set(id, forKey: lastOpenedKey)
     }
 
     // MARK: - 云端同步
@@ -132,6 +152,7 @@ final class AIChatHistoryStore: ObservableObject {
     func syncFromCloud() async {
         guard syncConfigured else { return }
         load()
+        guard !historyReadFailed else { return }
 
         // 早期只存本机的对话补一个云端代号，稍后统一上传。
         var pendingPersist = false
@@ -294,7 +315,9 @@ final class AIChatHistoryStore: ObservableObject {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(conversations) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        guard !historyReadFailed else { return }
+        do { try data.write(to: fileURL, options: [.atomic, .completeFileProtection]) }
+        catch { historyReadFailed = true }
     }
 
     private static func title(from messages: [AIChatStoredMessage]) -> String {
@@ -346,6 +369,9 @@ private struct RemoteSessionDetail {
 
 struct AIChatHistorySheet: View {
     @ObservedObject var store: AIChatHistoryStore
+    @State private var oldHistory = [AIChatConversation]()
+    @State private var oldFailure = false
+    @State private var importItem: AIChatConversation?
     let currentID: String?
     let onPick: (AIChatConversation) -> Void
     let onNew: () -> Void
@@ -379,6 +405,39 @@ struct AIChatHistorySheet: View {
                 }
             }
             .navigationTitle("问 AI 历史")
+            .safeAreaInset(edge: .bottom) {
+                if store.hasLegacyHistory {
+                    NavigationLink("查看本机旧对话") {
+                        PrivacyGate {
+                            List {
+                                if oldFailure { Text("暂时无法读取，请解锁设备后重试。") }
+                                ForEach(oldHistory) { item in
+                                    Button(item.title) { importItem = item }
+                                }
+                            }
+                            .navigationTitle("本机旧对话")
+                            .task {
+                                do { oldHistory = try store.legacyHistory() }
+                                catch { oldFailure = true }
+                            }
+                            .alert("复制到当前账号？", isPresented: Binding(get: { importItem != nil },
+                                set: { if !$0 { importItem = nil } }), presenting: importItem) { old in
+                                Button("取消", role: .cancel) {}
+                                Button("复制并继续") {
+                                    let copy = old.messages.map { AIChatMessage(role: $0.role == "user" ? .user : .assistant, text: $0.text) }
+                                    if let id = store.upsert(id: nil, messages: copy), let saved = store.conversation(id: id) {
+                                        onPick(saved)
+                                        dismiss()
+                                    }
+                                }
+                            } message: { _ in
+                                Text("副本沿用当前账号的历史同步设置。原文件保持不变。")
+                            }
+                        }
+                    }
+                    .font(.footnote).padding(10)
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

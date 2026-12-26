@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import CryptoKit
 import Security
 
@@ -25,6 +24,7 @@ struct E2EEMetaResponse: Codable {
     let ok: Bool
     let code: String?
     let error: String?
+    let namespaces: [String: Int]?
     let hasCanary: Bool?
     let canary: E2EEEnvelope?
     let salt: String?
@@ -59,8 +59,8 @@ enum E2EEError: LocalizedError {
         switch self {
         case .missingPassphrase: return "请先在「我的 → 同步密钥」设置账号端到端加密密钥。"
         case .invalidKeyDerivation: return "密钥派生失败。"
-        case .wrongPassphrase: return "同步密钥不正确，无法解密云端校验哨兵（已阻止覆盖数据）。"
-        case .serverUnavailable: return "当前未连接到家里电脑服务端，已先保存在本机。"
+        case .wrongPassphrase: return "当前密钥未通过校验。请确认两端登录同一账号，并重新输入电脑上正在用的密钥。"
+        case .serverUnavailable: return "未连接到同步服务，请联网后重试。"
         case .serverMessage(let m): return m
         }
     }
@@ -86,20 +86,25 @@ enum E2EEKeychain {
         return str
     }
 
-    static func save(_ passphrase: String, user: String) {
+    static func saveVerified(_ passphrase: String, user: String) throws {
         let acct = user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !acct.isEmpty else { return }
+        guard !acct.isEmpty, !passphrase.isEmpty else { throw E2EEError.missingPassphrase }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: acct
         ]
-        SecItemDelete(query as CFDictionary)
-        guard !passphrase.isEmpty, let data = passphrase.data(using: .utf8) else { return }
-        var attrs = query
-        attrs[kSecValueData as String] = data
-        attrs[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(attrs as CFDictionary, nil)
+        // 首次写入才 Add。更新失败时保留上一次已经验证的值。
+        let updates: [String: Any] = [kSecValueData as String: Data(passphrase.utf8)]
+        var status = SecItemUpdate(query as CFDictionary, updates as CFDictionary)
+        if status == errSecItemNotFound {
+            var attrs = query.merging(updates) { _, value in value }
+            attrs[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            status = SecItemAdd(attrs as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else {
+            throw E2EEError.serverMessage("云端已验证，但本机保存失败。请解锁设备后重试。")
+        }
     }
 
     static func generateRecoveryPassphrase() -> String {
@@ -155,10 +160,11 @@ enum E2EECrypto {
     }
 
     static func decrypt(_ env: E2EEEnvelope, key: SymmetricKey, aad: String) throws -> Data {
-        guard let ivData = Data(base64Encoded: env.iv),
+        guard env.v == 1, env.alg == "AES-256-GCM",
+              let ivData = Data(base64Encoded: env.iv), ivData.count == 12,
               let ctAll = Data(base64Encoded: env.ct),
               ctAll.count >= 16 else {
-            throw E2EEError.wrongPassphrase
+            throw E2EEError.serverMessage("加密记录格式异常，请检查服务端备份。")
         }
         let nonce = try AES.GCM.Nonce(data: ivData)
         let cipher = ctAll.prefix(ctAll.count - 16)
@@ -174,42 +180,81 @@ protocol E2EESyncable: Codable, Identifiable {
 }
 
 enum E2EEVaultClient {
+    private static func check(_ envelope: E2EEEnvelope, key: SymmetricKey, aad: String) throws {
+        do {
+            let data = try E2EECrypto.decrypt(envelope, key: key, aad: aad)
+            guard data == Data(E2EECrypto.canaryPlain.utf8) else {
+                throw E2EEError.serverMessage("校验记录格式不兼容，请检查同步服务的版本。")
+            }
+        } catch CryptoKitError.authenticationFailure {
+            throw E2EEError.wrongPassphrase
+        }
+    }
+
     static func verifyOrInitCanary(client: APIClient, passphrase: String) async throws -> SymmetricKey {
         let u = client.user.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !passphrase.isEmpty else { throw E2EEError.missingPassphrase }
+        guard !u.isEmpty, !passphrase.isEmpty else { throw E2EEError.missingPassphrase }
         let key = try E2EECrypto.deriveKey(passphrase: passphrase, username: u)
         let aad = u.lowercased() + "|meta|canary"
-
-        let metaData = try await client.getData(path: "api/e2ee/meta", query: [])
-        let meta = try JSONDecoder().decode(E2EEMetaResponse.self, from: metaData)
-        guard meta.ok else { throw E2EEError.serverMessage(meta.error ?? "获取密钥元数据失败") }
-
-        if meta.hasCanary == true, let canary = meta.canary {
-            guard let plain = try? E2EECrypto.decrypt(canary, key: key, aad: aad),
-                  String(data: plain, encoding: .utf8) == E2EECrypto.canaryPlain else {
-                throw E2EEError.wrongPassphrase
-            }
-            return key
-        } else {
-            let env = try E2EECrypto.encrypt(Data(E2EECrypto.canaryPlain.utf8), key: key, aad: aad)
-            let body: [String: Any] = [
-                "u": u,
-                "token": client.token ?? "",
-                "canary": ["v": env.v, "alg": env.alg, "iv": env.iv, "ct": env.ct]
-            ]
-            let respData = try await client.postData(path: "api/e2ee/meta", body: body, timeout: 15)
-            let res = try JSONDecoder().decode(E2EEMetaResponse.self, from: respData)
-            guard res.ok else { throw E2EEError.serverMessage(res.error ?? "写入密钥哨兵失败") }
+        let data = try await client.getData(path: "api/e2ee/meta", query: [])
+        let meta = try JSONDecoder().decode(E2EEMetaResponse.self, from: data)
+        guard meta.ok else { throw E2EEError.serverMessage("读取云端校验记录失败，请检查登录状态和网络。") }
+        guard meta.salt == nil || meta.salt == "todayos-e2ee-v1:" + u.lowercased(),
+              meta.iterations == nil || meta.iterations == 100_000 else {
+            throw E2EEError.serverMessage("账号或加密参数不一致，请核对同步服务。")
+        }
+        if meta.hasCanary == true, let existing = meta.canary {
+            try check(existing, key: key, aad: aad)
             return key
         }
+        // 接口缺字段、旧库有数据或校验项损坏时均禁止初始化。
+        guard meta.hasCanary == false, meta.canary == nil,
+              let counts = meta.namespaces, counts.values.allSatisfy({ $0 == 0 }) else {
+            throw E2EEError.serverMessage("云端校验记录不完整，已停止写入。请检查服务或备份。")
+        }
+        try Task.checkCancellation()
+        let env = try E2EECrypto.encrypt(Data(E2EECrypto.canaryPlain.utf8), key: key, aad: aad)
+        let body: [String: Any] = [
+            "u": u, "token": client.token ?? "",
+            "canary": ["v": env.v, "alg": env.alg, "iv": env.iv, "ct": env.ct]
+        ]
+        let response = try await client.postData(path: "api/e2ee/meta", body: body, timeout: 15)
+        let saved = try JSONDecoder().decode(E2EEMetaResponse.self, from: response)
+        guard (saved.ok || saved.code == "CANARY_EXISTS"), let actual = saved.canary else {
+            throw E2EEError.serverMessage("云端校验记录尚未确认，请重试。")
+        }
+        try check(actual, key: key, aad: aad)
+        return key
+    }
+
+    private static func ledgerRows(_ response: E2EEPullResponse) throws -> [E2EEPushItem] {
+        guard response.ok, response.ns == "ledger", let items = response.items,
+              response.count == items.count, items.count <= 500,
+              Set(items.map(\.id)).count == items.count, items.allSatisfy({ !$0.id.isEmpty && ($0.deleted || $0.env != nil) }) else {
+            throw E2EEError.serverMessage("云端账本不完整，已停止同步。请检查连接后重试。")
+        }
+        return items
+    }
+
+    private static func checkedEntry<T: E2EESyncable>(_ row: E2EEPushItem, key: SymmetricKey,
+                                                      account: String, type: T.Type) throws -> T {
+        guard let env = row.env,
+              let plain = try? E2EECrypto.decrypt(env, key: key, aad: "\(account)|ledger|\(row.id)"),
+              let value = try? JSONDecoder().decode(T.self, from: plain),
+              value.id == row.id, !value.updatedAt.isEmpty else {
+            throw E2EEError.serverMessage("密钥校验已通过，但部分云端账目不可读。请检查两端版本与备份。")
+        }
+        return value
     }
 
     static func syncNamespace<T: E2EESyncable>(
         _ ns: String,
         localItems: [T],
         client: APIClient,
-        passphrase: String
+        passphrase: String,
+        stillCurrent: @escaping @MainActor () -> Bool = { true }
     ) async throws -> [T] {
+        guard await stillCurrent() else { throw CancellationError() }
         let key = try await verifyOrInitCanary(client: client, passphrase: passphrase)
         let uLower = client.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
@@ -227,12 +272,22 @@ enum E2EEVaultClient {
                 "env": ["v": env.v, "alg": env.alg, "iv": env.iv, "ct": env.ct]
             ])
         }
+        var expected = Set<String>()
         if ns == "ledger" {
             let before = try await client.getData(path: "api/e2ee/pull", query: [URLQueryItem(name: "ns", value: ns)])
             let remote = try JSONDecoder().decode(E2EEPullResponse.self, from: before)
-            guard remote.ok else { throw E2EEError.serverMessage(remote.error ?? "读取云端账本失败") }
-            let allIDs = Set(localItems.map { $0.id }).union((remote.items ?? []).map { $0.id })
-            guard allIDs.count <= 500 else { throw E2EEError.serverMessage("合并后超过 500 条，已停止同步并保留本机账本") }
+            let rows = try ledgerRows(remote)
+            let localIDs = Set(localItems.map(\.id))
+            expected = localIDs.union(rows.map(\.id))
+            guard localIDs.count == localItems.count, expected.count <= 500 else {
+                throw E2EEError.serverMessage("账目重复或合并后超过 500 条，已停止同步并保留本机账本")
+            }
+            // 先逐条确认旧库可读，再允许上传。换密钥后，旧请求不能覆盖新记录。
+            for row in rows where !row.deleted {
+                _ = try checkedEntry(row, key: key, account: uLower, type: T.self)
+            }
+            try Task.checkCancellation()
+            guard await stillCurrent() else { throw CancellationError() }
         }
         if !pushArr.isEmpty {
             let body: [String: Any] = [
@@ -253,12 +308,27 @@ enum E2EEVaultClient {
         let pullRes = try JSONDecoder().decode(E2EEPullResponse.self, from: pullData)
         guard pullRes.ok else { throw E2EEError.serverMessage(pullRes.error ?? "加密拉取失败") }
 
+        if ns == "ledger" {
+            let received = try ledgerRows(pullRes)
+            guard expected.isSubset(of: Set(received.map(\.id))) else {
+                throw E2EEError.serverMessage("云端尚未确认全部账目，稍后请重新同步。")
+            }
+            guard await stillCurrent() else { throw CancellationError() }
+        }
         var merged: [String: T] = [:]
         for item in localItems { merged[item.id] = item }
         let decoder = JSONDecoder()
         for r in (pullRes.items ?? []) {
             if r.deleted {
                 merged.removeValue(forKey: r.id)
+                continue
+            }
+            if ns == "ledger" {
+                let entry = try checkedEntry(r, key: key, account: uLower, type: T.self)
+                if let original = merged[entry.id], original.updatedAt > entry.updatedAt {
+                    throw E2EEError.serverMessage("云端仍是旧版本，请稍后重新同步。")
+                }
+                merged[entry.id] = entry
                 continue
             }
             guard let env = r.env else { continue }
@@ -272,125 +342,8 @@ enum E2EEVaultClient {
                 merged[obj.id] = obj
             } else if ns == "handoff_v2", r.id.hasPrefix("habits.") {
                 throw E2EEError.serverMessage("习惯库未能解密，请核对同步密钥。")
-            } else if ns == "ledger" {
-                throw E2EEError.serverMessage("无法解密云端流水，已保留本地账本")
             }
         }
         return merged.values.sorted { $0.updatedAt > $1.updatedAt }
-    }
-}
-
-/// 端到端加密同步密钥管理页（挂在「我的」与「体验与生活」页）
-struct E2EEKeySettingsPage: View {
-    @EnvironmentObject private var auth: AuthStore
-    @EnvironmentObject private var sync: SyncEngine
-
-    @State private var passphrase = ""
-    @State private var showPlain = false
-    @State private var busy = false
-    @State private var statusText: String?
-
-    var body: some View {
-        LSPage(no: "KEY", en: "E2EE VAULT", title: "端到端同步密钥",
-               subtitle: "同一账号在 iPhone 与 Windows 端输入同一密钥，内容先加密再上传，服务端永远不可读。",
-               sideTop: "AES-256", sideBottom: "GCM") {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
-                    LSCardHeader(kicker: "PASSPHRASE · 账号专属密钥", tag: auth.effectiveUser)
-                    HStack(spacing: 8) {
-                        Group {
-                            if showPlain {
-                                TextField("输入或生成同步密钥", text: $passphrase)
-                            } else {
-                                SecureField("输入或生成同步密钥", text: $passphrase)
-                            }
-                        }
-                        .font(DS.Typography.body)
-                        .foregroundStyle(DS.Palette.text1)
-                        .padding(10)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-
-                        Button {
-                            showPlain.toggle()
-                        } label: {
-                            Image(systemName: showPlain ? "eye.slash" : "eye")
-                                .foregroundStyle(DS.Palette.text2)
-                                .padding(10)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    HStack(spacing: 8) {
-                        Button {
-                            passphrase = E2EEKeychain.generateRecoveryPassphrase()
-                            showPlain = true
-                            statusText = "已生成 20 位高强度恢复密钥，请抄录并在 Windows 端输入同一密钥。"
-                        } label: {
-                            Text("一键生成密钥").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-
-                        Button {
-                            UIPasteboard.general.string = passphrase
-                            statusText = "已复制同步密钥到剪贴板。"
-                        } label: {
-                            Text("复制密钥").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-                        .disabled(passphrase.isEmpty)
-                    }
-
-                    Button {
-                        Task { await saveAndVerify() }
-                    } label: {
-                        Text(busy ? "正在校验云端哨兵…" : "保存并验证同步密钥")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(LSButtonStyle())
-                    .disabled(busy || passphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-
-                    if let statusText {
-                        Text(statusText)
-                            .font(DS.Typography.small)
-                            .foregroundStyle(DS.Palette.brass)
-                            .lineSpacing(3)
-                    }
-                }
-            }
-
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("安全边界").font(DS.Typography.label).foregroundStyle(DS.Palette.brass)
-                    Text("1. 同步密钥仅存本机 Keychain，绝不发往服务端。\n2. 覆盖范围：体验与生活朋友圈、多科考试成绩、个人头像与作文记录。\n3. 换设备时输入同一密钥即可自动解密同步；输错密钥会被云端哨兵拦截，绝不覆盖旧数据。")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text3)
-                        .lineSpacing(4)
-                }
-            }
-        }
-        .onAppear {
-            passphrase = E2EEKeychain.load(user: auth.effectiveUser)
-        }
-    }
-
-    private func saveAndVerify() async {
-        let trimmed = passphrase.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        busy = true
-        defer { busy = false }
-        E2EEKeychain.save(trimmed, user: auth.effectiveUser)
-        guard let client = await sync.activeClient() else {
-            statusText = "已保存到本机 Keychain（当前未连电脑服务端，连网后自动校验）。"
-            return
-        }
-        do {
-            _ = try await E2EEVaultClient.verifyOrInitCanary(client: client, passphrase: trimmed)
-            statusText = "密钥校验通过！iPhone 与 Windows 端现在可以端到端加密互通。"
-        } catch {
-            statusText = "校验未通过：\(error.localizedDescription)"
-        }
     }
 }

@@ -439,7 +439,18 @@ struct AddTaskSheet: View {
     @State private var due = Calendar.current.date(byAdding: .day, value: 6, to: Date()) ?? Date()
     @State private var daily = "60"
     @State private var total = "120"
-    @State private var manualDue = false
+    @State private var goalDays = "7"
+    @State private var splitGoal = false
+    private var validDays: Int? {
+        guard let days = Int(goalDays), StudyDayRules.durations.contains(days) else { return nil }
+        return days
+    }
+    private func setGoalDays(_ value: String) {
+        goalDays = value
+        if let count = Int(value), let end = StudyDayRules.deadline(start: start, days: count) {
+            due = end
+        }
+    }
     @State private var draftOwner: String?
     @State private var issue = ""
     private var isGoal: Bool { mode == "长期目标" }
@@ -447,24 +458,49 @@ struct AddTaskSheet: View {
         Result { try StagePlan.preview(store, name:name, start:start, due:due, total:Int(total) ?? 0, daily:Int(daily) ?? 0) }
     }
     @ViewBuilder private var goalEditor: some View {
-        DatePicker("截止",selection:Binding(get: { due }, set: { day in
-            manualDue = true
+        HStack(spacing: 8) {
+            Text("持续").font(.subheadline)
+            TextField("天数", text: Binding(get: { goalDays }, set: setGoalDays))
+                .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
+                .padding(.vertical, 8).frame(width: 56).background(DS.Palette.card)
+                .overlay(Rectangle().stroke(DS.Palette.separator))
+                .accessibilityLabel("持续天数")
+            Text("天").font(.subheadline)
+            Spacer(minLength: 0)
+            ForEach([7, 14, 28], id: \.self) { n in
+                Button("\(n) 天") { setGoalDays(String(n)) }
+                    .font(.caption.weight(.semibold)).buttonStyle(.plain)
+                    .foregroundStyle(validDays == n ? DS.Palette.accent : DS.Palette.text3)
+                    .padding(.horizontal, 6).frame(minHeight: 36)
+                    .overlay(Rectangle().stroke(validDays == n ? DS.Palette.accent : DS.Palette.separator))
+            }
+        }
+        if validDays == nil {
+            Text("请填写 1 至 365 天。").font(.caption).foregroundStyle(DS.Palette.warning)
+        }
+        DatePicker("截止", selection: Binding(get: { due }, set: { day in
+            guard let count = StudyDayRules.duration(start: start, due: day) else { return }
             due = day
-        }),displayedComponents:.date)
+            goalDays = String(count)
+        }), in: Calendar.current.startOfDay(for: start)...(StudyDayRules.deadline(start: start, days: 365) ?? start),
+                   displayedComponents: .date)
+        Toggle("自动按天拆分", isOn: $splitGoal).tint(DS.Palette.accent)
         TaskDurationHint(name:name,kind:"长期阶段",subject:selectedSubject,slot:slot,
                          day:TaskDate.dayKey(for:start),minutes:$total,longGoal:true)
         HStack {
-            field("总共要做几分钟",text:$total,placeholder:"120",keyboard:.numberPad)
-            field("每天可用分钟",text:$daily,placeholder:"60",keyboard:.numberPad)
+            field("总计分钟",text:$total,placeholder:"120",keyboard:.numberPad)
+            if splitGoal { field("每天可用分钟",text:$daily,placeholder:"60",keyboard:.numberPad) }
         }
-        switch preview {
-        case .success(let parts):
-            Text("扣除已有任务，分成 " + String(parts.count) + " 段。每段单独计时，完成后再打勾。").font(.subheadline)
-            ForEach(parts.indices,id:\.self) { i in
-                let p = parts[i]
-                HStack { Text(p.date); if let time = p.time { Text(time) }; Text(p.label); Spacer(); Text("\(p.minutes) 分") }.font(.footnote.monospacedDigit())
+        if splitGoal, validDays != nil {
+            switch preview {
+            case .success(let parts):
+                Text("扣除已有任务后分成 \(parts.count) 段").font(.subheadline)
+                ForEach(parts.indices,id:\.self) { i in
+                    let p = parts[i]
+                    HStack { Text(p.date); if let time = p.time { Text(time) }; Text(p.label); Spacer(); Text("\(p.minutes) 分") }.font(.footnote.monospacedDigit())
+                }
+            case .failure(let error): Text(error.localizedDescription).foregroundStyle(DS.Palette.accent)
             }
-        case .failure(let error): Text(error.localizedDescription).foregroundStyle(DS.Palette.accent)
         }
     }
 
@@ -565,14 +601,14 @@ struct AddTaskSheet: View {
                             }
                         if hasDeadline { DatePicker("截止",selection:$deadline,displayedComponents:[.date,.hourAndMinute]) }
                     }
-                    field(isGoal ? "每段验收标准" : "保底", text: $floor, placeholder: "至少独立做完 5 题")
+                    field(isGoal && splitGoal ? "每段验收标准" : "保底", text: $floor, placeholder: "至少独立做完 5 题")
                     VStack(alignment: .leading, spacing: 9) {
                         Toggle(isOn: $reminderEnabled) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(isGoal ? "每个阶段按计划提醒" : "到点提醒")
+                                Text(isGoal && splitGoal ? "每个阶段按计划提醒" : "到点提醒")
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text1)
-                                Text(isGoal ? "按阶段日期和可用时段分别安排" : "留空跟随任务时间，无时间的待办按当天作息安排")
+                                Text(isGoal && splitGoal ? "按阶段日期和可用时段分别安排" : "留空跟随任务时间，无时间的待办按当天作息安排")
                                     .font(DS.Typography.label)
                                     .foregroundStyle(DS.Palette.text5)
                             }
@@ -599,7 +635,7 @@ struct AddTaskSheet: View {
                         Button {
                             save()
                         } label: {
-                            Text(isGoal ? "保存各阶段" : "保存任务").frame(maxWidth: .infinity)
+                            Text(isGoal ? (splitGoal ? "保存各阶段" : "保存弹性目标") : "保存任务").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(LSButtonStyle())
                         .disabled(!isValid)
@@ -613,7 +649,7 @@ struct AddTaskSheet: View {
             .scrollIndicators(.hidden)
         }
         .onChange(of: start) { _, day in
-            if !manualDue { due = Calendar.current.date(byAdding:.day,value:6,to:day) ?? day }
+            due = StudyDayRules.deadline(start: day, days: validDays ?? 7) ?? day
         }
         .onChange(of: store.spaceID) { _, _ in dismiss() }
         .onAppear {
@@ -625,7 +661,7 @@ struct AddTaskSheet: View {
                 if bits.count == 2 {
                     start = Calendar.current.date(from: DateComponents(year:Calendar.current.component(.year,from:Date()),month:bits[0],day:bits[1])) ?? start
                 } else { start = TaskDate.dayFormatter.date(from: defaultDate) ?? start }
-                due = Calendar.current.date(byAdding:.day,value:6,to:start) ?? start
+                due = StudyDayRules.deadline(start: start, days: validDays ?? 7) ?? start
             }
         }
     }
@@ -668,6 +704,28 @@ struct AddTaskSheet: View {
         guard !title.contains("|"), title.utf16.count <= (isGoal ? 96 : 120), !title.isEmpty,
               title.rangeOfCharacter(from:.controlCharacters) == nil else { issue = "请缩短名称，并去掉竖线和换行。"; return }
         if isGoal {
+            guard let days = validDays, StudyDayRules.duration(start: start, due: due) == days else {
+                issue = "持续天数应为 1 至 365 天，请核对截止日期。"; return
+            }
+            guard let count = Int(total), (2...5400).contains(count) else {
+                issue = "总时长请填 2 至 5400 分钟。"; return
+            }
+            if !splitGoal {
+                let finalName = StudyDayRules.flexibleTitle(title, days: days)
+                guard !store.allTasks().contains(where: { $0.matchesDay(start) && $0.slot == slot && $0.name == finalName }) else {
+                    issue = "当天同一时段已有这项目标。"; return
+                }
+                let date = Calendar.current.isDate(start, equalTo: Date(), toGranularity: .year)
+                    ? TaskDate.taskKey(for: start) : TaskDate.dayKey(for: start)
+                guard store.addTask(date: date, slot: slot, name: finalName, type: "长期目标",
+                                    subject: selectedSubject, minutes: count, floor: floor,
+                                    reminderEnabled: reminderEnabled, dueDate: TaskDate.dayKey(for: due), dueTime: "23:59") else {
+                    issue = "目标未保存，请核对计划后重试。"; return
+                }
+                onSaved?(date)
+                dismiss()
+                return
+            }
             do {
                 let first = try StagePlan.save(store,parts:preview.get(),name:title,subject:selectedSubject,slot:slot,due:due,floor:floor,reminder:reminderEnabled)
                 onSaved?(first)

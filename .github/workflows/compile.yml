@@ -25,6 +25,12 @@ jobs:
           fi
           xcodebuild -version
 
+      - name: Verify offline vault and client parity
+        run: |
+          swiftc -parse-as-library Sources/Sync/E2EEVault.swift Tests/Standalone/VaultParityTest.swift -o "$RUNNER_TEMP/vault-parity"
+          "$RUNNER_TEMP/vault-parity"
+          swiftc -parse-as-library Sources/AI/AnswerContent.swift Sources/Pages/StudyDayRules.swift Tests/Standalone/ClientParityTest.swift -o "$RUNNER_TEMP/client-parity"
+          "$RUNNER_TEMP/client-parity"
       - name: 运行学习管家独立自测
         run: |
           swiftc -parse-as-library Sources/Drive/DriveModels.swift Sources/Drive/DriveService.swift Tests/Standalone/DriveRequestTest.swift -o /tmp/todayos-drive-test

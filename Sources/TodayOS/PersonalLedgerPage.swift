@@ -446,8 +446,12 @@ final class PersonalLedgerSummaryStore: ObservableObject {
               LedgerMath.savings(from: localRecords) != nil else {
             throw E2EEError.serverMessage("请核对账本记录及 500 条同步上限。本机账本已保留。")
         }
-        let merged = try await E2EEVaultClient.syncNamespace("ledger", localItems: localRecords, client: client, passphrase: passphrase)
-        guard activeSpaceID == spaceID, rows == snapshot, rawPlatforms == accounts, removed == deletions, savings == amounts else {
+        let merged = try await E2EEVaultClient.syncNamespace("ledger", localItems: localRecords, client: client, passphrase: passphrase) { [weak self] in
+            guard let self, self.activeSpaceID == spaceID else { return false }
+            return E2EEKeychain.load(user: client.user).utf8.elementsEqual(passphrase.utf8)
+        }
+        guard E2EEKeychain.load(user: client.user).utf8.elementsEqual(passphrase.utf8),
+              activeSpaceID == spaceID, rows == snapshot, rawPlatforms == accounts, removed == deletions, savings == amounts else {
             throw E2EEError.serverMessage("账本已变化，请重新同步")
         }
         let synced = merged.filter { $0.kind == "account" }.sorted { $0.platform < $1.platform }
@@ -703,6 +707,11 @@ struct PersonalLedgerPage: View {
                 }
                 Button("取消", role: .cancel) {}
             }
+            .onReceive(NotificationCenter.default.publisher(for: .verifiedVaultChanged)) { note in
+                guard (note.object as? String) == auth.effectiveUser.lowercased() else { return }
+                syncMessage = ""
+                Task { await syncLedgerWithDesktop(silent: true) }
+            }
             .onChange(of: ledger.changeSerial) { _, _ in
                 Task { await syncLedgerWithDesktop(silent: true) }
             }
@@ -764,6 +773,10 @@ struct PersonalLedgerPage: View {
             feedbackMsg = nil; syncMessage = ""; queueSync = false
             ledger.reload(spaceID: newSpace)
             validateSelection()
+        }
+        .task(id: store.spaceID) {
+            guard !quick, !ledger.readOnly, !Task.isCancelled else { return }
+            await syncLedgerWithDesktop(silent: true)
         }
         .alert("设置本月生活费预算", isPresented: $showBudgetAlert) {
             TextField("月预算金额（元，如 1200）", text: $budgetInputText)
@@ -1532,10 +1545,18 @@ struct PersonalLedgerPage: View {
                 if !silent { syncMessage = "在「我的 → 账号与加密同步」设置与电脑相同的密钥。" }
                 return
             }
+            guard LocalStore.space(space, matchesAccount: user) else {
+                if !silent { syncMessage = "请先切换到登录账号的账本。" }
+                return
+            }
             guard let client = await sync.activeClient(), client.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == user,
                   store.spaceID == space else {
                 if store.spaceID == space { syncMessage = "未连接到同一账号的同步服务，请联网后重试。" }
                 return
+            }
+            guard pass.utf8.elementsEqual(E2EEKeychain.load(user: user).utf8) else {
+                queueSync = true
+                continue
             }
             do {
                 let total = try await ledger.syncWithDesktop(client: client, passphrase: pass, spaceID: space)
@@ -1544,9 +1565,15 @@ struct PersonalLedgerPage: View {
                 syncMessage = "已同步 \(total) 笔流水、\(ledger.savingsGoals.count) 个目标及预算"
             } catch {
                 guard store.spaceID == space else { return }
-                syncMessage = "本机记录已保留，\(error.localizedDescription)"
+                if !pass.utf8.elementsEqual(E2EEKeychain.load(user: user).utf8) {
+                    queueSync = true
+                    continue
+                }
+                if !Task.isCancelled {
+                    syncMessage = (error as? E2EEError)?.errorDescription ?? "本机记录已保留，请检查网络和登录状态后再同步。"
+                }
             }
-        } while queueSync && store.spaceID == space
+        } while queueSync && store.spaceID == space && !Task.isCancelled
     }
 
     private var historySection: some View {

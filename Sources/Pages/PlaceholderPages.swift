@@ -1047,15 +1047,32 @@ struct UnitReviewPage: View {
 // MARK: - 11 问 AI
 
 struct AskAIPage: View {
+    @EnvironmentObject private var store: LocalStore
+    var initialQuestion: String? = nil
+
+    var body: some View {
+        AccountQuestionPage(initialQuestion: initialQuestion, space: store.spaceID)
+            .id(store.spaceID)
+    }
+}
+
+private struct AccountQuestionPage: View {
     private let fromAssistant: Bool
-    init(initialQuestion: String? = nil) {
+    private let space: String
+    init(initialQuestion: String?, space: String) {
+        self.space = space
+        _chatHistory = StateObject(wrappedValue: AIChatHistoryStore(space: space))
         fromAssistant = initialQuestion != nil
         _draft = State(initialValue:initialQuestion ?? "")
     }
     @EnvironmentObject private var sync: SyncEngine
     @State private var draft = ""
     @State private var messages: [AIChatMessage] = []
-    @State private var model = "deepseek-flash"
+    @EnvironmentObject private var askStore: LocalStore
+    @StateObject private var reader = AnswerReader()
+    @AppStorage("ios.ai.chat.model.v2") private var model = StudyChatOptions.quick
+    @AppStorage("ios.ai.chat.effort.v2") private var effort = "high"
+    @AppStorage("ios.ai.chat.readAuto") private var readAutomatically = false
     @State private var streaming = false
     @State private var thinking = false
     @State private var errorText: String?
@@ -1064,7 +1081,7 @@ struct AskAIPage: View {
     @State private var runID = 0
 
     // 历史对话：本机保存，可回看并接着旧对话继续问
-    @StateObject private var chatHistory = AIChatHistoryStore()
+    @StateObject private var chatHistory: AIChatHistoryStore
     @State private var conversationID: String?
     @State private var showHistory = false
 
@@ -1104,19 +1121,20 @@ struct AskAIPage: View {
 
     var body: some View {
         LSPage(no: "11", en: "ASK", title: "问 AI",
-               subtitle: "发送前请核对问答通道，费用与学习助手分开。",
+               subtitle: "V3 / R1 兼容模式 · 费用与学习助手分开",
                sideTop: "DEEPSEEK", sideBottom: messages.isEmpty ? "新对话" : "\(userTurns) 轮") {
 
             HStack(spacing: 6) {
-                modelChip("deepseek-flash", label: "快速")
-                modelChip("deepseek-v4-pro", label: "深度")
+                modelChip(StudyChatOptions.quick, label: "V3 快答")
+                modelChip(StudyChatOptions.reasoning, label: "R1 推理")
+                modelChip(StudyChatOptions.pro, label: "Pro")
                 Spacer()
-                Button("历史") { showHistory = true }
+                Button("历史") { reader.stop(); showHistory = true }
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.accent)
                     .buttonStyle(.plain)
                 if !messages.isEmpty {
-                    Button("新对话") { reset() }
+                    Button("新对话") { reset() }.fixedSize()
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
                         .buttonStyle(.plain)
@@ -1129,30 +1147,18 @@ struct AskAIPage: View {
                                    onNew: { reset() })
             }
 
-            HStack(spacing: 6) {
-                Text("通道")
-                    .font(DS.Typography.label)
-                    .foregroundStyle(DS.Palette.text5)
-                channelChip("auto", label: "自动")
-                channelChip("harness", label: "Harness")
-                channelChip("cloud", label: "云端")
-                Spacer(minLength: 0)
+            answerSettings
+            if chatHistory.historyReadFailed {
+                Text("历史记录暂不可用，未覆盖原件。请解锁设备后重新打开。")
+                    .font(.caption).foregroundStyle(DS.Palette.warning)
             }
-
-            if let hint = channelHint {
-                Text(hint.text)
-                    .font(DS.Typography.label)
-                    .foregroundStyle(hint.warn ? DS.Palette.warning : DS.Palette.text4)
-                    .lineLimit(3)
-            }
-
-            promptCard
+            if channel != "device" { promptCard }
 
             if messages.isEmpty {
                 DSCard {
                     VStack(alignment: .leading, spacing: 8) {
                         LSCardHeader(kicker: "START / 新对话", tag: "LIVE")
-                        Text("直接问，能连续追问。回答由电脑端转发 DeepSeek，多轮上下文一起带上。")
+                        Text(channel == "device" ? "用本机密钥发送，历史记录沿用原同步设置。" : "通过电脑提问，可以连续追问。")
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text3)
                             .lineSpacing(3)
@@ -1227,14 +1233,26 @@ struct AskAIPage: View {
             .padding(.top, 2)
         }
         .onDisappear {
+            reader.stop()
+            runID += 1
+            streaming = false
+            thinking = false
             stoppedByUser = false
             job?.cancel()
             persistConversation()
         }
         .task {
-            await loadPromptConfig()
+            chatHistory.load()
             if !fromAssistant { await restoreLastConversation() }
-            await refreshChannelState()
+            if channel != "device", askStore.spaceID == space, !Task.isCancelled {
+                await loadPromptConfig()
+                await refreshChannelState()
+            }
+        }
+        .onChange(of: askStore.spaceID) { _, _ in
+            reader.stop()
+            job?.cancel()
+            runID += 1
         }
         .sheet(item: $shareItem) { item in
             ShareSheet(items: [item.url])
@@ -1677,7 +1695,7 @@ struct AskAIPage: View {
 
     private func modelChip(_ id: String, label: String) -> some View {
         let active = model == id
-        return Button { model = id } label: {
+        return Button { model = id; channelActual = nil } label: {
             Text(label)
                 .font(DS.Typography.label)
                 .foregroundStyle(active ? Color.white : DS.Palette.text3)
@@ -1687,24 +1705,62 @@ struct AskAIPage: View {
                 .overlay(Rectangle().stroke(active ? Color.clear : DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .disabled(streaming)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityLabel(id == StudyChatOptions.pro ? "DeepSeek Pro" : "DeepSeek " + label)
     }
 
-    private func channelChip(_ id: String, label: String) -> some View {
-        let active = channel == id
-        return Button {
-            channel = id
+    @ViewBuilder private var answerSettings: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 7) {
+                Menu {
+                    Picker("发送通道", selection: $channel) {
+                        Text("电脑 · 自动").tag("auto")
+                        Text("电脑 · Harness").tag("harness")
+                        Text("电脑 · 云端").tag("cloud")
+                        Text("本机直连 DeepSeek").tag("device")
+                    }
+                    Divider()
+                    Toggle("回复后自动朗读", isOn: $readAutomatically)
+                } label: {
+                    let name = channel == "device" ? "直连" : channel == "cloud" ? "云端" : channel == "harness" ? "Harness" : "自动"
+                    Label(name, systemImage: "chevron.down.circle")
+                        .font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.text2)
+                        .padding(.vertical, 6)
+                }
+                if model != StudyChatOptions.quick {
+                    Spacer(minLength: 4)
+                    Text("推理").font(.caption).foregroundStyle(DS.Palette.text3)
+                    Picker("推理强度", selection: $effort) {
+                        ForEach(StudyChatOptions.strengths.indices, id: \.self) { i in
+                            Text(StudyChatOptions.strengthNames[i]).tag(StudyChatOptions.strengths[i])
+                        }
+                    }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 168)
+                } else {
+                    Spacer()
+                    Button { readAutomatically.toggle() } label: {
+                        Label("自动朗读", systemImage: readAutomatically ? "speaker.wave.2.fill" : "speaker.slash")
+                            .font(.caption)
+                            .foregroundStyle(readAutomatically ? DS.Palette.brass : DS.Palette.text3)
+                    }.buttonStyle(.plain).accessibilityValue(readAutomatically ? "已开启" : "已关闭")
+                }
+            }
+            .disabled(streaming)
+            if channel == "device" {
+                Text("直连 \(StudyChatOptions.serviceModel(model)) · 最多发送最近 12 条消息，按量计费")
+                    .font(.caption).foregroundStyle(DS.Palette.text3)
+            } else if let hint = channelHint {
+                Text(hint.text).font(DS.Typography.label)
+                    .foregroundStyle(hint.warn ? DS.Palette.warning : DS.Palette.text4).lineLimit(3)
+            }
+        }
+        .onChange(of: channel) { _, _ in
             channelActual = nil
             channelActualWarn = false
-        } label: {
-            Text(label)
-                .font(DS.Typography.label)
-                .foregroundStyle(active ? Color.white : DS.Palette.text3)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(active ? DS.Palette.accent : DS.Palette.card)
-                .overlay(Rectangle().stroke(active ? Color.clear : DS.Palette.separator, lineWidth: 1))
+            if channel != "device" {
+                Task { await refreshChannelState(); if promptCfg == nil { await loadPromptConfig() } }
+            }
         }
-        .buttonStyle(.plain)
     }
 
     /// 优先显示本次实际链路；还没问过时显示按当前选择将要走的链路。
@@ -1774,14 +1830,17 @@ struct AskAIPage: View {
                     Text("…")
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text4)
+                } else if !mine && !(streaming && messages.last?.id == message.id) {
+                    StudyAnswerView(text: message.text)
                 } else {
-                    Text(message.text)
+                    Text(verbatim: message.text)
                         .font(DS.Typography.body)
                         .foregroundStyle(mine ? DS.Palette.text1 : DS.Palette.text2)
                         .lineSpacing(3)
                         .textSelection(.enabled)
                 }
-                if !mine && !message.text.isEmpty {
+                if !mine && !message.text.isEmpty && !(streaming && messages.last?.id == message.id) {
+                    AnswerPlayback(reader: reader, id: message.id, text: message.text)
                     answerActions(message)
                         .padding(.top, 4)
                 }
@@ -1806,11 +1865,12 @@ struct AskAIPage: View {
     private func restoreLastConversation() async {
         chatHistory.load()
         // 登录状态下把本机历史与云端按账号对齐；断网时只用本机缓存。
-        if let endpoint = await sync.chatEndpoint() {
+        if let endpoint = await sync.chatEndpoint(), askStore.spaceID == space,
+           askStore.matchesAccount(endpoint.user), !Task.isCancelled {
             chatHistory.configure(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
             await chatHistory.syncFromCloud()
         }
-        guard let id = chatHistory.lastOpenedID,
+        guard !Task.isCancelled, askStore.spaceID == space, messages.isEmpty, !streaming, let id = chatHistory.lastOpenedID,
               let saved = chatHistory.conversation(id: id) else { return }
         messages = saved.messages.map {
             AIChatMessage(role: $0.role == "user" ? .user : .assistant, text: $0.text)
@@ -1820,7 +1880,7 @@ struct AskAIPage: View {
 
     @MainActor
     private func persistConversation() {
-        guard !messages.isEmpty else { return }
+        guard !messages.isEmpty, askStore.spaceID == space else { return }
         if let id = chatHistory.upsert(id: conversationID, messages: messages) {
             conversationID = id
             chatHistory.markOpened(id)
@@ -1829,6 +1889,7 @@ struct AskAIPage: View {
 
     @MainActor
     private func loadConversation(_ saved: AIChatConversation) {
+        reader.stop()
         stoppedByUser = false
         runID += 1
         job?.cancel()
@@ -1845,6 +1906,7 @@ struct AskAIPage: View {
 
     @MainActor
     private func reset() {
+        reader.stop()
         persistConversation()
         stoppedByUser = false
         runID += 1
@@ -1878,7 +1940,10 @@ struct AskAIPage: View {
     @MainActor
     private func send(_ raw: String? = nil) {
         let text = (raw ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !streaming else { return }
+        guard !text.isEmpty, !streaming, askStore.spaceID == space else { return }
+        reader.stop()
+        let owner = askStore.spaceID
+        let selectedEffort = effort
         if raw == nil { draft = "" }
         errorText = nil
         stoppedByUser = false
@@ -1896,14 +1961,26 @@ struct AskAIPage: View {
         let myRun = runID
         job = Task { @MainActor in
             do {
-                guard let endpoint = await sync.chatEndpoint() else {
-                    throw AIChatError.offline
+                let deviceKey: String?
+                var client: AIChatClient
+                if chosenChannel == "device" {
+                    guard let url = URL(string: "https://api.deepseek.com") else { throw AIChatError.offline }
+                    deviceKey = try DeepSeekKeychain.key(for: owner)
+                    client = AIChatClient(baseURL: url, user: "", token: nil)
+                } else {
+                    guard let endpoint = await sync.chatEndpoint(), askStore.matchesAccount(endpoint.user) else {
+                        throw AIChatError.offline
+                    }
+                    deviceKey = nil
+                    client = AIChatClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
                 }
-                var client = AIChatClient(baseURL: endpoint.baseURL, user: endpoint.user, token: endpoint.token)
+                guard !Task.isCancelled, runID == myRun, askStore.spaceID == owner else { throw CancellationError() }
+                client.effort = selectedEffort
                 client.model = chosenModel
                 client.channel = chosenChannel
                 var finishReason: String?
-                for try await event in client.stream(messages: history) {
+                for try await event in client.stream(messages: history, deviceKey: deviceKey) {
+                    guard runID == myRun, askStore.spaceID == owner, !Task.isCancelled else { throw CancellationError() }
                     switch event {
                     case .meta(let meta):
                         let described = Self.metaText(meta)
@@ -1920,18 +1997,25 @@ struct AskAIPage: View {
                         finishReason = finish
                     }
                 }
+                guard runID == myRun, askStore.spaceID == owner else { return }
                 if stoppedByUser {
                     markStopped(reply)
                 } else if let index = messages.firstIndex(where: { $0.id == reply.id }), messages[index].text.isEmpty {
                     messages.remove(at: index)
-                    errorText = "模型这次没给出正文，换个问法或切到「快速」再试。"
+                    errorText = "模型这次没给出正文，换个问法或切到「V3 快答」再试。"
                 } else if finishReason == "length" {
-                    errorText = "回答达到长度上限，可能被截断。可以追问「继续」，或切到「深度」再问。"
+                    errorText = "回答达到长度上限，可能被截断。可以追问「继续」，或切到「R1 推理」再问。"
+                }
+                if readAutomatically, !stoppedByUser, !Task.isCancelled,
+                   let answer = messages.first(where: { $0.id == reply.id }), !answer.text.isEmpty {
+                    reader.toggle(reply.id, text: answer.text)
                 }
             } catch is CancellationError {
+                guard runID == myRun, askStore.spaceID == owner else { return }
                 // 用户点停止或页面关闭：不要把「主动停止」当成失败
                 if stoppedByUser { markStopped(reply) }
             } catch {
+                guard runID == myRun, askStore.spaceID == owner else { return }
                 if let index = messages.firstIndex(where: { $0.id == reply.id }) {
                     if messages[index].text.isEmpty { messages.remove(at: index) }
                 }

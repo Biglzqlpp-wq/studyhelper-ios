@@ -695,7 +695,11 @@ struct APIClient {
     }
 
     func getData(path: String, query: [URLQueryItem] = []) async throws -> Data {
-        let request = try makeRequest(path: path, query: query)
+        var request = try makeRequest(path: path, query: query)
+        if path.hasPrefix("api/e2ee/") {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("no-store, no-cache", forHTTPHeaderField: "Cache-Control")
+        }
         let (data, _) = try await send(request)
         return data
     }

@@ -241,6 +241,7 @@ struct TodayOSFullCenterView: View {
     @State private var aiReply: String = ""
     @State private var aiBusy: Bool = false
     @State private var aiRequest = UUID()
+    @StateObject private var answerReader = AnswerReader()
 
     private let subjects = ["语文", "数学", "英语", "物理", "化学", "地理"]
 
@@ -270,8 +271,10 @@ struct TodayOSFullCenterView: View {
             }
         }
         .onChange(of: store.spaceID) { _, _ in
+            answerReader.stop()
             aiQuestion = ""; aiReply = ""; aiBusy = false; aiRequest = UUID()
         }
+        .onDisappear { answerReader.stop() }
         .onAppear {
             os.recordPageVisit("today_os_center")
             manualSleep = os.stateSnap.sleepHours.map { String($0) } ?? ""
@@ -613,7 +616,7 @@ struct TodayOSFullCenterView: View {
                     HStack(spacing: 6) {
                         Text("模型:").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
                         ForEach(["deepseek-chat", "deepseek-reasoner"], id: \.self) { mdl in
-                            Button(mdl == "deepseek-chat" ? "Chat" : "Reasoner") {
+                            Button(StudyChatOptions.label(mdl)) {
                                 os.updateAIGenConfig { $0.model = mdl }
                             }
                             .font(.system(size: 10)).padding(.horizontal, 7).padding(.vertical, 3)
@@ -621,7 +624,9 @@ struct TodayOSFullCenterView: View {
                             .foregroundStyle(os.aiGenConfig.model == mdl ? Color.black : DS.Palette.text2)
                         }
                         Spacer()
-                        Text("上限:").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
+                        }
+                        HStack(spacing: 6) {
+                        Text("上限").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
                         ForEach([900, 2048, 4096, 8192], id: \.self) { tk in
                             Button("\(tk)") {
                                 os.updateAIGenConfig { $0.maxTokens = tk }
@@ -631,6 +636,16 @@ struct TodayOSFullCenterView: View {
                             .foregroundStyle(os.aiGenConfig.maxTokens == tk ? Color.black : DS.Palette.text2)
                         }
                     }
+                    if os.aiGenConfig.model == StudyChatOptions.reasoning {
+                        Picker("推理强度", selection: Binding(
+                            get: { StudyChatOptions.effort(os.aiGenConfig.model, os.aiGenConfig.reasoningEffort) },
+                            set: { value in os.updateAIGenConfig { $0.reasoningEffort = value } }
+                        )) {
+                            ForEach(StudyChatOptions.strengths.indices, id: \.self) { index in
+                                Text("推理 " + StudyChatOptions.strengthNames[index]).tag(StudyChatOptions.strengths[index])
+                            }
+                        }.pickerStyle(.segmented)
+                    } else {
                     HStack(spacing: 8) {
                         Text(String(format: "温度 %.1f", os.aiGenConfig.temperature))
                             .font(.system(size: 10, design: .monospaced)).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
@@ -646,6 +661,7 @@ struct TodayOSFullCenterView: View {
                             get: { os.aiGenConfig.topP },
                             set: { val in os.updateAIGenConfig { $0.topP = (val * 20).rounded() / 20 } }
                         ), in: 0.1...1.0, step: 0.05)
+                    }
                     }
                     Toggle(isOn: Binding(
                         get: { os.aiGenConfig.overrideDefaultPrompt },
@@ -683,7 +699,9 @@ struct TodayOSFullCenterView: View {
                 HStack {
                     TextField("输入问题（自动脱敏手机号/证件号/邮箱）", text: $aiQuestion).padding(6).background(DS.Palette.canvas)
                     Button(aiBusy ? "发送中…" : "发送") {
+                        answerReader.stop()
                         let q = aiQuestion
+                        aiReply = ""
                         aiQuestion = ""
                         aiBusy = true
                         let owner = store.spaceID, request = UUID()
@@ -692,13 +710,14 @@ struct TodayOSFullCenterView: View {
                             guard owner == store.spaceID, request == aiRequest else { return }
                             let res = await os.askDeepSeekDirect(space: owner, role: aiRole, question: q)
                             guard owner == store.spaceID, request == aiRequest else { return }
-                            aiReply = (res.isOnline ? "[DeepSeek 独立直连 · \(os.aiGenConfig.model)]\n" : "[本机离线回退]\n") + res.text
+                            aiReply = (res.isOnline ? "" : "> 本机离线回答\n\n") + res.text
                             aiBusy = false
                         }
                     }.disabled(aiBusy).buttonStyle(LSButtonStyle(kind: .primary))
                 }
                 if !aiReply.isEmpty {
-                    Text(aiReply).font(DS.Typography.caption).foregroundStyle(DS.Palette.text2).textSelection(.enabled).padding(8).background(DS.Palette.canvas)
+                    StudyAnswerView(text: aiReply).padding(8).background(DS.Palette.card3)
+                        AnswerPlayback(reader: answerReader, id: aiRequest, text: aiReply)
                     HStack {
                         Button("👍 有用") { os.recordAIFeedback(up: true) }.font(.system(size: 11))
                         Button("👎 不太准") { os.recordAIFeedback(up: false) }.font(.system(size: 11))
