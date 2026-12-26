@@ -55,8 +55,13 @@ struct VaultParityTest {
         func run(_ phrase: String, _ rows: [Record]) async throws -> [Record] {
             try await E2EEVaultClient.syncNamespace("ledger", localItems: rows, client: api, passphrase: phrase)
         }
+        do { _ = try await run(first, [one]); fatalError("implicit initialization") }
+        catch E2EEError.serverMessage { }
+        precondition(api.operations == ["api/e2ee/meta"])
+        api.operations = []
+        _ = try await E2EEVaultClient.verifyOrInitCanary(client: api, passphrase: first)
         _ = try await run(first, [one])
-        precondition(api.operations == ["api/e2ee/meta","api/e2ee/meta.write","api/e2ee/pull","api/e2ee/push.write","api/e2ee/pull"])
+        precondition(api.operations == ["api/e2ee/meta","api/e2ee/meta.write","api/e2ee/meta","api/e2ee/pull","api/e2ee/push.write","api/e2ee/pull"])
         let stale = api.rows
         api.user = "school-test"
         let fetched = try await run(first, [])
@@ -70,6 +75,7 @@ struct VaultParityTest {
         api.raced = true
         api.rows = []
         api.operations = []
+        _ = try await E2EEVaultClient.verifyOrInitCanary(client: api, passphrase: second)
         let changed = try await run(second, [one, two])
         precondition(changed == [two, one])
         let saved = api.rows

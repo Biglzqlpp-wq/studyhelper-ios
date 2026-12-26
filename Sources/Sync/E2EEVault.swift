@@ -191,7 +191,7 @@ enum E2EEVaultClient {
         }
     }
 
-    static func verifyOrInitCanary(client: APIClient, passphrase: String) async throws -> SymmetricKey {
+    static func verifyOrInitCanary(client: APIClient, passphrase: String, allowInitialization: Bool = true) async throws -> SymmetricKey {
         let u = client.user.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !u.isEmpty, !passphrase.isEmpty else { throw E2EEError.missingPassphrase }
         let key = try E2EECrypto.deriveKey(passphrase: passphrase, username: u)
@@ -211,6 +211,9 @@ enum E2EEVaultClient {
         guard meta.hasCanary == false, meta.canary == nil,
               let counts = meta.namespaces, counts.values.allSatisfy({ $0 == 0 }) else {
             throw E2EEError.serverMessage("云端校验记录不完整，已停止写入。请检查服务或备份。")
+        }
+        guard allowInitialization else {
+            throw E2EEError.serverMessage("云端尚无校验记录，请先在同步设置中验证密钥。")
         }
         try Task.checkCancellation()
         let env = try E2EECrypto.encrypt(Data(E2EECrypto.canaryPlain.utf8), key: key, aad: aad)
@@ -255,7 +258,7 @@ enum E2EEVaultClient {
         stillCurrent: @escaping @MainActor () -> Bool = { true }
     ) async throws -> [T] {
         guard await stillCurrent() else { throw CancellationError() }
-        let key = try await verifyOrInitCanary(client: client, passphrase: passphrase)
+        let key = try await verifyOrInitCanary(client: client, passphrase: passphrase, allowInitialization: false)
         let uLower = client.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
         // 1. 加密推送本地条目

@@ -65,8 +65,8 @@ enum ExamSprintCatalog {
 
     static let phases: [SprintPhase] = [
         .init(id: "p1", name: "第一阶段：基础重建", start: "2026-12-23", end: "2026-12-27", topics: [
-            .init(id: "p1-phy-1", subject: "物理", title: "动量、冲量与动量定理", material: "学校物理大本（动量册）P8—11", mins: 20, doneRule: "独立说明冲量方向并完成1道基础题"),
-            .init(id: "p1-phy-2", subject: "物理", title: "动量守恒、碰撞、反冲与人船模型", material: "学校物理大本（动量册）P13—30", mins: 25, doneRule: "写出守恒条件并独立完成1道碰撞列式"),
+            .init(id: "p1-phy-1", subject: "物理", title: "动量、冲量与动量定理", material: "学校物理大本（动量册）P8—11 · 小本 P138–139", mins: 20, doneRule: "独立说明冲量方向并完成1道基础题"),
+            .init(id: "p1-phy-2", subject: "物理", title: "动量守恒、碰撞、反冲与人船模型", material: "学校物理大本（动量册）P13—30 · 小本 P146、150–153", mins: 25, doneRule: "写出守恒条件并独立完成1道碰撞列式"),
             .init(id: "p1-math-1", subject: "数学", title: "等差与等比数列基本量及前n项和", material: "数学选必二 / 一数（页码待校准）", mins: 25, doneRule: "1例题+2变式独立算对"),
             .init(id: "p1-math-2", subject: "数学", title: "数列求和（分组/裂项/错位相减）", material: "学校周测错题 / 选必二数列", mins: 25, doneRule: "独立写出错位相减规范步骤"),
             .init(id: "p1-chem-1", subject: "化学", title: "选必二 第1—2章及第3章第1—2节", material: "化学选必二教材 P6—61、P68—84", mins: 25, doneRule: "合书口述规律并勾选过关清单"),
@@ -75,8 +75,8 @@ enum ExamSprintCatalog {
             .init(id: "p1-geo-1", subject: "地理", title: "世界地理与地图回顾", material: "学校地理笔记与地图册", mins: 15, doneRule: "定位5个核心区域并说出主导要素")
         ]),
         .init(id: "p2", name: "第二阶段：专题突破", start: "2026-12-28", end: "2027-01-03", topics: [
-            .init(id: "p2-phy-1", subject: "物理", title: "静电场：库仑定律、场强与电势能", material: "学校物理大本（电学册）P10—48", mins: 20, doneRule: "准确判断电势高低并独立完成1道基础题"),
-            .init(id: "p2-phy-2", subject: "物理", title: "匀强电场、电容器与带电粒子运动", material: "学校物理大本（电学册）P52—66", mins: 25, doneRule: "画出类平抛分解图并独立列式"),
+            .init(id: "p2-phy-1", subject: "物理", title: "静电场：库仑定律、场强与电势能", material: "学校物理大本（电学册）P10—48 · 小本 P183、188–193、196", mins: 20, doneRule: "准确判断电势高低并独立完成1道基础题"),
+            .init(id: "p2-phy-2", subject: "物理", title: "匀强电场、电容器与带电粒子运动", material: "学校物理大本（电学册）P52—66 · 小本 P202–205", mins: 25, doneRule: "画出类平抛分解图并独立列式"),
             .init(id: "p2-math-1", subject: "数学", title: "数列巩固、周测错题与阶段自测", material: "学校数学周测错题本", mins: 25, doneRule: "独立重做2道上周数列错题"),
             .init(id: "p2-chem-1", subject: "化学", title: "选必一第3章 水溶液离子反应与平衡", material: "化学选必一教材 P58—85、P91—92", mins: 25, doneRule: "独立写出三大守恒并解1道滴定题"),
             .init(id: "p2-chem-2", subject: "化学", title: "选必二第3章第3节 金属与离子晶体", material: "化学选必二教材 P86—92", mins: 20, doneRule: "对比晶体熔沸点因素并口述讲解"),
@@ -84,13 +84,13 @@ enum ExamSprintCatalog {
         ]),
         .init(id: "p3", name: "第三阶段：综合迁移", start: "2027-01-04", end: "2027-01-10", topics: [
             .init(id: "p3-phy-1", subject: "物理", title: "电路、电阻、电表改装与伏安法实验", material: "学校物理大本（电学册）P76—106", mins: 25, doneRule: "独立判断内外接与分压/限流选型"),
-            .init(id: "p3-phy-2", subject: "物理", title: "电功率、闭合电路与动态电路", material: "学校物理大本（电学册）P111—131", mins: 25, doneRule: "独立解1道动态电路题"),
+            .init(id: "p3-phy-2", subject: "物理", title: "电功率、闭合电路与动态电路", material: "学校物理大本（电学册）P111—131 · 小本 P224–227、230", mins: 25, doneRule: "独立解1道动态电路题"),
             .init(id: "p3-math-1", subject: "数学", title: "空间向量、立体几何与解析几何基础", material: "数学选必一教材与周测卷", mins: 30, doneRule: "正确建系求法向量或联立消元零失误"),
             .init(id: "p3-chem-1", subject: "化学", title: "选必一第4章 电化学 + 选必二配合物", material: "选必一 P96—115 / 选必二 P95—100", mins: 25, doneRule: "准确书写电极反应式与配位数"),
             .init(id: "p3-eng-1", subject: "英语", title: "选必二全册核心词汇（不强制自学未教语法）", material: "英语选必二教材 / A4 单词单", mins: 20, doneRule: "完成词汇核对与错词二刷")
         ]),
         .init(id: "p4", name: "第四阶段：模拟冲刺", start: "2027-01-11", end: "2027-01-19", topics: [
-            .init(id: "p4-phy-1", subject: "物理", title: "磁场、电磁感应与综合错题", material: "学校物理大本（电学册）P151—153", mins: 25, doneRule: "独立重做2道电磁综合错题"),
+            .init(id: "p4-phy-1", subject: "物理", title: "磁场、电磁感应与综合错题", material: "学校物理大本（电学册）P151—153 · 小本 P237–239", mins: 25, doneRule: "独立重做2道电磁综合错题"),
             .init(id: "p4-math-1", subject: "数学", title: "解析几何、期末模拟与周测错题二刷", material: "期末模拟卷 + 周测错题", mins: 30, doneRule: "限时完成选填/前两道大题"),
             .init(id: "p4-chem-1", subject: "化学", title: "期末套题、过关清单与错题复测（1.20首考）", material: "学校过关清单 + 期末套题", mins: 25, doneRule: "2道高频错题脱稿重做"),
             .init(id: "p4-eng-1", subject: "英语", title: "选必一 Unit 4—5、读后续写与综合训练", material: "选必一教材 + 续写语料", mins: 20, doneRule: "完成1段续写+错词复测")
@@ -107,31 +107,55 @@ enum ExamSprintCatalog {
 
     static let errorCauses = ["概念错误", "公式错误", "条件遗漏", "模型识别错误", "计算错误", "审题错误", "表达不规范", "时间分配错误"]
 
+    static let defaultExamDates: [String: String] = ["化学": "2027-01-20"]
+
     static func todayDayKey() -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: Date())
     }
 
-    static func daysToChemExam() -> Int {
+    static func daysBetween(_ fromIso: String, _ toIso: String) -> Int? {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
-        guard let target = f.date(from: "2027-01-20") else { return 28 }
-        let start = Calendar.current.startOfDay(for: Date())
-        return max(0, Calendar.current.dateComponents([.day], from: start, to: target).day ?? 0)
+        f.timeZone = TimeZone(secondsFromGMT: 0)
+        guard let a = f.date(from: fromIso), let b = f.date(from: toIso) else { return nil }
+        return Int(round(b.timeIntervalSince(a) / 86_400.0))
     }
 
-    static func currentPhase() -> SprintPhase {
-        let d = todayDayKey()
-        if let hit = phases.first(where: { d >= $0.start && d <= $0.end }) { return hit }
-        return d < phases[0].start ? phases[0] : phases[phases.count - 1]
+    static func daysToChemExam(examDates: [String: String] = defaultExamDates) -> Int {
+        let today = todayDayKey()
+        let upcoming = examDates.values.compactMap { daysBetween(today, $0) }.filter { $0 >= 0 }
+        return upcoming.min() ?? max(0, daysBetween(today, "2027-01-19") ?? 28)
     }
 
-    static func recommendCore(budget: Int, mastery: [String: String]) -> [SprintTopic] {
-        let ph = currentPhase()
-        let ranked = ph.topics.sorted { a, b in
-            score(a, mastery: mastery) > score(b, mastery: mastery)
-        }
+    static func currentPhase(today: String = todayDayKey()) -> SprintPhase {
+        if let hit = phases.first(where: { today >= $0.start && today <= $0.end }) { return hit }
+        return today < phases[0].start ? phases[0] : phases[phases.count - 1]
+    }
+
+    static func computeGapNorm(for subject: String) -> Double {
+        let sm = subjects.first(where: { $0.name == subject }) ?? subjects[0]
+        let full: Double = ["语文", "数学", "英语"].contains(subject) ? 150.0 : 100.0
+        let targetDelta = min(1.0, max(0.0, ((sm.main - sm.latest) / full) * 4.0))
+        let rateDeficit = min(1.0, max(0.0, 1.0 - sm.latest / full))
+        return min(1.0, max(0.0, 0.60 * targetDelta + 0.40 * rateDeficit))
+    }
+
+    static func recommendCore(
+        budget: Int,
+        mastery: [String: String],
+        mistakes: [SprintMistakeItem] = [],
+        examDates: [String: String] = defaultExamDates,
+        today: String = todayDayKey()
+    ) -> [SprintTopic] {
+        let ph = currentPhase(today: today)
+        let ranked = ph.topics
+            .filter { !($0.subject == "数学" && $0.title.contains("导数")) }
+            .sorted { a, b in
+                score(a, mastery: mastery, mistakes: mistakes, examDates: examDates, today: today, budget: budget) >
+                score(b, mastery: mastery, mistakes: mistakes, examDates: examDates, today: today, budget: budget)
+            }
         var out: [SprintTopic] = []
         var used = 0
         var seenSubj: Set<String> = []
@@ -146,12 +170,67 @@ enum ExamSprintCatalog {
         return out
     }
 
-    static func score(_ t: SprintTopic, mastery: [String: String]) -> Double {
-        let sm = subjects.first(where: { $0.name == t.subject }) ?? subjects[0]
-        let gap = max(0, (sm.main - sm.latest) / max(1, sm.main))
+    /// 与 Windows/服务端 `today-scorer.js` 完全同源的归一化单次分差评分（总分 0..100）
+    static func score(
+        _ t: SprintTopic,
+        mastery: [String: String],
+        mistakes: [SprintMistakeItem] = [],
+        examDates: [String: String] = defaultExamDates,
+        today: String = todayDayKey(),
+        budget: Int = 85
+    ) -> Double {
+        if t.subject == "数学" && t.title.contains("导数") { return 0 }
         let m = mastery[t.id] ?? "none"
-        let mf: Double = m == "delayed_ok" ? 0.12 : (m == "independent" ? 0.35 : (m == "learning" ? 0.82 : 1.0))
-        return sm.weight * 35 + gap * 28 + 22 + mf * 15
+        let (p, conf): (Double, Double) = {
+            switch m {
+            case "delayed_ok": return (0.88, 0.82)
+            case "independent": return (0.72, 0.65)
+            case "learning": return (0.50, 0.25)
+            default: return (0.50, 0.0) // 缺数据保持中性先验，绝不扣减掌握度
+            }
+        }()
+        let weaknessNorm = min(1.0, max(0.0, (1.0 - p) * (0.35 + 0.65 * conf)))
+        let gapNorm = computeGapNorm(for: t.subject)
+
+        let dueList = mistakes.filter {
+            $0.subject == t.subject && $0.state != "DELAYED_REVIEW_PASSED" && ($0.nextReview.isEmpty || $0.nextReview <= today)
+        }
+        let maxOverdue = dueList.compactMap { daysBetween($0.nextReview, today) }.map { max(0, $0) }.max() ?? 0
+        let retention = maxOverdue > 0 ? pow(0.9, Double(maxOverdue) / 2.5) : (dueList.isEmpty ? 1.0 : 0.82)
+        let reviewNorm = min(1.0, max(0.0, 0.50 * min(1.0, Double(dueList.count) / 3.0) + 0.35 * (1.0 - retention)))
+
+        let inPhase = currentPhase(today: today).topics.contains(where: { $0.id == t.id })
+        let phaseNorm = inPhase ? 1.0 : 0.28
+
+        var examNorm = 0.0
+        if let exDate = examDates[t.subject], let dLeft = daysBetween(today, exDate), dLeft >= 0 {
+            examNorm = min(1.0, max(0.0, 1.0 - Double(dLeft) / 28.0))
+            if dLeft <= 3 && reviewNorm > 0.25 { examNorm = min(1.0, examNorm + 0.25) }
+        }
+        let fitAdjust: Double = t.mins > budget ? -10.0 : (budget <= 40 && t.mins <= 25 ? 4.0 : 0.0)
+        let raw = 28.0 * weaknessNorm + 22.0 * gapNorm + 20.0 * reviewNorm + 16.0 * phaseNorm + 14.0 * examNorm + fitAdjust
+        return min(100.0, max(0.0, (raw * 10.0).rounded() / 10.0))
+    }
+
+    static func pickWeakestFallback(today: String = todayDayKey()) -> SprintTopic {
+        let weakest = subjects.max(by: { computeGapNorm(for: $0.name) < computeGapNorm(for: $1.name) }) ?? subjects[0]
+        let rule: String = {
+            switch weakest.name {
+            case "物理": return "合书默写 3 条核心公式并画 1 道基础题受力草图"
+            case "数学": return "挑 1 道典型例题独立写出前 3 步关键变形"
+            case "化学": return "合书口述 3 条核心反应条件/守恒关系并勾选清单"
+            case "英语": return "快刷 10 个核心高频词 + 朗读 1 个重点句型"
+            default: return "10 分钟回顾本节 2 个核心概念并做 1 道基础题"
+            }
+        }()
+        return SprintTopic(
+            id: "fallback-\(weakest.id)-\(today)",
+            subject: weakest.name,
+            title: "10 分钟低门槛保底 · \(weakest.name)核心快刷（替代保底不加负）",
+            material: "\(weakest.name)过关清单 / 核心公式卡片",
+            mins: 10,
+            doneRule: rule
+        )
     }
 }
 
@@ -223,7 +302,8 @@ struct WinterExamSprintPage: View {
     @State private var statusMsg: String = ""
 
     private var phase: SprintPhase { ExamSprintCatalog.currentPhase() }
-    private var coreTasks: [SprintTopic] { ExamSprintCatalog.recommendCore(budget: budget, mastery: mastery) }
+    private var coreTasks: [SprintTopic] { ExamSprintCatalog.recommendCore(budget: budget, mastery: mastery, mistakes: mistakes) }
+    private var fallbackTask: SprintTopic { ExamSprintCatalog.pickWeakestFallback() }
 
     var body: some View {
         LSPage(
@@ -234,6 +314,9 @@ struct WinterExamSprintPage: View {
             sideTop: "28 DAYS",
             sideBottom: "\(budget) MIN"
         ) {
+            DisclosureGroup("老师原始计划·已核验") {
+                Text("数学（《高二上期数学期末复习计划》）\n- **考试范围**：选择性必修第一册全本，选择性必修第二册数列部分（注：导数仅标注“好班建议导数教学”，平行班复习数列板块，不作为基础主线）。\n- **时间安排**：\n  - `12.21—12.25`：数列章末教学（好班导数）\n  - `12.28—12.31`：平行班数列板块复习（好班导数）\n  - `1.4—1.8`：立体几何板块复习，解析几何板块复习\n  - `1.11—1.15`：解析几何板块复习，期末模拟试卷\n  - `1.18`：期末模拟试卷\n- **老师要求**：利用好所有周测试卷，改错，巩固知识，查漏补缺。\n\n## 2. 物理（《高二上物理期末复习计划》）\n- **节奏建议**：每天约 20 分钟；借助思维导图与知识清单，先过概念再练典型题；当天做错的题即时标记，留待第四周综合阶段复盘。\n- **第一周 `12.21–12.27` · 动量（选必一）**：\n  - 基础概念：动量/冲量/动量定理（大本 P8-11 例1、学以致用1/2、随堂3/4、小本 P138-139 7、素养7）；动量守恒（大本 P13-15 例1/2、随堂4、小本 P150 1、P151 6）；碰撞（大本 P22-25 归纳总结、小本 P146 3/5/6、P152-153 13/6）；反冲与人船模型（大本 P28-30、小本 P150 3）。\n  - 专题突破：弹簧模型、子弹打木块、滑板模型、四分之一光滑圆弧模型（大本 P24 例2、小本 P151 5、小本 P152 2/4/5、大本 P32-35 学以致用1/2、随堂2/4）。\n  - 实验专项：验证动量守恒定律（大本 P16-21）。\n- **第二周 `12.28–1.3` · 静电场及其应用、静电场中的能量**：\n  - 基础概念：电荷守恒/三种起电（大本 P6）；库仑定律（大本 P10 例2、P12-15 例1/2/3）；电场强度与叠加（大本 P20,23 例2、小本 P183 2/3）；电场线（大本 P17 2、P21-22）；静电感应与平衡导体；电场力做功、电势、电势能、电势差（大本 P39 例2、P45 例1、P47-48）；匀强电场（大本 P52-54）；电容器（大本 P59-60）；带电粒子在电场中的运动（大本 P63-66、小本 P203-205 2、素养1/5/拓展）。\n  - 专题突破：等量同种/异种点电荷连线与中垂线（小本 P188-190 4、P191-193 2/4、P196 素养5、大本 P31 例2）；常见图像（大本 P70-72）；重力与电场力复合场（大本 P70-71、小本 P203、大本 P31-42 例3/4）；交变电场。\n  - 实验专项：电容器充放电实验（大本 P56 归纳总结、例1、小本 P202 素养6）。\n- **第三周 `1.4–1.10` · 电路及其应用、电能与能量守恒定律**：\n  - 基础概念：电流微观表达式（大本 P76-78）；电阻定律与欧姆定律（大本 P81-85）；串并联/电表改装/伏安法/滑动变阻器（大本 P96-100）；电功电功率/非纯电阻电路（大本 P111-113）；闭合电路欧姆定律/U-I图像/电源功率与效率（大本 P117-121、小本 P224-227 7）。\n  - 专题突破：闭合电路动态分析与含容电路（大本 P129-131、小本 P230 2/4）。\n  - 实验专项：① 电压表/电流表/螺旋测微器/游标卡尺读数（大本 P86-88）；② 测金属电阻率（大本 P88-91）；③ 多用电表（大本 P101-106）；④ 测电源电动势和内阻（大本 P122-128）；⑤ 多种方法测电阻（大本 P92-93）。\n- **第四周 `1.11–1.18` · 电磁感应与电磁波初步·综合冲刺**：\n  - 基础概念：磁感应特点/右手螺旋定则（小本 P237-239 5/6/7、素养6）；磁感应强度 B 与磁通量 Φ（大本 P151-153）；感应电流条件、自感、电磁振荡与电磁波常识；模拟冲刺与查漏补缺。\n\n## 3. 化学（《高二上期期末化学复习计划建议》）\n- **考试说明**：`2027年1月20日 09:00–11:35`（四选二）；范围：选必1 第三、四章；选必2 第一、二、三章；题型：`14个选择题 + 4个大题`（14×3分 + 58分 = 100分）。\n- **周计划**：\n  - 第一周 `12.21–12.27`：选必2 第一、二章（教材 P6-61 笔记 + 过关清单 + 大小本错题）+ 第三章第1、2节（教材 P68-84 笔记 + 清单 + 大小本错题）。\n  - 第二周 `12.28–1.3`：选必1 第三章《水溶液中的离子反应与平衡》（教材 P58-85、P91-92）+ 选必2 第三章第3节《金属晶体与离子晶体》（教材 P86-92）。\n  - 第三周 `1.4–1.10`：选必1 第四章《化学反应与电能》（教材 P96-115）+ 选必2 第三章第4节《配合物与超分子》（教材 P95-100）。\n  - 第四周 `1.11–1.18`：期末套题训练 + 套题错题再看再重做 + 查漏补缺 + 过关清单再过手。\n\n## 4. 地理（《高二上期 地理 期末复习计划.xlsx》）\n- **考试说明**：范围 `选择性必修1 + 世界地理分区`；题型：`15个选择题 + 3个综合题`（15×3分 + 55分 = 100分）。\n- **精准复习排期（按老师表格顺序：第1章 → 第2章 → 第4章 → 第5章 → 第3章）**：\n  - `1.5–1.6`：第一章 地球的运动（1.1 自转/公转/黄赤交角/太阳直射点回归运动；1.2 昼夜交替/时差/地转偏向力/昼夜长短/正午太阳高度/太阳视运动/四季五带）+ 第一章复习题 1.5 晚 1-2 页、1.6 3-4 页。\n  - `1.7–1.8`：第二章 地表形态的塑造（2.1 内外力作用/岩石圈物质循环；2.2 褶皱/断层/板块/山地交通；2.3 河流侵蚀与堆积地貌/聚落选址）+ 第二章复习题。\n  - `1.11–1.12`：第四章 水的运动（4.1 陆地水体/河流5种补给/水文水系特征；4.2 洋流/三大洋“8-0”分布/北印度洋季风洋流；4.3 海气相互作用/厄尔尼诺与拉尼娜对太平洋两岸及我国冬夏影响）+ 第四章复习题。\n  - `1.13–1.14`：第五章 自然环境的整体性与差异性（5.1 整体性、生产与稳定功能；5.2 纬度/经度/垂直/地方性分异规律、雪线林线）+ 第五章复习题。\n  - `1.15–1.16`：第三章 大气的运动（3.1 锋面/气旋反气旋/锋面气旋；3.2 三圈环流/六风七带/南亚东亚季风；3.3 全球气候类型）+ 第三章复习题。\n\n## 5. 语文（《高二上期语文期末复习安排》）\n- **核心策略**：以默写保底，以文言文拉分，以单元主题串通阅读与写作。\n- **周计划**：\n  - 第一周 `12.21–12.27` 默写扫尾与文言文筑基：早读 15 分钟理解性默写（上册：《〈论语〉十二章》《无衣》《春江花月夜》《将进酒》《江城子》；中册：《屈原列传》《过秦论》《五代史伶官传序》《燕歌行》《李凭箜篌引》《锦瑟》《书愤》）；每天 10 个课内实词；通读《屈原列传》《过秦论》。\n  - 第二周 `12.28–1.3` 单元主题串讲与阅读专项：诸子百家与史传文打通（思想主张—课文原句—史传例证对照表）；外国小说《大卫·科波菲尔》《老人与海》《百年孤独》；“逻辑的力量”（偷换概念、以偏概全、虚假两难、诉诸情感 4 种谬误）。\n  - 第三周 `1.4–1.10` 写作素材转化与真题演练：每主题准备 150 字“教材例证段”；两次完整限时模拟卷（检验教材素材使用率≥2处）；中册 4 首古诗词手法辨识与情感定位。\n  - 第四周 `1.11–1.18` 回归课本与考前保温：默写错字本翻三遍（重点同音异形字与通假字，如“赢粮而景从”“皭然泥而不滓者也”），考前三天不做新默写题；翻两册书“单元学习任务”（简答题原型）。\n\n## 6. 英语（《高二上期 期末 英语 复习计划》）\n- **考试范围**：选择性必修一、二全册（实际教学内容：必修三 Unit 4–5 + 选择性必修一全册）。\n- **考试题型**：高考题型（听力 + 阅读含七选五 + 完型填空 + 语法填空 + 小作文 + 读后续写）。\n- **周计划**：\n  - 第一周 `12.21–12.27`：必修三 Unit 4、5 词汇 + 语法 + 写作文章结构及常用表达\n  - 第二周 `12.28–1.3`：选择性必修一 Unit 1、2、3 词汇 + 语法 + 写作表达\n  - 第三周 `1.4–1.10`：自己过一遍选择性必修二全册 5 个单元单词（记住不多不焦虑，重在综合能力测试）\n  - 第四周 `1.11–1.18`：选择性必修一 Unit 4、5 + 读后续写写作方法；每天适当做题保持手感（重点七选五与语法填空）。\n").font(.callout).textSelection(.enabled)
+            }
             Picker("板块", selection: $tab) {
                 Text("行动与任务").tag(0)
                 Text("教材PDF").tag(1)
@@ -331,6 +414,26 @@ struct WinterExamSprintPage: View {
                         .background(DS.Palette.card3)
                         .clipShape(RoundedRectangle(cornerRadius: 7))
                     }
+
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("[保底 · \(fallbackTask.subject)] \(fallbackTask.title)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(DS.Palette.text2)
+                            Text(fallbackTask.doneRule)
+                                .font(.caption2)
+                                .foregroundStyle(DS.Palette.text3)
+                        }
+                        Spacer()
+                        Button("＋保底") {
+                            writePlanTask(subject: fallbackTask.subject, title: fallbackTask.title, mins: fallbackTask.mins, slot: "晚上", floor: fallbackTask.doneRule)
+                        }
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(DS.Palette.text2)
+                    }
+                    .padding(8)
+                    .background(DS.Palette.card3.opacity(0.75))
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
 
                     Button {
                         var ok = 0
