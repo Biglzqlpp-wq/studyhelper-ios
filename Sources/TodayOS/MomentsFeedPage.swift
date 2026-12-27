@@ -2,20 +2,11 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
-/// 体验与生活 · 朋友圈样式动态条目（支持 E2EE 端到端加密跨端同步）
-struct MomentPost: E2EESyncable, Equatable {
-    let id: String
-    var author: String
-    var tag: String
-    var text: String
-    var images: [String] // data:image/jpeg;base64,...（已压缩）
-    var starred: Bool
-    let createdAt: String
-    var updatedAt: String
-}
+extension MomentPost: E2EESyncable {}
 
 /// 我的 · 朋友圈动态信息流（支持图文、同步身体状态卡片与 E2EE 端到端加密跨端同步）
 struct MomentsFeedPage: View {
+    @Environment(\.studyUIStyle) private var uiStyle
     var embeddedInMeTab: Bool = false
 
     @EnvironmentObject private var store: LocalStore
@@ -26,12 +17,18 @@ struct MomentsFeedPage: View {
     @ObservedObject private var bodyStore = BodyConditionStore.shared
 
     @State private var showComposer = false
+    @Environment(\.colorScheme) private var scheme
+    @State private var commentDrafts: [String: String] = [:]
+    @State private var openReplies: Set<String> = []
+    @State private var syncQueued = false
+    @State private var generation = UUID()
+    @State private var deleting: String?
     @State private var showKeySheet = false
     @State private var coverPickerItem: PhotosPickerItem?
     @State private var syncing = false
     @State private var statusBanner: String?
 
-    private var posts: [MomentPost] { moments.posts }
+    private var posts: [MomentPost] { moments.activeSpace == store.spaceID ? moments.posts : [] }
 
     var body: some View {
         LSPage(no: "05", en: "ME · MOMENTS", title: "我的",
@@ -47,7 +44,7 @@ struct MomentsFeedPage: View {
 
             actionStrip
 
-            if let statusBanner {
+            if let statusBanner = moments.loadError ?? statusBanner {
                 DSCard(padding: 10) {
                     Text(statusBanner)
                         .font(DS.Typography.small)
@@ -64,7 +61,7 @@ struct MomentsFeedPage: View {
                         Text("还没有动态，发一条今天的学习打卡或记录身体状态吧")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text2)
-                        Text("在健康页记录的身体状况也会自动同步展示在这里。")
+                        Text("打开健康记录中的同步开关，可在这里回顾身体状态。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                             .multilineTextAlignment(.center)
@@ -79,16 +76,47 @@ struct MomentsFeedPage: View {
                 }
             }
         }
-        .onAppear {
-            moments.loadLocal()
-            bodyStore.activate(spaceID: store.spaceID)
+        .onChange(of: store.spaceID, initial: true) { _, space in
+            generation = UUID()
+            syncing = false
+            syncQueued = false
+            showComposer = false
+            showKeySheet = false
+            deleting = nil
+            coverPickerItem = nil
+            statusBanner = nil
+            commentDrafts.removeAll()
+            openReplies.removeAll()
+            moments.loadLocal(from: store)
+            bodyStore.activate(spaceID: space)
         }
         .sheet(isPresented: $showComposer) {
-            MomentComposerSheet(authorName: displayName) { newPost in
-                moments.appendPost(newPost)
+            let space = store.spaceID
+            let draft = Binding<String>(
+                get: { moments.activeSpace == space ? moments.draft : "" },
+                set: { value in
+                    guard space == store.spaceID else { return }
+                    moments.setDraft(value, spaceID: space)
+                }
+            )
+            MomentComposerSheet(authorName: displayName, text: draft) { newPost in
+                guard space == store.spaceID, moments.appendPost(newPost, spaceID: space) else { return }
+                moments.setDraft("", spaceID: space)
                 showComposer = false
                 Task { await syncNow(silent: true) }
             }
+            .id(space)
+        }
+        .confirmationDialog("从本机移除这条动态？", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+        ), titleVisibility: .visible, presenting: deleting) { id in
+            Button("从本机移除", role: .destructive) {
+                moments.deletePost(id: id)
+                commentDrafts[id] = nil
+                openReplies.remove(id)
+            }
+        } message: { _ in
+            Text("云端已有的动态会在下次同步时重新出现。")
         }
         .sheet(isPresented: $showKeySheet) {
             NavigationStack { E2EEKeySettingsPage() }
@@ -170,7 +198,7 @@ struct MomentsFeedPage: View {
                             .resizable()
                             .scaledToFill()
                     } else {
-                        Image("StarWolfMomentsCover")
+                        Image(scheme == .light ? "StarWolfMomentsCoverDay" : "StarWolfMomentsCover")
                             .resizable()
                             .scaledToFill()
                     }
@@ -186,14 +214,16 @@ struct MomentsFeedPage: View {
                 .frame(height: 158)
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("TODAY OS · STARWOLF MOMENTS")
+                        Text("TODAY OS · 学习圈")
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.brass)
-                        Text("学习打卡 · 身体状态 · 生活瞬间")
+                        Text("学习与生活")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(.white)
                     }
+                    .padding(.trailing, 100)
                     .padding(14)
+                    .allowsHitTesting(false)
                 }
                 .overlay(alignment: .topTrailing) {
                     PhotosPicker(selection: $coverPickerItem, matching: .images) {
@@ -201,9 +231,10 @@ struct MomentsFeedPage: View {
                             .font(DS.Typography.tag)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
-                            .padding(.vertical, 5)
-                            .background(Color.black.opacity(0.62))
-                            .overlay(Rectangle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                            .padding(.vertical, 8)
+                            .background(Color.black.opacity(0.58), in: Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .padding(10)
                 }
@@ -222,16 +253,19 @@ struct MomentsFeedPage: View {
             }
             .padding(12)
         }
+        .clipShape(RoundedRectangle(cornerRadius: uiStyle == .bento ? 22 : 0, style: .continuous))
         .onChange(of: coverPickerItem) { _, item in
             guard let item else { return }
+            let owner = generation
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self),
                    let ui = UIImage(data: data) {
+                    guard owner == generation, coverPickerItem == item else { return }
                     wp.setCover(ui)
                     statusBanner = "封面背景图已更新"
                     await syncNow(silent: true)
                 }
-                coverPickerItem = nil
+                if owner == generation && coverPickerItem == item { coverPickerItem = nil }
             }
         }
     }
@@ -241,10 +275,11 @@ struct MomentsFeedPage: View {
             Button {
                 showComposer = true
             } label: {
-                Label("发动态", systemImage: "square.and.pencil")
+                Label(moments.draft.isEmpty ? "发动态" : "继续草稿", systemImage: "square.and.pencil")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(LSButtonStyle())
+            .disabled(moments.loadError != nil)
 
             Button {
                 Task { await syncNow(silent: false) }
@@ -253,18 +288,17 @@ struct MomentsFeedPage: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(LSButtonStyle(kind: .ghost))
-            .disabled(syncing)
+            .disabled(syncing || moments.loadError != nil)
 
             Button {
                 showKeySheet = true
             } label: {
                 Image(systemName: "key.fill")
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .foregroundStyle(DS.Palette.brass)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .foregroundStyle(DS.Palette.accent)
+                    .frame(width: 40, height: 40)
+                    .background(DS.Palette.raised, in: Circle())
             }
+            .accessibilityLabel("同步密钥设置")
             .buttonStyle(.plain)
         }
     }
@@ -324,28 +358,7 @@ struct MomentsFeedPage: View {
                         }
                     }
 
-                    HStack(spacing: 14) {
-                        Button {
-                            toggleStar(post.id)
-                        } label: {
-                            Label(post.starred ? "已标星" : "标星", systemImage: post.starred ? "star.fill" : "star")
-                                .font(DS.Typography.small)
-                                .foregroundStyle(post.starred ? DS.Palette.brass : DS.Palette.text4)
-                        }
-                        .buttonStyle(.plain)
-
-                        Spacer()
-
-                        Button(role: .destructive) {
-                            deletePost(post.id)
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.system(size: 12))
-                                .foregroundStyle(DS.Palette.text4)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.top, 2)
+                    replies(for: post)
                 }
             }
         }
@@ -357,53 +370,112 @@ struct MomentsFeedPage: View {
         return UIImage(data: data)
     }
 
-    private func loadLocal() {
-        moments.loadLocal()
-        // 兼容迁移旧版存在 LocalStore 里的动态，零丢失
-        if moments.posts.isEmpty,
-           let raw = store.rawValue(forKey: MomentsStore.storageKey),
-           JSONSerialization.isValidJSONObject(raw),
-           let data = try? JSONSerialization.data(withJSONObject: raw),
-           let decoded = try? JSONDecoder().decode([MomentPost].self, from: data),
-           !decoded.isEmpty {
-            moments.replaceAll(decoded)
+    private func replies(for post: MomentPost) -> some View {
+        let comments = post.comments ?? []
+        let expanded = openReplies.contains(post.id)
+        let text = Binding<String>(
+            get: { commentDrafts[post.id] ?? "" },
+            set: { commentDrafts[post.id] = $0 }
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Button {
+                    moments.toggleStar(id: post.id)
+                    Task { await syncNow(silent: true) }
+                } label: {
+                    Label(post.starred ? "已标星" : "星标", systemImage: post.starred ? "star.fill" : "star")
+                }
+                .buttonStyle(LSButtonStyle(kind: post.starred ? .primary : .ghost, compact: true))
+                Button {
+                    if expanded { openReplies.remove(post.id) }
+                    else { openReplies.insert(post.id) }
+                } label: {
+                    Label(expanded ? "收起" : (comments.isEmpty ? "评论" : "评论 \(comments.count)"),
+                          systemImage: "bubble.left")
+                }
+                .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
+                Spacer(minLength: 0)
+                Button(role: .destructive) { deleting = post.id } label: {
+                    Image(systemName: "trash").frame(width: 32, height: 38)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("从本机移除")
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            if !comments.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(comments.indices.suffix(expanded ? comments.count : 2), id: \.self) { i in
+                        Text(comments[i])
+                            .font(.subheadline)
+                            .foregroundStyle(DS.Palette.text2)
+                            .lineLimit(expanded ? nil : 2)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            if expanded {
+                HStack(alignment: .bottom, spacing: 8) {
+                    TextField("写评论", text: text, axis: .vertical)
+                        .lineLimit(1...5)
+                        .padding(10)
+                        .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12))
+                    Button("发送") {
+                        guard moments.appendComment(text.wrappedValue, id: post.id) else { return }
+                        commentDrafts[post.id] = nil
+                        Task { await syncNow(silent: true) }
+                    }
+                    .buttonStyle(LSButtonStyle(compact: true))
+                    .disabled(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
         }
+        .padding(.top, 2)
     }
 
-    private func saveLocal() {
-        moments.saveLocal()
-        if let data = try? JSONEncoder().encode(Array(moments.posts.prefix(120))),
-           let obj = try? JSONSerialization.jsonObject(with: data) {
-            store.setRawValue(obj, forKey: MomentsStore.storageKey)
-        }
-    }
-
-    private func toggleStar(_ id: String) {
-        moments.toggleStar(id: id)
-        saveLocal()
-    }
-
-    private func deletePost(_ id: String) {
-        moments.deletePost(id: id)
-        saveLocal()
-    }
-
+    @MainActor
     private func syncNow(silent: Bool) async {
-        let pass = E2EEKeychain.load(user: auth.effectiveUser)
+        if syncing { syncQueued = true; return }
+        let owner = store.spaceID
+        let request = generation
+        let user = auth.effectiveUser
+        let pass = E2EEKeychain.load(user: user)
         guard !pass.isEmpty else {
-            if !silent { statusBanner = "请先点击右侧钥匙图标设置同账号同步密钥。" }
+            if !silent { statusBanner = "点钥匙设置当前账号的同步密钥。" }
             return
         }
-        guard let client = await sync.activeClient() else {
-            if !silent { statusBanner = "当前未连上电脑服务端，动态已安全保存在本机。" }
-            return
+        let current: @MainActor () -> Bool = {
+            request == generation && owner == store.spaceID && owner == moments.activeSpace &&
+            store.matchesAccount(user) && user.caseInsensitiveCompare(auth.effectiveUser) == .orderedSame &&
+            moments.loadError == nil && E2EEKeychain.load(user: user) == pass
         }
+        guard current() else { return }
         syncing = true
-        defer { syncing = false }
+        defer {
+            if generation == request {
+                syncing = false
+                if syncQueued {
+                    syncQueued = false
+                    Task { await syncNow(silent: true) }
+                }
+            }
+        }
+        guard let client = await sync.activeClient(), client.user.caseInsensitiveCompare(user) == .orderedSame else {
+            if current() { statusBanner = "动态已保存在本机，连上同账号服务后点“加密同步”。" }
+            return
+        }
+        guard current() else { return }
         do {
-            let merged = try await E2EEVaultClient.syncNamespace("moments", localItems: moments.posts, client: client, passphrase: pass)
-            moments.replaceAll(merged)
-            saveLocal()
+            let sent = moments.posts
+            let merged = try await E2EEVaultClient.syncNamespace(
+                "moments", localItems: sent, client: client, passphrase: pass, stillCurrent: current
+            )
+            guard current() else { return }
+            moments.applySync(merged, sent: sent, spaceID: owner)
+            guard current() else { return }
             let localAvatarImg = AvatarStore.loadLocalImage(store: store)
                 ?? AvatarStore.loadSnapshotImage(store.rawValue(forKey: AvatarStore.snapshotKey))
             let localAvatarDU = localAvatarImg.flatMap { TodayOSWallpaperStore.compressToDataURL($0, maxSide: 240, quality: 0.80) } ?? ""
@@ -415,7 +487,9 @@ struct MomentsFeedPage: View {
                 wallpaper: wp.wallpaperDataURL,
                 updatedAt: wp.profileUpdatedAt
             )
-            if let mergedProf = try? await E2EEVaultClient.syncNamespace("profile", localItems: [localProf], client: client, passphrase: pass).first {
+            if let mergedProf = try? await E2EEVaultClient.syncNamespace(
+                "profile", localItems: [localProf], client: client, passphrase: pass, stillCurrent: current
+            ).first, current() {
                 if !mergedProf.avatar.isEmpty,
                    mergedProf.avatar != localAvatarDU,
                    let remoteAvatarImg = TodayOSWallpaperStore.decodeDataURL(mergedProf.avatar),
@@ -430,19 +504,19 @@ struct MomentsFeedPage: View {
                 }
                 wp.touchProfileUpdatedAt(mergedProf.updatedAt)
             }
-            if !silent { statusBanner = "端到端加密同步完成（共 \(posts.count) 条动态 · 头像/封面/背景图已对齐）。" }
+            if current() { statusBanner = silent ? nil : "已同步 \(posts.count) 条动态" }
         } catch {
-            if !silent { statusBanner = "同步失败：\(error.localizedDescription)" }
+            if current() { statusBanner = "动态已保存在本机。\(error.localizedDescription)" }
         }
     }
 }
 
 private struct MomentComposerSheet: View {
     let authorName: String
+    @Binding var text: String
     var onSave: (MomentPost) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
     @State private var tag = "学习打卡"
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var images: [UIImage] = []
@@ -467,11 +541,11 @@ private struct MomentComposerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button(text.isEmpty ? "取消" : "保留文字草稿") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("发布") {
-                        let now = ISO8601DateFormatter().string(from: .now)
+                        let now = MomentPost.timestamp()
                         let encodedImgs = images.compactMap { compressToDataUrl($0) }
                         let post = MomentPost(
                             id: "mom-" + UUID().uuidString.prefix(12).lowercased(),

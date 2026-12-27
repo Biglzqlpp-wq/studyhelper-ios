@@ -6,6 +6,7 @@ struct GeoMapPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var local: LocalStore
+    @AppStorage("todayos.ui.style") private var uiStyle = StudyUIStyle.bento
     @StateObject private var regions = GeoDataStore()
     @State private var selection: GeoSelection?
     @State private var notice: String?
@@ -56,7 +57,8 @@ struct GeoMapPage: View {
                 }
                 Spacer()
             } else {
-                OfflineStudyAtlas(scope: local.spaceFileToken, light: scheme == .light, topic: initialTopic,
+                OfflineStudyAtlas(scope: local.spaceFileToken, light: scheme == .light, uiStyle: uiStyle,
+                                  topic: initialTopic,
                                   review: reviewErrors, question: initialQuestion, revision: answersRevision,
                                   onTimed: startPractice, onFailure: { failed = true }, onRegion: openRegion)
                     .id(local.spaceFileToken + "-\(attempt)")
@@ -124,6 +126,7 @@ enum GeographyPractice {
 private struct OfflineStudyAtlas: UIViewRepresentable {
     let scope: String
     let light: Bool
+    let uiStyle: StudyUIStyle
     let topic: Int?
     let review: Bool
     let question: Int?
@@ -143,8 +146,11 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
         view.navigationDelegate = context.coordinator
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.allowsLinkPreview = false
+        let scripts = ["geo-routes", "geo-relief", "geo-regional", "geo-vector", "geo-vector-0",
+                       "geo-vector-1", "geo-vector-2", "world-natural", "geo_world_rivers_10m",
+                       "geo-city-dem", "wave-climate", "world-atlas"]
         guard let url = Bundle.main.url(forResource: "atlas", withExtension: "html", subdirectory: "Geo"),
-              Bundle.main.url(forResource: "geo-relief", withExtension: "js", subdirectory: "Geo") != nil else {
+              scripts.allSatisfy({ Bundle.main.url(forResource: $0, withExtension: "js", subdirectory: "Geo") != nil }) else {
             DispatchQueue.main.async { onFailure() }
             return view
         }
@@ -155,6 +161,7 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         let changed = context.coordinator.parent.light != light
+        let styleChanged = context.coordinator.parent.uiStyle != uiStyle
         let refresh = context.coordinator.parent.revision != revision
         context.coordinator.parent = self
         if refresh {
@@ -163,6 +170,10 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
             if let bytes = try? JSONSerialization.data(withJSONObject: answer), let json = String(data: bytes,encoding:.utf8) {
                 view.evaluateJavaScript("window.geoRestore?.(\(json))")
             }
+        }
+        // geoRestore 会重建练习。仅切换外观时保留答题进度、地图视角与缩放。
+        if styleChanged {
+            view.evaluateJavaScript("document.documentElement.dataset.uiStyle = '\(uiStyle.rawValue)'")
         }
         if changed { view.evaluateJavaScript("window.geoSetLight?.(\(light ? "true" : "false"))") }
     }
@@ -203,7 +214,8 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
                 let data = UserDefaults.standard.dictionary(forKey: key) ?? [:]
                 var payload: [String: Any] = ["missed": GeographyPractice.keys(data["missed"]),
                                              "solved": GeographyPractice.keys(data["solved"]),
-                                             "light": parent.light, "review": parent.review]
+                                             "light": parent.light, "uiStyle": parent.uiStyle.rawValue,
+                                             "review": parent.review]
                 if let topic = parent.topic, (0...8).contains(topic) { payload["topic"] = topic }
                 if let question = parent.question, (0...2).contains(question) { payload["question"] = question }
                 guard let bytes = try? JSONSerialization.data(withJSONObject: payload),

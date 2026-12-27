@@ -3,6 +3,7 @@ import SwiftUI
 @main
 @MainActor
 struct StudyHelperApp: App {
+    @AppStorage("todayos.ui.style") private var uiStyle = StudyUIStyle.bento
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @UIApplicationDelegateAdaptor(StudyHelperAppDelegate.self) private var appDelegate
     @StateObject private var store: LocalStore
@@ -98,6 +99,7 @@ struct StudyHelperApp: App {
                         let boot = AppBootstrapCoordinator.shared
                         boot.update(progress: 0.14, status: "加载本地学习主档...")
                         store.bootstrap()
+                        MomentsStore.shared.loadLocal(from: store)
                         boot.localCount = store.todayTasks().count
                         StudyHabits.shared.activate(store)
                         KnowledgeRaidStore.shared.activate(store.spaceFileToken)
@@ -177,6 +179,10 @@ struct StudyHelperApp: App {
                 }
             }
             .preferredColorScheme(tone.scheme)
+            .environment(\.studyUIStyle, uiStyle)
+            .onChange(of: store.spaceID) { _, _ in
+                MomentsStore.shared.loadLocal(from: store)
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

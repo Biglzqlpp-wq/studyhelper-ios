@@ -7,6 +7,7 @@ enum CalendarKind: String, CaseIterable, Identifiable {
     case exam
     case focus
     case paper
+    case life
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum CalendarKind: String, CaseIterable, Identifiable {
         case .exam: return "考试"
         case .focus: return "专注"
         case .paper: return "试卷复习"
+        case .life: return "生活"
         }
     }
 
@@ -27,6 +29,7 @@ enum CalendarKind: String, CaseIterable, Identifiable {
         case .exam: return Color(hex: 0xF2663A)
         case .focus: return Color(hex: 0x3FB3A6)
         case .paper: return DS.Palette.accentDeep
+        case .life: return DS.Palette.rust
         }
     }
 
@@ -149,15 +152,27 @@ struct StudyRecord: Identifiable {
     @MainActor
     static func load(_ store: LocalStore) -> [StudyRecord] {
         guard let rows = store.rawValue(forKey: "完成记录") as? [[String: Any]] else { return [] }
-        let thisYear = Calendar.current.component(.year, from: Date())
+        let now = Date()
+        let calendar = Calendar(identifier: .gregorian)
+        let year = calendar.component(.year, from: now)
         return rows.enumerated().compactMap { index, row -> StudyRecord? in
             guard let task = row["task"] as? String,
-                  let short = row["date"] as? String,      // MM.dd
-                  let minutes = row["minutes"] as? NSNumber else { return nil }
-            let parts = short.split(separator: ".")
-            guard parts.count == 2,
-                  let month = Int(parts[0]), let day = Int(parts[1]) else { return nil }
-            let key = String(format: "%04d-%02d-%02d", thisYear, month, day)
+                  let minutes = row["minutes"] as? NSNumber,
+                  minutes.doubleValue.isFinite, (0...1440).contains(minutes.doubleValue) else { return nil }
+            let raw = row["date"] as? String ?? ""
+            let key: String
+            if let stamped = CompletionHistory.day(row["completedAt"] as? String ?? "") ?? CompletionHistory.day(raw) {
+                key = stamped
+            } else {
+                // 旧计划只有 MM.dd。跨年查看时选择离今天最近的一次，避免把 12 月记录推到明年底。
+                let parts = raw.split(separator: ".")
+                guard parts.count == 2, let month = Int(parts[0]), let day = Int(parts[1]) else { return nil }
+                let candidates = (year - 1...year + 1).compactMap { y in
+                    DiaryBook.date(String(format: "%04d-%02d-%02d", y, month, day))
+                }
+                guard let nearest = candidates.min(by: { abs($0.timeIntervalSince(now)) < abs($1.timeIntervalSince(now)) }) else { return nil }
+                key = EventDate.dayKey(nearest)
+            }
             return StudyRecord(id: "\(key)|\(index)",
                                task: task,
                                dayKey: key,

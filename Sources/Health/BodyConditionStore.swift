@@ -141,7 +141,7 @@ final class BodyConditionStore: ObservableObject {
                 createdAt: iso,
                 updatedAt: iso
             )
-            MomentsStore.shared.appendPost(post)
+            MomentsStore.shared.appendPost(post, spaceID: spaceID)
         }
     }
 

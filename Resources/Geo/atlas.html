@@ -178,14 +178,155 @@ body *{border-radius:0!important}
 #guide{margin:0 0 7px;font-size:14px;color:var(--sub)}
 #local{color:var(--a)}
 @media(max-width:840px){#guide{font-size:13px}.toolbar .layers{scrollbar-width:none}}
+/* Offline atlas */
+#openWorld{color:var(--a);border-color:var(--a)}
+#world27{padding:0;width:min(1380px,97vw);max-width:100%;max-height:96vh;max-height:96dvh;background:var(--panel);color:var(--t);border:1px solid var(--l);overscroll-behavior:contain;--sea:#85dbeb;--sun:#ffcd72;--offset:clamp(12px,1.45vw,22px)}
+body.light #world27{--sea:#006084;--sun:#874500}
+#world27::backdrop{background:rgba(5,10,17,.78)}
+body:has(#world27[open]){overflow:hidden}
+#world27 button,#world27 select{min-height:36px;border-radius:0}
+#world27 select{width:auto;max-width:100%}
+.atlasHead,#atlasTools,#mapLine,#zoom27,#examples27,.atlasActions,.atlasPair,.atlasFact{display:flex;align-items:center;gap:8px}
+.atlasHead{padding:14px var(--offset);border-bottom:1px solid var(--l);position:relative;z-index:4}
+.atlasHead h2{font-size:21px;white-space:nowrap;margin-right:12px}
+.finder{position:relative;flex:1;min-width:0}
+#search27{width:100%;min-width:0;height:39px;padding:0 12px;background:var(--bg);border:1px solid var(--l);font-size:14px}
+#search27::placeholder{color:var(--sub)}
+#search27:focus{outline:1px solid var(--ice)}
+#world27 #view27{width:clamp(115px,18vw,250px);text-overflow:ellipsis}
+#results27{position:absolute;inset:calc(100% + 4px) 0 auto;max-height:min(47vh,375px);overflow:auto;box-shadow:0 12px 22px #0004;background:var(--panel);border:1px solid var(--l);z-index:4}
+#results27 button{display:flex;width:100%;text-align:left;border:none;gap:5px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:43px}
+#results27 button[aria-selected=true]{color:var(--a);background:var(--tint);box-shadow:inset 3px 0 var(--a)}
+#results27 span{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+#results27 p{padding:12px}
+#atlasTools{padding:12px var(--offset);font-size:13px;flex-wrap:wrap}
+#atlasTools label{display:flex;gap:5px;align-items:center;min-height:34px;cursor:pointer}
+#block27{accent-color:var(--ice);width:15px;height:15px}
+#home27{margin-left:auto}
+#atlasBody{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,26vw,340px);padding:0 var(--offset);gap:var(--offset)}
+.atlasLeft,#inspector27{min-width:0}
+.mapFrame{background:#10273a;position:relative;overflow:hidden;border:1px solid var(--l)}
+#earth27{width:100%;display:block;cursor:crosshair;touch-action:none;outline-offset:-3px}
+#earth27:active{cursor:grabbing}
+#mapLine{justify-content:space-between;padding:9px 0}
+#legend27,#examples27,#chart27 .muted,#sources27{font-size:12px;line-height:1.65;color:var(--sub)}
+#zoom27{gap:0}
+#world27 #zoom27 button{min-width:35px;padding:3px 7px;min-height:34px;font-size:18px}
+#world27 #scale27{font:14px var(--mono);min-width:52px}
+#examples27,.atlasActions,.atlasPair{flex-wrap:wrap}
+#examples27 button{font-size:13px;min-height:32px;padding:4px 9px}
+#examples27:empty{display:none}
+#inspector27{border-left:1px solid var(--l);padding-left:var(--offset);overflow-wrap:anywhere;line-height:1.7}
+#chart27 h2{font-size:23px;margin:0 0 4px}
+#chart27 h3{margin:13px 0 6px;font-size:14px}
+#chart27 h3:first-child{margin-top:0}
+#chart27 .nameLine{font-size:13px;margin-bottom:8px;color:var(--sub)}
+#chart27 .atlasFact{justify-content:space-between;padding:5px 0;gap:10px;font-size:13px}
+.atlasFact b{font-weight:600;text-align:right}
+#chart27 .atlasLink{border:0;background:none;padding:0;min-height:28px;text-align:left;color:var(--ice);font-weight:600}
+#chart27 button.atlasBar{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;min-height:36px;border:0;padding:6px 2px;background:linear-gradient(90deg,var(--a) var(--pct),var(--l) var(--pct)) bottom left/100% 2px no-repeat;text-align:left}
+.atlasBar span:last-child{color:var(--sub);white-space:nowrap}
+.atlasActions{margin-top:11px}
+#chart27 .primary{border-color:var(--a);color:var(--a);background:var(--tint)}
+#chart27 .atlasPair{justify-content:space-between;font-size:13px;margin:4px 0;gap:4px}
+#chart27 .atlasPair>*{min-width:0}
+#chart27 .first{color:var(--sun)}
+#chart27 .second{color:var(--sea)}
+#chart27 svg{width:100%;display:block;max-height:136px}
+#chart27 .distance{font:600 25px/1.35 var(--mono);margin:10px 0 4px}
+#chart27 .divider{margin:11px 0;border-top:1px solid var(--l)}
+#sources27{padding:13px var(--offset);margin-top:15px;border-top:1px solid var(--l)}
+#sources27 p{margin:6px 0;max-width:78em;font-size:13px}
+@media(max-width:880px){
+ #world27{width:100vw;max-height:100vh;max-height:100dvh;border:0}
+ #atlasBody{display:block}
+ #inspector27{border-left:0;border-top:1px solid var(--l);padding:12px 0 0;margin-top:10px}
+ #chart27 h2{font-size:21px}
+ #world27 .atlasHead{flex-wrap:wrap;gap:7px;padding:10px var(--offset)}
+ .atlasHead h2{font-size:18px;margin-right:auto}
+ #world27 #view27{width:27vw;max-width:180px}
+ #atlasTools{gap:5px;padding:8px var(--offset)}
+ #world27 #atlasTools>*{font-size:12px;padding:5px 4px}
+ #atlasTools label{gap:3px}
+ #block27{margin:0;width:14px;height:14px}
+}
+@media(max-width:650px){
+ .finder{order:4;flex-basis:100%}
+ #search27{font-size:16px}
+ #world27{--offset:10px}
+ #world27 select,#world27 button{padding:6px 8px}
+ #mapLine{padding:6px 0}
+ #zoom27{margin-left:auto}
+ #world27 #view27{width:32vw}
+ #examples27{gap:5px}
+ #examples27 button{font-size:12px;padding:4px 7px}
+ #atlasTools{gap:3px}
+ #world27 #atlasTools>*{padding:4px 2px}
+ #legend27{line-height:1.4}
+}
+@media(max-width:480px){header{flex-wrap:wrap}.brand{flex-shrink:0}header .bar{flex-wrap:wrap}}.zoneGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}#chart27 .zoneGrid .atlasFact{padding:2px 0}.atlasBar+button.atlasLink{margin-top:7px}#chart27 .atlasLink.second{color:var(--sea)}
+
+#results27:has(>p){position:static;box-shadow:none;border:0}
+#results27 p{padding:5px 2px 0;color:var(--sub);font-size:13px}
+@media(max-width:650px){#world27 #atlasTools>*{padding:4px}#world27 #atlasTools select{max-width:33vw}}
+
 </style>
-</head>
+<style>
+/* Atlas metrics stay on solid surfaces. Only the tools over the map use blur. */
+#chart27 .climatePlot{--airTemp:#ffad77;--rainSum:#7bc4ff;--rainBar:#55adee;grid-column:1/-1;
+ display:block;width:100%;font:12px/1.45 var(--mono);font-variant-numeric:tabular-nums;margin-top:12px;padding:12px 10px;background:var(--bg)}
+.light #chart27 .climatePlot{--airTemp:#ac4813;--rainSum:#0762a6;--rainBar:#3d92d4}
+#chart27 .climatePlot .airTemp{color:var(--airTemp);fill:currentColor}
+#chart27 .climatePlot .rainSum{color:var(--rainSum);fill:currentColor}
+#chart27 .climatePlot svg{max-height:none;width:100%;height:auto;display:block;font-size:11px}
+#chart27 .climatePane{max-width:394px;margin:auto;cursor:crosshair}
+#chart27 .climateLegend{display:flex;justify-content:space-between;gap:8px}
+#chart27 .climateRead{display:block;text-align:center;margin:8px 0 4px;font-weight:650;font-size:13px}
+#chart27 .climateRange{display:block;width:90%;margin:0 auto 4px;accent-color:var(--rainSum);cursor:pointer}
+#chart27 .muted{margin:8px 0}
+#outline[aria-pressed=true]{color:var(--ice);background:var(--tint)}
+@scope (:root:not([data-ui-style=classic])){
+ body{--bg:#000;--t:#f5f5f7;--panel:#171918;--sub:#bec2ca;--l:#ffffff24;--well:#242628;--a:#73bbff;--ice:#83ccff;--tint:#71b7ff21}
+ body.light{--bg:#f5f5f7;--panel:#fff;--t:#1d1d1f;--sub:#515661;--l:#1518251e;--well:#f2f2f7;--a:#0064cd;--ice:#0064b7;--tint:#0071e313}
+ body :is(.stage,.panel,.timeline,#world27,#sectionPanel){border-radius:22px!important;border:0!important}
+ body :is(.mapFrame,.hud>div,.legend,.tools,.climatePlot,#results27){border-radius:16px!important}
+ body :is(button,select,input,#geoTimed){clip-path:none!important;text-indent:0!important;border-radius:12px!important}
+ body button:not(#results27 button),body #world27 button:not(#results27 button),body #geoTimed{border-radius:999px!important;min-height:34px}
+ body #world27 :is(button,select):not(#results27 button){background-color:var(--well);border:0}
+ body #world27 .atlasLink{background:transparent!important}
+ body #world27 #search27,body #world27 select{border-radius:12px!important}
+ body #geoTimed{background:var(--a);color:var(--bg);padding-inline:14px}
+ body :is(.hud>div,.tools button,.legend){background:#0d1e2ec7!important;color:#fff!important;
+   box-shadow:inset 0 1px #ffffff52,0 4px 12px #0001!important;backdrop-filter:blur(24px) saturate(165%)}
+ body .hud>div:last-child{padding:6px 10px}
+ body .hud{text-shadow:none}
+ body.light .hud :is(.code,#coords,#elevation,#pointStatus,#magnify),body.light .hud #whole,body.light .legend{color:#1b2430!important;text-shadow:none}
+ body.light :is(.hud>div,.legend,.tools button){background:#fffffff0!important;color:#1b2430!important;border-color:#ffffff80!important}
+ body.light .hud #whole{background:#00000009!important}
+ body.light .tools #grid[aria-pressed=true]{background:#136ebb!important;color:white!important}
+ body .hud #whole{color:white;background:#ffffff19;border:none}
+ body .hud #magnify{color:#e6f0f8}
+ body #world27 .atlasHead{position:sticky;top:0;border:0;border-radius:0!important;
+   background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(24px) saturate(165%);box-shadow:inset 0 1px #ffffff39}
+ body #world27 #inspector27{border:0;padding:0}
+ body #chart27 .climatePlot{background:var(--well)}
+ body #chart27 h2{font-size:20px}
+ body .atlasHead h2,body h1{font-weight:660;letter-spacing:0;font-size:20px}
+ body #world27 #closeWorld{background:var(--t)!important;color:var(--panel)!important}
+ body #chart27 .atlasActions .primary{background:var(--tint)!important}
+ body #chart27 .atlasBar{border-radius:12px!important;overflow:hidden}
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  body :is(.hud>div,.tools button,.legend),body #world27 .atlasHead{backdrop-filter:none!important;background:var(--panel)!important;color:var(--t)!important}
+  body .hud :is(#whole,#magnify){color:inherit}
+ }
+}
+</style></head>
 <body>
 <main>
 <header>
 <div class="brand"><svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="24" cy="25" r="17"/><ellipse cx="24" cy="25" rx="9" ry="17" transform="rotate(27 24 25)"/><ellipse cx="24" cy="25" rx="24" ry="7" transform="rotate(-31 24 25)"/><path fill="currentColor" stroke="none" d="M40 2l1.6 6L48 10l-6.4 1.8L40 18l-1.8-6.2L32 10l6.2-2z"/></svg>
 <div><div class="code accent">GEOGRAPHY / 14</div><h1>地理地图 3D</h1></div></div>
-<div class="bar"><button id="recenter">回到重庆</button><button type="button" id="geoTimed" hidden>专题限时练</button><button id="switch">日间</button></div>
+<div class="bar"><button id="openWorld">全球图层</button><button id="recenter">回到重庆</button><button type="button" id="geoTimed" hidden>专题限时练</button><button id="switch">日间</button></div>
 </header>
 <p id="guide">从重庆出发，<button class="bare" id="startRoute">沿长江看交通</button>，再用剖面解释城市与山地的关系。</p><nav class="toolbar" aria-label="地理专题"><div class="layers" id="layers"></div></nav>
 <div id="geoMobileCase"></div>
@@ -212,7 +353,8 @@ body *{border-radius:0!important}
  <label id="reliefPicker">起伏上限 <select id="relief" aria-label="垂直放大倍数"><option value="0">关闭</option><option value="12">12 倍</option><option value="36">36 倍</option><option value="72">72 倍</option></select></label>
  <button id="tilt" aria-pressed="true" title="切换俯视和从南向北斜视">斜视</button>
  <button id="contours" aria-pressed="false" title="陆地每千米一条">等高线</button>
- <button id="measure">自选两点</button>
+ <button id="outline" aria-pressed="true" title="陆地界线、海岸和主要河流">水系与边界</button>
+  <button id="measure">自选两点</button>
  <button id="focusPoint">选点居中</button>
 </div>
 <p id="measureTip" role="status"></p>
@@ -255,6 +397,9 @@ body *{border-radius:0!important}
 </main>
 <script src="geo-routes.js"></script>
 <script src="geo-relief.js"></script>
+<script src="geo-vector.js"></script><script src="geo-vector-0.js"></script>
+<script defer src="world-natural.js"></script><script defer src="geo_world_rivers_10m.js"></script>
+
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -354,7 +499,7 @@ function initGL(canvas3d,dem,color){
  '}'].join('\n');
  const frag=['#version 300 es',common,
  'in vec3 v; out vec4 pixel;',
- 'uniform sampler2D baseMap;',
+ 'uniform sampler2D baseMap,landField; uniform bool hasMask;',
  'uniform int theme;',
  'uniform int hasColor;',
  'uniform vec3 sun;',
@@ -372,14 +517,34 @@ function initGL(canvas3d,dem,color){
  'void main(){',
  ' vec3 p=normalize(v); vec2 uv=geo(p); vec3 raw=grid(uv); float h=heightM(raw);',
  ' float slope=clamp(raw.b*1.22+.06,.44,1.29);',
- ' vec3 base=terrain(h);',
- ' vec3 c=hasColor>0?textureLod(baseMap,uv,lod).rgb:base;',
- ' if(hasColor>0){',
- '   vec3 land=mix(c,base,theme==6?.55:.20);',
- '   vec3 sea=mix(base,c,.25);',
- '   c=mix(sea,land,smoothstep(-245.,90.,h));',
- ' }',
- ' c*=mix(1.,slope,(h<0.? .34:.8));',
+ ` vec3 base=terrain(h);
+ vec3 tint=hasColor>0?textureLod(baseMap,uv,lod).rgb:base;
+ float coverage=hasMask?textureLod(landField,uv,0.).r:smoothstep(-100.,60.,h);
+ vec3 land=mix(tint,terrain(max(0.,h)),theme==6?.62:.28);
+ vec3 sea=mix(terrain(min(-1.,h)),tint,.21);
+ vec3 c=mix(sea,land,coverage);
+ // Convert geographic derivatives to east/south metres. Use the local
+ // Mercator sample interval only where a finer terrain tile is present.
+ float cosLat=max(.12,sin(uv.y*pi));
+ vec2 stepUV=vec2(1./2160.,1./1080.);
+ if(regional&&uv.y>.30&&uv.y<.37){
+   vec2 p=vec2(fract(uv.x),.5-asinh(tan((.5-uv.y)*pi))/(2.*pi));
+   vec2 t0=p*256.-vec2(200.,102.);
+   vec2 t1=p*2048.-vec2(1628.,846.);
+   vec2 t2=p*2048.-vec2(1647.,837.);
+   if(all(greaterThan(t0,vec2(.1)))&&all(lessThan(t0,vec2(8.9,5.9))))stepUV=vec2(1.,2.*cosLat)/65536.;
+   if((all(greaterThan(t1,vec2(.1)))&&all(lessThan(t1,vec2(4.9,3.9))))||
+      (all(greaterThan(t2,vec2(.1)))&&all(lessThan(t2,vec2(5.9,3.9)))))stepUV=vec2(1.,2.*cosLat)/524288.;
+ }
+ float dx=heightM(grid(uv+vec2(stepUV.x,0.)))-heightM(grid(uv-vec2(stepUV.x,0.)));
+ float dy=heightM(grid(uv+vec2(0.,stepUV.y)))-heightM(grid(uv-vec2(0.,stepUV.y)));
+ vec2 grade=vec2(dx,dy)/(stepUV*vec2(80060457.*cosLat,40030229.));
+ float strength=clamp(stepUV.x*54000.,1.35,12.);
+ vec3 hill=normalize(vec3(-grade*strength,1.));
+ float shade=dot(hill,normalize(vec3(-.62,-.52,.73)));
+ c*=mix(1.,slope,mix(.34,.46,coverage))*mix(1.,clamp(.74+.38*shade,.56,1.15),coverage);
+ float shelf=(1.-smoothstep(0.,280.,abs(h+35.)))*(1.-coverage);
+ c+=vec3(.023,.104,.15)*shelf+vec3(.055,.11,.10)*coverage*(1.-coverage)*4.;`,
  ' if(theme==6&&contours&&h>0.){',
  '   float q=h/intervalM;float dist=abs(fract(q+.5)-.5);',
  '   c=mix(c,vec3(.20,.15,.085),.46*(1.-smoothstep(0.,min(.14,fwidth(q)*1.1+.004),dist)));',
@@ -406,7 +571,7 @@ function initGL(canvas3d,dem,color){
  gl.linkProgram(program);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  gl.useProgram(program);
- const uniform={};for(const key of ['eye','aspect','tilt','span','field','baseMap','exaggeration','theme','sun','hasColor','lod','shift','contours','intervalM','regional','patch0','patch1','patch2'])uniform[key]=gl.getUniformLocation(program,key);
+ const uniform={};for(const key of ['eye','aspect','tilt','span','field','baseMap','exaggeration','theme','sun','hasColor','hasMask','landField','lod','shift','contours','intervalM','regional','patch0','patch1','patch2'])uniform[key]=gl.getUniformLocation(program,key);
  function texture(image,n,mip){
   const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,tex);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
@@ -420,6 +585,17 @@ function initGL(canvas3d,dem,color){
  texture(dem,0,false);gl.uniform1i(uniform.field,0);
  if(color){texture(color,1,true);gl.uniform1i(uniform.baseMap,1)}else{gl.uniform1i(uniform.baseMap,0)}
  gl.uniform1i(uniform.hasColor,color?1:0);
+ const surfaceMask=window.SHCoast?.mask;
+ gl.uniform1i(uniform.hasMask,surfaceMask?1:0);
+ if(surfaceMask){
+  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,SHCoast.width,SHCoast.height,0,gl.RED,gl.UNSIGNED_BYTE,surfaceMask);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ }
+ gl.uniform1i(uniform.landField,surfaceMask?5:0);
  function mesh(n){
   const vao=gl.createVertexArray();gl.bindVertexArray(vao);
   const verts=new Float32Array((n+1)*(n+1)*2),indices=new Uint32Array(6*n*n);
@@ -440,7 +616,7 @@ function initGL(canvas3d,dem,color){
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);
  let ready=false;
  return fast=>{
-  const scale=Math.min(devicePixelRatio||1,2,1900/Math.max(width,height));
+  const scale=Math.min(devicePixelRatio||1,2.5,2560/Math.max(width,height));
   const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
   if(w!==canvas3d.width||h!==canvas3d.height){canvas3d.width=w;canvas3d.height=h}
   gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -586,14 +762,15 @@ function trace(){
  const chart=$('profileChart'),w=600,x=i=>72+i/(pts.length-1)*(w-88),y=z=>14+116*(top-z)/(top-base);
  const coords=h.map((z,i)=>x(i).toFixed(2)+','+y(z).toFixed(2)).join(' ');
  const stroke=(c,a,b,d,e)=>'<line x1="'+a+'" x2="'+d+'" y1="'+b+'" y2="'+e+'" stroke="'+c+'"/>';
- const label=(a,b,s,align='end')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+align+'">'+s+'</text>';
+ const short=s=>s.length>7?s.slice(0,6)+'…':s;
+ const label=(a,b,s,align='end')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+align+'">'+s.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</text>';
  const axis=[top,Math.round((top+base)/2),base];
  chart.innerHTML='<defs><linearGradient id="slope" x2="0" y2="1"><stop stop-color="#edc17b" stop-opacity=".72"/><stop offset="1" stop-color="#67b899" stop-opacity=".18"/></linearGradient></defs>'+
    axis.map(z=>stroke('var(--l)',72,y(z),w-16,y(z))+label(64,y(z)+5,String(z))).join('')+
    '<polygon points="72,130 '+coords+' '+(w-16)+',130" fill="url(#slope)"/>'+
    (lo<0?'<rect x="72" y="'+y(0)+'" width="512" height="'+(130-y(0))+'" fill="#4db9ed45"/>'+stroke('#73cdea',72,y(0),w-16,y(0)):'')+
    '<polyline points="'+coords+'" fill="none" stroke="var(--a)" stroke-width="2.3" stroke-linejoin="round"/>'+
-   label(72,153,'A  '+r[5],'start')+label(330,153,Math.round(km)+' km','middle')+label(w-16,153,r[6]+'  B')+
+   label(72,153,'A  '+short(r[5]),'start')+label(330,153,Math.round(km)+' km','middle')+label(w-16,153,short(r[6])+'  B')+
    '<line id="cursorLine" x1="0" x2="0" y1="10" y2="130" stroke="var(--ice)" stroke-width="1.8"/><circle id="cursorDot" r="5" cx="0" cy="0" fill="var(--ice)" stroke="var(--panel)"/>';
  $('profileSlider').max=pts.length-1;
  $('profileSlider').value=cursor??Math.round((pts.length-1)/2);
@@ -624,7 +801,7 @@ function setProfilePoint(p){
  }
  if(measuring===2){
   if(arcProfile(head,p,2).km<10){$('measureTip').textContent='两点过近，请选相距至少 10 km 的位置。';return}
-  customRoute=['自选剖面',p[0],p[1],head,p,'起点','终点','剖面沿球面最短路径采样。横轴为距离，纵轴为格网高程，示意坡度受图幅比例影响。',state.zoom];
+  atlasPin=null;customRoute=['自选剖面',p[0],p[1],head,p,'起点','终点','剖面沿球面最短路径采样。横轴为距离，纵轴为格网高程，示意坡度受图幅比例影响。',state.zoom];
   state.point=p;measuring=0;head=null;cursor=null;
   $('measure').textContent='自选两点';$('measureTip').textContent='';
   $('case').value='';showText();finish();
@@ -643,7 +820,7 @@ function drawProfile(){
   dot(r[3],'#ffe9a5','A · '+r[5],-1,5);
   dot(r[4],'#ffe9a5','B · '+r[6],-1,5);
   if(cursor!=null)dot(profile.pts[cursor],'#82ecff','',-1,5);
-  else if(![r[3],r[4]].some(p=>geoText(p)===geoText(state.point)))dot(state.point,'#fcf9e9','',-1,4);
+  else if(![r[3],r[4]].some(p=>geoText(p)===geoText(state.point)))dot(state.point,'#fcf9e9',selectedCity(),-1,4);
  }else if(head)dot(head,palette.sun,'A');
 }
 $('profileSlider').oninput=()=>updateCursor();
@@ -739,8 +916,8 @@ function dataOK(s){
 }
 try{const p=window.webkit?.messageHandlers?.geoStudy||parent!==window?null:JSON.parse(localStorage.getItem(storageKey));if(dataOK(p))state=p}catch{}
 function save(){if(parent!==window||window.webkit?.messageHandlers?.geoStudy)return;try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{}}
-function declination(){const n=[15,46,74,105,135,166,196,227,258,288,319,349][state.month-1];return 23.44*Math.sin(2*Math.PI*(n-81)/365)}
-function sunlight(lat){return 24/Math.PI*Math.acos(clamp(-Math.tan(lat*D)*Math.tan(declination()*D),-1,1))}
+function declination(month=state.month){const n=[15,46,74,105,135,166,196,227,258,288,319,349][month-1];return 23.44*Math.sin(2*Math.PI*(n-81)/365)}
+function sunlight(lat,month=state.month){return 24/Math.PI*Math.acos(clamp(-Math.tan(lat*D)*Math.tan(declination(month)*D),-1,1))}
 function solarLongitude(){return wrap(120+15*(12-state.hour))}
 function summer(){return state.month>=6&&state.month<=8}
 function winter(){return state.month===12||state.month<=2}
@@ -760,9 +937,9 @@ function camera(){
  cosA=Math.cos((state.lat-pitch)*D);sinA=Math.sin((state.lat-pitch)*D)
 }
 // Orthographic view of a unit sphere. The camera-space Z component decides visibility.
-function project(lon,lat){
+function project(lon,lat,sea=false){
  const dl=wrap(lon-state.lon)*D,c=Math.cos(lat*D),s=Math.sin(lat*D),x=c*Math.sin(dl),y=s*cosA-c*Math.cos(dl)*sinA,z=s*sinA+c*Math.cos(dl)*cosA;
- const radius=reliefScale()?R*(1+Math.max(0,elevationAt(lon,lat))*reliefScale()):R;
+ const radius=!sea&&reliefScale()?R*(1+Math.max(0,elevationAt(lon,lat))*reliefScale()):R;
  return [ox+radius*x,oy-radius*y,z]
 }
 function unproject(x,y){
@@ -793,6 +970,8 @@ function drawSphere(fast){
  const img=g.createImageData(sw,sh),rgba=img.data,rr=R*scale;
  const d=declination()*D,sd=Math.sin(d),cd=Math.cos(d),a=(solarLongitude()-state.lon)*D;
  const sx=Math.sin(a)*cd,sy=sd*cosA-Math.cos(a)*cd*sinA,sz=sd*sinA+Math.cos(a)*cd*cosA,drift=shift();
+ const landMask=window.SHCoast?.mask;
+ const mw=window.SHCoast?.width,mh=window.SHCoast?.height;
  for(let j=0;j<sh;j++){
   const y=(sh/2-j-.5)/rr,k=1-y*y;
   for(let i=0;i<sw;i++){
@@ -800,7 +979,10 @@ function drawSphere(fast){
    const z=Math.sqrt(zz),u=state.lon+Math.atan2(x,z*cosA-y*sinA)/D;
    const v=Math.asin(clamp(y*cosA+z*sinA,-1,1))/D;
    const px=Math.floor((wrap(u)+180)*6)%demW,py=clamp(Math.round((90-v)*6),0,demH-1);
-   const at=py*demW+px,h=localSample(wrap(u),v,elevation[at]),hill=clamp(localSample(wrap(u),v,shade[at],true)/205,.46,1.22);
+   const at=py*demW+px,lon=wrap(u);
+   const raw=fast?elevation[at]:elevationAt(lon,v);
+   const land=landMask?landMask[Math.min(mh-1,Math.floor((90-v)*mh/180))*mw+Math.floor((lon+180)*mw/360)%mw]:raw>=0;
+   const h=land?Math.max(0,raw):Math.min(-1,raw),hill=clamp(localSample(wrap(u),v,shade[at],true)/205,.46,1.22);
    let cr,cg,cb;
    if(h<0){const depth=clamp((h+6000)/6000,0,1);cr=8+depth*34;cg=33+depth*82;cb=58+depth*100}
    else if(h<1200){const k=h/1200;cr=80+118*k;cg=151+27*k;cb=102+9*k}
@@ -865,6 +1047,55 @@ function dot(point,color,label='',idx=-1,size=4){
 function ring(r,color,lw=1,dash=[]){
  ctx.beginPath();ctx.arc(ox,oy,r,0,Math.PI*2);ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.stroke();ctx.setLineDash([])
 }
+// Indexed separately from the local railway/road practice overlay.
+let riverIndex;
+function drawRivers(){
+ if(!window.GEO_WORLD_RIVERS_10M)return;
+ if(!riverIndex){
+  riverIndex=[];
+  for(const r of GEO_WORLD_RIVERS_10M){
+   for(const line of r.l){
+    for(let i=0;i<line.length-1;i+=63){
+     const part=line.slice(i,i+64);
+     const xx=part.map(p=>p[0]),yy=part.map(p=>p[1]);
+     const l=Math.min(...xx),b=Math.min(...yy),w=Math.max(...xx)-l,h=Math.max(...yy)-b;
+     riverIndex.push({part,rank:r.r,u:l+w/2,v:b+h/2,span:Math.hypot(w,h)*D/2});
+    }
+   }
+  }
+ }
+ const limit=state.zoom<2?3:state.zoom<6?5:10;
+ let count=0;
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ for(const main of [false,true]){
+  ctx.beginPath();
+  for(const line of riverIndex){
+   if(line.rank>limit||(line.rank<=3)!==main)continue;
+   const [x,y,z]=project(line.u,line.v,true),margin=R*(line.span+reliefScale()*9000)+3;
+   if(z < -line.span||x < -margin||x>width+margin||y < -margin||y>height+margin)continue;
+   let up=true;
+   for(const [lo,la] of line.part){
+    const [px,py,pz]=project(lo,la);
+    if(pz<0){up=true;continue}
+    if(up)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    up=false;count++;
+   }
+  }
+  ctx.lineWidth=main?1.5:.96;ctx.strokeStyle=main?'#60d5ffef':'#6bd7ffb8';ctx.stroke();
+ }
+ ctx.restore();canvas.dataset.riverPoints=count;
+}
+function drawBorders(fast){
+ const result=window.SHCoast?.globe(ctx,state.zoom,fast,project,R,width,height,reliefScale());
+ if(result){
+   canvas.dataset.vectorLod=result.level;
+   canvas.dataset.vectorPoints=result.points;
+ }else if(!fast){
+   const edge=v=>{if(!v.length)return;if(typeof v[0][0]==='number')path(v,'#fff9d670',.7);else v.forEach(edge)};
+   for(const row of window.NEWorld?.[0]||[])if(row[0].includes('Polygon'))edge(row[1]);
+ }
+ if(!fast)drawRivers();
+}
 function render(fast=false){
  if(!mask||!width||!height)return;camera();markers=[];
  const {topic:t,idx,month:m}=state,a=sets[t][idx];
@@ -882,6 +1113,7 @@ function render(fast=false){
   for(let la=-75;la<=75;la+=15)parallel(la,la===0?'#fff3c994':palette.grid,la===0?1.2:.65);
   for(let la of [-66.56,-23.44,23.44,66.56])parallel(la,'#efd89780',.85,[4,5])
  }
+ if(t===6&&$('outline').getAttribute('aria-pressed')==='true'&&!fast)drawBorders(false);
  if(t>=7)paintLines(a);
  else if(t===0){
   currents.forEach((c,i)=>{if(i!==idx)flow(c[2],c[1]?palette.warm:palette.cold,1.9,i)});
@@ -903,7 +1135,7 @@ function render(fast=false){
  }else if(t===6){drawProfile()
  }else{
   parallel(declination(),'#ffcc70',1.5,[6,3]);dot([solarLongitude(),declination()],palette.sun,'直射点',-1,7);
-  dot(state.point,'#bcfaff',state.point[0]===a[1]&&state.point[1]===a[2]?a[0]:'选点',-1,5)
+  dot(state.point,'#bcfaff',state.point[0]===a[1]&&state.point[1]===a[2]?a[0]:selectedCity()||'选点',-1,5)
  }
  if(t<5&&geoText(center(t,idx))!==geoText(state.point))dot(state.point,'#fff','选点',-1,5);
  $('magnify').textContent=state.zoom.toFixed(1)+'×'+(reliefScale()?' · 起伏 '+(reliefScale()*earthM).toFixed(1)+'×':'')+(pitch>0?' · '+Math.round(pitch)+'°':'');
@@ -913,14 +1145,21 @@ function render(fast=false){
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render(true)})}
 function finish(){if(frame){cancelAnimationFrame(frame);frame=0}save();render()}
 function resize(){
- const box=canvas.getBoundingClientRect(),s=Math.min(window.devicePixelRatio||1,2);width=box.width;height=box.height;
+ const box=canvas.getBoundingClientRect(),s=Math.min(window.devicePixelRatio||1,2.5,2560/Math.max(1,box.width,box.height));width=box.width;height=box.height;
  canvas.width=Math.round(width*s);canvas.height=Math.round(height*s);ctx.setTransform(s,0,0,s,0,0);render()
 }
 function showText(){
  const {topic:t,idx,month:m,point:p}=state,u=sets[t][idx],d=declination();
  document.body.classList.toggle('light',state.light);$('switch').textContent=state.light?'夜间':'日间';
  $('grid').setAttribute('aria-pressed',state.grid);
- $('case').value=idx;$('layerCaption').textContent=layers[t][2]+' / '+layers[t][1];
+ const special=t===6&&customRoute?customRoute[0]:t===5?selectedCity():'';
+ const specialOption=$('case').querySelector('option[value="-1"]');
+ if(special){
+  const item=specialOption||new Option(special,'-1');
+  item.textContent=special;item.disabled=true;
+  if(!specialOption)$('case').prepend(item)
+ }else specialOption?.remove();
+ $('case').value=special?'-1':idx;$('layerCaption').textContent=layers[t][2]+' / '+layers[t][1];
  updateReadout();$('monthCaption').textContent=String(m).padStart(2,'0')+' 月';
  $('clock').hidden=t!==5;$('time').value=state.hour;$('now').textContent=String(Math.floor(state.hour)).padStart(2,'0')+':'+String((state.hour%1)*60).padStart(2,'0')+' UTC+8';
  for(const [i,b] of [...$('layers').children].entries())b.setAttribute('aria-pressed',b.dataset.layer===ids[t]);
@@ -951,7 +1190,7 @@ function showText(){
   legend=[['圆点大小随月雨量变化',palette.ice],['当前站',palette.sun]]
  }else if(t===6){
   const r=currentRoute();
-  tag='地形剖面 · '+r[5]+' → '+r[6];
+  tag=customRoute&&atlasPin?'地形剖面 · 球面采样':'地形剖面 · '+r[5]+' → '+r[6];
   title=r[0];body=r[7];monthNote='';
   legend=[['低地','#6d9c70'],['山地','#d3b266'],['高地','#a15638'],['高山','#fff1d6'],['深海','#234972']];
   if(elevation){
@@ -964,8 +1203,8 @@ function showText(){
   legend=[['河流',inks.river],['铁路',inks.rail],['公路',inks.road]];
  }else{
   const day=sunlight(p[1]),minutes=Math.round(day*60),exact=p[0]===u[1]&&p[1]===u[2];
-  tag='太阳直射点 · '+geoText([solarLongitude(),d]);title=(exact?u[0]:'地图选点')+' · '+(day===24?'极昼':day===0?'极夜':day>=12?'昼长夜短':'昼短夜长');
-  if(Math.abs(day-12)<.01)title=(exact?u[0]:'地图选点')+' · 昼夜近等长';
+  tag='太阳直射点 · '+geoText([solarLongitude(),d]);title=(exact?u[0]:selectedCity()||'地图选点')+' · '+(day===24?'极昼':day===0?'极夜':day>=12?'昼长夜短':'昼短夜长');
+  if(Math.abs(day-12)<.01)title=(exact?u[0]:selectedCity()||'地图选点')+' · 昼夜近等长';
   body='正午太阳高度约为 90° − |当地纬度 − 直射纬度|。取北纬为正、南纬为负。负值表示当地正午太阳仍在地平线下。';
   stats=[['昼长约',Math.floor(minutes/60)+' 时 '+minutes%60+' 分'],['正午太阳高度约',(90-Math.abs(p[1]-d)).toFixed(1)+'°']];
   monthNote='拖动时刻观察晨昏线。日照按每月 15 日近似；改时刻改变昼夜分布，不改变当天昼长。';
@@ -1070,6 +1309,7 @@ $('areaInfo').hidden=!window.webkit?.messageHandlers?.geoStudy;
 $('areaInfo').onclick=()=>emitNative({type:'geo-region',lon:state.point[0],lat:state.point[1],height:readHeight(state.point)});
 window.geoSetLight=light=>{state.light=!!light;showText()};
 window.geoRestore=data=>{
+ if(['classic','bento'].includes(data?.uiStyle))document.documentElement.dataset.uiStyle=data.uiStyle;
  if(!data||typeof data!=='object')return;
  missed=new Set(validKeys(data.missed));solved=new Set(validKeys(data.solved).filter(x=>!missed.has(x)));
  if(typeof data.light==='boolean')state.light=data.light;
@@ -1083,10 +1323,39 @@ window.geoRestore=data=>{
 };
 window.addEventListener('message',e=>{
  if(parent===window||e.source!==parent)return;
+ if(e.data?.type==='geo-style')document.documentElement.dataset.uiStyle=e.data.mode==='classic'?'classic':'bento';
  if(e.data?.type==='geo-theme')window.geoSetLight(e.data.light);
  if(e.data?.type==='geo-restore')window.geoRestore(e.data);
 });
 
+// The atlas shares the globe's projection, terrain sampler and 27-question bank.
+let atlasPin=null;
+function selectedCity(){
+ return atlasPin&&atlasPin.point[0]===state.point[0]&&atlasPin.point[1]===state.point[1]?atlasPin.name:''
+}
+function studyLocation(a,b,solar=false){
+ const [lon,lat]=a[1],name=a[2].name_zh;
+ if(measuring)toggleMeasure();
+ atlasPin={name,point:a[1]};
+ customRoute=null;selectedNode=null;cursor=null;questionNo=0;
+ $('returnTrip').hidden=true;
+ Object.assign(state,{topic:solar?5:6,idx:0,point:a[1],lon,lat,zoom:1,oblique:false});
+ if(!solar){
+  const local=lon>103&&lon<111&&lat>27&&lat<33;
+  const dx=(local?.32:3)/Math.max(.3,Math.cos(lat*D));
+  const left=b?a[1]:[wrap(lon-dx),lat],right=b?b[1]:[wrap(lon+dx),lat];
+  const line=arcProfile(left,right,2);
+  const radius=Math.sin(line.km*500/earthM);
+  [state.lon,state.lat]=line.pts[1];
+  state.zoom=clamp(.82/Math.max(.001,radius),.82,180);
+  const title=b?name+' → '+b[2].name_zh:name+' · 东西向地形';
+  const desc=b?'沿两地之间的大圆短弧采样，拖动剖面游标对照海陆与地势起伏。':'比较城市东、西两侧的地势。图中圆点标出城镇位置，格网只反映区域地形。';
+  customRoute=[title,lon,lat,left,right,b?name:'西侧',b?b[2].name_zh:'东侧',desc,state.zoom];
+ }
+ setup();finish();
+ $('globe').focus({preventScroll:true});
+ document.querySelector('.stage').scrollIntoView({block:'nearest'});
+}
 function setup(){
  $('case').replaceChildren();sets[state.topic].forEach((u,i)=>$('case').append(new Option(u[0],i)));
  resetQuiz();showText()
@@ -1094,7 +1363,7 @@ function setup(){
 function choose(t,i){
  if(t!==state.topic)questionNo=0;
  if(measuring)toggleMeasure();
- customRoute=null;cursor=null;
+ atlasPin=null;customRoute=null;cursor=null;
  state.topic=t;state.idx=i;state.point=center(t,i);state.lon=state.point[0];state.lat=state.point[1];state.zoom=1;
  selectedNode=null;$('returnTrip').hidden=true;
  if(t>=7)state.zoom=sets[t][i][3];
@@ -1113,6 +1382,11 @@ layers.forEach(([icon,label],t)=>{
  b.onclick=()=>choose(t,t===state.topic?state.idx:0);if(t>=6)$('layers').insertBefore(b,$('layers').children[t-6]);else $('layers').append(b)
 });
 $('startRoute').onclick=()=>choose(7,0);
+$('outline').onclick=()=>{
+ const b=$('outline');b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));render();
+};
+window.addEventListener('geo:lines-ready',()=>{if(!frame&&state.topic===6)render()});
+window.addEventListener('DOMContentLoaded',()=>{if(mask&&state.topic===6)render()});
 $('switch').onclick=()=>{state.light=!state.light;showText();save()};
 $('grid').onclick=()=>{state.grid=!state.grid;showText();finish()};
 $('retry').onclick=resetQuiz;
@@ -1171,5 +1445,47 @@ if(parent===window&&!window.webkit?.messageHandlers?.geoStudy){
 }
 bootRelief().then(()=>{if(mask)emitNative({type:'geo-ready'});else emitNative({type:'geo-failed'})});
 </script>
-</body>
+<dialog id="world27" aria-labelledby="atlasTitle">
+ <div class="atlasHead">
+  <h2 id="atlasTitle">全球图层</h2>
+  <div class="finder">
+   <input id="search27" type="search" autocomplete="off" spellcheck="false" aria-label="搜索城市、地区、河流或湖泊" placeholder="搜索城市、地区、河湖 · 中英文" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results27">
+   <div id="results27" role="listbox" aria-label="地点匹配" hidden></div>
+  </div>
+  <select id="view27" aria-label="地点索引"><option value="">地点索引</option></select>
+  <button id="closeWorld">返回地球</button>
+ </div>
+ <div id="atlasTools">
+  <select id="layer27" aria-label="教学图层"><option value="city">全球与城市</option><option value="ocean">洋流示意</option><option value="wind">气压风带</option><option value="climate">纬度气候</option></select>
+  <select id="season27" hidden aria-label="北印度洋季节"><option value="summer">北半球夏季</option><option value="winter">北半球冬季</option></select>
+  <select id="pop27" aria-label="城市人口筛选"><option value="5000000">500 万及以上</option><option value="1000000">100 万及以上</option><option value="0">全部城镇</option></select>
+  <label><input type="checkbox" id="block27">人口体块</label>
+  <button id="home27">全球概览</button>
+ </div>
+ <div id="atlasBody">
+  <div class="atlasLeft">
+   <div class="mapFrame">
+    <canvas id="earth27" width="1800" height="900" tabindex="0" aria-label="世界地图。拖动平移，滚轮或加减键缩放，方向键平移。可用搜索框或地点索引选择位置。" role="application"></canvas>
+   </div>
+   <div id="mapLine">
+    <p id="legend27" role="status">正在载入离线图层…</p>
+    <div id="zoom27">
+     <button id="minus27" aria-label="缩小地图">−</button><button id="scale27" title="还原比例" aria-label="还原地图比例">1×</button><button id="plus27" aria-label="放大地图">+</button>
+    </div>
+   </div>
+   <div id="examples27" aria-label="读图示例"></div>
+  </div>
+  <aside id="inspector27">
+   <div id="chart27" aria-live="polite"></div>
+  </aside>
+ </div>
+ <details id="sources27">
+  <summary>数据与口径　Natural Earth · 离线教学地图</summary>
+<p>城市点高程由 GeoNames（www.geonames.org，cities5000，CC BY 4.0，creativecommons.org/licenses/by/4.0/）的 DEM 字段整理，按 Natural Earth 的 GeoNames ID 匹配，限坐标差 10 km 内。无匹配时参考区域格网。城镇点海拔不等于测站海拔。</p>
+  <p>WMO / 各国气象部门 · Climatological Standard Normals 1991–2020 · NOAA NCEI Accession 0253808（TAVG、PRCP）。在 30 km 内选取距离（km）加 0.045 倍高差（m）最小的邻站，高差超过 600 m 不采用。格网高程与邻站气候仅供教学，不代表全市观测。香港天文台 1991–2020 气候常值表 2、4。原始数据提供机构未对本软件或分析作背书。</p>
+  <p>城镇点来自 Natural Earth 1:10m v5.1.2，按有正人口估算的居民点筛选。人口为 POP_MAX 历史都市区参考值，各地年份不统一。体块按人口对数缩放，密集区按格显示代表城市。地区人口和 GDP 单独标注年份。按地区归类的样本数不代表城市总数。</p>
+  <p>地区属性取自 Natural Earth 1:10m v5.1.1。海岸、陆地、陆地国界及 407 条分级河流水系采用 Natural Earth 1:10m 公有领域数据（比例尺 1∶1000 万）。小比例尺视图经过抽稀，点击区域与湖泊保留简化轮廓。边界为教学参考，未绘出的小区域采用标注点。等距圆柱投影会放大高纬面积。地形阴影沿用地球的 GMT 全球格网。</p>
+  <p>两城距离按半径 6,371 km 的球面计算，连线表示大圆短弧。昼长按每月 15 日的太阳赤纬近似计算，忽略地形和折射。资料仅供读图练习。</p>
+ </details>
+</dialog><script src="geo-city-dem.js"></script><script src="wave-climate.js"></script><script src="world-atlas.js"></script></body>
 </html>

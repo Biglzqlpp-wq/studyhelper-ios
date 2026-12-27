@@ -7,7 +7,6 @@ struct CalendarPage: View {
     @EnvironmentObject private var store: LocalStore
     @StateObject private var systemCalendar = SystemCalendarBridge()
 
-    @State private var monthAnchor = Date()
     @State private var selectedDay = Date()
     @State private var editorPresented = false
     @State private var editingEvent: CalendarEvent?
@@ -22,77 +21,71 @@ struct CalendarPage: View {
     }
 
     private var events: [CalendarEvent] { CalendarData.load(store) }
-    private var records: [StudyRecord] { StudyRecord.load(store) }
     private var monthTitle: String {
-        let comps = calendar.dateComponents([.year, .month], from: monthAnchor)
+        let comps = calendar.dateComponents([.year, .month], from: selectedDay)
         return String(format: "%04d / %02d", comps.year ?? 0, comps.month ?? 0)
     }
 
+    private enum Mode: String, CaseIterable {
+        case month = "月历", week = "周视图", timeline = "时间轴"
+    }
+
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.studyUIStyle) private var uiStyle
+    @State private var mode = Mode.month
+    @State private var book = DiaryBook(spaceID: "")
+    @State private var study = CalendarStudyIndex()
+    @State private var followToday = true
     private var selectedKey: String { EventDate.dayKey(selectedDay) }
-    private var dayEvents: [CalendarEvent] { events.filter { $0.dayKey == selectedKey } }
-    private var dayTasks: [PlanTask] { store.tasks(onTaskDate: TaskDate.taskKey(for: selectedDay)) }
-    private var dayRecords: [StudyRecord] { records.filter { $0.dayKey == selectedKey } }
+    private var info: CalendarDayInfo { study.days[selectedKey] ?? CalendarDayInfo() }
 
     var body: some View {
-        LSPage(no: "16", en: "CALENDAR", title: "日历",
-               subtitle: "任务、专注与试卷复习，放在同一条时间轴上。",
-               sideTop: monthTitle,
-               sideBottom: "\(events.count) EVENTS") {
-
+        LSPage(no: "16", en: "CALENDAR", title: "日历", sideTop: monthTitle) {
+            metrics
+            Picker("日历视图", selection: $mode) {
+                ForEach(Mode.allCases, id: \.rawValue) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
             monthCard
-
+            agendaCard
+            DiarySection(book: $book, selected: selectedDay, calendar: calendar,
+                         snapshot: info.snapshot, select: selectDay)
+                .id(store.spaceID)
             systemCalendarCard
-
-            LSSection(index: "01", title: "当天安排",
-                      trailing: "\(dayEvents.count + dayTasks.count + dayRecords.count) 项")
-
-            if dayEvents.isEmpty && dayTasks.isEmpty && dayRecords.isEmpty {
-                DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        EmptyStateView(icon: "calendar.badge.plus",
-                                       title: "今天还没有安排",
-                                       message: "点下面的「新建事件」加一个，或在计划页补任务。")
-                        Button {
-                            editorPresented = true
-                        } label: {
-                            Text("新建事件").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(LSButtonStyle())
-                    }
-                }
-            } else {
-                agendaCard
-            }
-
-            Button {
-                editorPresented = true
-            } label: {
-                Text("＋ 新建事件").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(LSButtonStyle())
-
-            LSSection(index: "02", title: "图例", trailing: "颜色即类型")
-
-            DSCard {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(CalendarKind.allCases) { kind in
-                        HStack(spacing: 8) {
-                            Rectangle()
-                                .fill(kind.color)
-                                .frame(width: 8, height: 8)
-                            Text(kind.title)
-                                .font(DS.Typography.small)
-                                .foregroundStyle(DS.Palette.text2)
-                            Spacer()
-                        }
-                    }
-                    Text("红点=未完成任务；青点=当天有专注记录。点事件可编辑，删除需要二次确认。")
-                        .font(DS.Typography.small)
-                        .foregroundStyle(DS.Palette.text5)
-                        .padding(.top, 4)
-                }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: store.spaceID, initial: true) { _, space in
+            book.persist()
+            book = DiaryBook(spaceID: space)
+            editingEvent = nil
+            pendingDelete = nil
+            editorPresented = false
+            syncNote = nil
+            selectDay(Date())
+            rebuild()
+        }
+        .onChange(of: store.dataVersion) { _, _ in rebuild() }
+        .onChange(of: monthTitle) { _, _ in rebuild() }
+        .onChange(of: phase) { _, next in
+            book.persist()
+            if next == .active {
+                if followToday { selectDay(Date()) }
+                rebuild()
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            if followToday { selectDay(Date()) }
+            rebuild()
+        }
+        .task(id: book.revision) {
+            guard book.dirty else { return }
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            guard !Task.isCancelled, book.spaceID == store.spaceID else { return }
+            book.persist()
+        }
+        .onDisappear { book.persist() }
         .sheet(isPresented: $editorPresented) {
             EventEditorSheet(day: selectedDay) { event in
                 saveEvent(event)
@@ -278,265 +271,277 @@ struct CalendarPage: View {
         CalendarData.save(events.filter { $0.id != event.id }, to: store)
     }
 
-    // MARK: - 月视图
+    // MARK: - 日历与学习快照
+
+    private func rebuild() {
+        study = CalendarStudyIndex(store: store, anchor: selectedDay, calendar: calendar)
+    }
+
+    private func selectDay(_ date: Date) {
+        book.persist()
+        selectedDay = date
+        followToday = calendar.isDateInToday(date)
+    }
+
+    private var metrics: some View {
+        HStack(spacing: 8) {
+            metric("本月专注", study.minutes.map { "\(Int($0.rounded())) 分" } ?? "—",
+                   "本月已记录专注")
+            metric("本月完成", study.total > 0 ? "\(study.done) / \(study.total)" : "—",
+                   "本月计划与日程完成数")
+            metric("连续日记", "\(book.streak(now: Date(), calendar: calendar)) 天", "连续日记")
+        }
+    }
+
+    private func metric(_ title: String, _ value: String, _ label: String) -> some View {
+        DSCard(padding: 10) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(title).font(.caption).foregroundStyle(DS.Palette.text3)
+                Text(value)
+                    .font(.title3.weight(.bold).monospacedDigit())
+                    .foregroundStyle(DS.Palette.text1)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+    }
 
     private var monthCard: some View {
-        DSCard {
+        DSCard(padding: 12) {
             VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Button { shiftMonth(-1) } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(DS.Palette.text3)
-                            .frame(width: 30, height: 30)
-                            .background(DS.Palette.card3)
-                    }
-                    .buttonStyle(.plain)
-
+                HStack(spacing: 6) {
+                    moveButton(-1)
                     Text(monthTitle)
-                        .font(DS.Typography.numericSmall)
+                        .font(.headline.monospacedDigit())
                         .foregroundStyle(DS.Palette.text1)
                         .frame(maxWidth: .infinity)
-
-                    Button { shiftMonth(1) } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(DS.Palette.text3)
-                            .frame(width: 30, height: 30)
-                            .background(DS.Palette.card3)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        monthAnchor = Date()
-                        selectedDay = Date()
-                    } label: {
-                        Text("今天")
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.accent)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 8)
-                            .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.4), lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
+                    moveButton(1)
+                    Button("今天") { selectDay(Date()) }
+                        .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                 }
-
-                HStack(spacing: 0) {
-                    ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { text in
-                        Text(text)
-                            .font(DS.Typography.label)
-                            .foregroundStyle(DS.Palette.text5)
-                            .frame(maxWidth: .infinity)
-                    }
+                if mode == .timeline {
+                    timeline
+                } else {
+                    calendarGrid
                 }
-
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 7),
-                          spacing: 3) {
-                    ForEach(monthCells.indices, id: \.self) { index in
-                        if let date = monthCells[index] {
-                            dayCell(date, marks: markerMap[EventDate.dayKey(date)] ?? [])
-                        } else {
-                            Color.clear.frame(height: 46)
-                        }
-                    }
+                HStack(spacing: 10) {
+                    Label("专注", systemImage: "circle.fill").foregroundStyle(DS.Palette.active)
+                    Label("考试", systemImage: "flag.fill").foregroundStyle(CalendarKind.exam.color)
+                    Label("心情", systemImage: "heart.fill").foregroundStyle(DS.Palette.rust)
+                    Label("日记", systemImage: "pencil").foregroundStyle(DS.Palette.accent)
                 }
+                .font(.caption2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             }
         }
     }
 
-    private func dayCell(_ date: Date, marks: [Color]) -> some View {
-        let key = EventDate.dayKey(date)
-        let isToday = calendar.isDateInToday(date)
-        let isSelected = calendar.isDate(date, inSameDayAs: selectedDay)
-        let day = calendar.component(.day, from: date)
+    private func moveButton(_ delta: Int) -> some View {
+        Button {
+            let unit: Calendar.Component = mode == .week ? .weekOfYear : .month
+            if let next = calendar.date(byAdding: unit, value: delta, to: selectedDay) { selectDay(next) }
+        } label: {
+            Image(systemName: delta < 0 ? "chevron.left" : "chevron.right")
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 38, height: 38)
+                .background(DS.Palette.raised, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(DS.Palette.text2)
+        .accessibilityLabel((delta < 0 ? "上" : "下") + (mode == .week ? "一周" : "个月"))
+    }
 
+    private var gridDates: [Date?] {
+        if mode == .week, let start = calendar.dateInterval(of: .weekOfYear, for: selectedDay)?.start {
+            return (0..<7).map { calendar.date(byAdding: .day, value: $0, to: start) }
+        }
+        return monthCells
+    }
+
+    private var calendarGrid: some View {
+        let cells = gridDates
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
+            ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { day in
+                Text(day).font(.caption).foregroundStyle(DS.Palette.text3)
+            }
+            ForEach(cells.indices, id: \.self) { i in
+                if let day = cells[i] { dayCell(day) }
+                else { Color.clear.frame(height: 46) }
+            }
+        }
+    }
+
+    private func dayCell(_ day: Date) -> some View {
+        let key = EventDate.dayKey(day)
+        let data = study.days[key] ?? CalendarDayInfo()
+        let note = book.entries[key]
+        let selected = key == selectedKey
+        let exam = !data.exams.isEmpty || data.events.contains { $0.kind == "exam" }
+        let shape = RoundedRectangle(cornerRadius: uiStyle == .bento ? 11 : 2, style: .continuous)
+        let ink = selected ? DS.Palette.onAccent : DS.Palette.text1
+        let heat = min(1, (data.minutes ?? 0) / 90)
         return Button {
-            withAnimation(.easeOut(duration: 0.15)) { selectedDay = date }
+            selectDay(day)
         } label: {
             VStack(spacing: 4) {
-                Text("\(day)")
-                    .font(.system(size: 12, weight: isToday ? .bold : .regular, design: .monospaced))
-                    .foregroundStyle(isSelected ? .white : (isToday ? DS.Palette.accent : DS.Palette.text3))
+                Text("\(calendar.component(.day, from: day))")
+                    .font(.subheadline.monospacedDigit().weight(selected ? .bold : .medium))
+                    .foregroundStyle(ink)
                 HStack(spacing: 2) {
-                    ForEach(0..<min(3, marks.count), id: \.self) { index in
-                        Rectangle()
-                            .fill(marks[index])
-                            .frame(width: 3, height: 3)
+                    if data.minutes != nil {
+                        Circle().fill(selected ? ink : DS.Palette.active).frame(width: 5, height: 5)
                     }
-                    if marks.count > 3 {
-                        Text("+")
-                            .font(.system(size: 6))
-                            .foregroundStyle(DS.Palette.text5)
+                    if exam { Image(systemName: "flag.fill").foregroundStyle(selected ? ink : CalendarKind.exam.color) }
+                    if let mood = note?.moods.first {
+                        let low = DiaryDay.choices.suffix(4).contains(mood)
+                        Image(systemName: "heart.fill").foregroundStyle(selected ? ink : (low ? DS.Palette.rust : DS.Palette.success))
+                    }
+                    if note?.written == true { Image(systemName: "pencil").foregroundStyle(selected ? ink : DS.Palette.accent) }
+                    if data.minutes == nil && !exam && data.total > 0 {
+                        Circle().fill(selected ? ink : DS.Palette.text3).frame(width: 4, height: 4)
                     }
                 }
-                .frame(height: 4)
+                .font(.system(size: 7, weight: .bold))
+                .frame(height: 8)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 46)
-            .background(isSelected ? DS.Palette.accent.opacity(0.22) : (isToday ? DS.Palette.card3 : Color.clear))
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .background(selected ? DS.Palette.accent : DS.Palette.active.opacity(0.025 + heat * 0.16), in: shape)
             .overlay {
-                Rectangle().stroke(isSelected ? DS.Palette.accent.opacity(0.65) : DS.Palette.separator,
-                                   lineWidth: isSelected ? 1 : 0.5)
+                if !selected && calendar.isDateInToday(day) { shape.stroke(DS.Palette.accent, lineWidth: 1) }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(key + (exam ? "，考试" : "") + (note?.written == true ? "，已写日记" : ""))
+        .accessibilityValue(data.snapshot)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// 每个月格要显示的圆点：事件按类型配色，未完成任务用强调色，学习记录用青色。
-    /// 每次刷新只算一遍，避免 42 个格子各自重复读存档。
-    private var markerMap: [String: [Color]] {
-        var map: [String: [Color]] = [:]
-
-        for event in events {
-            map[event.dayKey, default: []].append(CalendarKind.of(event.kind).color)
+    private var timeline: some View {
+        let dates = monthCells.compactMap { $0 }.filter { day in
+            let key = EventDate.dayKey(day)
+            return key == selectedKey || study.days[key]?.hasContent == true || book.entries[key] != nil
         }
-        for record in records {
-            map[record.dayKey, default: []].append(Color(hex: 0x3FB3A6))
-        }
-        for task in store.allTasks() where store.status(for: task.id) != "done" {
-            map[fullKey(fromTaskDate: task.date), default: []].append(DS.Palette.accent)
-        }
-
-        // 同一天同色只留一个，避免小圆点被挤没。
-        var deduped: [String: [Color]] = [:]
-        for (key, colors) in map {
-            var unique: [Color] = []
-            for color in colors where !unique.contains(color) {
-                unique.append(color)
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(dates, id: \.self) { date in
+                        let key = EventDate.dayKey(date)
+                        let data = study.days[key] ?? CalendarDayInfo()
+                        let selected = selectedKey == key
+                        Button { selectDay(date) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(String(key.suffix(5))).font(.headline.monospacedDigit())
+                                Text(data.exams.first ?? data.events.first?.title ?? data.tasks.first?.name ??
+                                     (book.entries[key]?.written == true ? "日记" : "学习记录"))
+                                    .font(.subheadline).lineLimit(1)
+                                Text(data.snapshot).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            .foregroundStyle(selected ? DS.Palette.onAccent : DS.Palette.text2)
+                            .padding(12)
+                            .frame(width: 174, alignment: .leading)
+                            .background(selected ? DS.Palette.accent : DS.Palette.raised,
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .id(key)
+                    }
+                }
             }
-            deduped[key] = unique
+            .onChange(of: selectedKey, initial: true) { _, key in proxy.scrollTo(key, anchor: .center) }
         }
-        return deduped
     }
-
-    private func fullKey(fromTaskDate date: String) -> String {
-        let parts = date.split(separator: ".")
-        guard parts.count == 2, let month = Int(parts[0]), let day = Int(parts[1]) else { return date }
-        let year = Calendar.current.component(.year, from: Date())
-        return String(format: "%04d-%02d-%02d", year, month, day)
-    }
-
-    // MARK: - 当天清单
 
     private var agendaCard: some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(dayEvents) { event in
-                    HStack(alignment: .top, spacing: 9) {
-                        Rectangle()
-                            .fill(CalendarKind.of(event.kind).color)
-                            .frame(width: 2)
-                            .frame(maxHeight: .infinity)
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                Text(event.timeText)
-                                    .font(DS.Typography.label)
-                                    .foregroundStyle(DS.Palette.text4)
-                                Text(event.title)
-                                    .font(DS.Typography.bodyStrong)
-                                    .foregroundStyle(event.done ? DS.Palette.text4 : DS.Palette.text1)
-                                    .strikethrough(event.done)
-                                    .lineLimit(1)
-                            }
-                            HStack(spacing: 5) {
-                                Chip(text: CalendarKind.of(event.kind).title,
-                                     tint: CalendarKind.of(event.kind).color)
-                                if !event.subject.isEmpty {
-                                    Chip(text: event.subject, tint: DS.Palette.text3)
-                                }
-                            }
-                        }
-
-                        Spacer(minLength: 0)
-
-                        Button {
-                            toggleDone(event)
-                        } label: {
-                            Image(systemName: event.done ? "checkmark.square.fill" : "square")
-                                .font(.system(size: 13))
-                                .foregroundStyle(event.done ? DS.Palette.success : DS.Palette.text4)
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            pendingDelete = event
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.system(size: 12))
-                                .foregroundStyle(DS.Palette.text5)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { editingEvent = event }
-                    .padding(.vertical, 9)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(DS.Palette.separator).frame(height: 1)
-                    }
+        DSCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(calendar.isDateInToday(selectedDay) ? "今天" : String(selectedKey.suffix(5)))
+                        .font(.headline.monospacedDigit())
+                    Text("\(info.total) 项").font(.caption).foregroundStyle(DS.Palette.text3)
+                    Spacer()
+                    Button("＋ 日程") { editorPresented = true }
+                        .buttonStyle(LSButtonStyle(compact: true))
                 }
-
-                ForEach(dayTasks) { task in
-                    let done = store.status(for: task.id) == "done"
-                    HStack(spacing: 8) {
-                        Rectangle()
-                            .fill(done ? DS.Palette.success : DS.Palette.accent)
-                            .frame(width: 2)
-                            .frame(maxHeight: .infinity)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(task.name)
-                                .font(DS.Typography.body)
-                                .foregroundStyle(done ? DS.Palette.text4 : DS.Palette.text2)
-                                .strikethrough(done)
-                                .lineLimit(1)
-                            HStack(spacing: 5) {
-                                if !task.slot.isEmpty { Chip(text: task.slot) }
-                                if let time = task.time, !time.isEmpty { Chip(text: time) }
-                                Chip(text: "任务", tint: DS.Palette.accent)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 9)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(DS.Palette.separator).frame(height: 1)
-                    }
+                if !info.hasContent {
+                    Text("这天还没有安排").font(.subheadline).foregroundStyle(DS.Palette.text3)
                 }
-
-                ForEach(dayRecords) { record in
-                    HStack(spacing: 8) {
-                        Rectangle()
-                            .fill(Color(hex: 0x3FB3A6))
-                            .frame(width: 2)
-                            .frame(maxHeight: .infinity)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(record.task)
-                                .font(DS.Typography.body)
-                                .foregroundStyle(DS.Palette.text2)
-                                .lineLimit(1)
-                            HStack(spacing: 5) {
-                                Chip(text: "学习记录", tint: Color(hex: 0x3FB3A6))
-                                Chip(text: String(format: "%.0f 分钟", record.minutes))
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 9)
-                    .overlay(alignment: .bottom) {
-                        Rectangle().fill(DS.Palette.separator).frame(height: 1)
-                    }
+                ForEach(info.exams, id: \.self) { subject in
+                    agendaRow("考试", subject, color: CalendarKind.exam.color, subtitle: "期末冲刺")
                 }
+                ForEach(info.events) { event in
+                    eventRow(event)
+                }
+                ForEach(info.tasks, id: \.stableId) { task in
+                    let done = store.status(for: task.id) == "done" || task.markedComplete
+                    agendaRow("任务", task.name, color: DS.Palette.accent,
+                              subtitle: [task.slot, task.time ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), done: done)
+                }
+                ForEach(info.records) { record in
+                    agendaRow("记录", record.task, color: DS.Palette.active,
+                              subtitle: String(format: "%.0f 分钟", record.minutes))
+                }
+                if info.minutes != nil { Text(info.snapshot).font(.caption).foregroundStyle(DS.Palette.text3) }
             }
-            .clipShape(Rectangle())
+            .foregroundStyle(DS.Palette.text1)
         }
     }
 
-    // MARK: - 行为
+    private func agendaRow(_ kind: String, _ title: String, color: Color, subtitle: String, done: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Text(kind)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(color)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 5)
+                .background(color.opacity(0.12), in: Capsule())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.medium)).strikethrough(done).lineLimit(2)
+                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(DS.Palette.text3) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: uiStyle == .bento ? 14 : 2))
+        .contentShape(Rectangle())
+    }
+
+    private func eventRow(_ event: CalendarEvent) -> some View {
+        let kind = CalendarKind.of(event.kind)
+        return HStack(spacing: 4) {
+            Button { editingEvent = event } label: {
+                agendaRow(kind.title, event.title, color: kind.color,
+                          subtitle: [event.timeText, event.subject].filter { !$0.isEmpty }.joined(separator: " · "),
+                          done: event.done)
+            }
+            .accessibilityHint("编辑日程")
+            Button { toggleDone(event) } label: {
+                Image(systemName: event.done ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(event.done ? DS.Palette.success : DS.Palette.text3)
+                    .frame(width: 38, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(event.done ? "标为未完成" : "标为已完成")
+            Button(role: .destructive) { pendingDelete = event } label: {
+                Image(systemName: "trash")
+                    .foregroundStyle(DS.Palette.text3)
+                    .frame(width: 36, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("删除日程")
+        }
+        .buttonStyle(.plain)
+    }
 
     private var monthCells: [Date?] {
         let cal = calendar
-        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: monthAnchor)),
+        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: selectedDay)),
               let range = cal.range(of: .day, in: .month, for: monthStart) else { return [] }
 
         let firstWeekday = cal.component(.weekday, from: monthStart)
@@ -547,12 +552,6 @@ struct CalendarPage: View {
         }
         while cells.count % 7 != 0 { cells.append(nil) }
         return cells
-    }
-
-    private func shiftMonth(_ delta: Int) {
-        guard let next = calendar.date(byAdding: .month, value: delta, to: monthAnchor) else { return }
-        monthAnchor = next
-        selectedDay = next
     }
 
     private func toggleDone(_ event: CalendarEvent) {

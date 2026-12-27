@@ -177,6 +177,13 @@ enum E2EECrypto {
 protocol E2EESyncable: Codable, Identifiable {
     var id: String { get }
     var updatedAt: String { get }
+    func mergingRemote(_ remote: Self) -> Self
+}
+
+extension E2EESyncable {
+    func mergingRemote(_ remote: Self) -> Self {
+        updatedAt > remote.updatedAt ? self : remote
+    }
 }
 
 enum E2EEVaultClient {
@@ -250,6 +257,31 @@ enum E2EEVaultClient {
         return value
     }
 
+    private static func momentRows<T: E2EESyncable>(
+        _ response: E2EEPullResponse, key: SymmetricKey, account: String, type: T.Type
+    ) throws -> (rows: [String: T], deleted: Set<String>) {
+        guard response.ok, response.ns == "moments", let items = response.items,
+              response.count == items.count, items.count <= 500,
+              Set(items.map(\.id)).count == items.count else {
+            throw E2EEError.serverMessage("动态列表不完整，已停止同步。请检查连接后重试。")
+        }
+        var rows: [String: T] = [:]
+        var deleted = Set<String>()
+        let decoder = JSONDecoder()
+        for row in items {
+            guard !row.id.isEmpty else { throw E2EEError.serverMessage("动态缺少标识。") }
+            if row.deleted { deleted.insert(row.id); continue }
+            guard let env = row.env,
+                  let body = try? E2EECrypto.decrypt(env, key: key, aad: "\(account)|moments|\(row.id)"),
+                  let item = try? decoder.decode(T.self, from: body),
+                  item.id == row.id, !item.updatedAt.isEmpty else {
+                throw E2EEError.serverMessage("有动态或评论无法读取。请核对两端版本后重试。")
+            }
+            rows[item.id] = item
+        }
+        return (rows, deleted)
+    }
+
     static func syncNamespace<T: E2EESyncable>(
         _ ns: String,
         localItems: [T],
@@ -261,10 +293,32 @@ enum E2EEVaultClient {
         let key = try await verifyOrInitCanary(client: client, passphrase: passphrase, allowInitialization: false)
         let uLower = client.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
+        var toSend = localItems
+        var expected = Set<String>()
+        if ns == "moments" {
+            // 星标更新了整帖时间戳。先读同帖的远端追评，防止离线修改把新评论盖掉。
+            let before = try await client.getData(path: "api/e2ee/pull", query: [URLQueryItem(name: "ns", value: ns)])
+            let remote = try momentRows(JSONDecoder().decode(E2EEPullResponse.self, from: before),
+                                        key: key, account: uLower, type: T.self)
+            let localIDs = Set(localItems.map(\.id))
+            expected = localIDs.union(remote.rows.keys).union(remote.deleted)
+            guard localIDs.count == localItems.count, expected.count <= 500 else {
+                throw E2EEError.serverMessage("动态重复或合并后超过 500 条。本机内容已保留。")
+            }
+            toSend = localItems.compactMap { item in
+                if remote.deleted.contains(item.id) { return nil }
+                guard let other = remote.rows[item.id] else { return item }
+                let combined = item.mergingRemote(other)
+                return combined.updatedAt == other.updatedAt ? nil : combined
+            }
+            try Task.checkCancellation()
+            guard await stillCurrent() else { throw CancellationError() }
+        }
+
         // 1. 加密推送本地条目
         var pushArr: [[String: Any]] = []
         let encoder = JSONEncoder()
-        for item in localItems {
+        for item in toSend {
             let aad = "\(uLower)|\(ns)|\(item.id)"
             let raw = try encoder.encode(item)
             let env = try E2EECrypto.encrypt(raw, key: key, aad: aad)
@@ -275,7 +329,6 @@ enum E2EEVaultClient {
                 "env": ["v": env.v, "alg": env.alg, "iv": env.iv, "ct": env.ct]
             ])
         }
-        var expected = Set<String>()
         if ns == "ledger" {
             let before = try await client.getData(path: "api/e2ee/pull", query: [URLQueryItem(name: "ns", value: ns)])
             let remote = try JSONDecoder().decode(E2EEPullResponse.self, from: before)
@@ -289,6 +342,10 @@ enum E2EEVaultClient {
             for row in rows where !row.deleted {
                 _ = try checkedEntry(row, key: key, account: uLower, type: T.self)
             }
+            try Task.checkCancellation()
+            guard await stillCurrent() else { throw CancellationError() }
+        }
+        if ns == "moments" {
             try Task.checkCancellation()
             guard await stillCurrent() else { throw CancellationError() }
         }
@@ -317,6 +374,19 @@ enum E2EEVaultClient {
                 throw E2EEError.serverMessage("云端尚未确认全部账目，稍后请重新同步。")
             }
             guard await stillCurrent() else { throw CancellationError() }
+        }
+        if ns == "moments" {
+            let remote = try momentRows(pullRes, key: key, account: uLower, type: T.self)
+            guard expected.isSubset(of: Set(remote.rows.keys).union(remote.deleted)) else {
+                throw E2EEError.serverMessage("云端尚未确认全部动态，请重新同步。")
+            }
+            try Task.checkCancellation()
+            guard await stillCurrent() else { throw CancellationError() }
+            var result = remote.rows
+            for item in toSend {
+                if let other = remote.rows[item.id] { result[item.id] = item.mergingRemote(other) }
+            }
+            return result.values.sorted { $0.updatedAt > $1.updatedAt }
         }
         var merged: [String: T] = [:]
         for item in localItems { merged[item.id] = item }

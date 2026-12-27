@@ -109,9 +109,7 @@ struct RootTabView: View {
                 mountedTabs.insert(newTab)
             }
         }
-        // safeAreaInset 会把页面可滚动区域让出导航栏高度；
-        // 导航栏背景自己再向下 ignoresSafeArea，盖住 Home Indicator 那条缝，
-        // 否则页面内容会从导航栏底下漏出来。
+        // 为导航预留触控空间，悬浮胶囊下方仍可透出滚动内容。
         .safeAreaInset(edge: .bottom, spacing: 0) {
             LSTabBar(selection: $flow.selectedTab, appearance: appearanceMode)
         }
@@ -218,11 +216,13 @@ struct RootTabView: View {
 }
 
 struct LSTabBar: View {
+    @Environment(\.studyUIStyle) private var uiStyle
     @Binding var selection: Int
     var appearance: TabBarAppearance = .glass
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
     @Namespace private var tabIndicatorNS
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Item {
         let name: String
@@ -239,18 +239,55 @@ struct LSTabBar: View {
     ]
 
     var body: some View {
+        if uiStyle == .bento {
+            floatingBar
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+        } else {
+            buttons
+                .padding(.horizontal, 8)
+                .background {
+                    TabBarBackground(appearance: appearance)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                }
+                .overlay(alignment: .top) {
+                    Rectangle()
+                        .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.25), DS.Palette.separator, DS.Palette.accent.opacity(0.22)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 0.8)
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var floatingBar: some View {
+        let content = buttons.padding(5)
+        if appearance == .solid || reduceTransparency {
+            content
+                .background(DS.Palette.card, in: Capsule())
+                .overlay(Capsule().stroke(DS.Palette.separator, lineWidth: 1))
+        } else if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content.background(.regularMaterial, in: Capsule())
+        }
+    }
+
+    private var buttons: some View {
         HStack(spacing: 4) {
             ForEach(items.indices, id: \.self) { i in
                 let active = selection == i
                 Button {
                     DSHaptics.tap()
-                    withAnimation(.spring(response: 0.30, dampingFraction: 0.70, blendDuration: 0.1)) {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.70, blendDuration: 0.1)) {
                         selection = i
                     }
                 } label: {
                     VStack(spacing: 3) {
                         ZStack {
-                            if active {
+                            if active && uiStyle == .classic {
                                 Capsule()
                                     .fill(DS.Palette.accent.opacity(scheme == .dark ? 0.22 : 0.14))
                                     .frame(width: 40, height: 24)
@@ -272,8 +309,15 @@ struct LSTabBar: View {
                     .padding(.top, 5)
                     .padding(.bottom, 3)
                     .contentShape(Rectangle())
+                    .background {
+                        if uiStyle == .bento && active {
+                            Capsule()
+                                .fill(DS.Palette.accentSoft)
+                                .matchedGeometryEffect(id: "tabSelection", in: tabIndicatorNS)
+                        }
+                    }
                     .overlay(alignment: .top) {
-                        if active {
+                        if active && uiStyle == .classic {
                             HStack(spacing: 2) {
                                 Rectangle()
                                     .fill(DS.Palette.accent)
@@ -287,20 +331,9 @@ struct LSTabBar: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(items[i].name)
+                .accessibilityAddTraits(active ? .isSelected : [])
             }
-        }
-        .padding(.horizontal, 8)
-        .background {
-            TabBarBackground(appearance: appearance)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-        }
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.25), DS.Palette.separator, DS.Palette.accent.opacity(0.22)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .frame(height: 0.8)
-                .allowsHitTesting(false)
         }
     }
 }

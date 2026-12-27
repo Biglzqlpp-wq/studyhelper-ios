@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct SettingsPage: View {
+    @AppStorage("todayos.ui.style") private var uiStyle = StudyUIStyle.bento
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
@@ -236,17 +237,27 @@ struct SettingsPage: View {
                 }
             }
 
-            LSSection(index: "02", title: "外观与工业配色", trailing: "INDUSTRIAL THEME")
+            LSSection(index: "02", title: uiStyle == .bento ? "界面与外观" : "外观与工业配色", trailing: uiStyle == .bento ? "APPEARANCE" : "INDUSTRIAL THEME")
 
             DSCard {
                 VStack(alignment: .leading, spacing: 11) {
-                    Picker("学习界面",selection:$tone) {
-                        Text("夜间 · 工业").tag(StudyTone.night)
-                        Text("日间 · 白金").tag(StudyTone.day)
+                    Text("界面风格")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .foregroundStyle(DS.Palette.text2)
+                    Picker("界面风格", selection: $uiStyle) {
+                        ForEach(StudyUIStyle.allCases) { style in
+                            Text(style.title).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker("学习界面", selection: $tone) {
+                        Text(uiStyle == .bento ? "夜间" : "夜间 · 工业").tag(StudyTone.night)
+                        Text(uiStyle == .bento ? "日间" : "日间 · 白金").tag(StudyTone.day)
                         Text("跟随系统").tag(StudyTone.system)
                     }.pickerStyle(.segmented)
 
-                    if tone != .day {
+                    if uiStyle == .classic && tone != .day {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("夜间工业艺术配色方案")
                                 .font(DS.Typography.caption.weight(.semibold))
