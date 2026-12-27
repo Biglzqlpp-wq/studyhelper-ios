@@ -779,10 +779,10 @@ struct LSButtonStyle: ButtonStyle {
     var compact: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
-        Body(configuration: configuration, kind: kind, compact: compact)
+        Content(configuration: configuration, kind: kind, compact: compact)
     }
 
-    private struct Body: View {
+    private struct Content: View {
         @Environment(\.studyUIStyle) private var uiStyle
         let configuration: Configuration
         let kind: LSButtonKind
@@ -820,10 +820,10 @@ struct LSButtonStyle: ButtonStyle {
 /// 禁用态样式（配对 `disabled` 使用）。
 struct LSDisabledButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Body(configuration: configuration)
+        Content(configuration: configuration)
     }
 
-    private struct Body: View {
+    private struct Content: View {
         @Environment(\.studyUIStyle) private var uiStyle
         let configuration: Configuration
 
