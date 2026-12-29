@@ -29,6 +29,7 @@ struct EssayReportPage: View {
                 switch activeTab {
                 case .overview:
                     overviewSection
+                    EssayCoaching(entry:entry)
                 case .issues:
                     issuesSection
                 case .diff:
@@ -267,11 +268,11 @@ struct EssayReportPage: View {
                                 Button {
                                     acceptedIds.insert(issue.id)
                                     rejectedIds.remove(issue.id)
-                                    if !issue.quote.isEmpty && draftRevision.contains(issue.quote) {
+                                    if !entry.report.isOffline && !issue.quote.isEmpty && !issue.upgraded.isEmpty && draftRevision.components(separatedBy:issue.quote).count == 2 {
                                         draftRevision = draftRevision.replacingOccurrences(of: issue.quote, with: issue.upgraded)
                                     }
                                 } label: {
-                                    Text(isAcc ? "已采纳到修改稿" : "采纳升格（不改原文）")
+                                    Text(isAcc ? "已标记采纳" : (entry.report.isOffline ? "采纳建议，自己改写" : "采纳到修改稿"))
                                         .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(LSButtonStyle(kind: isAcc ? .primary : .ghost, compact: true))
@@ -338,28 +339,7 @@ struct EssayReportPage: View {
                     }
                 }
 
-                if let latest = revs.last {
-                    let origLines = entry.text.components(separatedBy: .newlines).filter { !$0.isEmpty }
-                    let revLines = latest.text.components(separatedBy: .newlines).filter { !$0.isEmpty }
-                    let removed = origLines.filter { !revLines.contains($0) }
-                    let added = revLines.filter { !origLines.contains($0) }
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            LSCardHeader(kicker: "DIFF · 首稿 ↔ \(latest.revId) 改动对比", tag: "-\(removed.count) +\(added.count)")
-                            ForEach(removed.prefix(5), id: \.self) { line in
-                                Text("- " + line)
-                                    .font(DS.Typography.small)
-                                    .foregroundStyle(DS.Palette.danger)
-                                    .strikethrough()
-                            }
-                            ForEach(added.prefix(5), id: \.self) { line in
-                                Text("+ " + line)
-                                    .font(DS.Typography.small)
-                                    .foregroundStyle(DS.Palette.success)
-                            }
-                        }
-                    }
-                }
+                EssayRevisionChanges(entry:entry,revisions:revs)
             }
 
             DSCard(padding: 12) {

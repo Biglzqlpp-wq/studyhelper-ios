@@ -63,17 +63,29 @@ struct EssayPage: View {
             essays.prepare(store: store, sync: sync, user: auth.effectiveUser)
             Task { await essays.syncE2EE() }
         }
+        .onChange(of:essays.draft.text) { _,_ in aiConsent = false }
+        .onChange(of:essays.draft.prompt) { _,_ in aiConsent = false }
+        .onChange(of:essays.selectedKind) { _,_ in aiConsent = false }
+        .onChange(of:store.spaceID) { _,_ in
+            selectedReport = nil
+            images = []
+            pickerItems = []
+            aiConsent = false
+            essays.prepare(store:store,sync:sync,user:auth.effectiveUser)
+        }
         .onChange(of: auth.effectiveUser) { _, user in
+            selectedReport = nil
+            aiConsent = false
             essays.prepare(store: store, sync: sync, user: user)
         }
         .onDisappear { essays.saveDraft() }
         .task(id: essays.draft.text) {
             try? await Task.sleep(nanoseconds: 500_000_000)
-            essays.saveDraft()
+            if !Task.isCancelled { essays.saveDraft() }
         }
         .task(id: essays.draft.prompt) {
             try? await Task.sleep(nanoseconds: 500_000_000)
-            essays.saveDraft()
+            if !Task.isCancelled { essays.saveDraft() }
         }
         .sheet(isPresented: $showCamera) {
             CameraPicker { image in
@@ -88,8 +100,9 @@ struct EssayPage: View {
                 entry: entry,
                 onSaveRevision: { revText, acc, rej in
                     Task {
-                        let updated = await essays.saveRevision(for: entry, revisedText: revText, accepted: acc, rejected: rej)
-                        selectedReport = updated
+                        let owner = store.spaceID
+                            let updated = await essays.saveRevision(for: entry, revisedText: revText, accepted: acc, rejected: rej)
+                        if owner == store.spaceID { selectedReport = updated }
                     }
                 },
                 onDelete: {
@@ -154,6 +167,11 @@ struct EssayPage: View {
                     .disabled(essays.busy)
                 }
             }
+
+            EssayDeskTools(kind:essays.selectedKind) { excerpt in
+                let original = essays.draft.text
+                essays.updateText(original.isEmpty ? excerpt : original + "\n" + excerpt)
+            }.disabled(essays.busy)
 
             // 折叠式题目/材料条
             DSCard(padding: 10) {
@@ -350,7 +368,8 @@ struct EssayPage: View {
                             essays.setError("请先开启上方授权开关，再发起在线 AI 批改。")
                             return
                         }
-                        result = await essays.grade()
+                        aiConsent = false
+                            result = await essays.grade()
                     }
                     if let entry = result {
                         selectedReport = entry

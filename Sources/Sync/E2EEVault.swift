@@ -345,7 +345,7 @@ enum E2EEVaultClient {
             try Task.checkCancellation()
             guard await stillCurrent() else { throw CancellationError() }
         }
-        if ns == "moments" {
+        if ns == "moments" || ns == "handoff_v2" {
             try Task.checkCancellation()
             guard await stillCurrent() else { throw CancellationError() }
         }
@@ -388,6 +388,17 @@ enum E2EEVaultClient {
             }
             return result.values.sorted { $0.updatedAt > $1.updatedAt }
         }
+        if ns == "handoff_v2" {
+            guard await stillCurrent() else { throw CancellationError() }
+            guard pullRes.ns == ns, let remote = pullRes.items, pullRes.count == remote.count,
+                  remote.count <= 500, Set(remote.map(\.id)).count == remote.count,
+                  !remote.contains(where: { $0.id.hasPrefix("memo.") && !$0.deleted && $0.env == nil })
+            else { throw E2EEError.serverMessage("接力数据不完整，请核对服务版本。") }
+            for item in toSend where item.id.hasPrefix("notice.") || item.id.hasPrefix("memo.") {
+                guard remote.contains(where: { $0.id == item.id && !$0.deleted && $0.env != nil && $0.updatedAt == item.updatedAt })
+                else { throw E2EEError.serverMessage("云端尚未确认写入，请刷新。") }
+            }
+        }
         var merged: [String: T] = [:]
         for item in localItems { merged[item.id] = item }
         let decoder = JSONDecoder()
@@ -413,6 +424,8 @@ enum E2EEVaultClient {
                     continue
                 }
                 merged[obj.id] = obj
+            } else if ns == "handoff_v2", r.id.hasPrefix("notice.") || r.id.hasPrefix("memo.") {
+                throw E2EEError.serverMessage("双端消息或备忘录无法读取，请核对同步设置。")
             } else if ns == "handoff_v2", r.id.hasPrefix("habits.") {
                 throw E2EEError.serverMessage("习惯库未能解密，请核对同步密钥。")
             }

@@ -6,7 +6,7 @@ import EventKit
 
 /// 把 App 内的日历事件与 iOS 系统日历打通。
 ///
-/// 隐私边界：只读写 App 自己创建的「学习助手」日历，不读取用户在其它日历里的私人日程；
+/// 只读写主动连接的当前账号专属日历，旧版同名共享日历不认领、不搬迁。
 /// 从系统读回时也只取标题、起止时间、全天、提醒、备注这几个必要字段。
 @MainActor
 final class SystemCalendarBridge: ObservableObject {
@@ -43,15 +43,52 @@ final class SystemCalendarBridge: ObservableObject {
     /// 最近一次成功的写入/读回时间，用于页面提示。
     @Published private(set) var lastSyncedAt: Date?
 
-    private let eventStore = EKEventStore()
+    // 旧版本依赖日历标题。标题可重复且可改，无法据此认领旧事件。
+    private let eventStore: EKEventStore
+    private let defaults: UserDefaults
+    private var owner = ""
+    @Published private(set) var connectedTitle: String?
+    private var bindingKey: String {
+        "today.calendar.binding.2." + Data(owner.utf8).base64EncodedString()
+    }
+    private var calendarID: String? { defaults.string(forKey: bindingKey) }
+    private var identifiersKey: String { bindingKey + ".ids" }
+    private var known: Set<String> {
+        get { Set(defaults.stringArray(forKey:identifiersKey) ?? []) }
+        set { defaults.set(Array(newValue), forKey:identifiersKey) }
+    }
 
-    init() {
+    init(eventStore: EKEventStore = EKEventStore(), defaults: UserDefaults = .standard) {
+        self.eventStore = eventStore
+        self.defaults = defaults
         access = Self.currentAccess()
     }
 
-    /// 页面每次出现时刷新一次，用户在系统设置里改了权限也能立即反映。
+    func select(_ space: String) {
+        if owner != space {
+            owner=space
+            lastError=nil
+            lastSyncedAt=nil
+            connectedTitle=nil
+        }
+        refreshAccess()
+    }
+
     func refreshAccess() {
-        access = Self.currentAccess()
+        access=Self.currentAccess()
+        connectedTitle = scopedCalendar(for:owner)?.title
+    }
+
+    // 不按标题查找，也不因系统清空标识而自动新建或移走任何旧日程。
+    private func scopedCalendar(for space: String) -> EKCalendar? {
+        guard !space.isEmpty, space == owner, access == .granted, let id=calendarID,
+              let calendar=eventStore.calendar(withIdentifier:id),calendar.allowsContentModifications
+        else { return nil }
+        return calendar
+    }
+
+    func connected(to space: String) -> Bool {
+        scopedCalendar(for:space) != nil
     }
 
     private static func currentAccess() -> Access {
@@ -84,33 +121,30 @@ final class SystemCalendarBridge: ObservableObject {
 
     // MARK: - 日历账户
 
-    /// 仅返回 App 自己的那本日历；`createIfNeeded` 为真时不存在就新建。
-    func appCalendar(createIfNeeded: Bool) -> EKCalendar? {
-        if let found = eventStore.calendars(for: .event)
-            .first(where: { $0.title == Self.calendarTitle }) {
-            return found
-        }
-        guard createIfNeeded else { return nil }
-
+    /// 仅由该账号主动连接创建专属容器。iOS 对 App 的授权不等于对所有账号启用同步。
+    func connect(to space: String) -> Bool {
+        guard !space.isEmpty, space == owner, access == .granted else { return false }
+        if connected(to:space) { return true }
         let calendar = EKCalendar(for: .event, eventStore: eventStore)
-        calendar.title = Self.calendarTitle
+        calendar.title = Self.calendarTitle + " · " + String(UUID().uuidString.prefix(6))
         if let source = eventStore.defaultCalendarForNewEvents?.source {
             calendar.source = source
         } else if let local = eventStore.sources.first(where: { $0.sourceType == .local }) {
             calendar.source = local
-        } else if let any = eventStore.sources.first {
-            calendar.source = any
         } else {
-            lastError = "系统里没有可写入的日历账户"
-            return nil
+            lastError = "没有可写入的系统日历，请检查日历账户。"
+            return false
         }
-
         do {
-            try eventStore.saveCalendar(calendar, commit: true)
-            return calendar
+            try eventStore.saveCalendar(calendar, commit:true)
+            known = []
+            defaults.set(calendar.calendarIdentifier,forKey:bindingKey)
+            connectedTitle=calendar.title
+            lastError=nil
+            return true
         } catch {
-            lastError = "创建「\(Self.calendarTitle)」日历失败：\(error.localizedDescription)"
-            return nil
+            lastError = "创建专属日历失败，请检查日历权限。"
+            return false
         }
     }
 
@@ -118,22 +152,21 @@ final class SystemCalendarBridge: ObservableObject {
 
     /// 新建或更新系统日历里对应的事件，返回系统事件标识。
     /// 已在本地存了 ekIdentifier 时只做更新，不会产生重复条目。
-    func upsert(_ event: CalendarEvent) -> String? {
-        guard access == .granted else { return nil }
-        guard let calendar = appCalendar(createIfNeeded: true) else { return nil }
-
+    func upsert(_ event: CalendarEvent, for space: String) -> String? {
+        guard let calendar=scopedCalendar(for:space) else { return nil }
         let ekEvent: EKEvent
-        if let identifier = event.ekIdentifier,
-           let existing = eventStore.event(withIdentifier: identifier) {
-            ekEvent = existing
-            if ekEvent.calendar?.calendarIdentifier != calendar.calendarIdentifier {
-                ekEvent.calendar = calendar
+        if let identifier=event.ekIdentifier {
+            guard known.contains(identifier),
+                  let existing=eventStore.event(withIdentifier:identifier),
+                  existing.calendar?.calendarIdentifier == calendar.calendarIdentifier else {
+                lastError="原事件未绑定到本账号的专属日历，保留在原处。"
+                return nil
             }
+            ekEvent=existing
         } else {
-            ekEvent = EKEvent(eventStore: eventStore)
-            ekEvent.calendar = calendar
+            ekEvent=EKEvent(eventStore:eventStore)
+            ekEvent.calendar=calendar
         }
-
         ekEvent.title = event.title
         ekEvent.isAllDay = event.allDay
         let cal = Calendar.current
@@ -157,6 +190,7 @@ final class SystemCalendarBridge: ObservableObject {
             try eventStore.save(ekEvent, span: .thisEvent, commit: true)
             lastSyncedAt = Date()
             lastError = nil
+            if let id=ekEvent.eventIdentifier { known.insert(id) }
             return ekEvent.eventIdentifier
         } catch {
             lastError = "写入系统日历失败：\(error.localizedDescription)"
@@ -166,14 +200,16 @@ final class SystemCalendarBridge: ObservableObject {
 
     /// 删除系统日历里对应的事件。
     @discardableResult
-    func delete(identifier: String) -> Bool {
-        guard access == .granted else { return false }
-        guard let ekEvent = eventStore.event(withIdentifier: identifier) else {
-            // 系统里已经不在了，按删除成功处理。
+    func delete(identifier: String, for space: String) -> Bool {
+        guard let calendar=scopedCalendar(for:space), known.contains(identifier) else { return false }
+        guard let ekEvent=eventStore.event(withIdentifier:identifier) else {
+            known.remove(identifier)
             return true
         }
+        guard ekEvent.calendar?.calendarIdentifier == calendar.calendarIdentifier else { return false }
         do {
             try eventStore.remove(ekEvent, span: .thisEvent, commit: true)
+            known.remove(identifier)
             lastSyncedAt = Date()
             return true
         } catch {
@@ -192,8 +228,7 @@ final class SystemCalendarBridge: ObservableObject {
     func pullIntoStore(_ localStore: LocalStore,
                        daysBack: Int = 120,
                        daysAhead: Int = 240) -> PullResult? {
-        guard access == .granted else { return nil }
-        guard let calendar = appCalendar(createIfNeeded: false) else { return PullResult() }
+        guard let calendar=scopedCalendar(for:localStore.spaceID) else { return nil }
 
         let now = Date()
         let cal = Calendar.current
@@ -206,9 +241,12 @@ final class SystemCalendarBridge: ObservableObject {
         var locals = CalendarData.load(localStore)
         var result = PullResult()
         var seen = Set<String>()
+        let previous = known
+        var retired = Set<String>()
 
         for ekEvent in systemEvents {
-            guard let identifier = ekEvent.eventIdentifier else { continue }
+            guard ekEvent.calendar?.calendarIdentifier == calendar.calendarIdentifier,
+                  let identifier=ekEvent.eventIdentifier else { continue }
             seen.insert(identifier)
 
             if let index = locals.firstIndex(where: { $0.ekIdentifier == identifier }) {
@@ -220,7 +258,8 @@ final class SystemCalendarBridge: ObservableObject {
             }) {
                 // 早先推送成功但没回写标识：认领后再对齐，避免出现第二条。
                 locals[index].ekIdentifier = identifier
-                if Self.apply(ekEvent, to: &locals[index]) { result.updated += 1 }
+                _ = Self.apply(ekEvent, to: &locals[index])
+                result.updated += 1
             } else {
                 locals.append(Self.makeLocal(from: ekEvent))
                 result.imported += 1
@@ -229,15 +268,19 @@ final class SystemCalendarBridge: ObservableObject {
 
         let before = locals.count
         locals.removeAll { event in
-            guard let identifier = event.ekIdentifier, !seen.contains(identifier) else { return false }
-            return event.start >= from && event.start <= to
+            guard let identifier=event.ekIdentifier,previous.contains(identifier),!seen.contains(identifier),
+                  event.start >= from, event.start < to, eventStore.event(withIdentifier:identifier) == nil else { return false }
+            retired.insert(identifier)
+            return true
         }
         result.removed = before - locals.count
-
-        if !result.isEmpty {
-            CalendarData.save(locals, to: localStore)
-            lastSyncedAt = Date()
+        if !result.isEmpty && !CalendarData.save(locals,to:localStore) {
+            lastError="无法保存此次同步，请检查可用空间后重试。"
+            return nil
         }
+        known=previous.union(seen).subtracting(retired)
+        lastError=nil
+        lastSyncedAt=Date()
         return result
     }
 

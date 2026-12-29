@@ -24,7 +24,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper.widget
         PRODUCT_NAME: StudyHelperWidget
         MARKETING_VERSION: "2.1.7"
-        CURRENT_PROJECT_VERSION: "139"
+        CURRENT_PROJECT_VERSION: "140"
         CODE_SIGN_ENTITLEMENTS: StudyHelperWidget.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "WIDGET_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
@@ -77,6 +77,8 @@ targets:
       - path: Resources/Exam
         type: folder
         buildPhase: resources
+      - path: Resources/Sounds
+        buildPhase: resources
       # 星轨 Gemini 猫娘伴学桌宠高清透明底立绘（6 姿态 + 头像）
       - path: Resources/Pet
         type: folder
@@ -89,7 +91,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: asia.fxerly.studyhelper
         PRODUCT_NAME: StudyHelper
         MARKETING_VERSION: "2.1.7"
-        CURRENT_PROJECT_VERSION: "139"
+        CURRENT_PROJECT_VERSION: "140"
         CODE_SIGN_ENTITLEMENTS: StudyHelper.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "APP_TARGET $(inherited)"
         CODE_SIGNING_ALLOWED: "NO"
@@ -98,6 +100,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "YES"
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "PRTSIcon ClassicIcon"
     info:
       path: Info.plist
       properties:

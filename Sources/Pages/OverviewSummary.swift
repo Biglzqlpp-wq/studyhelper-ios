@@ -6,7 +6,7 @@ struct StudyTrend: View {
     let week: StudioWeek
     var animateOnLaunch = false
     @ObservedObject private var boot = AppBootstrapCoordinator.shared
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.studyAllowsMotion) private var allowsMotion
     @State private var metric = 0
     @State private var cursor = 6
     @State private var reveal: CGFloat = 0
@@ -99,15 +99,15 @@ struct StudyTrend: View {
             }
             .onAppear { draw() }
             .onChange(of:boot.entered) { _, _ in draw() }
-            .onChange(of:reduced) { _, _ in draw() }
+            .onChange(of:allowsMotion) { _, _ in draw() }
         }
     }
     private func draw() {
         guard !animateOnLaunch || boot.entered else { return }
         guard reveal == 0 else { return }
-        if !animateOnLaunch || reduced || boot.trendShown { reveal=1; return }
+        if !animateOnLaunch || !allowsMotion || boot.trendShown { reveal=1; return }
         boot.trendShown = true
-        withAnimation(.easeOut(duration:1.05)) { reveal=1 }
+        withAnimation(.easeOut(duration:0.42)) { reveal=1 }
     }
 }
 

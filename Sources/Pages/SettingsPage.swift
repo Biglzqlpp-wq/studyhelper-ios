@@ -2,7 +2,10 @@ import SwiftUI
 import UIKit
 
 struct SettingsPage: View {
+    @State private var showDeviceMessages = false
     @AppStorage("todayos.ui.style") private var uiStyle = StudyUIStyle.bento
+    @Environment(\.studyAllowsMotion) private var allowsMotion
+    @AppStorage(StudyMotionChoice.storageKey) private var motionChoice = StudyMotionChoice.system
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
@@ -251,6 +254,21 @@ struct SettingsPage: View {
                     }
                     .pickerStyle(.segmented)
 
+                    Text("本机页面动效")
+                        .font(DS.Typography.caption.weight(.semibold))
+                        .foregroundStyle(DS.Palette.text2)
+                    Picker("本机页面动效", selection: $motionChoice) {
+                        ForEach(StudyMotionChoice.allCases) { choice in
+                            Text(choice.title).tag(choice)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    AppearanceIconPicker()
+                    Button("双端消息、通知与手表",systemImage:"laptopcomputer.and.iphone") {
+                        showDeviceMessages = true
+                    }
+                    .sheet(isPresented:$showDeviceMessages) { ProtectedDeviceMessages() }
+                    .onChange(of:store.spaceID) { _,_ in showDeviceMessages = false }
                     Picker("学习界面", selection: $tone) {
                         Text(uiStyle == .bento ? "夜间" : "夜间 · 工业").tag(StudyTone.night)
                         Text(uiStyle == .bento ? "日间" : "日间 · 白金").tag(StudyTone.day)
@@ -267,7 +285,7 @@ struct SettingsPage: View {
                                     let active = (industrialTheme.nightTheme == item)
                                     Button {
                                         DSHaptics.light()
-                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                        withAnimation(allowsMotion ? .easeInOut(duration: 0.16) : nil) {
                                             industrialTheme.nightTheme = item
                                         }
                                     } label: {
@@ -838,4 +856,45 @@ struct SettingsPage: View {
         f.dateFormat = "MM-dd HH:mm:ss"
         return f
     }()
+}
+
+/// Alternate icons are a device preference. Query UIKit again after the system prompt.
+private struct AppearanceIconPicker: View {
+    @State private var selected = UIApplication.shared.alternateIconName ?? ""
+    @State private var applying = false
+    @State private var error = ""
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        if UIApplication.shared.supportsAlternateIcons {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("软件图标").font(DS.Typography.caption.weight(.semibold)).foregroundStyle(DS.Palette.text2)
+                Picker("软件图标", selection: Binding(get: { selected }, set: change)) {
+                    Text("白狼 · 日").tag("")
+                    Text("PRTS").tag("PRTSIcon")
+                    Text("经典原版").tag("ClassicIcon")
+                }
+                .pickerStyle(.segmented)
+                .disabled(applying)
+                if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.secondary) }
+            }
+            .onChange(of: phase) { _, status in
+                if status == .active { selected = UIApplication.shared.alternateIconName ?? "" }
+            }
+        }
+    }
+
+    private func change(_ key: String) {
+        guard key != selected, !applying, phase == .active else { return }
+        applying = true
+        error = ""
+        UIApplication.shared.setAlternateIconName(key.isEmpty ? nil : key) { issue in
+            let failed = issue != nil
+            DispatchQueue.main.async {
+                selected = UIApplication.shared.alternateIconName ?? ""
+                applying = false
+                if failed { error = "未更换图标，请回到主屏幕后再试。" }
+            }
+        }
+    }
 }

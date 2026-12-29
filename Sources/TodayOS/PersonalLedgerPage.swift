@@ -341,6 +341,27 @@ final class PersonalLedgerSummaryStore: ObservableObject {
         recompute()
     }
 
+    func wristCampus(owner:String) -> Int? {
+        if activeSpaceID != owner { reload(spaceID:owner) }
+        guard activeSpaceID==owner, !readOnly else{return nil}
+        return platforms.first(where:{$0.id=="p2" || $0.name.contains("校园卡") || $0.name.contains("饭卡")})?.cents
+    }
+    func wristAdd(_ x:WristEvent,owner:String) -> Bool {
+        if activeSpaceID != owner {reload(spaceID:owner)}
+        let id="watch."+x.id
+        guard !readOnly,activeSpaceID==owner,let cents=x.cents,let kind=x.kind else{return false}
+        if rows.contains(where:{$0.id==id}) || removed[id] != nil{return true}
+        let campus=rawPlatforms.first(where:{$0.id=="p2" || $0.name.contains("校园卡") || $0.name.contains("饭卡")})
+        if campus==nil {
+            guard removed["acct.p2"]==nil else{return false}
+            rawPlatforms.append(LedgerPlatformItem(id:"p2",name:"校园卡",opening:0,updatedAt:Self.timestamp()))
+        }
+        rows.insert(LedgerRowItem(id:id,kind:"out",amount:cents,platform:campus?.id ?? "p2",to:nil,
+            category:["打印":"学习","食堂":"餐饮"][kind] ?? kind,note:"手表 · "+kind,day:x.day,createdAt:Self.timestamp()),at:0)
+        recompute();persist(spaceID:owner)
+        return lastSaveError==nil || UserDefaults.standard.bool(forKey:Self.mirrorKey(for:owner)+".pending")
+    }
+
     func addTransaction(
         spaceID: String,
         kind: String,
@@ -751,6 +772,7 @@ struct PersonalLedgerPage: View {
             // 3. 快速记一笔（支出 / 收入 / 互转）
             LSSection(index: "01", title: "记一笔", trailing: kind == "out" ? "支出" : (kind == "in" ? "收入" : "互转"))
             quickEntryCard
+            if !quick { LedgerMonthView(rows:ledger.rows) }
 
             // 4. 账目流水与筛选
             LSSection(index: "02", title: "账目明细", trailing: "\(filteredRows.count) 笔")
@@ -788,6 +810,7 @@ struct PersonalLedgerPage: View {
                     return
                 }
                 ledger.setMonthlyBudget(spaceID: store.spaceID, cents: cents)
+                    SchoolBudgetNotice.check(ledger,owner:store.spaceID)
                 budgetInputText = ""
             }
         }
@@ -1356,9 +1379,38 @@ struct PersonalLedgerPage: View {
         }
     }
 
+    private func applyPreset(_ name:String) {
+        if name == "充值" && ledger.rawPlatforms.count < 2 {
+            feedbackMsg = "请先添加一个转入账户。"
+            return
+        }
+        kind = name == "充值" ? "move" : "out"
+        switch name {
+        case "早餐","午晚餐": selectedCategory = "餐饮"
+        case "资料打印","教辅": selectedCategory = "学习资料"
+        case "充值": selectedCategory = "账户互转"
+        default: selectedCategory = "交通"
+        }
+        if noteText.isEmpty || ["早餐","午晚餐","资料打印","教辅","交通","充值"].contains(noteText) { noteText = name }
+        validateSelection()
+        if kind == "move", let card = ledger.rawPlatforms.first(where:{ $0.id != selectedPlatformID && ($0.name.contains("校园") || $0.name.contains("饭卡")) }) {
+            toPlatformID = card.id
+        }
+        feedbackMsg = kind == "move" ? "充值按互转记录，请核对转入账户。" : nil
+    }
+
     private var quickEntryCard: some View {
         DSCard(padding: 14) {
             VStack(alignment: .leading, spacing: 11) {
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack(spacing:8) {
+                        ForEach(["早餐","午晚餐","资料打印","教辅","交通","充值"],id:\.self) { label in
+                            Button(label) { applyPreset(label) }
+                                .buttonStyle(.bordered)
+                                .disabled(ledger.readOnly)
+                        }
+                    }
+                }
                 // 类型分段：支出 / 收入 / 互转
                 HStack(spacing: 6) {
                     kindButton("out", title: "支出", tint: DS.Palette.danger)
@@ -1490,7 +1542,7 @@ struct PersonalLedgerPage: View {
             return
         }
         let day = LedgerCorrectionView.formatter.string(from: entryDate)
-        DSHaptics.success()
+        let before = ledger.rows.count
         ledger.addTransaction(
             spaceID: store.spaceID,
             kind: kind,
@@ -1500,6 +1552,12 @@ struct PersonalLedgerPage: View {
             category: selectedCategory,
             note: noteText, day: day
         )
+        guard ledger.rows.count == before + 1 else {
+            feedbackMsg = "未记入，请检查金额、账户和账本状态。"
+            return
+        }
+        DSHaptics.success()
+        SchoolBudgetNotice.check(ledger,owner:store.spaceID)
         amountText = ""
         noteText = ""
         entryDate = Date()

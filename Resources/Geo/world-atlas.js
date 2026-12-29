@@ -64,15 +64,32 @@ index();paint()
   loading=false;label.replaceChildren('图层未载入，请核对 world-natural.js。');
   button('重试',load,label)
  }
- function load(){
+ let worldLoading=null;
+function worldData(){
+  if(window.NEWorld?.[0]?.[0]?.[2]?.code)return Promise.resolve(window.NEWorld);
+  if(worldLoading)return worldLoading;
+  const script=document.createElement('script');
+  worldLoading=new Promise((resolve,reject)=>{
+    script.onload=()=>window.NEWorld?.[0]?.[0]?.[2]?.code?resolve(window.NEWorld):reject(Error('atlas'));
+    script.onerror=()=>reject(Error('atlas'));
+    script.src='world-natural.js';document.head.append(script)
+  }).finally(()=>{script.remove();worldLoading=null});
+  return worldLoading
+}
+function load(){
   if(data){paint();return}
   if(loading)return;
-  if(window.NEWorld?.[0]?.[0]?.[2]?.code){ready();return}
-  loading=true;
-  const script=document.createElement('script');
-  script.src='world-natural.js';script.onerror=failure;script.onload=ready;document.head.append(script)
- }
- function open(){
+  loading=true;worldData().then(()=>{if(!data)ready();else loading=false},failure)
+}
+function viewCity(r){
+  window.SHCityModel.open({load:worldData,row:city(r)?r:null,locate:row=>{
+    if(!panel.open)panel.showModal();
+    if(!data)ready();
+    single(row)
+  }})
+}
+by('openCity').onclick=()=>viewCity(active);
+function open(){
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;load()
  }
@@ -375,12 +392,35 @@ index();paint()
    g.fillStyle=selected?'#fffdf7':'#ffedcb';g.beginPath();g.moveTo(x-a,y-h);
    g.lineTo(x-a+b,y-h-depth);g.lineTo(x+a+b,y-h-depth);g.lineTo(x+a,y-h);g.fill();
   }
+  function skyline(x,y,h,selected=false){
+   if(!selected&&scale<1.7){prism(x,y,h*.84);return}
+   const rank=h>26?2:h>17?1:0;
+   const detail=selected||scale>=3.4;
+   const span=selected?1.35:Math.min(1,scale*.26);
+   g.save();g.translate(x,y);g.scale(span,span);
+   g.fillStyle='#1627374a';g.beginPath();g.ellipse(2,0,detail?23:14,6,-.12,0,Math.PI*2);g.fill();
+   const shapes=[[-8,-3,.62],[6,-4,.75],[0,0,1.15],[-14,1,.35],[13,0,.41],[-6,3,.46],[8,4,.31]];
+   const count=detail?5+rank:3;
+   for(let j=0;j<count;j++){
+    const [dx,dy,m]=shapes[j],tower=j===2;
+    g.save();g.translate(dx,dy);g.scale(tower?.95:.65,1);
+    prism(0,0,h*m,selected||tower);
+    if(detail&&tower){
+     prism(0,-h*m+1,Math.min(h*.21,6),true);
+     g.fillStyle='#fffded';g.fillRect(1,-h*m-10,.9,9);
+     g.fillStyle='#fff5dc9c';
+     for(let n=5;n<h*m-2;n+=5)g.fillRect(-2,-n,4,1);
+    }
+    g.restore();
+   }
+   g.restore();
+  }
   for(let i=dots.length-1;i>=0;i--){
    const [x,y,row,h]=dots[i],n=row[2].pop_max;
    g.globalAlpha=muted?.39:n<1000000?.60:.94;
    g.fillStyle=gold;
    if(three){
-    g.globalAlpha*=.88;prism(x,y,h);
+    g.globalAlpha*=.88;skyline(x,y,h);
    }else{
     const r=clamp(1.2+Math.sqrt(n/1e6)*.85,1.5,6.2)*(small&&min?1.65:1);
     g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();
@@ -399,7 +439,7 @@ index();paint()
    }
    const [x,y]=screen(pt);if(x<0||x>W||y<0||y>H)continue;
    if(city(r)||r[0]==='Label'){
-    if(three&&city(r))prism(x,y,9+Math.log1p(r[2].pop_max/500000)*8,true);
+    if(three&&city(r))skyline(x,y,9+Math.log1p(r[2].pop_max/500000)*8,true);
     g.beginPath();g.arc(x,y,small?11:8,0,2*Math.PI);g.fillStyle='#152236';g.fill();
     g.lineWidth=2.6;g.strokeStyle=color;g.stroke();g.beginPath();g.arc(x,y,4,0,2*Math.PI);g.fillStyle=color;g.fill()
    }
@@ -499,13 +539,13 @@ index();paint()
   panel.close();studyLocation(a,b,sun)
  }
  let climateMonth=new Date().getMonth();
- function climatePlot(temps,rain){
-  const plot=el('section',null,'climatePlot',chart);
+ function climatePlot(temps,rain,host=chart,domain={temps,rain},follow=null){
+  const plot=el('section',null,'climatePlot',host);
   const header=el('div',null,'climateLegend',plot);
   el('span','月均温  °C','airTemp',header);el('span','降水  mm','rainSum',header);
-  const lo=Math.min(0,Math.floor(Math.min(...temps)/5)*5),
-        hi=Math.max(5,Math.ceil(Math.max(...temps)/5)*5),
-        wet=Math.max(20,Math.ceil(Math.max(...rain)/20)*20);
+  const lo=Math.min(0,Math.floor(Math.min(...domain.temps)/5)*5),
+        hi=Math.max(5,Math.ceil(Math.max(...domain.temps)/5)*5),
+        wet=Math.max(20,Math.ceil(Math.max(...domain.rain)/20)*20);
   const x=i=>38+22*i,ty=v=>140-(v-lo)*119/(hi-lo);
   const ticks=[0,.5,1].map(t=>`<path d="M28 ${140-t*119}H290" stroke="currentColor" opacity=".18"/>
    <text x="25" y="${144-t*119}" class="airTemp" text-anchor="end">${lo+(hi-lo)*t}</text>
@@ -529,11 +569,12 @@ index();paint()
    readout.textContent=(i+1)+' 月　'+temps[i].toFixed(1)+' °C　'+rain[i].toFixed(1)+' mm';
    range.setAttribute('aria-valuetext',readout.textContent);
   }
-  pane.onclick=e=>{const rect=pane.getBoundingClientRect();setMonth(clamp(Math.round(((e.clientX-rect.left)/rect.width*322-38)/22),0,11))};
-  range.oninput=()=>setMonth(Number(range.value)-1);setMonth(climateMonth);
+  pane.onclick=e=>{const rect=pane.getBoundingClientRect();(follow||setMonth)(clamp(Math.round(((e.clientX-rect.left)/rect.width*322-38)/22),0,11))};
+  range.oninput=()=>(follow||setMonth)(Number(range.value)-1);setMonth(climateMonth);
   const peak=v=>v.indexOf(Math.max(...v))+1;
   const swing=(Math.max(...temps)-Math.min(...temps)).toFixed(1);
   const annual=Math.round(rain.reduce((sum,v)=>sum+v,0));
+  if(follow){el('span','年雨量 '+format(annual)+' mm · 年较差 '+swing+' °C','muted',host);return setMonth}
   add('气温年较差 '+swing+' °C · 年降水约 '+format(annual)+' mm','muted');
   add('最暖月 '+peak(temps)+' 月，最湿月 '+peak(rain)+' 月。结合盛行风和迎背风坡，解释雨热峰值的关系。','muted');
  }
@@ -564,6 +605,7 @@ index();paint()
    add('范围按当前简化图形的最外侧坐标计算。','muted');return
   }
   const area=zone(r);
+  button('打开城市模型',()=>viewCity(r),chart,'primary','model27');
   button(area[2].zone+' / '+name(area)+'　查看地区',()=>single(area),chart,'atlasLink','area27');
   fact('坐标',geoText(r[1]));
   const lat=Math.abs(r[1][1]);
@@ -574,6 +616,12 @@ index();paint()
   button('比较两城',()=>pair(r),acts,'primary','compare27');
   button('三维地形',()=>study(r),acts,'','terrain27');
   button('日照模拟',()=>study(r,null,true),acts,'','sun27');
+  const c=climateFor(r);
+  if(c){add(c.source+' · 1991–2020','muted');climatePlot(c.temps,c.rain);add(explanation(r,c),'muted')}
+  else add('附近无匹配气候站，月数据暂缺。','muted');
+ }
+ function climateFor(r){
+  const p=r[2];
   const [lon0,lat0]=r[1],rad=Math.PI/180;
 const urban=window.SHCityDem?.[r[1].join(',')];
 const cityElev=urban??Math.max(0,readHeight(r[1]));
@@ -589,10 +637,54 @@ const hk=p.name==='Hong Kong'||name(r)==='香港';
 if(hk||station){
  const temps=hk?[16.5,17.1,19.5,23,26.3,28.3,28.9,28.7,27.9,25.7,22.2,18.2]:station[3];
  const rain=hk?[33.2,38.9,75.3,153,290.6,491.5,385.8,453.2,321.4,120.3,39.3,28.8]:station[4];
- add((hk?'香港天文台':'WMO · '+station[2].replace(/_+/g,' ').trim()+' · 距市点 '+dist.toFixed(1)+' km · 站高 '+station[5]+' m · '+(urban==null?'区域格网 ':'城镇点 ')+cityElev+' m')+' · 1991–2020','muted');
- climatePlot(temps,rain);
-}else add('月均温与降水资料待补充。读图时先用最热月判断半球，再结合纬度、海陆位置解释季节差异。','muted');
-  compareLight([r]);
+ return {temps,rain,source:(hk?'香港天文台':'WMO · '+station[2].replace(/_+/g,' ').trim()+' · 距市点 '+dist.toFixed(1)+' km · 站高 '+station[5]+' m · '+(urban==null?'区域格网 ':'城镇点 ')+cityElev+' m')};
+ }
+ return null;
+ }
+ function explanation(cityRow,c){
+   const ref=window.studyClimateExamples.find(row=>row[0]===name(cityRow));
+   if(ref)return ref[3]+' · '+ref[4];
+   if(!c)return '缺少匹配站点，不推断类型。';
+   const south=cityRow[1][1]<0,lat=Math.abs(cityRow[1][1]);
+   const warm=c.rain.reduce((s,x,i)=>s+(((i>=3&&i<=8)!==south)?x:0),0);
+   const total=c.rain.reduce((s,x)=>s+x,0);
+   const lo=Math.min(...c.temps),hi=Math.max(...c.temps);
+
+   const known={
+    '成都':'亚热带季风气候 · 盆地东部水汽通道和周边山地影响降水，注意与重庆比较冬季均温。',
+    '悉尼':'亚热带季风性湿润气候 · 沿岸暖流与向岸气流带来水汽，注意南北半球季节相反。',
+    '东京':'亚热带季风气候 · 海洋调节使年温差小于同纬度内陆，暖季水汽供应较多。',
+    '洛杉矶':'地中海气候 · 夏季副热带高压控制，冬季受西风带影响。',
+    '香港':'亚热带季风气候 · 夏季盛行海洋气流，冬季偏干。'
+   };
+   if(known[name(cityRow)])return known[name(cityRow)];
+   if(hi<10)return '寒冷型线索 · 最暖月不足 10 °C，先看纬度和站高。';
+   if(total<200)return '干旱型线索 · 年雨量不足 200 mm，核对下沉气流、距海远近与背风坡。';
+   if(lo>=18&&Math.min(...c.rain)>=60)return '热带雨林型线索 · 各月高温湿润，结合低纬辐合上升判断。';
+   if(lat>25&&lat<46&&warm<.31*total&&lo>0)return '冬雨型线索 · 检查大陆西岸及西风带季节位移。';
+   if(warm>.69*total)return '夏雨型线索 · 暖半年降水集中，结合季风、海陆位置和地形判断。';
+   return hi-lo>25?'大陆性线索 · 气温年较差大，结合海陆位置与地形判断。':'全年较均匀 · 结合纬度、西风与沿岸洋流判断海洋影响。';
+ }
+ function compareClimate(a,b){
+   const rows=[a,b],pairs=rows.map(climateFor),ok=pairs.filter(Boolean);
+   const box=add(null,'pairedClimate','section');box.id='climatePair';
+   el('h3','双城气候 · 1991–2020','',box);
+   const grid=el('div',null,'pairPlots',box),slides=[];
+   const bounds=ok.length?{temps:ok.flatMap(c=>c.temps),rain:ok.flatMap(c=>c.rain)}:null;
+   rows.forEach((r,i)=>{
+     const cell=el('div',null,'pairPlot',grid),c=pairs[i];
+     el('strong',(i?'B  ':'A  ')+name(r),i?'second':'first',cell);
+     if(c){
+       el('p',c.source,'muted',cell);
+       slides.push(climatePlot(c.temps,c.rain,cell,bounds,month=>slides.forEach(set=>set(month))));
+     }else el('p','30 km 内无通过高差检查的站点，保留空缺。','muted',cell);
+     el('p',explanation(r,c),'pairReason',cell);
+   });
+   if(ok.length===2){
+     const mean=x=>x.temps.reduce((s,v)=>s+v,0)/12;
+     const sum=x=>x.rain.reduce((s,v)=>s+v,0);
+     el('p','A − B　月均温的算术平均差 '+(mean(ok[0])-mean(ok[1])).toFixed(1)+' °C　年降水差 '+Math.round(sum(ok[0])-sum(ok[1]))+' mm','muted',box);
+   }
  }
  function compare(){
   if(!route){
@@ -611,6 +703,7 @@ if(hk||station){
   button('查看三维剖面',()=>study(origin,active),acts,'primary','profile27');
   button('更换 B 城',()=>pair(origin),acts);
   button('结束对比',()=>single(origin),acts,'atlasLink');
+  compareClimate(origin,active);
   compareLight([origin,active]);
   const months=[6,12].map(m=>day(origin,m)-day(active,m));
   const m=Math.abs(months[0])>=Math.abs(months[1])?6:12;
@@ -621,6 +714,7 @@ if(hk||station){
  function paint(){
   if(!data)return;
   const interactive=layer.value==='city';
+  block.title='示意楼群按城市人口与缩放层级绘制，不代表实测建筑';
   chart.replaceChildren();examples.replaceChildren();
   season.hidden=layer.value!=='ocean';
   pop.hidden=block.parentElement.hidden=by('zoom27').hidden=!interactive;

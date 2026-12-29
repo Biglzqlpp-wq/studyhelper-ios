@@ -20,7 +20,7 @@ struct LearningFlowHub: View {
                                 subtitle: "找空档 · 10/20/30 分钟", trailing: "GAP") {
                         TimetableSchedulerPage()
                     }
-                    LSEntryTile(icon: "bag", title: "明日书包",
+                    LSEntryTile(icon: "bag", title: "出门自检",
                                 subtitle: "课表 / 任务 / 考试自动列", trailing: "TOMORROW") {
                         BackpackPage()
                     }

@@ -445,7 +445,7 @@ struct APIClient {
             "clientId": clientID,
             "consent": consent
         ], timeout: 140)
-        let result = try JSONDecoder().decode(EssayEnvelope.self, from: examPayload(data))
+        let result = try EssayKit.decode(data,kind:kind,text:text)
         try ensureEssayOK(result)
         return result
     }

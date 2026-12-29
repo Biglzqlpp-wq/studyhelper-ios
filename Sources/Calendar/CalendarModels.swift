@@ -52,6 +52,7 @@ struct CalendarEvent: Identifiable, Equatable {
     /// 对应系统日历里那条事件的标识；为空表示只存在 App 内。
     /// 有它就只做更新、不再新建，避免反复同步出现重复条目。
     var ekIdentifier: String?
+    var memoLevel: Int? = nil
 
     var dayKey: String { EventDate.dayKey(start) }
     var timeText: String { allDay ? "全天" : EventDate.timeKey(start) }
@@ -114,13 +115,19 @@ enum CalendarData {
                 remind: (row["remind"] as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? [],
                 done: row["done"] as? Bool ?? false,
                 note: row["note"] as? String ?? "",
-                ekIdentifier: row["ekIdentifier"] as? String
+                ekIdentifier: row["ekIdentifier"] as? String,
+                memoLevel: row["memoLevel"] as? Int
             )
         }
         .sorted { $0.start < $1.start }
     }
 
-    static func save(_ events: [CalendarEvent], to store: LocalStore) {
+    @discardableResult
+    static func save(_ events: [CalendarEvent], to store: LocalStore) -> Bool {
+        if let raw = store.rawValue(forKey:storageKey) {
+            guard let existing = raw as? [[String:Any]], existing.count == load(store).count else { return false }
+        }
+        guard Set(events.map(\.id)).count == events.count else { return false }
         let rows: [[String: Any]] = events.map { event in
             var row: [String: Any] = [
                 "id": event.id,
@@ -135,9 +142,16 @@ enum CalendarData {
             ]
             if let end = event.end { row["end"] = end.timeIntervalSince1970 }
             if let ekIdentifier = event.ekIdentifier { row["ekIdentifier"] = ekIdentifier }
+            if let level = event.memoLevel { row["memoLevel"] = level }
             return row
         }
-        store.setRawValue(rows, forKey: storageKey)
+        do {
+            _ = try store.commitStudyEdit(owner:store.spaceID, version:store.dataVersion, keys:[storageKey]) {
+                $0[storageKey] = rows
+            }
+            MemoAlarms.refresh(store)
+            return true
+        } catch { return false }
     }
 }
 

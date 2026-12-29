@@ -16,11 +16,15 @@ final class EssayStore: ObservableObject {
     private weak var store: LocalStore?
     private weak var sync: SyncEngine?
     private var user = ""
+    private var space = ""
+    private var revision = 0
+    private var epoch = 0
+    private var recordsReady = true
+    private var active: Bool { !space.isEmpty && space == store?.spaceID && space == sync?.currentSpace }
     private var kindDrafts: [EssayKind: EssayDraft] = [:]
     private var gradeGeneration = 0
     private var historyGeneration = 0
     private var detailGeneration = 0
-    private let localCapacity = 20
 
     private static let draftKey = "ios.essay.draft"
     private static let entriesKey = "ios.essay.reports"
@@ -48,7 +52,10 @@ final class EssayStore: ObservableObject {
     func prepare(store: LocalStore, sync: SyncEngine, user: String) {
         self.store = store
         self.sync = sync
-        guard self.user != user else { return }
+        guard self.user != user || space != store.spaceID else { return }
+        space = store.spaceID
+        epoch += 1
+        progressHint = nil
         self.user = user
         gradeGeneration += 1
         historyGeneration += 1
@@ -93,6 +100,8 @@ final class EssayStore: ObservableObject {
         }.sorted {
             ($0.date ?? .distantPast) > ($1.date ?? .distantPast)
         }
+        recordsReady = (store.rawValue(forKey:Self.entriesKey) == nil || store.rawValue(forKey:Self.entriesKey) is [[String:Any]]) && raw.count == entries.count
+        if !recordsReady { errorText = "有历史报告无法读取，已暂停历史写入。请先备份。" }
     }
 
     func updatePrompt(_ value: String) {
@@ -122,7 +131,7 @@ final class EssayStore: ObservableObject {
     }
 
     private func persistDraft() {
-        guard let store else { return }
+        guard active, let store else { return }
         var raw: [String: Any] = [:]
         for (kind, value) in kindDrafts {
             raw[kind.rawValue] = [
@@ -150,13 +159,6 @@ final class EssayStore: ObservableObject {
         progressHint = "正在执行本地快评…"
         defer { busy = false; progressHint = nil }
 
-        let subID = "ios-loc-" + UUID().uuidString.prefix(12).lowercased()
-        if let sync, let client = await sync.activeClient(),
-           let resp = try? await client.localGradeEssay(kind: kind.rawValue, prompt: draft.prompt, text: text, submissionID: subID),
-           let entry = resp.entry {
-            insert(entry)
-            return entry
-        }
         let localEntry = LocalEssayEvaluator.evaluate(kind: kind, prompt: draft.prompt, text: text)
         insert(localEntry)
         return localEntry
@@ -175,44 +177,48 @@ final class EssayStore: ObservableObject {
         busy = true
         errorText = nil
         progressHint = "正在提交电脑离线深评（qwen2.5:1.5b）…"
-        defer { busy = false; progressHint = nil }
+        let owner = epoch
+        let submitted = draft.prompt
+        defer { if owner == epoch { busy = false; progressHint = nil } }
         do {
-            guard let client = await sync.activeClient() else {
-                errorText = "未连接到电脑服务端，已为你自动转为手机端离线快评。"
-                let fallback = LocalEssayEvaluator.evaluate(kind: kind, prompt: draft.prompt, text: text)
-                insert(fallback)
-                return fallback
-            }
-            let subID = "ios-deep-" + UUID().uuidString.prefix(12).lowercased()
-            let job = try await client.startOfflineDeepEssay(kind: kind.rawValue, prompt: draft.prompt, text: text, submissionID: subID)
+            guard let client = await sync.activeClient(), owner == epoch, active,
+                  LocalStore.accountSpace(client.user) == space else { throw APIError.badPayload }
+            let job = try await client.startOfflineDeepEssay(kind:kind.rawValue,prompt:submitted,text:text,submissionID:"ios-deep-"+UUID().uuidString.lowercased())
             guard let jid = job.jobId else { throw APIError.badPayload }
             for _ in 0..<75 {
-                try await Task.sleep(nanoseconds: 2_000_000_000)
-                let polled = try await client.pollEssayJob(id: jid)
-                if polled.status == "done", let entry = polled.entry {
+                try await Task.sleep(nanoseconds:2_000_000_000)
+                guard owner == epoch, active else { return nil }
+                let reply = try await client.pollEssayJob(id:jid)
+                guard owner == epoch, active else { return nil }
+                if reply.status == "done", let entry = reply.entry, entry.kind == kind.rawValue,
+                   entry.text.trimmingCharacters(in:.whitespacesAndNewlines) == text {
                     insert(entry)
                     return entry
                 }
-                progressHint = "\(polled.message ?? "电脑本地模型分析中…") (\(polled.progress ?? 10)%)"
+                if reply.status == "failed" || reply.status == "error" { break }
             }
-            errorText = "电脑深评超时，请稍后在历史中查看。"
-            return nil
-        } catch {
-            errorText = error.localizedDescription
-            return nil
-        }
+        } catch { if Task.isCancelled { return nil } }
+        guard owner == epoch, active else { return nil }
+        errorText = "未收到完整电脑报告，已在手机上离线复核。"
+        let fallback = LocalEssayEvaluator.evaluate(kind:kind,prompt:submitted,text:text)
+        insert(fallback)
+        return fallback
     }
 
     /// 保存修改稿（原文永不覆盖）
     func saveRevision(for entry: EssayEntry, revisedText: String, accepted: [String], rejected: [String]) async -> EssayEntry {
         let trimmed = revisedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 20 else { return entry }
-        if let sync, let client = await sync.activeClient(),
+        guard active, entry.revisions?.last?.text != trimmed else { return entry }
+        let owner = epoch
+        if !entry.report.isOffline, let sync, let client = await sync.activeClient(),
+           owner == epoch, active, LocalStore.accountSpace(client.user) == space,
            let resp = try? await client.saveEssayRevision(id: entry.id, text: trimmed, accepted: accepted, rejected: rejected),
-           let updated = resp.entry {
+           let updated = resp.entry, updated.id == entry.id, owner == epoch, active {
             insert(updated)
             return updated
         }
+        guard owner == epoch, active else { return entry }
         // 断网本地留存修改稿
         let localRep = LocalEssayEvaluator.evaluate(kind: entry.category, prompt: entry.prompt, text: trimmed).report
         var revs = entry.revisions ?? []
@@ -238,16 +244,22 @@ final class EssayStore: ObservableObject {
 
     /// 端到端加密同步作文记录（与 Windows 客户端互通）
     func syncE2EE() async {
-        let pass = E2EEKeychain.load(user: user)
-        guard !pass.isEmpty, let sync, let client = await sync.activeClient() else { return }
-        if let merged = try? await E2EEVaultClient.syncNamespace("essays", localItems: entries, client: client, passphrase: pass) {
-            entries = Array(merged.prefix(localCapacity))
+        let owner = epoch, rev = revision
+        guard active, recordsReady, let sync, let client = await sync.activeClient(), owner == epoch, active,
+              rev == revision, LocalStore.accountSpace(client.user) == space else { return }
+        let pass = E2EEKeychain.load(user:client.user)
+        guard !pass.isEmpty else { return }
+        let current: @MainActor () -> Bool = { [weak self] in
+            self?.epoch == owner && self?.revision == rev && self?.active == true && !Task.isCancelled
+        }
+        if let merged = try? await E2EEVaultClient.syncNamespace("essays",localItems:entries,client:client,passphrase:pass,stillCurrent:current), current() {
+            entries = merged
             persistEntries()
         }
     }
 
     func grade() async -> EssayEntry? {
-        guard !busy, let store, let sync else { return nil }
+        guard !busy, active, let sync else { return nil }
         let kind = selectedKind
         let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 20 else {
@@ -269,14 +281,14 @@ final class EssayStore: ObservableObject {
             guard let client = await sync.activeClient() else {
                 throw APIError.server("连不上服务。草稿已保存在本机，恢复连接后可继续批改。")
             }
-            guard generation == gradeGeneration else { return nil }
+            guard generation == gradeGeneration, active, LocalStore.accountSpace(client.user) == space else { return nil }
             let response = try await client.gradeEssay(
                 kind: kind.rawValue,
                 prompt: submittedPrompt,
                 text: text,
                 clientID: UUID().uuidString
             )
-            guard generation == gradeGeneration else { return nil }
+            guard generation == gradeGeneration, active else { return nil }
             guard let entry = response.entry else { throw APIError.badPayload }
             insert(entry)
             remainingToday = max(0, (response.limit ?? 20) - (response.used ?? 0))
@@ -286,12 +298,11 @@ final class EssayStore: ObservableObject {
             return entry
         } catch {
             guard generation == gradeGeneration else { return nil }
-            if case APIError.unauthorized = error {
-                errorText = "登录凭据已失效。草稿已保留，请重新登录后再批改。"
-            } else {
-                errorText = error.localizedDescription
-            }
-            return nil
+            guard active, !Task.isCancelled else { return nil }
+            errorText = "在线报告未通过校验或主站离线，已在手机上重新快评。"
+            let entry = LocalEssayEvaluator.evaluate(kind:kind,prompt:submittedPrompt,text:text)
+            insert(entry)
+            return entry
         }
     }
 
@@ -354,7 +365,6 @@ final class EssayStore: ObservableObject {
     private func insert(_ entry: EssayEntry) {
         entries.removeAll { $0.id == entry.id }
         entries.insert(entry, at: 0)
-        entries = Array(entries.prefix(localCapacity))
         persistEntries()
         let row = summary(entry)
         remoteHistory.removeAll { $0.id == entry.id }
@@ -362,13 +372,19 @@ final class EssayStore: ObservableObject {
     }
 
     private func persistEntries() {
-        guard let store else { return }
+        guard active, recordsReady, let store else { return }
+        revision += 1
         let raw = entries.compactMap { entry -> [String: Any]? in
             guard let data = try? JSONEncoder().encode(entry),
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             return object
         }
-        store.setRawValue(raw, forKey: Self.entriesKey)
+        guard raw.count == entries.count else { errorText = "报告编码失败，原记录已保留。"; return }
+        do {
+            _ = try store.commitStudyEdit(owner:space,version:store.dataVersion,keys:[Self.entriesKey]) {
+                $0[Self.entriesKey] = raw
+            }
+        } catch { errorText = "报告未保存，请先检查本机剩余空间。" }
     }
 
     private func summary(_ entry: EssayEntry) -> EssayHistorySummary {

@@ -37,7 +37,7 @@ final class TodayHandoffManager: ObservableObject {
         lastSyncNotice = ""
         if let d = UserDefaults.standard.data(forKey: cacheKey),
            let arr = try? JSONDecoder().decode([HandoffPacket].self, from: d) {
-            localPackets = arr
+            localPackets = arr.filter { !$0.id.hasPrefix("notice.") && !$0.id.hasPrefix("memo.") }
             applyMerged(arr)
         }
     }
@@ -55,7 +55,7 @@ final class TodayHandoffManager: ObservableObject {
     }
 
     private func applyMerged(_ packets: [HandoffPacket]) {
-        localPackets = packets.filter { !$0.id.hasPrefix("habits.") }
+        localPackets = packets.filter { !$0.id.hasPrefix("habits.") && !$0.id.hasPrefix("notice.") && !$0.id.hasPrefix("memo.") }
         persist()
         if let h = packets.first(where: { $0.id == "latest_handoff" && $0.sourceDevice == "windows" && !$0.title.isEmpty }) {
             incomingHandoff = h
@@ -140,7 +140,9 @@ final class TodayHandoffManager: ObservableObject {
               id == LocalStore.accountSpace(client.user) else { return }
         let pass = E2EEKeychain.load(user: client.user)
         guard !pass.isEmpty else { return }
-        if let merged = try? await E2EEVaultClient.syncNamespace("handoff_v2", localItems: localPackets, client: client, passphrase: pass) {
+        if let merged = try? await E2EEVaultClient.syncNamespace("handoff_v2", localItems: localPackets, client: client, passphrase: pass, stillCurrent: { [weak self] in
+            self?.space == id && sync.currentSpace == id && !Task.isCancelled
+        }) {
             guard id == space, space == sync.currentSpace else { return }
             applyMerged(merged)
         }
@@ -168,12 +170,17 @@ struct HandoffContinuityStrip: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
     @ObservedObject private var handoff = TodayHandoffManager.shared
+    @ObservedObject private var relay = DeviceRelay.shared
     @State private var playingBvid: String? = nil
     @State private var noticeText: String = ""
 
     var body: some View {
         VStack(spacing: 6) {
             // 1. 来自 Windows 电脑的实时进度接力棒
+            if relay.data.active && relay.data.unread > 0 {
+                Button("来自电脑 · " + String(relay.data.unread),systemImage:"tray.full") { relay.presented = true }
+                    .buttonStyle(.bordered)
+            }
             if let h = handoff.incomingHandoff {
                 Button {
                     DSHaptics.tap()

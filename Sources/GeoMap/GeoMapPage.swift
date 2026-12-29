@@ -3,6 +3,7 @@ import WebKit
 
 /// 双端共用离线图层、格网、剖面和题目。区域条目仍从原生资料库读取。
 struct GeoMapPage: View {
+    @Environment(\.studyAllowsMotion) private var allowsMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var local: LocalStore
@@ -57,7 +58,7 @@ struct GeoMapPage: View {
                 }
                 Spacer()
             } else {
-                OfflineStudyAtlas(scope: local.spaceFileToken, light: scheme == .light, uiStyle: uiStyle,
+                OfflineStudyAtlas(scope: local.spaceFileToken, light: scheme == .light, uiStyle: uiStyle, motionEnabled: allowsMotion,
                                   topic: initialTopic,
                                   review: reviewErrors, question: initialQuestion, revision: answersRevision,
                                   onTimed: startPractice, onFailure: { failed = true }, onRegion: openRegion)
@@ -105,6 +106,9 @@ enum GeographyPractice {
         guard let items = value as? [String] else { return [] }
         return Set(items.prefix(27).filter { $0.count == 3 && $0.range(of: "^[0-8]-[0-2]$", options: .regularExpression) != nil }).sorted()
     }
+    static func places(_ values: Any?) -> [Int] {
+        Array((values as? [Int] ?? []).prefix(9)).map { (-1...1).contains($0) ? $0 : 0 }
+    }
     static func grade(_ id: String, correct: Bool, scope: String) {
         guard !keys([id]).isEmpty else { return }
         let value = UserDefaults.standard.dictionary(forKey: key(scope))
@@ -115,7 +119,7 @@ enum GeographyPractice {
         } else {
             solved.remove(id); missed.insert(id)
         }
-        UserDefaults.standard.set(["missed": missed.sorted(), "solved": solved.sorted()], forKey: key(scope))
+        UserDefaults.standard.set(["missed": missed.sorted(), "solved": solved.sorted(), "places": places(value?["places"])] as [String: Any], forKey: key(scope))
     }
 
     static func missed(_ scope: String) -> Int {
@@ -127,6 +131,16 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
     let scope: String
     let light: Bool
     let uiStyle: StudyUIStyle
+    let motionEnabled: Bool
+
+    private var displayScript: String {
+        // The inline atlas bootstrap runs before any terrain scripts or asynchronous messages.
+        "window.studyAtlasDisplay = {tone:'\(light ? "day" : "night")',style:'\(uiStyle.rawValue)',motion:'\(motionEnabled ? "on" : "off")'};"
+    }
+
+    private var motionScript: String {
+        "document.documentElement.dataset.motion = '\(motionEnabled ? "on" : "off")';"
+    }
     let topic: Int?
     let review: Bool
     let question: Int?
@@ -138,6 +152,9 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: displayScript, injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(context.coordinator, name: "geoStudy")
         let view = WKWebView(frame: .zero, configuration: configuration)
@@ -148,8 +165,9 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
         view.allowsLinkPreview = false
         let scripts = ["geo-routes", "geo-relief", "geo-regional", "geo-vector", "geo-vector-0",
                        "geo-vector-1", "geo-vector-2", "world-natural", "geo_world_rivers_10m",
-                       "geo-city-dem", "wave-climate", "world-atlas"]
+                       "geo-city-dem", "wave-climate", "world-atlas", "geo-city-data", "city-scene", "city-model"]
         guard let url = Bundle.main.url(forResource: "atlas", withExtension: "html", subdirectory: "Geo"),
+              Bundle.main.url(forResource: "city-model", withExtension: "css", subdirectory: "Geo") != nil,
               scripts.allSatisfy({ Bundle.main.url(forResource: $0, withExtension: "js", subdirectory: "Geo") != nil }) else {
             DispatchQueue.main.async { onFailure() }
             return view
@@ -162,16 +180,23 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         let changed = context.coordinator.parent.light != light
         let styleChanged = context.coordinator.parent.uiStyle != uiStyle
+        let motionChanged = context.coordinator.parent.motionEnabled != motionEnabled
         let refresh = context.coordinator.parent.revision != revision
         context.coordinator.parent = self
         if refresh {
             let data = UserDefaults.standard.dictionary(forKey: GeographyPractice.key(scope)) ?? [:]
-            let answer = ["missed": GeographyPractice.keys(data["missed"]), "solved": GeographyPractice.keys(data["solved"])]
+            let answer: [String: Any] = ["places": GeographyPractice.places(data["places"]), "missed": GeographyPractice.keys(data["missed"]), "solved": GeographyPractice.keys(data["solved"])]
             if let bytes = try? JSONSerialization.data(withJSONObject: answer), let json = String(data: bytes,encoding:.utf8) {
                 view.evaluateJavaScript("window.geoRestore?.(\(json))")
             }
         }
         // geoRestore 会重建练习。仅切换外观时保留答题进度、地图视角与缩放。
+        if motionChanged || styleChanged || changed {
+            let scripts = view.configuration.userContentController
+            scripts.removeAllUserScripts()
+            scripts.addUserScript(WKUserScript(source: displayScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        if motionChanged { view.evaluateJavaScript(motionScript) }
         if styleChanged {
             view.evaluateJavaScript("document.documentElement.dataset.uiStyle = '\(uiStyle.rawValue)'")
         }
@@ -212,7 +237,7 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
             switch kind {
             case "geo-ready":
                 let data = UserDefaults.standard.dictionary(forKey: key) ?? [:]
-                var payload: [String: Any] = ["missed": GeographyPractice.keys(data["missed"]),
+                var payload: [String: Any] = ["places": GeographyPractice.places(data["places"]), "missed": GeographyPractice.keys(data["missed"]),
                                              "solved": GeographyPractice.keys(data["solved"]),
                                              "light": parent.light, "uiStyle": parent.uiStyle.rawValue,
                                              "review": parent.review]
@@ -220,11 +245,11 @@ private struct OfflineStudyAtlas: UIViewRepresentable {
                 if let question = parent.question, (0...2).contains(question) { payload["question"] = question }
                 guard let bytes = try? JSONSerialization.data(withJSONObject: payload),
                       let json = String(data: bytes, encoding: .utf8) else { return }
-                message.webView?.evaluateJavaScript("window.geoRestore(\(json))")
+                message.webView?.evaluateJavaScript(parent.motionScript + "window.geoRestore(\(json))")
             case "geo-drill":
                 if let i = body["topic"] as? Int, (0...8).contains(i) { parent.onTimed(i) }
             case "geo-result":
-                let item = ["missed": GeographyPractice.keys(body["missed"]), "solved": GeographyPractice.keys(body["solved"])]
+                let item: [String: Any] = ["places": GeographyPractice.places(body["places"]), "missed": GeographyPractice.keys(body["missed"]), "solved": GeographyPractice.keys(body["solved"])]
                 UserDefaults.standard.set(item, forKey: key)
             case "geo-region":
                 guard let lon = body["lon"] as? Double, let lat = body["lat"] as? Double, let height = body["height"] as? Double,

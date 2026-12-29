@@ -152,6 +152,7 @@ struct OverviewPage: View {
 
     @State private var reschedulePreview: ReschedulePreviewV3?
     @State private var previewBusy: Bool = false
+    @State private var previewTicket = UUID()
 
     @State private var quickDrillChoice: Int = Calendar.current.component(.hour, from: Date()) < 14 ? 0 : 1
 
@@ -289,6 +290,11 @@ struct OverviewPage: View {
         .animation(.easeInOut(duration: 0.2), value: homeModeRaw)
         .onChange(of: store.spaceID) { _, _ in
             homeModeRaw = "overview"; analyticsWeek = nil
+            previewTicket = UUID()
+            previewBusy = false
+            reschedulePreview = nil
+            showLightenSheet = false
+            showRescheduleSheet = false
             relaxClockActive=false; start5Active=false; readingPaused=false; start5DoneSheet=false
             switchingToMode=nil; showWeeklyDigestModal=false; showIdeaSheet=false; showRaidSheet=false
         }
@@ -380,7 +386,13 @@ struct OverviewPage: View {
                 .environmentObject(store)
                 .environmentObject(sync)
         }
-        .sheet(isPresented: $showLightenSheet) {
+        .sheet(isPresented: $showLightenSheet, onDismiss: {
+            previewTicket = UUID()
+            previewBusy = false
+            if let preview = reschedulePreview, plannerV3.isCurrent(preview, in: store) {
+                showRescheduleSheet = true
+            }
+        }) {
             lightenWorkloadSheet
         }
         .sheet(isPresented: $showWeeklyPoster) {
@@ -399,13 +411,11 @@ struct OverviewPage: View {
                 RelaxAdBlockBrowserSheet(site: site)
             }
         }
-        .sheet(isPresented: $showRescheduleSheet) {
-            if let preview = reschedulePreview {
+        .sheet(isPresented: $showRescheduleSheet, onDismiss: { reschedulePreview = nil }) {
+            if let preview = reschedulePreview, preview.owner == store.spaceID {
                 ReschedulePreviewSheet(preview: preview) {
-                    Task {
-                        _ = await plannerV3.applyReschedule(preview, store: store, sync: sync)
-                        showRescheduleSheet = false
-                    }
+                    plannerV3.applyReschedule(preview, store: store)
+                    showRescheduleSheet = false
                 }
             }
         }
@@ -1826,7 +1836,7 @@ struct OverviewPage: View {
     private var lightenWorkloadSheet: some View {
         NavigationStack {
             LSPage(no: "EASE", en: "LIGHTEN", title: "写不完了？帮我减负",
-                   subtitle: "选一下你今晚的状态，系统把非锁定任务顺延到明天，随时可以一键撤销。",
+                   subtitle: "先预览，再决定把哪些任务顺延到明天。",
                    sideTop: "\(plannerV3.budgetMinutes)m", sideBottom: "UNDOABLE", back: false) {
 
                 DSCard(padding: 14) {
@@ -1852,12 +1862,19 @@ struct OverviewPage: View {
                         Button {
                             DSHaptics.tap()
                             previewBusy = true
+                            let ticket = UUID(), owner = store.spaceID
+                            previewTicket = ticket
                             Task {
-                                let p = await plannerV3.previewReschedule(tasks: tasks, store: store, sync: sync)
-                                reschedulePreview = p
+                                guard previewTicket == ticket, owner == store.spaceID else { return }
+                                let result = await plannerV3.previewReschedule(tasks: tasks, store: store, sync: sync)
+                                guard previewTicket == ticket, owner == store.spaceID, showLightenSheet else { return }
                                 previewBusy = false
+                                guard let result else {
+                                    GlobalToastCenter.shared.show("任务已变化或有重名，请核对今日计划。", isError: true)
+                                    return
+                                }
+                                reschedulePreview = result
                                 showLightenSheet = false
-                                showRescheduleSheet = true
                             }
                         } label: {
                             Text(previewBusy ? "测算中…" : "查看今晚顺延方案（先预览再确认）")
@@ -1866,12 +1883,9 @@ struct OverviewPage: View {
                         .buttonStyle(LSButtonStyle(kind: .primary))
                         .disabled(previewBusy || pendingTasks.isEmpty)
 
-                        if plannerV3.canUndo {
+                        if plannerV3.canUndo(in: store) {
                             Button("一键撤销上次顺延") {
-                                Task {
-                                    _ = await plannerV3.undoLastReschedule(store: store, sync: sync)
-                                    showLightenSheet = false
-                                }
+                                if plannerV3.undoLastReschedule(store: store) { showLightenSheet = false }
                             }
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .buttonStyle(LSButtonStyle(kind: .ghost))

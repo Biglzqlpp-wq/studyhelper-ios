@@ -1,4 +1,3 @@
-import EventKit
 import Foundation
 import SwiftUI
 
@@ -54,13 +53,16 @@ struct RescheduleDiffItem: Identifiable, Equatable {
 }
 
 struct ReschedulePreviewV3: Equatable {
+    let owner: String
+    let version: Int
+    let day: String
+    let locks: Set<String>
     let source: String // "node-core" | "ios-local"
     let budgetMinutes: Int
     let beforeMinutes: Int
     let afterMinutes: Int
     let targetTomorrowKey: String
     let diffs: [RescheduleDiffItem]
-    let serverSnapshotId: String?
 
     var deferredCount: Int {
         diffs.filter { $0.action == "defer" }.count
@@ -68,10 +70,8 @@ struct ReschedulePreviewV3: Equatable {
 }
 
 private struct PlannerUndoRecord {
-    let movedTaskIDs: [String]
-    let fromDate: String
-    let toDate: String
-    let serverUndoAvailable: Bool
+    let receipt: LocalStore.StudyEditReceipt
+    let count: Int
     let createdEventIDs: [String]
 }
 
@@ -106,11 +106,7 @@ final class LocalPlannerV3Store: ObservableObject {
             UserDefaults.standard.set(syncCalendarOnReschedule, forKey: scoped(Keys.syncCalendar))
         }
     }
-    @Published private(set) var canUndo: Bool = false
-    @Published private(set) var lastUndoSummary: String = ""
-
-    private var undoStack: [PlannerUndoRecord] = []
-
+    @Published private var lastUndo: PlannerUndoRecord?
     private var scope = ""
     private func scoped(_ key: String) -> String { key + "." + scope }
     private init() {
@@ -138,9 +134,7 @@ final class LocalPlannerV3Store: ObservableObject {
         budgetMinutes = max(0, min(600, d.object(forKey: key(Keys.budget)) as? Int ?? 120))
         lockedTaskIDs = Set(d.stringArray(forKey: key(Keys.locks)) ?? [])
         syncCalendarOnReschedule = d.bool(forKey: key(Keys.syncCalendar))
-        undoStack.removeAll()
-        lastUndoSummary = ""
-        canUndo = false
+        lastUndo = nil
     }
 
     func selectEnergy(_ level: EnergyLevelV3) {
@@ -165,277 +159,195 @@ final class LocalPlannerV3Store: ObservableObject {
     }
 
     func totalPendingMinutes(tasks: [PlanTask], store: LocalStore) -> Int {
-        tasks.filter { store.status(for: $0.id) != "done" }
+        tasks.filter { !$0.markedComplete && store.status(for: $0.id) != "done" }
             .reduce(0) { $0 + estimatedMinutes(for: $1) }
     }
 
-    /// 预览动态重排 Diff（优先请求电脑端 /api/v3/planner/reschedule/preview，离线 0ms 本地同算法）。
-    func previewReschedule(tasks: [PlanTask], store: LocalStore, sync: SyncEngine) async -> ReschedulePreviewV3 {
-        let pending = tasks.filter { store.status(for: $0.id) != "done" }
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-        let tomorrowKey = TaskDate.taskKey(for: tomorrow)
-        let beforeMin = pending.reduce(0) { $0 + estimatedMinutes(for: $1) }
-
-        // 1. 尝试电脑 Node 3.0 核心
-        let payloadTasks: [[String: Any]] = pending.map { t in
-            [
-                "id": t.id,
-                "taskId": t.taskUUID ?? t.id,
-                "name": t.name,
-                "minutes": estimatedMinutes(for: t),
-                "locked": lockedTaskIDs.contains(t.id),
-                "floor": !(t.floor ?? "").isEmpty
-            ]
+    private func canMove(_ task: PlanTask, to day: String, store: LocalStore) -> Bool {
+        let timer = store.timer(for: task.id)
+        guard !lockedTaskIDs.contains(task.id), !task.markedComplete, task.studySegments.isEmpty,
+              task.matchesDay(Date()), timer.status == "todo", timer.elapsedMs == 0, timer.lastStart == nil
+        else { return false }
+        if let due = task.dueDate, !due.isEmpty {
+            guard due > day || (due == day && (task.dueTime ?? "").isEmpty) else { return false }
         }
-        let body: [String: Any] = [
-            "energy": energy.rawValue,
-            "budgetMinutes": budgetMinutes,
-            "lockedIds": Array(lockedTaskIDs),
-            "tasks": payloadTasks
-        ]
-        if let res = await TodayOSCoreMonitor.postJSON(path: "api/v3/planner/reschedule/preview", body: body, sync: sync, timeout: 4),
-           (res["ok"] as? Bool) == true,
-           let rawDiffs = res["diffs"] as? [[String: Any]], !rawDiffs.isEmpty {
-            let diffs: [RescheduleDiffItem] = rawDiffs.compactMap { row in
-                guard let id = (row["id"] as? String) ?? (row["taskId"] as? String) else { return nil }
-                return RescheduleDiffItem(
-                    id: id,
-                    taskName: (row["name"] as? String) ?? (row["title"] as? String) ?? "任务",
-                    minutes: (row["minutes"] as? Int) ?? 25,
-                    action: (row["action"] as? String) ?? "keep",
-                    reason: (row["reason"] as? String) ?? "预算重排建议",
-                    targetDate: (row["targetDate"] as? String) ?? tomorrowKey
-                )
-            }
-            let afterMin = (res["afterMinutes"] as? Int)
-                ?? diffs.filter { $0.action != "defer" }.reduce(0) { $0 + $1.minutes }
-            return ReschedulePreviewV3(
-                source: "node-core",
-                budgetMinutes: budgetMinutes,
-                beforeMinutes: beforeMin,
-                afterMinutes: afterMin,
-                targetTomorrowKey: tomorrowKey,
-                diffs: diffs,
-                serverSnapshotId: res["previewId"] as? String
-            )
-        }
-
-        // 2. 电脑关机/无网：iOS 本地同口径确定性重排（锁定项 & 保底项优先保留，其余超预算顺延明日）
-        var used = 0
-        var diffs: [RescheduleDiffItem] = []
-
-        // 先计入锁定项
-        let locked = pending.filter { lockedTaskIDs.contains($0.id) }
-        let unlocked = pending.filter { !lockedTaskIDs.contains($0.id) }
-
-        for t in locked {
-            let m = estimatedMinutes(for: t)
-            used += m
-            diffs.append(RescheduleDiffItem(
-                id: t.id, taskName: t.name, minutes: m,
-                action: "keep", reason: "已手动锁定（🔒）", targetDate: t.date
-            ))
-        }
-
-        // 非锁定项中，带保底标签的优先
-        let sortedUnlocked = unlocked.sorted { a, b in
-            let af = !(a.floor ?? "").isEmpty
-            let bf = !(b.floor ?? "").isEmpty
-            if af != bf { return af }
-            return estimatedMinutes(for: a) <= estimatedMinutes(for: b)
-        }
-
-        for t in sortedUnlocked {
-            let m = estimatedMinutes(for: t)
-            if used + m <= budgetMinutes || (used == 0 && diffs.isEmpty) {
-                used += m
-                diffs.append(RescheduleDiffItem(
-                    id: t.id, taskName: t.name, minutes: m,
-                    action: "keep", reason: "在今日 \(budgetMinutes) 分钟预算内", targetDate: t.date
-                ))
-            } else {
-                diffs.append(RescheduleDiffItem(
-                    id: t.id, taskName: t.name, minutes: m,
-                    action: "defer", reason: "超出当前\(energy.label)预算，顺延至明日 \(tomorrowKey)", targetDate: tomorrowKey
-                ))
-            }
-        }
-
-        return ReschedulePreviewV3(
-            source: "ios-local",
-            budgetMinutes: budgetMinutes,
-            beforeMinutes: beforeMin,
-            afterMinutes: used,
-            targetTomorrowKey: tomorrowKey,
-            diffs: diffs,
-            serverSnapshotId: nil
-        )
+        let text = task.name + (task.type ?? "")
+        return !["课表","上课","班会","必交","考试","周测","月考","固定"].contains { text.contains($0) }
     }
 
-    /// 应用动态重排，支持一键撤销，并联动更新系统「学习助手」日历（已授权时静默生效）。
-    @discardableResult
-    func applyReschedule(_ preview: ReschedulePreviewV3, store: LocalStore, sync: SyncEngine) async -> Bool {
-        let deferIDs = Set(preview.diffs.filter { $0.action == "defer" }.map(\.id))
-        guard !deferIDs.isEmpty else {
-            GlobalToastCenter.shared.show("当前任务已在预算内，无需顺延")
-            return false
+    func isCurrent(_ preview: ReschedulePreviewV3, in store: LocalStore) -> Bool {
+        preview.owner == store.spaceID && preview.version == store.dataVersion &&
+        scope == store.spaceFileToken && preview.day == TaskDate.dayKey(for: Date()) &&
+        preview.budgetMinutes == budgetMinutes && preview.locks == lockedTaskIDs
+    }
+
+    /// 电脑预览可能跨多天。只有目标确为明天且与本机逐项匹配时，才用于“顺延到明日”。
+    func previewReschedule(tasks: [PlanTask], store: LocalStore, sync: SyncEngine) async -> ReschedulePreviewV3? {
+        activate(store: store)
+        let owner = store.spaceID, version = store.dataVersion, now = Date()
+        let day = TaskDate.dayKey(for: now), budget = budgetMinutes, locks = lockedTaskIDs
+        let pending = tasks.filter { !$0.markedComplete && store.status(for: $0.id) != "done" }
+        guard !pending.isEmpty, Set(pending.map(\.id)).count == pending.count,
+              let tomorrow = Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: now)
+        else { return nil }
+        let target = TaskDate.dayKey(for: tomorrow), short = TaskDate.taskKey(for: tomorrow)
+        let rows = (store.rawValue(forKey: "计划") as? [String: Any])?["任务"] as? [[String: Any]] ?? []
+        let pinned = Set(rows.compactMap { row -> String? in
+            guard row["locked"] as? Bool == true || row["fixed"] as? Bool == true || row["weekSegments"] != nil else { return nil }
+            return "\(row["日期"] as? String ?? "")|\(row["时段"] as? String ?? "")|\(row["名称"] as? String ?? "")"
+        })
+        let occupied = Set(store.allTasks().map(\.id))
+        let movable = pending.filter {
+            !pinned.contains($0.id) && canMove($0, to: target, store: store) &&
+            !occupied.contains("\(short)|\($0.slot)|\($0.name)")
         }
-
-        let todayKey = TaskDate.taskKey(for: Date())
-        let toDate = preview.targetTomorrowKey
-        let toFullDate: String = {
-            let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd"
-            return f.string(from: tomorrow)
-        }()
-
-        // 1. 先本地原子落盘，绝不丢数据
-        var movedIDs: [String] = []
-        var movedNames: [String] = []
-        store.mutate { root in
-            guard var plan = root["计划"] as? [String: Any],
-                  var tasks = plan["任务"] as? [[String: Any]] else { return }
-            for idx in tasks.indices {
-                let row = tasks[idx]
-                let legacy = "\(row["日期"] as? String ?? "")|\(row["时段"] as? String ?? "")|\(row["名称"] as? String ?? "")"
-                let uid = (row["id"] as? String) ?? (row["taskId"] as? String) ?? legacy
-                if deferIDs.contains(uid) || deferIDs.contains(legacy) {
-                    tasks[idx]["日期"] = toDate
-                    tasks[idx]["fullDate"] = toFullDate
-                    movedIDs.append(uid)
-                    if let name = row["名称"] as? String { movedNames.append(name) }
+        let allowed = Set(movable.map(\.id))
+        let fixed = pending.filter { !allowed.contains($0.id) }
+        var used = fixed.reduce(0) { $0 + estimatedMinutes(for: $1) }
+        let before = pending.reduce(0) { $0 + estimatedMinutes(for: $1) }
+        var deferred = Set<String>()
+        var source = "ios-local"
+        if before > budget, !movable.isEmpty {
+            // 只请求建议。任务内容留在已有存档，不在请求体里再发标题或备注。
+            let body: [String: Any] = ["today": day, "energy": energy.rawValue, "budgetMin": budget,
+                                       "lockedKeys": fixed.compactMap(\.taskUUID)]
+            if let response = await TodayOSCoreMonitor.postJSON(path: "api/v3/planner/reschedule/preview", body: body, sync: sync, timeout: 4),
+               response["ok"] as? Bool == true, response["today"] as? String == day,
+               let moves = response["moves"] as? [[String: Any]], !moves.isEmpty {
+                let keys = Set(moves.compactMap { $0["key"] as? String })
+                if keys.count == moves.count, keys.isSubset(of: allowed),
+                   moves.allSatisfy({ ($0["fromDate"] as? String) == day && ($0["toDate"] as? String) == target }),
+                   keys.count < pending.count {
+                    deferred = keys
+                    source = "node-core"
                 }
             }
-            plan["任务"] = tasks
-            root["计划"] = plan
-        }
-        guard !movedIDs.isEmpty else { return false }
-
-        // 2. 在线同步通知电脑 Node 核心
-        var serverApplied = false
-        let applyBody: [String: Any] = [
-            "energy": energy.rawValue,
-            "budgetMinutes": preview.budgetMinutes,
-            "deferIds": movedIDs,
-            "targetDate": toDate
-        ]
-        if let res = await TodayOSCoreMonitor.postJSON(path: "api/v3/planner/reschedule/apply", body: applyBody, sync: sync, timeout: 4),
-           (res["ok"] as? Bool) == true {
-            serverApplied = true
-        }
-
-        // 3. #5 若系统「学习助手」日历已授权，顺手写入明日延后日程提醒（未授权则静默跳过）
-        var createdCalendarIDs: [String] = []
-        if syncCalendarOnReschedule {
-            createdCalendarIDs = writeTomorrowCalendarBlocks(taskNames: movedNames)
-        }
-
-        let record = PlannerUndoRecord(
-            movedTaskIDs: movedIDs,
-            fromDate: todayKey,
-            toDate: toDate,
-            serverUndoAvailable: serverApplied,
-            createdEventIDs: createdCalendarIDs
-        )
-        undoStack.append(record)
-        canUndo = true
-        lastUndoSummary = "已顺延 \(movedIDs.count) 项至明日 \(toDate)"
-
-        GlobalToastCenter.shared.show(
-            lastUndoSummary,
-            undoTitle: "一键撤销",
-            duration: 5.5
-        ) { [weak self] in
-            guard let self else { return }
-            Task { @MainActor in
-                _ = await self.undoLastReschedule(store: store, sync: sync)
+            if source == "ios-local" {
+                let ordered = movable.sorted { a, b in
+                    let af = !(a.floor ?? "").isEmpty, bf = !(b.floor ?? "").isEmpty
+                    return af != bf ? af : estimatedMinutes(for: a) < estimatedMinutes(for: b)
+                }
+                for t in ordered {
+                    let minutes = estimatedMinutes(for: t)
+                    if used == 0 || used + minutes <= budget { used += minutes }
+                    else { deferred.insert(t.id) }
+                }
             }
+        }
+        let diffs = pending.map { task -> RescheduleDiffItem in
+            let move = deferred.contains(task.id)
+            let reason = move ? "顺延至明日 \(short)" : (allowed.contains(task.id) ? "保留在今天" : "已锁定或不宜移动")
+            return RescheduleDiffItem(id: task.id, taskName: task.name, minutes: estimatedMinutes(for: task),
+                                      action: move ? "defer" : "keep", reason: reason, targetDate: move ? short : task.date)
+        }
+        let after = diffs.filter { $0.action == "keep" }.reduce(0) { $0 + $1.minutes }
+        let preview = ReschedulePreviewV3(owner: owner, version: version, day: day, locks: locks,
+                                          source: source, budgetMinutes: budget, beforeMinutes: before, afterMinutes: after,
+                                          targetTomorrowKey: short, diffs: diffs)
+        return isCurrent(preview, in: store) ? preview : nil
+    }
+
+    /// 只提交本机一次。SyncEngine 和 SyncV2Engine 已监听 dataVersion，额外请求 apply 会导致双写。
+    @discardableResult
+    func applyReschedule(_ preview: ReschedulePreviewV3, store: LocalStore) -> Bool {
+        guard isCurrent(preview, in: store),
+              let tomorrow = Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: Date()),
+              preview.targetTomorrowKey == TaskDate.taskKey(for: tomorrow) else {
+            GlobalToastCenter.shared.show("日期或计划已变更，请重新预览。", isError: true)
+            return false
+        }
+        let owner = preview.owner, target = TaskDate.dayKey(for: tomorrow)
+        let deferred = Set(preview.diffs.filter { $0.action == "defer" }.map(\.id))
+        let all = store.allTasks(), moved = all.filter { deferred.contains($0.id) }
+        let receipt: LocalStore.StudyEditReceipt
+        typealias Row = [String: Any]
+        do {
+            guard !deferred.isEmpty, moved.count == deferred.count, Set(moved.map(\.id)) == deferred,
+                  moved.allSatisfy({ canMove($0, to: target, store: store) }) else { throw LocalStore.StudyChangeError.invalid }
+            receipt = try store.commitStudyEdit(owner: owner, version: preview.version, keys: ["计划","任务状态","任务计时"]) { data in
+                guard var plan = data["计划"] as? Row, var rows = plan["任务"] as? [Row], rows.count == all.count,
+                      data["任务状态"] == nil || data["任务状态"] is Row, data["任务计时"] == nil || data["任务计时"] is Row
+                else { throw LocalStore.StudyChangeError.invalid }
+                var states = data["任务状态"] as? Row ?? [:], timers = data["任务计时"] as? Row ?? [:]
+                var occupied = Set(all.map(\.id))
+                for (i, task) in all.enumerated() where deferred.contains(task.id) {
+                    let key = "\(preview.targetTomorrowKey)|\(task.slot)|\(task.name)"
+                    guard rows[i]["locked"] as? Bool != true, rows[i]["fixed"] as? Bool != true,
+                          rows[i]["weekSegments"] == nil, occupied.insert(key).inserted,
+                          timers[key] == nil, states[key] == nil else { throw LocalStore.StudyChangeError.invalid }
+                    states[key] = states.removeValue(forKey: task.id)
+                    timers[key] = timers.removeValue(forKey: task.id)
+                    rows[i]["日期"] = preview.targetTomorrowKey
+                    rows[i]["fullDate"] = target
+                    for k in ["date", "dateKey"] where rows[i][k] != nil { rows[i][k] = target }
+                    rows[i]["legacyRefs"] = Array(Set(task.legacyRefs + [task.id, key])).sorted()
+                }
+                plan["任务"] = rows
+                plan.removeValue(forKey: "weekUndoV1")
+                data["计划"] = plan
+                if data["任务状态"] != nil { data["任务状态"] = states }
+                if data["任务计时"] != nil { data["任务计时"] = timers }
+            }
+        } catch {
+            GlobalToastCenter.shared.show(error.localizedDescription, isError: true)
+            return false
+        }
+        let ids = syncCalendarOnReschedule ? writeTomorrowCalendarBlocks(taskNames: moved.map(\.name), owner: owner) : []
+        lastUndo = PlannerUndoRecord(receipt: receipt, count: moved.count, createdEventIDs: ids)
+        let note = syncCalendarOnReschedule && ids.count < min(4, moved.count) ? "。日历未全部写入，请检查连接。" : ""
+        let appliedVersion = receipt.version
+        GlobalToastCenter.shared.show("已顺延 \(moved.count) 项至 \(preview.targetTomorrowKey)\(note)", undoTitle: "撤销", duration: 5.5) { [weak self] in
+            guard let self, store.spaceID == owner, self.lastUndo?.receipt.version == appliedVersion else { return }
+            self.undoLastReschedule(store: store)
         }
         return true
     }
 
+    func canUndo(in store: LocalStore) -> Bool {
+        lastUndo?.receipt.owner == store.spaceID && lastUndo?.receipt.version == store.dataVersion
+    }
+
     @discardableResult
-    func undoLastReschedule(store: LocalStore, sync: SyncEngine) async -> Bool {
-        guard let last = undoStack.popLast() else {
-            canUndo = false
+    func undoLastReschedule(store: LocalStore) -> Bool {
+        guard let last = lastUndo, canUndo(in: store) else {
+            GlobalToastCenter.shared.show("计划已变更，请在计划页核对。", isError: true)
             return false
         }
-        canUndo = !undoStack.isEmpty
-
-        let restoreSet = Set(last.movedTaskIDs)
-        let todayFull: String = {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.dateFormat = "yyyy-MM-dd"
-            return f.string(from: Date())
-        }()
-
-        store.mutate { root in
-            guard var plan = root["计划"] as? [String: Any],
-                  var tasks = plan["任务"] as? [[String: Any]] else { return }
-            for idx in tasks.indices {
-                let row = tasks[idx]
-                let legacy = "\(row["日期"] as? String ?? "")|\(row["时段"] as? String ?? "")|\(row["名称"] as? String ?? "")"
-                let uid = (row["id"] as? String) ?? (row["taskId"] as? String) ?? legacy
-                if restoreSet.contains(uid) {
-                    tasks[idx]["日期"] = last.fromDate
-                    tasks[idx]["fullDate"] = todayFull
-                }
-            }
-            plan["任务"] = tasks
-            root["计划"] = plan
+        do { try store.undoStudyEdit(last.receipt) }
+        catch {
+            GlobalToastCenter.shared.show(error.localizedDescription, isError: true)
+            return false
         }
-
-        if last.serverUndoAvailable {
-            _ = await TodayOSCoreMonitor.postJSON(path: "api/v3/planner/reschedule/undo", body: [:], sync: sync, timeout: 4)
-        }
+        lastUndo = nil
+        var note = ""
         if !last.createdEventIDs.isEmpty {
-            removeCalendarBlocks(identifiers: last.createdEventIDs)
+            let bridge = SystemCalendarBridge()
+            bridge.select(store.spaceID)
+            for id in last.createdEventIDs where !bridge.delete(identifier: id, for: store.spaceID) {
+                note = "。有系统日程未移除，请在日历中核对。"
+            }
         }
-
-        lastUndoSummary = ""
-        GlobalToastCenter.shared.show("已撤销上次动态重排，\(last.movedTaskIDs.count) 项任务已回到今日")
+        GlobalToastCenter.shared.show("已撤销 \(last.count) 项顺延\(note)")
         return true
     }
 
-    // MARK: - 系统「学习助手」专属日历轻联动（仅 fullAccess 时写入，绝不越权）
-
-    private func writeTomorrowCalendarBlocks(taskNames: [String]) -> [String] {
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return [] }
-        let bridge = SystemCalendarBridge()
-        guard let cal = bridge.appCalendar(createIfNeeded: true) else { return [] }
-        let ek = EKEventStore()
-        guard let targetCal = ek.calendar(withIdentifier: cal.calendarIdentifier) else { return [] }
-
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-        let baseStart = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: tomorrow) ?? tomorrow
-
-        var ids: [String] = []
-        for (idx, name) in taskNames.prefix(4).enumerated() {
-            let ev = EKEvent(eventStore: ek)
-            ev.calendar = targetCal
-            ev.title = "【重排顺延】\(name)"
-            let start = baseStart.addingTimeInterval(TimeInterval(idx * 30 * 60))
-            ev.startDate = start
-            ev.endDate = start.addingTimeInterval(25 * 60)
-            ev.notes = "由 StudyHelper Today OS 3.0 动态重排自动顺延，可一键撤销。"
-            if (try? ek.save(ev, span: .thisEvent, commit: true)) != nil {
-                ids.append(ev.eventIdentifier)
-            }
+    // MARK: - 只联动当前账号显式连接的日历
+    private func writeTomorrowCalendarBlocks(taskNames:[String],owner:String) -> [String] {
+        let bridge=SystemCalendarBridge()
+        bridge.select(owner)
+        guard bridge.connected(to:owner) else { return [] }
+        let calendar=Calendar(identifier:.gregorian)
+        guard let tomorrow=calendar.date(byAdding:.day,value:1,to:Date()),
+              let base=calendar.date(bySettingHour:19,minute:0,second:0,of:tomorrow) else { return [] }
+        var ids=[String]()
+        for (index,name) in taskNames.prefix(4).enumerated() {
+            let start=base.addingTimeInterval(TimeInterval(index*1800))
+            let event=CalendarEvent.make(title:"【重排顺延】\(name)",kind:.task,subject:"",
+                start:start,end:start.addingTimeInterval(1500),allDay:false,remind:[],
+                note:"由 Today OS 动态重排顺延，可在本账号内撤销。")
+            if let id=bridge.upsert(event,for:owner) { ids.append(id) }
         }
         return ids
-    }
-
-    private func removeCalendarBlocks(identifiers: [String]) {
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
-        let ek = EKEventStore()
-        for id in identifiers {
-            if let ev = ek.event(withIdentifier: id) {
-                try? ek.remove(ev, span: .thisEvent, commit: true)
-            }
-        }
     }
 }
 
@@ -451,11 +363,11 @@ struct ReschedulePreviewSheet: View {
     var body: some View {
         NavigationStack {
             LSPage(no: "DIFF", en: "RESCHEDULE", title: "动态重排预览",
-                   subtitle: "确认后再应用；随时可一键撤销，已锁定任务绝对保留。",
+                   subtitle: "只移动未开始的任务。再次修改计划前可撤销。",
                    sideTop: "\(preview.afterMinutes)m", sideBottom: preview.source == "node-core" ? "PC V3" : "LOCAL", back: false) {
 
                 FlowStepHeader(
-                    steps: ["评估预算", "核对 Diff", "应用 / 撤销"],
+                    steps: ["评估预算", "核对任务", "应用 / 撤销"],
                     currentIndex: 1,
                     accent: DS.Palette.brass
                 )
@@ -479,7 +391,7 @@ struct ReschedulePreviewSheet: View {
                         Text("同步更新系统「学习助手」日历")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
-                        Text("仅在已授权系统日历时写入，撤销重排时自动撤回。")
+                        Text("在日历页连接后，最多写入前 4 项，撤销时一并移除。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
                     }
@@ -489,7 +401,7 @@ struct ReschedulePreviewSheet: View {
                 .background(DS.Palette.card)
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                LSSection(index: "01", title: "逐项变更 Diff", trailing: "\(preview.diffs.count)")
+                LSSection(index: "01", title: "任务去向", trailing: "\(preview.diffs.count)")
 
                 VStack(spacing: 8) {
                     ForEach(preview.diffs) { item in

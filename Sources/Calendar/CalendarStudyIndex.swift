@@ -7,6 +7,7 @@ struct CalendarDayInfo {
     var exams: [String] = []
     var minutes: Double?
     var done = 0
+    var reviews = 0
     var total: Int { tasks.count + events.count }
     var hasContent: Bool { total > 0 || !records.isEmpty || !exams.isEmpty || minutes != nil }
     var snapshot: String {
@@ -31,6 +32,9 @@ struct CalendarStudyIndex {
         let logs = store.rawValue(forKey: "完成记录") as? [[String: Any]] ?? []
         let history = CompletionHistory.weeklyLog(logs, today: today)
         let tasks = store.allTasks()
+        let reviews = Dictionary(grouping:ExamMistakeStore.records(from:store).filter { !$0.mastered && !$0.nextReview.isEmpty }) {
+            max($0.nextReview,today)
+        }
         let records = Dictionary(grouping: StudyRecord.load(store), by: \.dayKey)
         let events = Dictionary(grouping: CalendarData.load(store), by: \.dayKey)
         let exams = ExamSprintCatalog.defaultExamDates
@@ -40,6 +44,7 @@ struct CalendarStudyIndex {
             guard let date = calendar.date(byAdding: .day, value: offset, to: month.start) else { continue }
             let key = EventDate.dayKey(date)
             var info = CalendarDayInfo()
+            info.reviews = reviews[key]?.count ?? 0
             info.records = records[key] ?? []
             info.events = (events[key] ?? []).sorted { $0.start < $1.start }
             info.exams = exams.compactMap { subject, day in

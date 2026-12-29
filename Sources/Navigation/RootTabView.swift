@@ -52,6 +52,22 @@ extension View {
     }
 }
 
+/// 只让进入的内容轻移。旧栈立即停止显示、触控和辅助功能命中。
+private struct StudyTabStage: ViewModifier {
+    let active: Bool
+    @Environment(\.studyAllowsMotion) private var allowsMotion
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: allowsMotion && !active ? 4 : 0)
+            .animation(active && allowsMotion ? .easeOut(duration: 0.16) : nil, value: active)
+            .opacity(active ? 1 : 0)
+            .allowsHitTesting(active)
+            .accessibilityHidden(!active)
+            .zIndex(active ? 1 : 0)
+    }
+}
+
 /// 5 个 Tab + 自定义底部导航。
 /// 主站是 6 组导航，这里收敛为：概览 / 学习 / 练习 / 提高 / 我的。
 struct RootTabView: View {
@@ -73,35 +89,25 @@ struct RootTabView: View {
 
     var body: some View {
         ZStack {
-            if mountedTabs.contains(0) {
+            if flow.selectedTab == 0 || mountedTabs.contains(0) {
                 NavigationStack { OverviewPage() }
-                    .opacity(flow.selectedTab == 0 ? 1 : 0)
-                    .allowsHitTesting(flow.selectedTab == 0)
-                    .zIndex(flow.selectedTab == 0 ? 1 : 0)
+                    .modifier(StudyTabStage(active: flow.selectedTab == 0))
             }
-            if mountedTabs.contains(1) {
+            if flow.selectedTab == 1 || mountedTabs.contains(1) {
                 NavigationStack { LearningHub() }
-                    .opacity(flow.selectedTab == 1 ? 1 : 0)
-                    .allowsHitTesting(flow.selectedTab == 1)
-                    .zIndex(flow.selectedTab == 1 ? 1 : 0)
+                    .modifier(StudyTabStage(active: flow.selectedTab == 1))
             }
-            if mountedTabs.contains(2) {
+            if flow.selectedTab == 2 || mountedTabs.contains(2) {
                 NavigationStack { BreakStationHub() }
-                    .opacity(flow.selectedTab == 2 ? 1 : 0)
-                    .allowsHitTesting(flow.selectedTab == 2)
-                    .zIndex(flow.selectedTab == 2 ? 1 : 0)
+                    .modifier(StudyTabStage(active: flow.selectedTab == 2))
             }
-            if mountedTabs.contains(3) {
+            if flow.selectedTab == 3 || mountedTabs.contains(3) {
                 NavigationStack { GrowthHub() }
-                    .opacity(flow.selectedTab == 3 ? 1 : 0)
-                    .allowsHitTesting(flow.selectedTab == 3)
-                    .zIndex(flow.selectedTab == 3 ? 1 : 0)
+                    .modifier(StudyTabStage(active: flow.selectedTab == 3))
             }
-            if mountedTabs.contains(4) {
+            if flow.selectedTab == 4 || mountedTabs.contains(4) {
                 NavigationStack { MePage() }
-                    .opacity(flow.selectedTab == 4 ? 1 : 0)
-                    .allowsHitTesting(flow.selectedTab == 4)
-                    .zIndex(flow.selectedTab == 4 ? 1 : 0)
+                    .modifier(StudyTabStage(active: flow.selectedTab == 4))
             }
         }
         .onChange(of: flow.selectedTab, initial: true) { _, newTab in
@@ -222,7 +228,7 @@ struct LSTabBar: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
     @Namespace private var tabIndicatorNS
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.studyAllowsMotion) private var allowsMotion
 
     private struct Item {
         let name: String
@@ -281,9 +287,7 @@ struct LSTabBar: View {
                 let active = selection == i
                 Button {
                     DSHaptics.tap()
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.70, blendDuration: 0.1)) {
-                        selection = i
-                    }
+                    selection = i
                 } label: {
                     VStack(spacing: 3) {
                         ZStack {
@@ -291,13 +295,13 @@ struct LSTabBar: View {
                                 Capsule()
                                     .fill(DS.Palette.accent.opacity(scheme == .dark ? 0.22 : 0.14))
                                     .frame(width: 40, height: 24)
-                                    .matchedGeometryEffect(id: "tabPill", in: tabIndicatorNS)
+                                    .studyTabIndicator("tabPill", namespace: tabIndicatorNS, animated: allowsMotion)
                             }
                             Image(systemName: active ? items[i].activeIcon : items[i].icon)
                                 .symbolRenderingMode(.hierarchical)
                                 .font(.system(size: 16, weight: active ? .bold : .regular))
                                 .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text3)
-                                .scaleEffect(active ? 1.12 : 0.96)
+                                .scaleEffect(allowsMotion && active ? 1.06 : 1)
                         }
                         .frame(height: 24)
 
@@ -313,7 +317,7 @@ struct LSTabBar: View {
                         if uiStyle == .bento && active {
                             Capsule()
                                 .fill(DS.Palette.accentSoft)
-                                .matchedGeometryEffect(id: "tabSelection", in: tabIndicatorNS)
+                                .studyTabIndicator("tabSelection", namespace: tabIndicatorNS, animated: allowsMotion)
                         }
                     }
                     .overlay(alignment: .top) {
@@ -326,7 +330,7 @@ struct LSTabBar: View {
                                     .fill(DS.Palette.brass)
                                     .frame(width: 5, height: 5)
                             }
-                            .matchedGeometryEffect(id: "tabIndicator", in: tabIndicatorNS)
+                            .studyTabIndicator("tabIndicator", namespace: tabIndicatorNS, animated: allowsMotion)
                         }
                     }
                 }
@@ -334,6 +338,18 @@ struct LSTabBar: View {
                 .accessibilityLabel(items[i].name)
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
+        }
+        .animation(allowsMotion ? .easeOut(duration: 0.18) : nil, value: selection)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func studyTabIndicator(_ id: String, namespace: Namespace.ID, animated: Bool) -> some View {
+        if animated {
+            matchedGeometryEffect(id: id, in: namespace)
+        } else {
+            self
         }
     }
 }

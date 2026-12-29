@@ -28,7 +28,7 @@ enum BackpackPlanner {
                      courses: [TimetableCourse],
                      tasks: [PlanTask],
                      exams: [CalendarEvent],
-                     fixed: [BackpackFixedItem]) -> [BackpackItem] {
+                     fixed: [BackpackFixedItem], calendarSubjects: [String] = []) -> [BackpackItem] {
         var items: [BackpackItem] = []
         var index: [String: Int] = [:]
 
@@ -55,6 +55,9 @@ enum BackpackPlanner {
             add(item.name, category: "固定", detail: item.note)
         }
 
+        for subject in Set(calendarSubjects).sorted() where !subject.isEmpty {
+            add(subject + "教材", category: "课程", detail: "日历课表")
+        }
         let weekday = LFDate.weekday(ofDayKey: dayKey)
         for course in courses.filter({ $0.weekday == weekday }).sorted(by: { $0.startMinute < $1.startMinute }) {
             let detail = "\(course.timeText)" + (course.room.isEmpty ? "" : " · \(course.room)")
@@ -92,10 +95,11 @@ enum BackpackPlanner {
     /// 重新生成时保留同名物品的勾选状态。
     static func mergeChecked(new items: [BackpackItem],
                              previous: [BackpackItem]) -> [BackpackItem] {
-        let checkedNames = Set(previous.filter(\.checked).map(\.name))
+        let old = Dictionary(previous.map { ($0.name, $0) }, uniquingKeysWith: { a, b in a.checked ? a : b })
         return items.map { item in
             var copy = item
-            copy.checked = checkedNames.contains(item.name)
+            if let same = old[item.name] { copy.id = same.id }
+            copy.checked = old[item.name]?.checked ?? false
             return copy
         }
     }
@@ -110,23 +114,77 @@ struct BackpackPage: View {
     @State private var loaded = false
     @State private var notice: String?
 
-    private var tomorrowKey: String { LFDate.dayKey(offset: 1) }
-    private var todayKey: String { LFDate.dayKey() }
+    @Environment(\.scenePhase) private var phase
+    @State private var owner = ""
+    @State private var today = WristEvent.dayKey(Date())
+    @State private var selected = ""
+    @State private var water = [String]()
+    @State private var fixedDamaged = false
+    @State private var dayDamaged = false
+    @State private var fixedSource: [BackpackFixedItem]?
+    @State private var daySource: [BackpackItem]?
+    private var damaged: Bool { fixedDamaged || dayDamaged }
+    private var matches: Bool { loaded && owner == store.spaceID && !owner.isEmpty }
+    private var dayKey: String { selected.isEmpty ? today : selected }
+    private var morning: String {
+        let base=LFDate.date(fromDayKey:today) ?? Date()
+        return WristEvent.dayKey(Calendar(identifier:.gregorian).date(byAdding:.day,value:1,to:base) ?? base)
+    }
+    private var waterKey: String { CampusWater.key(store.spaceFileToken,today) }
+    private func readWater() {
+        guard matches else { water=[];return }
+        if let ids = CampusWater.list(waterKey) { water=ids }
+        else { water=[]; notice="饮水记录无法读取，已保留本机数据。" }
+    }
+    private func drink(_ adding: Bool) {
+        if today != WristEvent.dayKey(Date()) { refresh() }
+        guard matches else { return }
+        if !CampusWater.record(adding ? "ios."+UUID().uuidString : nil,key:waterKey) {
+            notice="饮水记录未更改，请检查本机记录。"
+        }
+        readWater()
+    }
 
-    private var tomorrowCourses: [TimetableCourse] {
-        let weekday = LFDate.weekday(ofDayKey: tomorrowKey)
+    private var routine: some View {
+        VStack(spacing:12) {
+            Picker("出门日期",selection:Binding(get:{dayKey},set:{key in
+                guard matches else { return }
+                selected=key
+                reloadDay()
+            })) {
+                Text("今天").tag(today)
+                Text("明早").tag(morning)
+            }
+            .pickerStyle(.segmented)
+            DSCard {
+                HStack {
+                    Label("今日 \(water.count) 杯",systemImage:"drop")
+                    Spacer()
+                    Button("撤一杯") { drink(false) }
+                        .buttonStyle(LSButtonStyle(kind:.ghost,compact:true))
+                        .disabled(!water.contains(where:{ $0.hasPrefix("ios.") }))
+                    Button("＋ 饮水") { drink(true) }
+                        .buttonStyle(LSButtonStyle(compact:true))
+                }
+            }
+        }
+        .disabled(!matches)
+    }
+
+    private var dayCourses: [TimetableCourse] {
+        let weekday = LFDate.weekday(ofDayKey: dayKey)
         return (LFStorage.value([TimetableCourse].self, key: "ios.timetable", store: store) ?? [])
             .filter { $0.weekday == weekday }
     }
 
-    private var tomorrowTasks: [PlanTask] {
-        guard let date = LFDate.date(fromDayKey: tomorrowKey) else { return [] }
-        return store.tasks(onTaskDate: TaskDate.taskKey(for: date))
+    private var dayTasks: [PlanTask] {
+        guard let date = LFDate.date(fromDayKey: dayKey) else { return [] }
+        return store.todayTasks(on: date)
     }
 
-    private var tomorrowExams: [CalendarEvent] {
+    private var dayExams: [CalendarEvent] {
         CalendarData.load(store).filter {
-            $0.kind == CalendarKind.exam.rawValue && EventDate.dayKey($0.start) == tomorrowKey
+            $0.kind == CalendarKind.exam.rawValue && EventDate.dayKey($0.start) == dayKey
         }
     }
 
@@ -134,40 +192,42 @@ struct BackpackPage: View {
 
     var body: some View {
         LSPage(no: "LF-02", en: "BACKPACK",
-               title: "明日书包",
-               subtitle: "按明天课程、任务与考试自动列清单。",
-               sideTop: shortDate(tomorrowKey),
+               title: "出门自检",
+               subtitle: "06:35 · 书包与饮水",
+               sideTop: shortDate(dayKey),
                sideBottom: "\(packedCount)/\(items.count)") {
 
+            routine
+            if let notice {
+                Text(notice)
+                    .font(DS.Typography.label)
+                    .foregroundStyle(notice.hasPrefix("已更新") ? DS.Palette.success : DS.Palette.warning)
+            }
             progressCard
 
             if items.isEmpty {
                 EmptyStateView(icon: "bag",
-                               title: "明天还没有清单",
-                               message: "先在「空课表调度」导入课表，或在计划里添加明天的任务，再回来生成。")
+                               title: "还没有清单",
+                               message: "先在「空课表调度」导入课表，或在计划里添加当天的任务，再回来生成。")
             } else {
                 ForEach(groupedCategories, id: \.self) { category in
                     categoryCard(category)
                 }
             }
 
-            fixedCard
+            fixedCard.disabled(!matches || fixedDamaged)
 
             HStack(spacing: 8) {
                 Button {
                     generate()
                 } label: {
-                    Text(items.isEmpty ? "生成明日清单" : "按最新课表重新生成")
+                    Text(items.isEmpty ? "生成清单" : "按最新课表重新生成")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle())
+                .disabled(!matches || damaged)
             }
 
-            if let notice {
-                Text(notice)
-                    .font(DS.Typography.label)
-                    .foregroundStyle(DS.Palette.success)
-            }
 
             DSCard {
                 VStack(alignment: .leading, spacing: 6) {
@@ -175,20 +235,26 @@ struct BackpackPage: View {
                         .font(DS.Typography.label)
                         .tracking(1.4)
                         .foregroundStyle(DS.Palette.text4)
-                    Text("明天有课的科目会带教材、练习册与笔记本；明天的任务按「卷 / 默写 / 单词 / 其它」映射到对应材料；有考试时追加准考证与标准文具。重新生成不会清掉已勾选项。")
+                    Text("按课程、任务和考试整理材料，重新生成会保留同名物品的勾选。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(3)
                 }
             }
         }
-        .onAppear { loadIfNeeded() }
+        .onAppear { refresh() }
+        .onChange(of:store.spaceID) { _,_ in refresh() }
+        .onChange(of:phase) { _,p in if p == .active { refresh() } }
+        .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for:WristData.received)) { event in
+            if event.object as? String == store.spaceID { refresh() }
+        }
     }
 
     private var progressCard: some View {
         DSCard {
             VStack(alignment: .leading, spacing: 9) {
-                LSCardHeader(kicker: "TOMORROW / 明天", tag: shortDate(tomorrowKey))
+                LSCardHeader(kicker: dayKey == today ? "今天 · 06:35" : "明早 · 06:35", tag: shortDate(dayKey))
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\(packedCount)")
                         .font(DS.Typography.numeric)
@@ -202,12 +268,15 @@ struct BackpackPage: View {
                         .foregroundStyle(packedCount == items.count && !items.isEmpty
                                          ? DS.Palette.success : DS.Palette.warning)
                 }
+                Button("全部带齐") { checkAll() }
+                .buttonStyle(LSButtonStyle(kind:.ghost,compact:true))
+                .disabled(!matches || items.isEmpty || packedCount==items.count || dayDamaged)
                 LSProgressBar(value: items.isEmpty ? 0 : Double(packedCount) / Double(items.count))
                 HStack(spacing: 6) {
-                    Chip(text: "\(tomorrowCourses.count) 节课")
-                    Chip(text: "\(tomorrowTasks.count) 项任务")
-                    Chip(text: "\(tomorrowExams.count) 场考试",
-                         tint: tomorrowExams.isEmpty ? DS.Palette.text3 : DS.Palette.warning)
+                    Chip(text: "\(dayCourses.count) 节课")
+                    Chip(text: "\(dayTasks.count) 项任务")
+                    Chip(text: "\(dayExams.count) 场考试",
+                         tint: dayExams.isEmpty ? DS.Palette.text3 : DS.Palette.warning)
                 }
             }
         }
@@ -295,8 +364,7 @@ struct BackpackPage: View {
                             }
                             Spacer()
                             Button {
-                                fixedItems.removeAll { $0.id == item.id }
-                                saveFixed()
+                                saveFixed(fixedItems.filter { $0.id != item.id })
                             } label: {
                                 Image(systemName: "xmark")
                                     .font(.system(size: 9, weight: .bold))
@@ -341,69 +409,157 @@ struct BackpackPage: View {
         }
     }
 
+    private func dayIsCurrent() -> Bool {
+        guard matches else { return false }
+        guard today == WristEvent.dayKey(Date()) else {
+            refresh()
+            notice = "日期已更新，请核对后再操作。"
+            return false
+        }
+        return !dayDamaged
+    }
+
     private func toggle(_ item: BackpackItem) {
-        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
-        items[index].checked.toggle()
-        saveDay()
+        guard dayIsCurrent(), let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        var next = items
+        next[index].checked.toggle()
+        persist(day: next)
+    }
+
+    private func checkAll() {
+        guard dayIsCurrent(), !items.isEmpty else { return }
+        var next = items
+        for i in next.indices { next[i].checked = true }
+        persist(day: next)
     }
 
     private func addFixed(_ name: String? = nil) {
+        guard matches && !fixedDamaged else { return }
         let text = (name ?? newFixed).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard !fixedItems.contains(where: { $0.name == text }) else {
-            newFixed = ""
+            notice = "固定清单里已有这件物品。"
             return
         }
-        fixedItems.append(BackpackFixedItem(name: text))
-        newFixed = ""
-        saveFixed()
-        regenerateKeepingChecked()
+        if saveFixed(fixedItems + [BackpackFixedItem(name: text)]), name == nil { newFixed = "" }
     }
 
-    private func saveFixed() {
-        LFStorage.save(fixedItems, key: BackpackPlanner.fixedKey, store: store)
-        regenerateKeepingChecked()
+    @discardableResult
+    private func saveFixed(_ next: [BackpackFixedItem]) -> Bool {
+        guard matches && !fixedDamaged else { return false }
+        if today != WristEvent.dayKey(Date()) { refresh() }
+        // 当天的档案损坏时，只保存健康的固定清单。
+        return persist(day: dayDamaged ? nil : plannedItems(fixed: next), fixed: next)
     }
 
-    private func loadIfNeeded() {
-        guard !loaded else { return }
-        loaded = true
-        fixedItems = LFStorage.value([BackpackFixedItem].self,
-                                     key: BackpackPlanner.fixedKey,
-                                     store: store) ?? []
-        let key = BackpackPlanner.dayPrefix + tomorrowKey
-        if let saved = LFStorage.value([BackpackItem].self, key: key, store: store) {
-            items = saved
+    private func refresh() {
+        let now = WristEvent.dayKey(Date())
+        if !loaded || owner != store.spaceID {
+            loaded = false
+            owner = store.spaceID
+            fixedItems=[]; items=[]; newFixed=""; notice=nil; water=[]
+            fixedSource=nil; daySource=nil; fixedDamaged=false; dayDamaged=false
+            guard !owner.isEmpty else { return }
+            today=now
+            selected=Calendar(identifier:.gregorian).component(.hour,from:Date()) >= 17 ? morning : today
+            loaded=true
+            loadFixed()
+            reloadDay()
+        } else if today != now {
+            today=now
+            selected=now
+            reloadDay()
         }
-        if items.isEmpty {
-            generate(keepChecked: false)
+        readWater()
+    }
+
+    private func loadFixed() {
+        do {
+            fixedSource = try readList(BackpackFixedItem.self, key: BackpackPlanner.fixedKey)
+            fixedItems = fixedSource ?? ["校园卡","水杯","眼镜","雨伞","A4 任务单（如已打印）"].map { BackpackFixedItem(name:$0) }
+            fixedDamaged = false
+        } catch {
+            fixedSource = nil
+            fixedItems = []
+            fixedDamaged = true
         }
     }
 
-    private func generate(keepChecked: Bool = true) {
-        let previous = keepChecked ? items : []
-        var plan = BackpackPlanner.plan(dayKey: tomorrowKey,
-                                        courses: LFStorage.value([TimetableCourse].self,
-                                                                 key: "ios.timetable",
-                                                                 store: store) ?? [],
-                                        tasks: tomorrowTasks,
-                                        exams: tomorrowExams,
-                                        fixed: fixedItems)
-        plan = BackpackPlanner.mergeChecked(new: plan, previous: previous)
-        items = plan
-        saveDay()
-        notice = plan.isEmpty
-            ? "明天的课表、任务与考试都是空的；先添加固定物品也能生成清单。"
-            : "已生成 \(plan.count) 项，勾选状态已保留。"
+    private func reloadDay() {
+        guard matches else { return }
+        dayDamaged = false
+        notice = fixedDamaged ? "固定清单无法读取，已保留原记录。" : nil
+        do {
+            daySource = try readList(BackpackItem.self, key: BackpackPlanner.dayPrefix + dayKey)
+            items = daySource ?? []
+        } catch {
+            daySource = nil
+            items = []
+            dayDamaged = true
+            notice = "这一天的清单无法读取，已保留原记录。"
+            return
+        }
+        // 固定清单异常时不重建健康的当日清单，旧勾选仍可单独查看和保存。
+        if !fixedDamaged { items = plannedItems(fixed: fixedItems) }
     }
 
-    private func regenerateKeepingChecked() {
-        guard loaded, !items.isEmpty || !fixedItems.isEmpty else { return }
-        generate(keepChecked: true)
+    private func readList<T: Decodable & Identifiable>(_ type: T.Type, key: String) throws -> [T]? {
+        guard store.rawValue(forKey: key) != nil else { return nil }
+        guard let rows = LFStorage.value([T].self, key: key, store: store),
+              Set(rows.map(\.id)).count == rows.count else { throw LocalStore.StudyChangeError.invalid }
+        return rows
     }
 
-    private func saveDay() {
-        LFStorage.save(items, key: BackpackPlanner.dayPrefix + tomorrowKey, store: store)
+    private func plannedItems(fixed: [BackpackFixedItem]) -> [BackpackItem] {
+        let subjects = CalendarData.load(store).compactMap { e -> String? in
+            guard e.kind == CalendarKind.course.rawValue, EventDate.dayKey(e.start) == dayKey else { return nil }
+            if !e.subject.isEmpty && e.subject != "其他" { return e.subject }
+            return ["语文","数学","英语","物理","化学","地理","历史","生物","政治"].first { e.title.contains($0) }
+        }
+        let next = BackpackPlanner.plan(dayKey: dayKey, courses: dayCourses, tasks: dayTasks,
+                                        exams: dayExams, fixed: fixed, calendarSubjects: subjects)
+        return BackpackPlanner.mergeChecked(new: next, previous: items)
+    }
+
+    private func generate() {
+        guard dayIsCurrent(), !fixedDamaged else { return }
+        if persist(day: plannedItems(fixed: fixedItems)) {
+            notice = "已更新 \(items.count) 项，保留原勾选。"
+        }
+    }
+
+    // 只有持久化成功后才更新勾选和输入框。比较本页读过的两份数据，避免覆盖后台同步的更新。
+    @discardableResult
+    private func persist(day: [BackpackItem]?, fixed: [BackpackFixedItem]? = nil) -> Bool {
+        guard matches, day == nil || !dayDamaged, fixed == nil || !fixedDamaged else { return false }
+        let dateKey = BackpackPlanner.dayPrefix + dayKey
+        do {
+            var changes: [String: Any] = [:]
+            if !fixedDamaged {
+                guard try readList(BackpackFixedItem.self, key: BackpackPlanner.fixedKey) == fixedSource
+                else { throw LocalStore.StudyChangeError.stale }
+            }
+            if let fixed { changes[BackpackPlanner.fixedKey] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(fixed)) }
+            if let day {
+                guard try readList(BackpackItem.self, key: dateKey) == daySource else { throw LocalStore.StudyChangeError.stale }
+                changes[dateKey] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(day))
+            }
+            guard !changes.isEmpty else { return false }
+            try store.commitStudyEdit(owner: owner, version: store.dataVersion, keys: Set(changes.keys)) { root in
+                for (key, value) in changes { root[key] = value }
+            }
+            if let day { items = day; daySource = day }
+            if let fixed { fixedItems = fixed; fixedSource = fixed }
+            if !damaged { notice = nil }
+            return true
+        } catch LocalStore.StudyChangeError.storage {
+            notice = "未保存，请检查本机可用空间后重试。"
+        } catch {
+            loadFixed()
+            reloadDay()
+            if !damaged { notice = "清单已更新，请核对后重试。" }
+        }
+        return false
     }
 
     private func shortDate(_ key: String) -> String {

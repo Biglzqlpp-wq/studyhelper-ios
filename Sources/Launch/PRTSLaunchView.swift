@@ -62,7 +62,7 @@ struct PRTSLaunchView: View {
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @ObservedObject private var bootstrap = AppBootstrapCoordinator.shared
     @Environment(\.colorScheme) private var systemScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.studyAllowsMotion) private var allowsMotion
     @State private var start = Date()
     @State private var didFinish = false
 
@@ -85,8 +85,8 @@ struct PRTSLaunchView: View {
             )
             .ignoresSafeArea()
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { ctx in
-                let t = reduceMotion ? 2.56
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !allowsMotion)) { ctx in
+                let t = !allowsMotion ? 2.56
                                     : min(PRTS.duration, ctx.date.timeIntervalSince(start) * 2.4)
                 PRTSCanvas(t: t, isDay: isDay)
             }
@@ -125,7 +125,7 @@ struct PRTSLaunchView: View {
                             Capsule()
                                 .fill(isDay ? PRTS.dayGold : DS.Palette.accent)
                                 .frame(width: max(8, g.size.width * bootstrap.progress))
-                                .animation(.easeOut(duration: 0.28), value: bootstrap.progress)
+                                .animation(allowsMotion ? .easeOut(duration: 0.22) : nil, value: bootstrap.progress)
                         }
                     }
                     .frame(height: 3.5)
@@ -142,7 +142,7 @@ struct PRTSLaunchView: View {
             }
         }
         .task {
-            if !reduceMotion { try? await Task.sleep(nanoseconds: 1_080_000_000) }
+            if allowsMotion { try? await Task.sleep(nanoseconds: 1_080_000_000) }
             let deadline = Date().addingTimeInterval(9.0)
             while bootstrap.localCount == nil && !bootstrap.isReady && Date() < deadline {
                 guard !Task.isCancelled else { return }

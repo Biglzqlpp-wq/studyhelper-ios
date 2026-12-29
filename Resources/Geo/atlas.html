@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline' 'self' file: https://focuslock.local; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline' 'self' file: https://focuslock.local; style-src 'unsafe-inline' 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <title>地理地图 3D · Today OS</title>
 <style>
 *{box-sizing:border-box}
@@ -270,6 +270,27 @@ body:has(#world27[open]){overflow:hidden}
 #results27 p{padding:5px 2px 0;color:var(--sub);font-size:13px}
 @media(max-width:650px){#world27 #atlasTools>*{padding:4px}#world27 #atlasTools select{max-width:33vw}}
 
+#flowLight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#profilePeaks,.geoExtras{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#profilePeaks button,.geoExtras button{font-size:13px;min-height:32px}
+#placePrompt{display:block;font-size:14px;line-height:1.6;margin-bottom:8px;padding:10px 12px;border-radius:12px;color:var(--a);background:var(--surface,rgba(100,146,196,.09))}
+.geoBlind .hud>div:first-child,#placePrompt[hidden],.geoBlind :is(#terrainControls,#sectionPanel,#measureTip,#geoCase,#pointStatus,#legend,#routesBar,#coords,#elevation,#layerCaption,#areaInfo,#quiz,#focusPoint){display:none!important}
+.pairedClimate{container-type:inline-size;padding-block:12px;margin-block:14px;border-top:1px solid var(--l);border-bottom:1px solid var(--l)}
+.pairPlots{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.pairPlot{min-width:0}
+.pairPlot .climatePane{max-width:100%;overflow:hidden}
+.pairPlot .pairReason{font-size:13px;line-height:1.65}
+@container(min-width:560px){.pairPlots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1070px){
+ #atlasBody:has(#climatePair){grid-template-columns:minmax(0,1fr) minmax(570px,48%)}
+ #atlasBody:has(#climatePair)>:first-child{position:sticky;top:76px;align-self:start}
+ #atlasBody:has(#climatePair) #chart27 .pairPlots{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #atlasBody:has(#climatePair) .pairPlot .muted{min-height:44px}
+}
+@media(min-width:670px) and (max-width:1069px){
+ #atlasBody:has(#climatePair){grid-template-columns:minmax(0,1fr)}
+}
+.geoBlind .panel #quiz,.geoBlind #profileNote{display:none!important}
 </style>
 <style>
 /* Atlas metrics stay on solid surfaces. Only the tools over the map use blur. */
@@ -320,13 +341,29 @@ body:has(#world27[open]){overflow:hidden}
   body .hud :is(#whole,#magnify){color:inherit}
  }
 }
-</style></head>
+body.light #loading{background:var(--bg);color:var(--t)}
+:root[data-ui-style=classic] .hud>div:last-child,
+:root:not([data-ui-style]) .hud>div:last-child{padding:6px 10px;background:#071322de;color:#fff;text-shadow:none}
+:root:not([data-ui-style=bento]) #magnify{color:#fff;line-height:1.65}
+:root[data-motion=off] body :is(.hud>div,.tools button,.legend,#world27 .atlasHead){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+</style><link rel="stylesheet" href="city-model.css"></head>
 <body>
+<script>
+(()=>{
+  const params=new URLSearchParams(location.search), native=window.studyAtlasDisplay;
+  const tone=native?.tone??params.get('tone');
+  const style=native?.style??params.get('style');
+  const motion=native?.motion??params.get('motion');
+  if(style==='classic'||style==='bento')document.documentElement.dataset.uiStyle=style;
+  if(motion==='on'||motion==='off')document.documentElement.dataset.motion=motion;
+  document.body.classList.toggle('light',tone==='day');
+})();
+</script>
 <main>
 <header>
 <div class="brand"><svg viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="24" cy="25" r="17"/><ellipse cx="24" cy="25" rx="9" ry="17" transform="rotate(27 24 25)"/><ellipse cx="24" cy="25" rx="24" ry="7" transform="rotate(-31 24 25)"/><path fill="currentColor" stroke="none" d="M40 2l1.6 6L48 10l-6.4 1.8L40 18l-1.8-6.2L32 10l6.2-2z"/></svg>
 <div><div class="code accent">GEOGRAPHY / 14</div><h1>地理地图 3D</h1></div></div>
-<div class="bar"><button id="openWorld">全球图层</button><button id="recenter">回到重庆</button><button type="button" id="geoTimed" hidden>专题限时练</button><button id="switch">日间</button></div>
+<div class="bar"><button id="openWorld">全球图层</button><button id="openCity">城市模型</button><button id="recenter">回到重庆</button><button type="button" id="geoTimed" hidden>专题限时练</button><button id="switch">日间</button></div>
 </header>
 <p id="guide">从重庆出发，<button class="bare" id="startRoute">沿长江看交通</button>，再用剖面解释城市与山地的关系。</p><nav class="toolbar" aria-label="地理专题"><div class="layers" id="layers"></div></nav>
 <div id="geoMobileCase"></div>
@@ -335,6 +372,7 @@ body:has(#world27[open]){overflow:hidden}
 <div class="stage">
 <canvas id="terrain" aria-hidden="true"></canvas>
 <canvas id="globe" tabindex="0" aria-label="三维地球。拖动旋转，滚轮或双指缩放，点选查看经纬度。键盘方向键转动，加减键缩放，回车选择中心点。" role="application">请在支持 Canvas 的浏览器里打开。</canvas>
+<canvas id="flowLight" aria-hidden="true"></canvas>
 <div class="hud"><div><div class="code" id="layerCaption"></div><b id="coords"></b><span id="elevation"></span><div id="pointStatus"></div></div>
 <div style="text-align:right"><button id="whole" title="显示全球">全球</button><br><span id="magnify"></span></div></div>
 <div id="legend" class="legend"></div>
@@ -345,6 +383,8 @@ body:has(#world27[open]){overflow:hidden}
 <button id="reset" aria-label="重置视角" title="重置视角">↺</button>
 </div><div id="loading">读取离线地形…</div><div role="alert" hidden id="error"></div>
 </div>
+<div class="geoExtras"><button id="placeStart">定位自测</button><button id="placeNext" hidden>下一处</button><button id="seasonFlip">冬夏切换</button><span class="note" id="seasonTell"></span></div>
+<output id="placePrompt" aria-live="polite" hidden></output>
 <button id="local" hidden></button>
 <div id="routesBar" hidden><label><input id="showriver" type="checkbox" checked>河流</label><label><input id="showrail" type="checkbox" checked>铁路</label><label><input id="showroad" type="checkbox" checked>公路</label>
 <button id="cross"></button><span class="note" id="scaleNote"></span></div>
@@ -362,7 +402,7 @@ body:has(#world27[open]){overflow:hidden}
  <div class="bar"><h3>地形剖面 <small>· 米</small></h3><output id="cursorValue" for="profileSlider"></output></div>
  <svg viewBox="0 0 600 164" role="img" id="profileChart" aria-label="沿 A 到 B 的地形剖面，拖动下方游标在地图中定位"></svg>
  <input id="profileSlider" type="range" min="0" max="192" step="1" value="96" aria-label="沿剖面定位">
- <p class="note" id="profileNote"></p>
+ <div id="profilePeaks"></div><p class="note" id="profileNote"></p>
 </section>
 <div class="timeline" id="timeline">
 <div class="bar"><h3>月份 <span> · 每月 15 日示意</span></h3><span id="monthCaption"></span></div>
@@ -543,11 +583,17 @@ function initGL(canvas3d,dem,color){
  vec3 hill=normalize(vec3(-grade*strength,1.));
  float shade=dot(hill,normalize(vec3(-.62,-.52,.73)));
  c*=mix(1.,slope,mix(.34,.46,coverage))*mix(1.,clamp(.74+.38*shade,.56,1.15),coverage);
+ if(theme==6||theme==0){
+   vec3 deep=mix(vec3(.036,.14,.25),vec3(.10,.43,.56),smoothstep(-6100.,-200.,h));
+   deep+=vec3(.045,.145,.13)*smoothstep(-300.,0.,h);
+   c=mix(c,deep,.42*(1.-coverage));
+   c=mix(c,vec3(.95,.965,.99),.32*coverage*smoothstep(3700.,5600.,h));
+ }
  float shelf=(1.-smoothstep(0.,280.,abs(h+35.)))*(1.-coverage);
  c+=vec3(.023,.104,.15)*shelf+vec3(.055,.11,.10)*coverage*(1.-coverage)*4.;`,
- ' if(theme==6&&contours&&h>0.){',
- '   float q=h/intervalM;float dist=abs(fract(q+.5)-.5);',
- '   c=mix(c,vec3(.20,.15,.085),.46*(1.-smoothstep(0.,min(.14,fwidth(q)*1.1+.004),dist)));',
+ ' if(theme==6&&contours&&abs(h)>5.){',
+ '   float q=h/(h>0.?intervalM:max(intervalM,500.));float dist=abs(fract(q+.5)-.5);',
+ '   c=mix(c,h<0.?vec3(.47,.79,.93):vec3(.20,.15,.085),.46*(1.-smoothstep(0.,min(.14,fwidth(q)*1.1+.004),dist)));',
  ' }',
  ' if(theme==1){',
  '  float lat=90.-uv.y*180.;float q=abs(lat-shift);',
@@ -555,7 +601,7 @@ function initGL(canvas3d,dem,color){
  '  if(abs(q-30.)<6.||abs(lat)>82.) c=mix(c,vec3(1.,.55,.22),.5);',
  ' }',
  ' float light=clamp(.75+.28*p.z+.12*p.y-.10*p.x,.57,1.12);',
- ' if(theme==5){float a=dot(p,sun);light*=mix(.20,1.06,smoothstep(-.04,.04,a));',
+ ' if(theme==5){float a=dot(p,sun);light*=mix(.18,1.05,smoothstep(-.14,.12,a));c+=vec3(.24,.092,.025)*(1.-smoothstep(.0,.145,abs(a)));',
  '   if(abs(a)<.0038){c=vec3(1.,.80,.39);light=1.;}}',
  ' float rim=pow(clamp(1.-p.z,0.,1.),3.6);',
  ' pixel=vec4(c*light+vec3(.16,.36,.51)*rim,1.);',
@@ -672,7 +718,7 @@ async function bootRelief(){
  }catch(err){$('loading').hidden=true;$('error').hidden=false;$('error').textContent='地形资源未能读取，请重新打开地图。';console.warn(err?.message||'grid missing')}
 }
 
-const palette={warm:'#ff916f',cold:'#63dcfa',summer:'#7be6cb',winter:'#9ccaff',sun:'#ffd77d',ice:'#88dfff',grid:'#aad8f340'};
+const palette={warm:'#ff755e',cold:'#53c5ff',summer:'#7be6cb',winter:'#9ccaff',sun:'#ffd77d',ice:'#88dfff',grid:'#aad8f340'};
 const layers=[
  ['◉','洋流','OCEAN'],['◎','气压带','PRESSURE'],['↗','季风','MONSOON'],['◇','气候','CLIMATE'],['▥','降水','RAINFALL'],['☼','日照','SOLAR'],['△','地形','RELIEF'],['↔','交通','TRANSIT'],['▤','人文','HUMAN']
 ];
@@ -703,6 +749,7 @@ const climates=[
  ['伊基托斯',-73.25,-3.75,'热带雨林气候','亚马孙平原低纬湿热，海洋水汽输入和森林蒸腾共同参与水分循环。'],
  ['罗马',12.5,41.9,'地中海气候','北半球夏季较干，冬季多雨。与珀斯比较时需要先将当地季节对齐。']
 ];
+window.studyClimateExamples=climates;
 const stations=[
  ['香港',114.17,22.30,[33.2,38.9,75.3,153,290.6,491.5,385.8,453.2,321.4,120.3,39.3,28.8],'香港天文台 · 1991–2020','夏季海洋水汽丰富，雨量集中在暖季，冬季明显较少。'],
  ['樟宜',103.99,1.36,[221.6,105.1,151.7,164.3,164.3,135.3,146.6,146.9,124.9,168.3,252.3,331.9],'新加坡气象署 · 1991–2020','在赤道附近，即使一年中相对较少雨的月份，平均雨量也在 100 mm 以上。'],
@@ -755,6 +802,115 @@ function arcProfile(a,b,n=192){
 }
 let profile=null,customRoute=null,measuring=0,head=null,cursor=null;
 function currentRoute(){return customRoute||routes[state.idx]}
+
+// Draw only the particles on a small transparent canvas, never re-upload the DEM on an animation frame.
+const particleLayer=$('flowLight'),dotsFX=particleLayer.getContext('2d'),lessMotion=matchMedia('(prefers-reduced-motion:reduce)');
+// The embedding app resolves the system setting, including an explicit local choice.
+const motionAllowed=()=>document.documentElement.dataset.motion?document.documentElement.dataset.motion==='on':!lessMotion.matches;
+let trails=[],pulseFrame=0,lastPaint=0,inView=true;
+function clearFlow(){
+ if(pulseFrame)cancelAnimationFrame(pulseFrame);
+ pulseFrame=0;trails=[];dotsFX.clearRect(0,0,particleLayer.width,particleLayer.height);
+}
+function paintFlow(ms){
+ pulseFrame=0;
+ if(!trails.length||document.hidden||!inView||!motionAllowed()||state.topic!==0||document.querySelector('dialog[open]'))return;
+ pulseFrame=requestAnimationFrame(paintFlow);
+ if(ms-lastPaint<55)return;
+ lastPaint=ms;dotsFX.clearRect(0,0,particleLayer.width,particleLayer.height);
+ for(const [points,color] of trails){
+  if(points.length<2)continue;
+  dotsFX.fillStyle=color;
+  for(let t=(ms/195)%9;t<points.length-1;t+=9){
+   const k=Math.floor(t),a=points[k],b=points[k+1],f=t-k;
+   if(a[2]<.01||b[2]<.01)continue;
+   const x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f;
+   if(x<0||x>width||y<0||y>height)continue;
+   dotsFX.globalAlpha=.45;dotsFX.beginPath();dotsFX.arc(x,y,4.5,0,7);dotsFX.fill();
+   dotsFX.globalAlpha=1;dotsFX.beginPath();dotsFX.arc(x,y,2.1,0,7);dotsFX.fill();
+  }
+ }
+}
+function startFlow(){
+ if(!pulseFrame&&trails.length&&inView&&!document.hidden&&motionAllowed())pulseFrame=requestAnimationFrame(paintFlow);
+}
+new IntersectionObserver(rows=>{inView=rows[0].isIntersecting;startFlow()}).observe(particleLayer);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&flightFrame){stopFlight();render()}else startFlow()});
+document.addEventListener('close',startFlow,true);
+function updateMotion(){
+  if(!motionAllowed()){
+    if(flightFrame){stopFlight();render()}
+    cancelAnimationFrame(pulseFrame);pulseFrame=0;dotsFX.clearRect(0,0,particleLayer.width,particleLayer.height)
+  }else startFlow()
+}
+lessMotion.addEventListener('change',updateMotion);
+new MutationObserver(updateMotion).observe(document.documentElement,{attributeFilter:['data-motion']});
+function seasonFlow(){
+ const points=[[53,4],[54,9],[59,13],[67,13],[73,9],[79,6],[86,6],[91,10]];
+ return summer()?points:points.slice().reverse();
+}
+function traceHighlights(){
+ const {h,km}=profile,info=$('profilePeaks');
+ info.replaceChildren();
+ const step=km/(h.length-1);
+ let steep=1,peak=h.indexOf(Math.max(...h)),valley=-1,depth=0;
+ for(let i=1;i<h.length;i++){
+  if(Math.abs(h[i]-h[i-1])>Math.abs(h[steep]-h[steep-1]))steep=i;
+  if(i<h.length-1&&h[i]>=0&&h[i]<=h[i-1]&&h[i]<h[i+1]){
+   const d=Math.min(Math.max(...h.slice(Math.max(0,i-12),i)),Math.max(...h.slice(i+1,i+13)))-h[i];
+   if(d>depth){depth=d;valley=i}
+  }
+ }
+ const tag=(text,index)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=text;
+  b.onclick=()=>{$('profileSlider').value=index;updateCursor();finish()};info.append(b);
+ };
+ tag('最高采样点 '+meters(h[peak]),peak);
+ if(valley>=0)tag('谷地候选 '+meters(h[valley]),valley);
+ else {const low=h.indexOf(Math.min(...h));tag('最低采样点 '+meters(h[low]),low)}
+ if(step>0)tag('最陡段 '+((h[steep]-h[steep-1])/(step*10)).toFixed(1)+'%',steep);
+ info.title='按相邻采样点的高差与地面距离计算，谷地不一定有河流。';
+}
+let locator=-1,locatingResult=null,placeStats=Array(climates.length).fill(0);
+function locationTitle(){
+ const failures=placeStats.filter(n=>n<0).length;
+ $('placeStart').textContent=locator>=0?'退出定位':'定位自测'+(failures?' · '+failures+' 待练':'');
+ $('placeNext').hidden=locator<0||!locatingResult;
+ $('placePrompt').hidden=locator<0;
+ if(locator>=0){
+  const target=climates[locator];
+  $('placePrompt').textContent='请在图上点出'+target[0]+'附近的位置。'+(locatingResult?locatingResult.label:('　已掌握 '+placeStats.filter(n=>n>0).length+' / '+climates.length));
+ }
+}
+function locateQuiz(){
+ const i=locator,wrong=placeStats.findIndex((s,j)=>s<0&&j!==i),fresh=placeStats.findIndex((s,j)=>s===0&&j!==i);
+ const n=wrong>=0?wrong:fresh>=0?fresh:(i+1)%climates.length;
+ if(state.topic!==6)choose(6,0);
+ locator=n;locatingResult=null;measuring=0;head=null;state.oblique=false;state.grid=true;
+ const p=climates[n];
+ state.lon=wrap(Math.round(p[1]/55)*55+17);state.lat=clamp(Math.round(p[2]/40)*40-12,-54,54);
+ state.zoom=1.23;document.body.classList.add('geoBlind');locationTitle();finish();
+}
+function stopLocate(){
+ locator=-1;locatingResult=null;document.body.classList.remove('geoBlind');locationTitle()
+}
+function answerPlace(point){
+ if(locatingResult)return;
+ const [,x,y]=climates[locator],target=[x,y],km=arcProfile(point,target,2).km;
+ const ok=km<=380;
+ placeStats[locator]=ok?1:-1;
+ locatingResult={point,target,label:(ok?'定位正确':'加入再练')+' · 偏差 '+Math.round(km)+' km，范围 380 km。'+geoText(target)};
+ locationTitle();writePractice();finish();
+}
+$('placeStart').onclick=()=>{if(locator>=0){stopLocate();setup();finish()}else locateQuiz()};
+$('placeNext').onclick=locateQuiz;
+$('seasonFlip').onclick=()=>{
+ state.month=summer()?1:7;
+ if(state.topic===0){state.lon=74;state.lat=14;state.zoom=1.4}
+ else if(state.topic===1)state.point=center(1,state.idx);
+ showText();finish();
+};
+
 function trace(){
  const r=currentRoute();profile=arcProfile(r[3],r[4]);
  const {pts,h,lo,hi,km}=profile;
@@ -773,6 +929,7 @@ function trace(){
    label(72,153,'A  '+short(r[5]),'start')+label(330,153,Math.round(km)+' km','middle')+label(w-16,153,short(r[6])+'  B')+
    '<line id="cursorLine" x1="0" x2="0" y1="10" y2="130" stroke="var(--ice)" stroke-width="1.8"/><circle id="cursorDot" r="5" cx="0" cy="0" fill="var(--ice)" stroke="var(--panel)"/>';
  $('profileSlider').max=pts.length-1;
+ traceHighlights();
  $('profileSlider').value=cursor??Math.round((pts.length-1)/2);
  updateCursor(false);
 }
@@ -907,7 +1064,7 @@ function transitText(a){
 const sets=[currents,belts,monsoons,climates,stations,cities,routes,transport,human];
 const ids=['currents','pressureWinds','monsoon','climate','precipitation','insolation','relief','transport','human'];
 const storageKey='TodayOS.geo3d.view.v2';
-let state={topic:6,idx:0,month:7,hour:12,lon:99.1,lat:29.9,zoom:4.8,grid:false,light:false,point:[106.55,29.56],relief:36,contours:false,oblique:true}, mask=null, width=1,height=1,R,ox,oy,cosA,sinA,markers=[],frame=0;
+let state={topic:6,idx:0,month:7,hour:12,lon:99.1,lat:29.9,zoom:4.8,grid:false,light:document.body.classList.contains('light'),point:[106.55,29.56],relief:36,contours:false,oblique:true}, mask=null, width=1,height=1,R,ox,oy,cosA,sinA,markers=[],frame=0;
 const canvas=$('globe'),ctx=canvas.getContext('2d',{alpha:true}),off=document.createElement('canvas'),g=off.getContext('2d',{alpha:true});
 const norm=a=>Number.isFinite(a)&&Math.abs(a)<=180;
 function geographic(p){return Array.isArray(p)&&p.length===2&&norm(p[0])&&norm(p[1])&&Math.abs(p[1])<=90}
@@ -991,6 +1148,7 @@ function drawSphere(fast){
    if(colors){const offset=4*(Math.floor((wrap(u)+180)/360*texW)%texW+Math.min(texH-1,Math.floor((90-v)/180*texH))*texW);
     const mix=state.topic===6?.45:.76;cr+=(colors[offset]-cr)*mix;cg+=(colors[offset+1]-cg)*mix;cb+=(colors[offset+2]-cb)*mix}
    cr*=hill;cg*=hill;cb*=hill;
+   if(state.topic===6&&state.contours&&!fast&&h<-30&&Math.abs(h%1000)<60){cg+=23;cb+=32}
    if(state.topic===1){
     const q=Math.abs(v-drift),b=Math.min(q,Math.abs(q-60))<6?1:Math.abs(q-30)<6||Math.abs(v)>82?2:0;
     if(b){cr=.5*cr+(b===1?25:135);cg=.5*cg+(b===1?118:84);cb=.5*cb+(b===1?138:25)}
@@ -998,7 +1156,7 @@ function drawSphere(fast){
    let f=.68+.34*z+.15*y-.12*x;
    if(state.topic===5){
     const sun=x*sx+y*sy+z*sz;
-    f*=sun<0?.25:1+.21*sun;
+    f*=(.19+.84*clamp((sun+.125)/.25,0,1)+.16*Math.max(0,sun));cr+=50*clamp(1-Math.abs(sun)*7,0,1);
     if(Math.abs(sun)<.004){cr=255;cg=210;cb=122;f=1}
    }
    const rim=Math.pow(1-z,4)*.8,at4=(i+j*sw)*4;
@@ -1019,7 +1177,9 @@ function flow(points,color,w,idx=-1){
  const dense=[];for(let i=1;i<points.length;i++){
   const [x,y]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.max(Math.abs(wrap(u-x)),Math.abs(v-y)));
   for(let k=0;k<n;k++)dense.push([x+wrap(u-x)*k/n,y+(v-y)*k/n]);
- }dense.push(points.at(-1));path(dense,'#07182199',w+1.6);path(dense,color,w);
+ }dense.push(points.at(-1));
+ if(state.topic===0)trails.push([dense.map(p=>project(...p)),color]);
+ path(dense,'#07182199',w+1.6);path(dense,color,w);
  let run=0,old;
  for(let i=0;i<dense.length;i++){
   const [x,y,z]=project(...dense[i]);if(z<.01){old=null;run=0;continue}
@@ -1098,10 +1258,14 @@ function drawBorders(fast){
 }
 function render(fast=false){
  if(!mask||!width||!height)return;camera();markers=[];
+ clearFlow();
+ $('seasonFlip').hidden=state.topic>2;
+ $('seasonFlip').textContent=summer()?'切换北半球冬季':'切换北半球夏季';
+ $('seasonTell').textContent=state.topic===0?(summer()?'北印度洋 · 夏季顺时针':winter()?'北印度洋 · 冬季逆时针':'季风过渡期 · 暂隐季风流向'):'';
  const {topic:t,idx,month:m}=state,a=sets[t][idx];
  if(t>=7||state.zoom>=12)loadLocal();
  $('contours').textContent='等高线 '+(state.zoom>=50?100:1000)+' m';
- $('contours').title='显示陆地等高线';
+ $('contours').title='陆地等高线与海洋等深线（海洋间隔至少 500 米）';
  if(t>=7)$('scaleNote').textContent=!window.GEO_LINES?'线路底图缺失，请重新打开地图':state.zoom<6?'放大到 6 倍查看线路':(t===7?'虚线为节点示意 · ':'')+'实线为区域简图';
  ctx.clearRect(0,0,width,height);
  for(let i=1;i<185;i++){let u=(i*1123.789%977)/977*width,v=(i*i*55.124%631)/631*height;if((u-ox)**2+(v-oy)**2<R**2)continue;ctx.fillStyle=i%7?'#83a4cd46':'#e1c59490';ctx.fillRect(u,v,i%7?.8:1.5,i%7?.8:1.5)}
@@ -1113,11 +1277,21 @@ function render(fast=false){
   for(let la=-75;la<=75;la+=15)parallel(la,la===0?'#fff3c994':palette.grid,la===0?1.2:.65);
   for(let la of [-66.56,-23.44,23.44,66.56])parallel(la,'#efd89780',.85,[4,5])
  }
+ if(locator>=0){
+  if(!fast)drawBorders(false);
+  if(locatingResult){
+   dot(locatingResult.point,'#ffc487','作答',-1,5);dot(locatingResult.target,'#66facb','目标',-1,6);
+   path(arcProfile(locatingResult.point,locatingResult.target,32).pts,'#ffd799',2);
+  }
+  $('magnify').textContent=state.zoom.toFixed(1)+'×';return;
+ }
  if(t===6&&$('outline').getAttribute('aria-pressed')==='true'&&!fast)drawBorders(false);
  if(t>=7)paintLines(a);
  else if(t===0){
+  if(!fast){particleLayer.width=Math.ceil(width);particleLayer.height=Math.ceil(height)}
+  if(winter()||summer())flow(seasonFlow(),'#ffcb72',2.5);
   currents.forEach((c,i)=>{if(i!==idx)flow(c[2],c[1]?palette.warm:palette.cold,1.9,i)});
-  flow(a[2],a[1]?palette.warm:palette.cold,3.4,idx);dot(center(t,idx),'#ffdda1',a[0],idx,5)
+  flow(a[2],a[1]?palette.warm:palette.cold,3.4,idx);if(!fast)startFlow();dot(center(t,idx),'#ffdda1',a[0],idx,5)
  }else if(t===1){
   for(let i=0;i<belts.length;i++){
    const lat=beltLat(belts[i][1]);parallel(lat,[0,3,4].includes(i)?palette.cold:palette.warm,i===idx?2.3:1.2,[6,3]);
@@ -1142,8 +1316,49 @@ function render(fast=false){
  $('tilt').setAttribute('aria-pressed',String(pitch>0));
  $('pointStatus').textContent=project(...state.point)[2]<0?'选点在背面':'点选读坐标 · 拖动旋转';
 }
+// Commit the destination synchronously. Only the camera used for drawing is interpolated.
+// The quiz, restoration protocol and stored state always see the final location.
+let flightFrame=0,visualView=null;
+const cameraView=()=>({lon:state.lon,lat:state.lat,zoom:state.zoom});
+function stopFlight(adopt=false){
+  if(!flightFrame)return;
+  cancelAnimationFrame(flightFrame);flightFrame=0;
+  if(adopt&&visualView)Object.assign(state,visualView);
+  visualView=null
+}
+function flyFrom(start){
+  stopFlight();clearTimeout(zoomTimer);
+  if(frame){cancelAnimationFrame(frame);frame=0}
+  const goal=cameraView(),longitude=wrap(goal.lon-start.lon),latitude=goal.lat-start.lat;
+  const travel=Math.hypot(longitude*Math.cos((goal.lat+start.lat)*D/2),latitude);
+  if(!mask||!inView||!motionAllowed()||document.hidden||!width||!height||
+      travel<.001&&Math.abs(start.zoom-goal.zoom)<.001){finish();return}
+  save();
+  const span=travel>35?218:178,clock=performance.now();
+  // Pull back on long journeys so a high-zoom view never sweeps blindly across the map.
+  const middle=Math.min(start.zoom,goal.zoom,Math.max(.92,105/Math.max(1,travel)));
+  const log0=Math.log(start.zoom),log1=Math.log(goal.zoom);
+  let last=-Infinity;
+  function draw(ms){
+    const t=clamp((ms-clock)/span,0,1);
+    if(t>=1||document.hidden||!motionAllowed()||!inView||document.querySelector('dialog[open]')){
+      flightFrame=0;visualView=null;render();return
+    }
+    flightFrame=requestAnimationFrame(draw);
+    if(ms-last<28)return;
+    last=ms;
+    const f=t*t*(3-2*t);
+    const z=travel<1?log0+(log1-log0)*f:log0*(1-f)**2+2*Math.log(middle)*f*(1-f)+log1*f*f;
+    visualView={lon:wrap(start.lon+longitude*f),lat:start.lat+latitude*f,zoom:Math.exp(z)};
+    const actual=cameraView(),before=performance.now();
+    Object.assign(state,visualView);
+    try{render(true)}finally{Object.assign(state,actual)}
+    if(performance.now()-before>43){stopFlight();render()}
+  }
+  flightFrame=requestAnimationFrame(draw)
+}
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render(true)})}
-function finish(){if(frame){cancelAnimationFrame(frame);frame=0}save();render()}
+function finish(){stopFlight();if(frame){cancelAnimationFrame(frame);frame=0}save();render()}
 function resize(){
  const box=canvas.getBoundingClientRect(),s=Math.min(window.devicePixelRatio||1,2.5,2560/Math.max(1,box.width,box.height));width=box.width;height=box.height;
  canvas.width=Math.round(width*s);canvas.height=Math.round(height*s);ctx.setTransform(s,0,0,s,0,0);render()
@@ -1261,7 +1476,7 @@ function emitNative(body){
  else if(parent!==window)parent.postMessage(body,'*');
 }
 function writePractice(){
- const data={missed:[...missed],solved:[...solved]};
+ const data={missed:[...missed],solved:[...solved],places:placeStats.slice()};
  if(parent===window&&!window.webkit?.messageHandlers?.geoStudy)try{localStorage.setItem('geo.practice.v2',JSON.stringify(data))}catch{}
  emitNative({type:'geo-result',...data});
 }
@@ -1309,6 +1524,8 @@ $('areaInfo').hidden=!window.webkit?.messageHandlers?.geoStudy;
 $('areaInfo').onclick=()=>emitNative({type:'geo-region',lon:state.point[0],lat:state.point[1],height:readHeight(state.point)});
 window.geoSetLight=light=>{state.light=!!light;showText()};
 window.geoRestore=data=>{
+ stopFlight();
+ if(data&&Array.isArray(data.places)){placeStats=climates.map((_,i)=>[-1,1].includes(data.places[i])?data.places[i]:0);locationTitle()}
  if(['classic','bento'].includes(data?.uiStyle))document.documentElement.dataset.uiStyle=data.uiStyle;
  if(!data||typeof data!=='object')return;
  missed=new Set(validKeys(data.missed));solved=new Set(validKeys(data.solved).filter(x=>!missed.has(x)));
@@ -1325,9 +1542,11 @@ window.addEventListener('message',e=>{
  if(parent===window||e.source!==parent)return;
  if(e.data?.type==='geo-style')document.documentElement.dataset.uiStyle=e.data.mode==='classic'?'classic':'bento';
  if(e.data?.type==='geo-theme')window.geoSetLight(e.data.light);
+ if(e.data?.type==='geo-motion')document.documentElement.dataset.motion=e.data.mode==='off'?'off':'on';
  if(e.data?.type==='geo-restore')window.geoRestore(e.data);
 });
 
+if(parent!==window)parent.postMessage({type:'geo-shell-ready'},'*');
 // The atlas shares the globe's projection, terrain sampler and 27-question bank.
 let atlasPin=null;
 function selectedCity(){
@@ -1361,6 +1580,8 @@ function setup(){
  resetQuiz();showText()
 }
 function choose(t,i){
+ const start=visualView||cameraView();
+ if(locator>=0)stopLocate();
  if(t!==state.topic)questionNo=0;
  if(measuring)toggleMeasure();
  atlasPin=null;customRoute=null;cursor=null;
@@ -1370,9 +1591,9 @@ function choose(t,i){
  if(t===6&&i>=8){state.oblique=true;if(!state.relief)state.relief=36}
  if(t===6){const r=routes[i];[state.lon,state.lat]=arcProfile(r[3],r[4],2).pts[1];state.zoom=r[8]}
  if(t===2){state.lon=97;state.lat=20}if(t===4){state.lon=110;state.lat=-3}
- setup();finish()
+ setup();flyFrom(start)
 }
-function pick(point){if(!point)return;if(state.topic===6&&measuring){setProfilePoint(point);return}cursor=null;state.point=point;showText();finish()}
+function pick(point){if(!point)return;if(locator>=0){answerPlace(point);return}if(state.topic===6&&measuring){setProfilePoint(point);return}cursor=null;state.point=point;showText();finish()}
 for(let m=1;m<=12;m++){
  const b=document.createElement('button');b.textContent=m;b.setAttribute('aria-label',m+' 月');
  b.onclick=()=>{state.month=m;if(state.topic===1)state.point=center(1,state.idx);showText();finish()};$('months').append(b)
@@ -1394,12 +1615,13 @@ $('case').onchange=e=>choose(state.topic,+e.target.value);
 $('time').oninput=e=>{state.hour=+e.target.value;showText();schedule()};
 $('time').onchange=finish;
 $('recenter').onclick=()=>{
+ const start=visualView||cameraView();
  if(measuring)toggleMeasure();
  state.point=[106.55,29.56];state.lon=106.55;state.lat=29.56;state.zoom=state.topic>=6?130:5;selectedNode=null;
- cursor=null;showText();finish();
+ cursor=null;showText();flyFrom(start);
 };
 $('reset').onclick=()=>choose(state.topic,state.idx);
-function zoom(s){state.zoom=clamp(state.zoom*s,.75,360);finish()}
+function zoom(s){const start=visualView||cameraView();state.zoom=clamp(state.zoom*s,.75,360);flyFrom(start)}
 $('bigger').onclick=()=>zoom(1.25);$('smaller').onclick=()=>zoom(.8);
 const fingers=new Map();let clicked=false,startPos,pinch,zoomTimer;
 function distance(){const [a,b]=Array.from(fingers.values());return Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))}
@@ -1407,7 +1629,7 @@ function pointerXY(e){const r=canvas.getBoundingClientRect();return [e.clientX-r
 function move(dx,dy){state.lon=wrap(state.lon+dx);state.lat=clamp(state.lat+dy,-90,90)}
 canvas.onpointerdown=e=>{
  if(!mask||e.button!==0)return;
- canvas.setPointerCapture(e.pointerId);startPos=pointerXY(e);fingers.set(e.pointerId,startPos);clicked=fingers.size===1;if(!clicked)pinch=distance()
+ stopFlight(true);canvas.setPointerCapture(e.pointerId);startPos=pointerXY(e);fingers.set(e.pointerId,startPos);clicked=fingers.size===1;if(!clicked)pinch=distance()
 };
 canvas.onpointermove=e=>{
  const old=fingers.get(e.pointerId);if(!old)return;const p=pointerXY(e);
@@ -1422,7 +1644,7 @@ function endGesture(e){
  if(fingers.size>=2)pinch=distance();
  if(clicked&&e.type==='pointerup'){
   const [x,y]=pointerXY(e);const near=markers.map(([u,v,i,r])=>[Math.hypot(x-u,y-v),i,r]).filter(a=>a[0]<a[2]).sort((a,b)=>a[0]-b[0]);
-  if(near.length&&!measuring){
+  if(near.length&&!measuring&&locator<0){
     if(state.topic>=7)locateNode(near[0][1]);else choose(state.topic,near[0][1]);
    }else{selectedNode=null;pick(unproject(x,y))}
  }
@@ -1430,7 +1652,7 @@ function endGesture(e){
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=endGesture;
 canvas.addEventListener('wheel',e=>{
- if(!mask)return;e.preventDefault();state.zoom=clamp(state.zoom*Math.exp(-.0017*clamp(e.deltaY,-120,120)),.75,360);
+ if(!mask)return;e.preventDefault();stopFlight(true);state.zoom=clamp(state.zoom*Math.exp(-.0017*clamp(e.deltaY,-120,120)),.75,360);
  schedule();clearTimeout(zoomTimer);zoomTimer=setTimeout(finish,120)
 },{passive:false});
 canvas.onkeydown=e=>{
@@ -1445,6 +1667,62 @@ if(parent===window&&!window.webkit?.messageHandlers?.geoStudy){
 }
 bootRelief().then(()=>{if(mask)emitNative({type:'geo-ready'});else emitNative({type:'geo-failed'})});
 </script>
+<dialog id="cityModel" aria-labelledby="cmTitle">
+  <div class="cmHead">
+    <div class="cmHeadName"><h2 id="cmTitle">城市模型</h2><span class="cmEyebrow" id="cmRegion"></span></div>
+    <div class="cmFind">
+      <input type="search" id="cmSearch" autocomplete="off" spellcheck="false" placeholder="搜索城市或地区" aria-label="按中文或英文搜索城市" role="combobox" aria-controls="cmList" aria-expanded="false" aria-autocomplete="list">
+      <div id="cmList" role="listbox" aria-label="城镇" hidden></div>
+    </div>
+    <div class="cmSteps">
+      <button id="cmPrev" aria-label="上一个城镇" title="上一个城镇">‹</button>
+      <span id="cmIndex"></span>
+      <button id="cmNext" aria-label="下一个城镇" title="下一个城镇">›</button>
+    </div>
+    <button id="cmLocate">全球定位</button><button id="cmClose" aria-label="关闭城市模型">关闭</button>
+  </div>
+  <div class="cmBody">
+    <div class="cmMap">
+      <canvas id="cmCanvas" tabindex="0" aria-label="城市网格。拖动旋转，按住 Shift 拖动平移，滚轮缩放，点选格子查看数据。方向键移动，数字 0 复位。"></canvas>
+      <div id="cmNorth" aria-hidden="true"><span>北</span><i></i></div>
+      <div class="cmPills">
+        <button id="cm3d" aria-pressed="true">立体</button><button id="cm2d" aria-pressed="false">俯视</button><button id="cmterrain" aria-pressed="false">地形</button>
+      </div>
+      <div class="cmScale"><i id="cmScaleLine"></i><span id="cmScaleText"></span></div>
+      <div class="cmControls">
+        <button id="cmMinus" aria-label="缩小">−</button><button id="cmReset" title="回到初始位置" aria-label="回到初始位置">复位</button><button id="cmPlus" aria-label="放大">＋</button>
+      </div>
+      <div id="cmStatus" role="status"><span id="cmMessage"></span><button id="cmRetry" hidden>重新载入</button></div>
+    </div>
+    <div class="cmAside">
+      <div class="cmNumbers">
+        <div><span>建成占比</span><b id="cmBuilt">—</b></div>
+        <div><span>平均净高度</span><b id="cmHigh">—</b></div>
+      </div>
+      <div class="cmReadout">
+        <div class="cmLine"><strong>中心到外围</strong><span id="cmRange"></span></div>
+        <div id="cmBands"></div>
+      </div>
+      <div id="cmInspect" aria-live="polite"></div>
+      <div id="cmPlaces" aria-label="城市速览"></div>
+      <div class="cmBottom">
+        <p id="cmNote"></p>
+        <button id="cmCredit" aria-expanded="false" aria-controls="cmSource">数据来源与读图方法</button>
+      </div>
+    </div>
+    <div class="cmFoot">
+      <div class="cmLegend"><span>低</span><i></i><span>高</span><span class="cmMissing">未测高</span><span class="cmWater">水面</span></div>
+      <div class="cmReliefKey">低 <i></i> 高 · 表面高程</div><span id="cmPrecision"></span>
+    </div>
+    <div id="cmSource" hidden>
+      <strong>网格示意，非逐栋测绘</strong>
+      <p>以地图定位点为中心，向正北、正东每隔约 100 米取样。覆盖稀疏时会扩大范围。立体图横截面按建成比例缩放，纵向放大便于比较；俯视图的北方固定朝上。</p>
+      <p>统计只使用有效样本。建成占比是取样格内屋盖等建成面积的平均占比，包含有效水面格。平均净高度按有高度的建成面积加权。圈层按离定位点的距离划分，外围计算至内切圆。所选范围不等同于市域或行政中心。</p>
+      <p>地形取 NOAA NCEI ETOPO 2022 的 30 角秒表面高程，插值到 17 × 17 采样点，适合比较起伏，不能用于导航。</p>
+      <p>欧洲委员会联合研究中心（EC JRC）GHSL · GHS-BUILT-H ANBH 2018 与 GHS-BUILT-S 2020（R2023A），GHS-LAND 2018（R2022A，含 OpenStreetMap 贡献者资料）。CC BY 4.0，已重投影、取样、量化。城镇点位来自 Natural Earth 公有领域数据。</p>
+    </div>
+  </div>
+</dialog>
 <dialog id="world27" aria-labelledby="atlasTitle">
  <div class="atlasHead">
   <h2 id="atlasTitle">全球图层</h2>
@@ -1487,5 +1765,5 @@ bootRelief().then(()=>{if(mask)emitNative({type:'geo-ready'});else emitNative({t
   <p>地区属性取自 Natural Earth 1:10m v5.1.1。海岸、陆地、陆地国界及 407 条分级河流水系采用 Natural Earth 1:10m 公有领域数据（比例尺 1∶1000 万）。小比例尺视图经过抽稀，点击区域与湖泊保留简化轮廓。边界为教学参考，未绘出的小区域采用标注点。等距圆柱投影会放大高纬面积。地形阴影沿用地球的 GMT 全球格网。</p>
   <p>两城距离按半径 6,371 km 的球面计算，连线表示大圆短弧。昼长按每月 15 日的太阳赤纬近似计算，忽略地形和折射。资料仅供读图练习。</p>
  </details>
-</dialog><script src="geo-city-dem.js"></script><script src="wave-climate.js"></script><script src="world-atlas.js"></script></body>
+</dialog><script src="geo-city-dem.js"></script><script src="wave-climate.js"></script><script src="geo-city-data.js"></script><script src="city-scene.js"></script><script src="city-model.js"></script><script src="world-atlas.js"></script></body>
 </html>

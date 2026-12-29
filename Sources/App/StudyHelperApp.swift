@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 struct StudyHelperApp: App {
     @AppStorage("todayos.ui.style") private var uiStyle = StudyUIStyle.bento
+    @AppStorage(StudyMotionChoice.storageKey) private var motionChoice = StudyMotionChoice.system
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @UIApplicationDelegateAdaptor(StudyHelperAppDelegate.self) private var appDelegate
     @StateObject private var store: LocalStore
@@ -15,6 +16,7 @@ struct StudyHelperApp: App {
     @StateObject private var review: ReviewStore
     @StateObject private var placement: PlacementStore
     @StateObject private var router = AppRouter.shared
+    @StateObject private var relay = DeviceRelay.shared
     @StateObject private var privacy = PrivacyLockManager.shared
     @StateObject private var breaks = BreakReminderCenter.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -27,6 +29,8 @@ struct StudyHelperApp: App {
         // 互相注入：同步要账号 token，账号要复用同步的地址探测。
         sync.attach(auth: auth)
         auth.attach(sync: sync)
+        // A background refresh may run before the first scene task.
+        DeviceRelay.shared.activate(store, sync: sync)
         _store = StateObject(wrappedValue: store)
         _sync = StateObject(wrappedValue: sync)
         _auth = StateObject(wrappedValue: auth)
@@ -62,6 +66,7 @@ struct StudyHelperApp: App {
                     .sheet(item: $router.route) { route in
                         NavigationStack {
                             SystemRouteHost(route: route)
+                                .environmentObject(router).environmentObject(content).environmentObject(health)
                         }
                             .environmentObject(store)
                             .environmentObject(sync)
@@ -71,6 +76,22 @@ struct StudyHelperApp: App {
                             .environmentObject(placement)
                             .privacySensitive(privacy.enabled)
                             .preferredColorScheme(tone.scheme)
+                    }
+                    .sheet(isPresented:$relay.presented) {
+                        ProtectedDeviceMessages()
+                        .environmentObject(store).environmentObject(sync).environmentObject(auth)
+                        .environmentObject(review).environmentObject(placement).environmentObject(router)
+                        .environmentObject(syncV2).environmentObject(content).environmentObject(health)
+                        .privacySensitive(privacy.enabled)
+                        .preferredColorScheme(tone.scheme)
+                    }
+                    .task(id:scenePhase) {
+                        guard scenePhase == .active else { return }
+                        while !Task.isCancelled {
+                            await WristLink.shared.run("auto",store:store)
+                        await relay.refresh()
+                            do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
+                        }
                     }
                     .sheet(item:$router.reminder) { target in
                         ZStack {
@@ -105,6 +126,9 @@ struct StudyHelperApp: App {
                         KnowledgeRaidStore.shared.activate(store.spaceFileToken)
                         IdeaSparkStore.shared.activate(store.spaceFileToken)
                         TodayHandoffManager.shared.activate(store.spaceID)
+                        relay.activate(store,sync:sync)
+                    WristLink.shared.activate(store)
+                        MemoAlarms.refresh(store)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         // 先探测 v2：可用时由它接管实体同步，并让旧引擎停写整份快照。
                         boot.update(progress: 0.30, status: "同步云端学习数据...")
@@ -130,6 +154,7 @@ struct StudyHelperApp: App {
                         placement.prepare(store: store, sync: sync, auth: auth)
                         await placement.bootstrap()
                         PersonalLedgerSummaryStore.shared.reload(spaceID: store.spaceID)
+                        SchoolBudgetNotice.activate(store.spaceID)
                         await content.bootstrap()
                         boot.update(progress: 0.86, status: "预热快讯与首屏资源...")
                         await NewsStore.shared.refresh(NewsStore.front, manual: false)
@@ -143,13 +168,19 @@ struct StudyHelperApp: App {
                         await TodayOSCoreMonitor.shared.refreshCoreStatus(sync: sync)
                         StudySpotlightIndexer.refreshPublicIndex()
                         boot.markReady()
+                        Task { await relay.refresh() }
                         StudyHabits.shared.schedule(store:store, sync:sync)
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
                         KnowledgeRaidStore.shared.activate(store.spaceFileToken)
+                        PersonalLedgerSummaryStore.shared.reload(spaceID:store.spaceID)
+                        SchoolBudgetNotice.activate(store.spaceID)
                         IdeaSparkStore.shared.activate(store.spaceFileToken)
                         TodayHandoffManager.shared.activate(store.spaceID)
+                        relay.activate(store,sync:sync)
+                    WristLink.shared.activate(store)
+                        MemoAlarms.refresh(store)
                         StudyHabits.shared.schedule(store:store, sync:sync)
                         LearningEventStore.shared.prepare(spaceID: store.spaceID)
                         LocalBackupManager.shared.prepare(spaceID: store.spaceID)
@@ -180,6 +211,7 @@ struct StudyHelperApp: App {
             }
             .preferredColorScheme(tone.scheme)
             .environment(\.studyUIStyle, uiStyle)
+                .environment(\.studyMotionChoice, motionChoice)
             .onChange(of: store.spaceID) { _, _ in
                 MomentsStore.shared.loadLocal(from: store)
             }
@@ -188,6 +220,9 @@ struct StudyHelperApp: App {
             switch phase {
             case .active:
                 StudyHabits.shared.schedule(store:store, sync:sync)
+                relay.activate(store,sync:sync)
+                    WristLink.shared.activate(store)
+                MemoAlarms.refresh(store)
                 privacy.appWillEnterForeground()
                 // 回到前台：按时间戳补齐计时，并重排任务提醒（改期/完成后旧提醒不残留）。
                 FocusSessionEngine.shared.reconcile(store: store)

@@ -7,8 +7,10 @@ struct CalendarPage: View {
     @EnvironmentObject private var store: LocalStore
     @StateObject private var systemCalendar = SystemCalendarBridge()
 
+    @Environment(\.studyAllowsMotion) private var allowsMotion
     @State private var selectedDay = Date()
     @State private var editorPresented = false
+    @State private var actionOwner: String?
     @State private var editingEvent: CalendarEvent?
     @State private var pendingDelete: CalendarEvent?
     @State private var syncNote: String?
@@ -34,6 +36,52 @@ struct CalendarPage: View {
     @Environment(\.studyUIStyle) private var uiStyle
     @State private var mode = Mode.month
     @State private var book = DiaryBook(spaceID: "")
+    @State private var mask = true
+    @State private var reveal = false
+    private var maskKey: String { "diary.cover." + store.spaceFileToken }
+    private var hidden: Bool { mask && !reveal }
+    private var nextDay: Date { calendar.date(byAdding:.day,value:1,to:selectedDay) ?? selectedDay }
+
+    private var diaryPanel: some View {
+        VStack(spacing:12) {
+            HStack {
+                Button(mask ? "取消自动遮罩" : "自动遮罩") {
+                    mask.toggle()
+                    reveal = false
+                    UserDefaults.standard.set(mask,forKey:maskKey)
+                }
+                Spacer()
+                if mask { Button(hidden ? "查看这一天" : "立即遮住") { reveal.toggle() } }
+            }
+            if !hidden {
+                DiarySection(book:$book,selected:selectedDay,calendar:calendar,
+                             snapshot:info.snapshot,select:selectDay)
+                    .id(store.spaceID)
+                if let reflection {
+                    DSCard(padding:14) { Text(reflection).font(.subheadline) }
+                }
+            }
+        }
+    }
+    private var reflection: String? {
+        guard calendar.isDateInWeekend(selectedDay), selectedDay <= Date() else { return nil }
+        var energies: [Int] = []
+        var times: [Double] = []
+        var mood = ""
+        for i in 0..<7 {
+            guard let d = calendar.date(byAdding:.day,value: -i,to:selectedDay) else { continue }
+            let k = EventDate.dayKey(d)
+            guard let note = book.entries[k], let energy = note.energy, let min = study.days[k]?.minutes else { continue }
+            if mood.isEmpty { mood = note.moods.first ?? "" }
+            energies.append(energy)
+            times.append(min)
+        }
+        guard energies.count >= 2 else { return "周末回看 · 再积累几天同时记录精力和专注的日子。" }
+        let avg = Double(energies.reduce(0,+)) / Double(energies.count)
+        let mins = Int((times.reduce(0,+) / Double(times.count)).rounded())
+        let label = mood.isEmpty ? "" : "最近标记了「"+mood+"」。"
+        return "近七天有 \(times.count) 天配对记录，平均精力 "+String(format:"%.1f",avg)+" / 10，日均专注 \(mins) 分钟。"+label+(avg <= 4 ? "下周可以从短一点的任务开始。" : "想想哪次开始最轻松，下周可以沿用。")
+    }
     @State private var study = CalendarStudyIndex()
     @State private var followToday = true
     private var selectedKey: String { EventDate.dayKey(selectedDay) }
@@ -50,15 +98,34 @@ struct CalendarPage: View {
             .pickerStyle(.segmented)
             monthCard
             agendaCard
-            DiarySection(book: $book, selected: selectedDay, calendar: calendar,
-                         snapshot: info.snapshot, select: selectDay)
-                .id(store.spaceID)
+            NavigationLink {
+                BackpackPage().id(store.spaceID)
+            } label: {
+                Label("06:35 出门自检与饮水",systemImage:"backpack")
+            }
+            .buttonStyle(LSButtonStyle(kind:.ghost,compact:true))
+            SchoolSheetCard(date:nextDay,info:study.days[EventDate.dayKey(nextDay)] ?? CalendarDayInfo())
+            diaryPanel
             systemCalendarCard
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of:selectedDay) { _,_ in reveal = false }
+        .onDisappear { reveal = false }
+        .onReceive(NotificationCenter.default.publisher(for: WristData.willImportDiary)) { event in
+            if event.object as? String == store.spaceID { book.persist() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: WristData.received)) { event in
+            guard event.object as? String == store.spaceID, !book.dirty else {return}
+            book = DiaryBook(spaceID: store.spaceID)
+            rebuild()
+        }
         .onChange(of: store.spaceID, initial: true) { _, space in
+            systemCalendar.select(space)
+            actionOwner = nil
             book.persist()
             book = DiaryBook(spaceID: space)
+            mask = UserDefaults.standard.object(forKey:maskKey) as? Bool ?? true
+            reveal = false
             editingEvent = nil
             pendingDelete = nil
             editorPresented = false
@@ -69,8 +136,10 @@ struct CalendarPage: View {
         .onChange(of: store.dataVersion) { _, _ in rebuild() }
         .onChange(of: monthTitle) { _, _ in rebuild() }
         .onChange(of: phase) { _, next in
+            if next != .active { reveal = false }
             book.persist()
             if next == .active {
+                systemCalendar.select(store.spaceID)
                 if followToday { selectDay(Date()) }
                 rebuild()
             }
@@ -88,11 +157,13 @@ struct CalendarPage: View {
         .onDisappear { book.persist() }
         .sheet(isPresented: $editorPresented) {
             EventEditorSheet(day: selectedDay) { event in
+                guard actionOwner == store.spaceID else { return }
                 saveEvent(event)
             }
         }
         .sheet(item: $editingEvent) { event in
             EventEditorSheet(day: event.start, existing: event) { updated in
+                guard actionOwner == store.spaceID, events.contains(event) else { return }
                 saveEvent(updated)
             }
         }
@@ -100,13 +171,13 @@ struct CalendarPage: View {
                                                    set: { if !$0 { pendingDelete = nil } })) {
             Button("取消", role: .cancel) { pendingDelete = nil }
             Button("删除", role: .destructive) {
-                if let target = pendingDelete { deleteEvent(target) }
+                if let target = pendingDelete, actionOwner == store.spaceID, events.contains(target) { deleteEvent(target) }
                 pendingDelete = nil
             }
         } message: {
             Text(pendingDelete?.title ?? "")
         }
-        .task { await syncOnAppear() }
+        .task(id: store.spaceID) { await syncOnAppear() }
     }
 
     // MARK: - 系统日历
@@ -122,7 +193,7 @@ struct CalendarPage: View {
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
                     Spacer()
-                    Chip(text: systemCalendar.access.label, tint: accessTint)
+                    Chip(text: systemCalendar.access == .granted && systemCalendar.connectedTitle == nil ? "未连接" : systemCalendar.access.label, tint: accessTint)
                 }
 
                 Text(accessMessage)
@@ -130,7 +201,7 @@ struct CalendarPage: View {
                     .foregroundStyle(DS.Palette.text4)
                     .lineSpacing(3)
 
-                if systemCalendar.access == .granted {
+                if systemCalendar.access == .granted && systemCalendar.connectedTitle != nil {
                     HStack(spacing: 8) {
                         Button {
                             Task { await runSync() }
@@ -140,11 +211,11 @@ struct CalendarPage: View {
                         .buttonStyle(LSButtonStyle(kind: .ghost))
                         .disabled(systemCalendar.isBusy)
                     }
-                } else if systemCalendar.access == .notDetermined {
+                } else if systemCalendar.access == .notDetermined || systemCalendar.access == .granted {
                     Button {
                         Task { await connectSystemCalendar() }
                     } label: {
-                        Text("连接系统日历").frame(maxWidth: .infinity)
+                        Text("连接本账号的日历").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(LSButtonStyle())
                     .disabled(systemCalendar.isBusy)
@@ -173,7 +244,7 @@ struct CalendarPage: View {
 
     private var accessTint: Color {
         switch systemCalendar.access {
-        case .granted: return DS.Palette.success
+        case .granted: return systemCalendar.connectedTitle == nil ? DS.Palette.text3 : DS.Palette.success
         case .notDetermined: return DS.Palette.text3
         case .denied, .restricted: return DS.Palette.danger
         }
@@ -182,9 +253,12 @@ struct CalendarPage: View {
     private var accessMessage: String {
         switch systemCalendar.access {
         case .granted:
-            return "App 内新建、修改、删除的事件会写进系统日历的「学习助手」日历；系统里对这些事件的改动也会读回来。只访问这本日历，不读取其它私人日程。"
+            if let title=systemCalendar.connectedTitle {
+                return "本账号仅与「\(title)」同步。旧共享日历保持原样。"
+            }
+            return "连接后会新建本账号的专属日历。旧共享日历不会迁移或删除。"
         case .notDetermined:
-            return "开启后，App 内的安排会出现在系统日历里，也能读回你在系统日历中的改动。只读写 App 自建的「学习助手」日历。"
+            return "连接后会在系统日历中新建本账号的专属日历。"
         case .denied:
             return "日历权限被拒绝：事件只在 App 内可见，不会写入系统日历。可在系统设置里重新开启。"
         case .restricted:
@@ -198,26 +272,33 @@ struct CalendarPage: View {
     }
 
     private func connectSystemCalendar() async {
+        let owner=store.spaceID
+        systemCalendar.select(owner)
         let access = await systemCalendar.requestAccess()
+        guard !Task.isCancelled, owner==store.spaceID else { return }
         guard access == .granted else {
             syncNote = "未获得日历权限：事件只保存在 App 内，可在系统设置里重新开启。"
             return
         }
+        guard systemCalendar.connect(to:owner) else { return }
         await runSync()
     }
 
     private func syncOnAppear() async {
-        systemCalendar.refreshAccess()
-        guard systemCalendar.access == .granted else { return }
+        guard !Task.isCancelled else { return }
+        systemCalendar.select(store.spaceID)
+        guard systemCalendar.connectedTitle != nil else { return }
         await runSync()
     }
 
     /// 读回系统改动 + 把还没有系统标识的本地事件补推上去。
     private func runSync() async {
-        guard systemCalendar.access == .granted else { return }
-        let result = systemCalendar.pullIntoStore(store)
-        pushMissingToSystem()
-        if let result {
+        guard !Task.isCancelled,systemCalendar.connected(to:store.spaceID) else { return }
+        if let result = systemCalendar.pullIntoStore(store) {
+            guard pushMissingToSystem() else {
+                syncNote="有日程尚未写入系统，请稍后重试。"
+                return
+            }
             syncNote = result.isEmpty
                 ? "系统日历已是最新"
                 : "读回：新增 \(result.imported) · 更新 \(result.updated) · 移除 \(result.removed)"
@@ -226,49 +307,43 @@ struct CalendarPage: View {
         }
     }
 
-    private func pushMissingToSystem() {
-        guard systemCalendar.access == .granted else { return }
+    private func pushMissingToSystem() -> Bool {
+        let owner = store.spaceID
+        guard systemCalendar.connected(to:owner) else { return false }
         var list = events
-        var changed = false
+        var changed=false,complete=true
         for index in list.indices where list[index].ekIdentifier == nil {
-            if let identifier = systemCalendar.upsert(list[index]) {
-                list[index].ekIdentifier = identifier
-                changed = true
-            }
+            if let identifier=systemCalendar.upsert(list[index],for:owner) {
+                list[index].ekIdentifier=identifier
+                changed=true
+            } else { complete=false }
         }
-        if changed { CalendarData.save(list, to: store) }
+        if changed && !CalendarData.save(list,to:store) { return false }
+        return complete
     }
 
-    /// 新建或编辑：先写系统日历拿到标识，再连同标识一起落本地存档。
     private func saveEvent(_ event: CalendarEvent) {
-        var list = events
-        var saved = event
-        var syncedToSystem = false
-        if systemCalendar.access == .granted,
-           let identifier = systemCalendar.upsert(event) {
-            saved.ekIdentifier = identifier
-            syncedToSystem = true
+        var list = events.filter { $0.id != event.id }
+        list.append(event)
+        guard CalendarData.save(list,to:store) else { syncNote = "未写入日历，请检查本机空间。"; return }
+        guard systemCalendar.connected(to:store.spaceID) else { syncNote = "已保存到 App 内。"; return }
+        guard let identifier = systemCalendar.upsert(event,for:store.spaceID) else {
+            syncNote = "已保存在本机，系统日历写入失败。"
+            return
         }
-        if let index = list.firstIndex(where: { $0.id == event.id }) {
-            list[index] = saved
-        } else {
-            list.append(saved)
-        }
-        CalendarData.save(list, to: store)
-        if systemCalendar.access != .granted {
-            syncNote = "已保存到 App 内；系统日历未授权，本次未同步。"
-        } else if !syncedToSystem {
-            syncNote = "已保存到 App 内；写入系统日历失败，下次同步会自动补推。"
-        } else {
-            syncNote = "已保存并写入系统日历。"
-        }
+        guard event.ekIdentifier != identifier else { syncNote = "已更新日历。"; return }
+        list[list.count-1].ekIdentifier = identifier
+        if CalendarData.save(list,to:store) { syncNote = "已保存并写入系统日历。" }
+        else { syncNote = "系统日历关联未保存，请核对后再同步。" }
     }
 
     private func deleteEvent(_ event: CalendarEvent) {
-        if let identifier = event.ekIdentifier {
-            systemCalendar.delete(identifier: identifier)
+        guard CalendarData.save(events.filter { $0.id != event.id },to:store) else {
+            syncNote = "删除未保存，请检查本机空间。"; return
         }
-        CalendarData.save(events.filter { $0.id != event.id }, to: store)
+        if let identifier=event.ekIdentifier, !systemCalendar.delete(identifier:identifier,for:store.spaceID) {
+            syncNote="已从本机移除，原系统日历未更改。"
+        }
     }
 
     // MARK: - 日历与学习快照
@@ -316,6 +391,8 @@ struct CalendarPage: View {
                 HStack(spacing: 6) {
                     moveButton(-1)
                     Text(monthTitle)
+                        .contentTransition(allowsMotion ? .numericText() : .identity)
+                        .animation(allowsMotion ? .easeOut(duration: 0.16) : nil, value: monthTitle)
                         .font(.headline.monospacedDigit())
                         .foregroundStyle(DS.Palette.text1)
                         .frame(maxWidth: .infinity)
@@ -379,7 +456,7 @@ struct CalendarPage: View {
     private func dayCell(_ day: Date) -> some View {
         let key = EventDate.dayKey(day)
         let data = study.days[key] ?? CalendarDayInfo()
-        let note = book.entries[key]
+        let note = hidden ? nil : book.entries[key]
         let selected = key == selectedKey
         let exam = !data.exams.isEmpty || data.events.contains { $0.kind == "exam" }
         let shape = RoundedRectangle(cornerRadius: uiStyle == .bento ? 11 : 2, style: .continuous)
@@ -397,6 +474,10 @@ struct CalendarPage: View {
                         Circle().fill(selected ? ink : DS.Palette.active).frame(width: 5, height: 5)
                     }
                     if exam { Image(systemName: "flag.fill").foregroundStyle(selected ? ink : CalendarKind.exam.color) }
+                    if data.reviews > 0 { Text(data.reviews > 9 ? "9+" : String(data.reviews)).foregroundStyle(selected ? ink : DS.Palette.danger) }
+                    if data.events.contains(where:{ !$0.done && ($0.memoLevel ?? 0) > 0 }) {
+                        Image(systemName:"bell.fill").foregroundStyle(selected ? ink : DS.Palette.brass)
+                    }
                     if let mood = note?.moods.first {
                         let low = DiaryDay.choices.suffix(4).contains(mood)
                         Image(systemName: "heart.fill").foregroundStyle(selected ? ink : (low ? DS.Palette.rust : DS.Palette.success))
@@ -407,6 +488,8 @@ struct CalendarPage: View {
                     }
                 }
                 .font(.system(size: 7, weight: .bold))
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
                 .frame(height: 8)
             }
             .frame(maxWidth: .infinity, minHeight: 46)
@@ -465,7 +548,7 @@ struct CalendarPage: View {
                         .font(.headline.monospacedDigit())
                     Text("\(info.total) 项").font(.caption).foregroundStyle(DS.Palette.text3)
                     Spacer()
-                    Button("＋ 日程") { editorPresented = true }
+                    Button("＋ 日程") { actionOwner = store.spaceID; editorPresented = true }
                         .buttonStyle(LSButtonStyle(compact: true))
                 }
                 if !info.hasContent {
@@ -515,7 +598,7 @@ struct CalendarPage: View {
     private func eventRow(_ event: CalendarEvent) -> some View {
         let kind = CalendarKind.of(event.kind)
         return HStack(spacing: 4) {
-            Button { editingEvent = event } label: {
+            Button { actionOwner = store.spaceID; editingEvent = event } label: {
                 agendaRow(kind.title, event.title, color: kind.color,
                           subtitle: [event.timeText, event.subject].filter { !$0.isEmpty }.joined(separator: " · "),
                           done: event.done)
@@ -528,7 +611,7 @@ struct CalendarPage: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(event.done ? "标为未完成" : "标为已完成")
-            Button(role: .destructive) { pendingDelete = event } label: {
+            Button(role: .destructive) { actionOwner = store.spaceID; pendingDelete = event } label: {
                 Image(systemName: "trash")
                     .foregroundStyle(DS.Palette.text3)
                     .frame(width: 36, height: 44)
@@ -558,7 +641,7 @@ struct CalendarPage: View {
         var list = events
         guard let index = list.firstIndex(where: { $0.id == event.id }) else { return }
         list[index].done.toggle()
-        CalendarData.save(list, to: store)
+        if !CalendarData.save(list,to:store) { syncNote = "完成状态未保存，请重试。" }
     }
 }
 

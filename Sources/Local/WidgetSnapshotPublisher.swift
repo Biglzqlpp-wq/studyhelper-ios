@@ -96,7 +96,11 @@ enum WidgetSnapshotPublisher {
         }
         store.bootstrap()
         publish(store: store)
-        Task { await StudyBriefScheduler.shared.schedule(store: store, review: nil) }
-        task.setTaskCompleted(success: true)
+        let refresh = Task { @MainActor in
+            await StudyBriefScheduler.shared.schedule(store: store, review: nil)
+            if !Task.isCancelled { await DeviceRelay.shared.refresh() }
+            task.setTaskCompleted(success: !Task.isCancelled)
+        }
+        task.expirationHandler = { refresh.cancel() }
     }
 }

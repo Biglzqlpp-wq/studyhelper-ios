@@ -613,8 +613,9 @@ struct MeSettingsAndDevicePage: View {
             identityCard
 
             DSCard(padding: 12) {
-                LSRouteRow(title: "我的记账本", icon: "wallet.pass.fill") {
-                    PersonalLedgerPage()
+                VStack(spacing:0) {
+                    LSRouteRow(title:"备忘录",icon:"note.text") { MemoPage() }
+                    LSRouteRow(title:"我的记账本",icon:"wallet.pass.fill") { PersonalLedgerPage() }
                 }
             }
 
@@ -897,6 +898,7 @@ private struct PlanAndCalendarWorkbench: View {
             DSCard(padding: 12) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "calendar", title: "日历视图", subtitle: "任务与专注叠层", trailing: "MONTH") { CalendarPage() }
+                    LSNavRow(icon:"note.text",title:"备忘录",subtitle:"灵感、错题与作文素材",trailing:"MEMO") { MemoPage() }
                     LSNavRow(icon: "list.bullet.clipboard", title: "按日期计划", subtitle: "添加、调整与完成任务", trailing: "PLAN") { PlanPage() }
                     LSNavRow(icon: "bell.badge", title: "提醒中心", subtitle: "免打扰与排程预览", trailing: "ALERT") { ReminderCenterPage() }
                 }

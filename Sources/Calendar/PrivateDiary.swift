@@ -1,7 +1,7 @@
 import Foundation
 
 struct DiaryDay: Codable, Equatable {
-    static let choices = ["平静", "充实", "期待", "专注", "疲惫", "焦虑", "烦躁", "低落"]
+    static let choices = ["平静", "充实", "期待", "专注", "疲惫", "焦虑", "烦躁", "低落", "轻松", "紧绷"]
     var moods: [String] = []
     var energy: Int?
     var pressure: Int?

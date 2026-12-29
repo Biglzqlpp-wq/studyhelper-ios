@@ -1,0 +1,165 @@
+/* Urban morphology viewer. Theme and corner shape follow the host atlas. */
+#openCity,#chart27 #model27{background:var(--a)!important;color:var(--bg)!important;border-color:transparent}
+header .bar{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:745px){header{flex-wrap:wrap}header .bar{justify-content:flex-start}}
+body:has(#cityModel[open]){overflow:hidden}
+#cityModel{
+ --cmWell:var(--well,color-mix(in srgb,var(--t) 6%,var(--panel)));--cmT:var(--ice);
+ --cmR:16px;--cmGap:16px;--cmPad:20px;--cmInk:#f5faff;--cmHUD:#0b2235e6;
+ --cmSea:#0c304d;--cmLand:#25465b;--cmSeaChip:#61a9de;
+ --cmStroke:#94d2ff4d;--cmBlank:#94a5b4;--cmAccent:#64e6d2;
+ --cmSky:radial-gradient(ellipse at 52% 39%,#1a4058,#0d2236 70%,#0b1c2e);
+ background:var(--panel);color:var(--t);width:min(1360px,97vw);max-width:100%;max-height:96vh;max-height:96dvh;
+ border:1px solid var(--l);border-radius:22px;padding:0;overscroll-behavior:contain;overflow:auto;box-shadow:0 28px 90px #0005;
+ font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;
+}
+#cityModel::backdrop{background:#060e1ac9}
+:root[data-ui-style=classic] #cityModel{--cmR:3px;border-radius:3px}
+body.light #cityModel{
+ --cmInk:#102b43;--cmHUD:#fffffff2;--cmSea:#74bcd9;--cmLand:#d5e4de;--cmStroke:#0d476529;
+ --cmSeaChip:#1a80b5;--cmBlank:#7d8897;--cmAccent:#037e79;
+ --cmSky:radial-gradient(ellipse at 49% 40%,#ffffff,#e7f1f8 75%,#d7e6f0)
+}
+#cityModel [hidden]{display:none!important}
+#cityModel :is(button,input){background:var(--cmWell);border:1px solid transparent;box-shadow:none;clip-path:none;min-height:36px;font-size:14px;letter-spacing:0;line-height:1.2;padding:7px 13px;color:var(--t);font-family:inherit}
+#cityModel button{white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#cityModel button:disabled{cursor:default;opacity:.48}
+#cityModel button:hover:not(:disabled){border-color:var(--cmT)}
+#cityModel #cmClose{background:var(--t);color:var(--panel)}
+#cityModel :where(.cmHead,.cmSteps,.cmPills,.cmControls,.cmLine,.cmLegend,.cmFoot,#cmPlaces){display:flex;align-items:center;gap:8px}
+#cityModel .cmHead{position:sticky;top:0;z-index:8;gap:12px;background:var(--panel);padding:14px var(--cmPad);border-bottom:1px solid var(--l)}
+.cmHeadName{flex:auto;min-width:0}
+#cmTitle{font-size:clamp(18px,2.1vw,25px);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;letter-spacing:0}
+#cityModel :is(.cmEyebrow,.cmNumbers span,#cmIndex,#cmRange,.cmFoot,#cmNote){font-size:12px;color:var(--sub)}
+.cmEyebrow{font-weight:600;letter-spacing:.08em}
+.cmFind{position:relative;min-width:0;flex:0 1 305px}
+#cityModel #cmSearch{width:100%;padding:10px 15px;height:40px}
+#cmList{z-index:3;position:absolute;top:calc(100% + 6px);right:0;min-width:100%;width:min(372px,87vw);max-height:min(42dvh,345px);overflow:auto;padding:6px;background:var(--panel);border:1px solid var(--l);border-radius:var(--cmR);box-shadow:0 12px 42px #00102932;overscroll-behavior:contain}
+#cmList>div{padding:8px 12px;cursor:pointer;line-height:1.35;overflow-wrap:anywhere;border-radius:calc(var(--cmR) * .65)}
+#cmList [aria-selected=true],#cmList [role=option]:hover{background:var(--cmWell);color:var(--cmT)}
+#cmList small{display:block;font-size:12px;margin-top:3px}
+#cmIndex{white-space:nowrap;min-width:72px;text-align:center}
+#cityModel .cmSteps button,#cityModel :is(#cmMinus,#cmPlus){width:36px;padding:0;font:21px/1 system-ui}
+#cityModel .cmBody{display:grid;grid-template-columns:minmax(0,1fr) clamp(248px,24vw,305px);grid-template-rows:auto auto;gap:12px var(--cmGap);padding:var(--cmPad);align-items:stretch}
+.cmMap{position:relative;isolation:isolate;min-width:0;min-height:clamp(355px,65vh,755px);overflow:hidden;background:var(--cmSky);border-radius:var(--cmR);color:var(--cmInk);box-shadow:inset 0 0 0 1px var(--cmStroke)}
+#cmCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px!important;border-radius:inherit}
+#cmCanvas:active{cursor:grabbing}
+#cmNorth{position:absolute;top:18px;left:18px;width:42px;height:42px;border:1px solid var(--cmStroke);border-radius:50%;pointer-events:none}
+#cmNorth span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;font-weight:700}
+#cmNorth i{position:absolute;inset:0}
+#cmNorth i::before{content:"";position:absolute;top:-3px;left:calc(50% - 5px);border-style:solid;border-width:0 5px 11px;border-color:transparent transparent var(--cmInk)}
+#cityModel :is(.cmPills,.cmControls){position:absolute;right:12px;gap:3px;padding:3px;border-radius:calc(var(--cmR)*2);background:var(--cmHUD);border:1px solid var(--cmStroke);box-shadow:0 4px 18px #00152915}
+#cityModel .cmPills{top:12px}
+#cityModel .cmControls{bottom:12px}
+#cityModel .cmMap button{background:transparent;color:var(--cmInk);font-size:13px;padding:6px 12px}
+#cityModel .cmPills button[aria-pressed=true]{background:var(--cmInk);color:var(--cmHUD);font-weight:600}
+#cityModel .cmControls #cmReset{padding-inline:8px}
+.cmScale{position:absolute;bottom:19px;left:18px;font:600 12px var(--mono);pointer-events:none;padding:5px 7px;background:var(--cmHUD);border-radius:calc(var(--cmR) / 2)}
+.cmScale i{display:block;border:solid currentColor;border-width:0 1px 2px;height:6px;margin-bottom:3px}
+#cmStatus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;background:var(--cmHUD);text-align:center;padding:16px;flex-wrap:wrap}
+#cityModel #cmRetry{border:1px solid currentColor}
+.cmAside{grid-column:2;grid-row:1/3;min-width:0;display:flex;flex-direction:column;gap:var(--cmGap)}
+.cmNumbers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cmNumbers>div,.cmReadout,#cmInspect{padding:14px;background:var(--cmWell);border-radius:var(--cmR);overflow-wrap:anywhere}
+#cityModel .cmNumbers b{display:block;font-size:clamp(20px,2vw,29px);white-space:nowrap;font-weight:600;letter-spacing:-.03em;line-height:1.25;margin-top:4px}
+#cityModel .cmNumbers b span{font-weight:500;margin-left:3px}
+.cmLine,.cmFoot{justify-content:space-between}
+#cmRange{white-space:nowrap}
+#cmBands{margin-top:12px;display:grid;gap:9px}
+.cmBand{display:grid;grid-template-columns:max-content minmax(35px,1fr) 47px;align-items:center;gap:8px;color:var(--sub);font-size:12px}
+.cmBand span{text-align:right;color:var(--t)}
+.cmBand i{display:block;height:7px;border-radius:5px;background:color-mix(in srgb,var(--cmT) 15%,transparent)}
+.cmBand i::before{content:"";display:block;width:var(--fill);height:100%;background:var(--cmT);border-radius:inherit}
+#cmInspect{font-size:13px;min-height:73px;line-height:1.6;color:var(--sub)}
+#cmInspect strong{display:block;color:var(--t);font-weight:600}
+#cmPlaces{flex-wrap:wrap}
+#cityModel #cmPlaces button{font-size:13px;min-height:34px;padding:6px 12px}
+#cityModel #cmPlaces [aria-current=true]{color:var(--cmT);background:var(--tint);font-weight:600}
+.cmBottom{margin-top:auto}
+#cityModel #cmCredit{background:none;padding:4px 0;font-size:13px;color:var(--cmT);border:0;white-space:normal}
+#cityModel #cmCredit::after{content:' ＋'}
+#cityModel #cmCredit[aria-expanded=true]::after{content:' －'}
+#cmSource{grid-column:1/-1;display:grid;gap:6px;background:var(--cmWell);line-height:1.7;border-radius:var(--cmR);padding:16px;font-size:13px}
+#cityModel .cmFoot{flex-wrap:wrap;align-self:start;line-height:1.55}
+#cityModel .cmLegend{gap:6px;white-space:nowrap}
+.cmLegend i{display:inline-block;height:7px;border-radius:99px;width:clamp(48px,7vw,104px);background:linear-gradient(90deg,#4da49e,#99dfc0,#ffd18d,#ed7857)}
+.cmMissing::before,.cmWater::before{content:'';display:inline-block;width:8px;height:8px;background:var(--cmBlank);margin:0 5px;border-radius:2px}
+.cmWater::before{background:var(--cmSeaChip)}
+@media(max-height:735px),(max-width:1050px){
+ #cityModel{--cmPad:14px;--cmGap:12px}
+ #cityModel .cmHead{gap:8px;padding-block:10px}
+ #cityModel :is(.cmNumbers>div,.cmReadout,#cmInspect){padding:11px}
+ #cityModel .cmMap{min-height:clamp(352px,60vh,554px)}
+ #cityModel #cmInspect{min-height:64px}
+ #cityModel #cmPlaces{gap:6px}
+}
+@media(max-width:845px){
+ #cityModel .cmBody{grid-template-columns:minmax(0,1fr)}
+ .cmAside{grid-area:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ #cityModel .cmFoot{grid-area:2/1}
+ #cityModel .cmMap{min-height:clamp(300px,52dvh,520px)}
+ .cmBottom,#cityModel .cmNumbers{grid-column:1/-1}
+ .cmHeadName{min-width:90px}
+ #cityModel .cmHead{flex-wrap:wrap}
+ #cityModel .cmFind{flex:1 1 158px}
+ .cmSteps{gap:4px}
+}
+@media(max-width:660px){
+ #cityModel{width:100vw;max-height:100dvh;--cmPad:12px}
+ #cityModel .cmHead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+ #cityModel .cmHeadName{min-width:0}
+ #cityModel .cmFind{grid-area:2/1/3/3}
+ #cityModel .cmSteps{grid-area:2/3;justify-self:end}
+ #cityModel #cmLocate{grid-area:1/2}
+ #cityModel #cmClose{grid-area:1/3}
+ #cmList{left:0;right:auto;width:calc(100vw - 30px)}
+ #cmIndex{display:none}
+ #cityModel #cmSearch{font-size:16px}
+ #cityModel #cmNorth{top:12px;left:12px}
+ #cityModel .cmScale{left:10px;bottom:13px}
+ #cityModel .cmAside{display:flex;align-items:stretch}
+ #cityModel .cmHead button,#cityModel .cmMap button{min-height:38px}
+ #cityModel .cmHeadName .cmEyebrow{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=off]) #cityModel[open]{animation:cmOpen .18s ease-out}
+ :root:not([data-motion=off]) #cityModel .cmBand i::before{transition:width .23s ease}
+}
+@keyframes cmOpen{from{opacity:.6;transform:translateY(7px)}}
+
+#cityModel #cmRegion{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
+#cityModel .cmReliefKey,#cityModel[data-view=terrain] .cmLegend{display:none}
+#cityModel[data-view=terrain] .cmReliefKey{display:block;color:var(--sub)}
+#cityModel .cmReliefKey i{display:inline-block;vertical-align:middle;height:7px;width:68px;background:linear-gradient(90deg,#45978d,#81ac75,#d7bf95);border-radius:5px}
+#cityModel #cmRegion:empty{display:none}
+#cityModel .cmNumbers b{font-variant-numeric:tabular-nums}
+@media(max-width:660px){
+ #cityModel #cmRegion{display:block;font-size:11px}
+ #cityModel .cmHeadName{max-width:calc(100vw - 198px)}
+ #cityModel .cmMap .cmPills button{padding:6px 10px}
+}
+
+#cmSearch::placeholder{color:var(--sub);opacity:1}
+#cmNorth{border-radius:50%!important}
+#cityModel .cmScale{border-radius:calc(var(--cmR)/2)!important}
+#cityModel .cmPills,#cityModel .cmControls{border-radius:calc(2*var(--cmR))!important}
+#cityModel :is(.cmMap,.cmNumbers>div,.cmReadout,#cmInspect,#cmList,#cmSource){border-radius:var(--cmR)!important}
+#cityModel :is(.cmBand i,.cmBand i::before,.cmLegend i,.cmReliefKey i){border-radius:5px!important}
+#cityModel #cmList>div{border-radius:calc(.65*var(--cmR))!important}
+:root:not([data-ui-style=classic]) #cityModel{border-radius:22px!important}
+#cityModel .cmBottom{min-width:0}
+#cityModel[data-view=terrain] .cmNumbers b{font-size:clamp(18px,1.85vw,24px)}
+#cityModel .cmSlice{width:100%;display:block;height:71px;color:var(--cmT)}
+#cityModel .cmEnds{font-size:12px;color:var(--sub);display:flex;justify-content:space-between;gap:6px}
+@media(max-width:660px){
+ #cityModel .cmHead{grid-template-columns:minmax(0,1fr) max-content max-content}
+ #cityModel #cmClose{justify-self:end}
+ #cityModel .cmHeadName{max-width:none}
+ #cityModel #cmSearch{height:38px;min-width:0}
+ #cityModel .cmFind{display:block}
+ #cityModel #cmList{max-width:calc(100vw - 50px)}
+ #cityModel .cmPills button{padding-inline:8px}
+ :root:not([data-ui-style=classic]) #cityModel{border-radius:14px!important}
+}
+
+#chart27 #model27{margin:4px 8px 8px 0;max-width:100%}

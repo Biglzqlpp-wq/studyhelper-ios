@@ -7,6 +7,43 @@ import UIKit
 // 规则：页面只引用 DS 里的颜色/字号/间距/组件，不写裸值。
 // =========================================================
 
+enum StudyMotionChoice: String, CaseIterable, Identifiable, Sendable {
+    case system, light, reduced
+    static let storageKey = "study.device.motion"
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "轻动效"
+        case .reduced: return "减少动效"
+        }
+    }
+
+    func allowsMotion(systemReduces: Bool) -> Bool {
+        switch self {
+        case .system: return !systemReduces
+        case .light: return true
+        case .reduced: return false
+        }
+    }
+}
+
+private struct StudyMotionKey: EnvironmentKey {
+    static let defaultValue = StudyMotionChoice.system
+}
+
+extension EnvironmentValues {
+    var studyMotionChoice: StudyMotionChoice {
+        get { self[StudyMotionKey.self] }
+        set { self[StudyMotionKey.self] = newValue }
+    }
+
+    var studyAllowsMotion: Bool {
+        studyMotionChoice.allowsMotion(systemReduces: accessibilityReduceMotion)
+    }
+}
+
 enum StudyUIStyle: String, CaseIterable, Identifiable, Sendable {
     case bento, classic
     var id: String { rawValue }
@@ -538,9 +575,7 @@ struct LSWrapped<Content: View>: View {
 struct DSCard<Content: View>: View {
     @Environment(\.studyUIStyle) private var uiStyle
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
-    @State private var appeared = false
     var padding: CGFloat = 15
     var cut: CGFloat = DS.Radius.cut
     @ViewBuilder var content: Content
@@ -583,17 +618,6 @@ struct DSCard<Content: View>: View {
                 x: 0,
                 y: bento ? 3 : (isDay ? 3 : 5)
             )
-            .opacity(reduceMotion || appeared ? 1 : 0)
-            .offset(y: reduceMotion || appeared ? 0 : 5)
-            .onAppear {
-                guard !appeared else { return }
-                if reduceMotion { appeared = true }
-                else {
-                    withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
-                        appeared = true
-                    }
-                }
-            }
     }
 }
 
@@ -783,6 +807,7 @@ struct LSButtonStyle: ButtonStyle {
     }
 
     private struct Content: View {
+        @Environment(\.studyAllowsMotion) private var allowsMotion
         @Environment(\.studyUIStyle) private var uiStyle
         let configuration: Configuration
         let kind: LSButtonKind
@@ -810,9 +835,9 @@ struct LSButtonStyle: ButtonStyle {
                     shape.stroke(bento ? .clear : kind.border, lineWidth: 1)
                 }
                 .clipShape(shape)
-                .scaleEffect(configuration.isPressed ? 0.965 : 1.0)
+                .scaleEffect(allowsMotion && configuration.isPressed ? 0.98 : 1.0)
                 .opacity(configuration.isPressed ? 0.86 : 1)
-                .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+                .animation(allowsMotion ? .easeOut(duration: 0.115) : nil, value: configuration.isPressed)
         }
     }
 }
@@ -964,6 +989,7 @@ struct LSToolbarIconButton: View {
 
 /// 工具条主行动：使用主题强调色，高 44pt，宽度随文案（不强制全宽）。
 struct LSToolbarPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.studyAllowsMotion) private var allowsMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12, weight: .semibold))
@@ -977,7 +1003,7 @@ struct LSToolbarPrimaryButtonStyle: ButtonStyle {
             }
             .clipShape(CutCornerShape(cut: DS.Radius.cutSmall))
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+            .animation(allowsMotion ? .easeOut(duration: 0.12) : nil, value: configuration.isPressed)
     }
 }
 

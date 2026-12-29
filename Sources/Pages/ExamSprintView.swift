@@ -340,6 +340,12 @@ struct WinterExamSprintPage: View {
             }
         }
         .onAppear(perform: loadLocal)
+            .onReceive(NotificationCenter.default.publisher(for: WristData.received)) { event in
+                guard event.object as? String == store.spaceID,
+                      let data=UserDefaults.standard.data(forKey:defaultsPrefix+"mistakes"),
+                      let rows=try? JSONDecoder().decode([SprintMistakeItem].self,from:data) else {return}
+                mistakes=rows
+            }
         .fileImporter(
             isPresented: $showPdfPicker,
             allowedContentTypes: [.pdf],

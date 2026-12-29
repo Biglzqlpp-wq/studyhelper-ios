@@ -75,6 +75,11 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse) async {
         let request = response.notification.request
+        if request.identifier.hasPrefix("todayos.relay."), response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            let id = String(request.identifier.dropFirst("todayos.relay.".count))
+            await MainActor.run { DeviceRelay.shared.receiveTap(id) }
+            return
+        }
         guard request.identifier.hasPrefix(ReminderScheduler.identifierPrefix),
               response.actionIdentifier == UNNotificationDefaultActionIdentifier ||
               response.actionIdentifier == ReminderScheduler.openActionIdentifier else { return }
