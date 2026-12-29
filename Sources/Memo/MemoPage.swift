@@ -51,7 +51,7 @@ private struct MemoList: View {
                 if visible.isEmpty { Text(query.isEmpty ? "还没有备忘" : "没有匹配内容").foregroundStyle(.secondary) }
                 ForEach(visible) { n in
                     Button { editing = n } label: {
-                        VStack(alignment:.leading,spacing:6) {
+                        VStack(alignment:.leading,spacing:DS.Spacing.tight) {
                             HStack {
                                 if n.pinned { Image(systemName:"pin.fill").foregroundStyle(DS.Palette.brass) }
                                 Text(n.title).font(.headline).strikethrough(n.done).lineLimit(2)

@@ -386,7 +386,7 @@ private struct AccountDrivePage: View {
     // MARK: - 空间与上传
 
     private var readerActions: some View {
-        VStack(alignment:.leading,spacing:10) {
+        VStack(alignment:.leading,spacing:DS.Spacing.control) {
             Button { readerInputs = []; showReader = true } label: {
                 Label("本地与对照阅读", systemImage:"book.pages")
             }.disabled(loadingFileID != nil)
@@ -400,14 +400,14 @@ private struct AccountDrivePage: View {
 
     private var storageCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "STORAGE / 空间",
                              tag: store.service == nil ? "OFFLINE" : "CLOUD")
                 LSProgressBar(value: store.quotaRatio,
                               tint: store.quotaRatio > 0.9 ? DS.Palette.danger : DS.Palette.accent)
                 LSProgressMeta(left: "已用 \(DriveFormat.bytes(store.usedBytes))",
                                right: "配额 \(DriveFormat.bytes(store.quotaBytes))")
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: "单文件 \(DriveFormat.bytes(store.maxUploadBytes))")
                     Chip(text: "分片 \(DriveFormat.bytes(Int64(store.chunkBytes)))")
                     Spacer(minLength: 4)
@@ -415,7 +415,7 @@ private struct AccountDrivePage: View {
                         Task { await store.load(silent: true) }
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DS.Typography.micro.weight(.medium))
                             .foregroundStyle(DS.Palette.text3)
                             .frame(width: 26, height: 24)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -429,11 +429,11 @@ private struct AccountDrivePage: View {
 
     private var folderNavCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "FOLDERS / 目录",
                              tag: store.folderId.isEmpty ? "ROOT" : "LEVEL \(max(store.breadcrumb.count - 1, 1))")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: DS.Spacing.xs) {
                         ForEach(Array(store.breadcrumb.enumerated()), id: \.element.id) { index, crumb in
                             if index > 0 {
                                 Text("/")
@@ -454,19 +454,19 @@ private struct AccountDrivePage: View {
                             folderNameText = ""
                             showFolderCreate = true
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 Image(systemName: "folder.badge.plus")
-                                    .font(.system(size: 10))
+                                    .font(DS.Typography.micro)
                                 Text("新建文件夹")
                                     .font(DS.Typography.label)
                             }
                             .foregroundStyle(DS.Palette.text2)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .padding(.vertical, DS.Spacing.xs)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
-                        .padding(.leading, 6)
+                        .padding(.leading, DS.Spacing.tight)
                     }
                 }
                 Text("共 \(store.totalFiles) 个文件；上传会保存到「\(store.pathText)」。")
@@ -489,17 +489,17 @@ private struct AccountDrivePage: View {
 
     private var uploadCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "UPLOAD / 上传",
                              tag: uploader.running ? "UPLOADING" : "QUEUE")
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         showImporter = true
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Image(systemName: "doc.badge.plus")
-                                .font(.system(size: 11))
+                                .font(DS.Typography.micro)
                             Text("选择文件")
                         }
                     }
@@ -548,8 +548,8 @@ private struct AccountDrivePage: View {
     }
 
     private func uploadRow(_ item: DriveUploader.Item) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+            HStack(spacing: DS.Spacing.tight) {
                 Text(item.name)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text2)
@@ -564,7 +564,7 @@ private struct AccountDrivePage: View {
                 LSProgressBar(value: item.progress, height: 2)
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, DS.Spacing.xs)
     }
 
     private func statusColor(_ status: DriveUploader.Item.Status) -> Color {
@@ -581,10 +581,10 @@ private struct AccountDrivePage: View {
 
     private var searchCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text4)
                     TextField("搜索文件名", text: $store.searchText)
                         .font(DS.Typography.body)
@@ -597,19 +597,19 @@ private struct AccountDrivePage: View {
                             store.searchText = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text5)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
+                .padding(.horizontal, DS.Spacing.control)
+                .padding(.vertical, DS.Spacing.sm)
                 .background(Color.white.opacity(0.025))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(DriveFilter.allCases) { item in
                             filterChip(item)
                         }
@@ -627,8 +627,8 @@ private struct AccountDrivePage: View {
             Text(item.title)
                 .font(DS.Typography.small)
                 .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text3)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.control)
+                .padding(.vertical, DS.Spacing.tight)
                 .background(active ? DS.Palette.accentSoft : Color.white.opacity(0.02))
                 .overlay {
                     Rectangle().stroke(active ? DS.Palette.accent.opacity(0.52) : DS.Palette.separator,
@@ -644,7 +644,7 @@ private struct AccountDrivePage: View {
     private var foldersSection: some View {
         if !store.visibleFolders.isEmpty {
             LSSection(index: "01", title: "文件夹", trailing: "\(store.visibleFolders.count)")
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     ForEach(store.visibleFolders) { folder in
                         folderRow(folder)
@@ -655,16 +655,16 @@ private struct AccountDrivePage: View {
     }
 
     private func folderRow(_ folder: DriveFolder) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Button {
                 store.open(folder.id)
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Image(systemName: "folder.fill")
-                        .font(.system(size: 15))
+                        .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.warning)
                         .frame(width: 28, height: 28)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text(folder.name)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -676,7 +676,7 @@ private struct AccountDrivePage: View {
                     }
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(DS.Palette.text5)
                 }
                 .contentShape(Rectangle())
@@ -697,13 +697,13 @@ private struct AccountDrivePage: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(DS.Typography.small.weight(.medium))
                     .foregroundStyle(DS.Palette.text4)
                     .frame(width: 30, height: 30)
                     .contentShape(Rectangle())
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -758,7 +758,7 @@ private struct AccountDrivePage: View {
         // .idle 是首帧（.task 还没开始跑）：按加载中处理，避免先闪「云盘还是空的」。
         if store.state == .loading || store.state == .idle, store.files.isEmpty {
             DSCard {
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     ProgressView().tint(DS.Palette.accent)
                     Text("正在读取云盘…")
                         .font(DS.Typography.small)
@@ -779,7 +779,7 @@ private struct AccountDrivePage: View {
                                message: emptyMessage)
             }
         } else {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     ForEach(store.visibleFiles) { file in
                         fileRow(file)
@@ -813,19 +813,19 @@ private struct AccountDrivePage: View {
     }
 
     private func fileRow(_ file: DriveFile) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Button {
                 openPrimary(file)
             } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     LSIconBadge(systemName: file.kind.icon, size: 28)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text(file.name)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
-                        HStack(spacing: 5) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Chip(text: file.kind.label, tint: kindTint(file.kind))
                             Text("\(file.sizeText) · \(file.timeText)")
                                 .font(DS.Typography.label)
@@ -889,14 +889,14 @@ private struct AccountDrivePage: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DS.Typography.small.weight(.medium))
                         .foregroundStyle(DS.Palette.text4)
                         .frame(width: 30, height: 30)
                         .contentShape(Rectangle())
                 }
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -919,7 +919,7 @@ private struct AccountDrivePage: View {
     private var shareSection: some View {
         LSSection(index: "03", title: "分享链接", trailing: "\(store.shares.count)")
 
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             if store.shares.isEmpty {
                 EmptyStateView(icon: "link",
                                title: "还没有分享链接",
@@ -1102,9 +1102,9 @@ struct DriveMoveSheet: View {
 
     var body: some View {
         LSWrapped {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("移动文件")
                             .font(DS.Typography.sectionTitle)
                             .foregroundStyle(DS.Palette.text1)
@@ -1125,21 +1125,21 @@ struct DriveMoveSheet: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if loading {
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 ProgressView().tint(DS.Palette.accent)
                                 Text("正在读取文件夹…")
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text3)
                             }
-                            .padding(.vertical, 24)
+                            .padding(.vertical, DS.Layout.section)
                         } else {
                             ForEach(rows) { row in
                                 Button {
                                     target = row.id
                                 } label: {
-                                    HStack(spacing: 8) {
+                                    HStack(spacing: DS.Spacing.sm) {
                                         Image(systemName: row.id.isEmpty ? "externaldrive" : "folder")
-                                            .font(.system(size: 12))
+                                            .font(DS.Typography.small)
                                             .foregroundStyle(row.id == target ? DS.Palette.accent : DS.Palette.text4)
                                         Text(row.name)
                                             .font(DS.Typography.small)
@@ -1148,13 +1148,13 @@ struct DriveMoveSheet: View {
                                         Spacer(minLength: 4)
                                         if row.id == target {
                                             Image(systemName: "checkmark")
-                                                .font(.system(size: 10, weight: .semibold))
+                                                .font(DS.Typography.micro.weight(.semibold))
                                                 .foregroundStyle(DS.Palette.accent)
                                         }
                                     }
                                     .padding(.leading, CGFloat(row.depth) * 16 + 4)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 11)
+                                    .padding(.horizontal, DS.Spacing.control)
+                                    .padding(.vertical, DS.Spacing.control)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -1172,7 +1172,7 @@ struct DriveMoveSheet: View {
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button("取消") { dismiss() }
                         .buttonStyle(LSButtonStyle(kind: .ghost))
                     Button {
@@ -1184,7 +1184,7 @@ struct DriveMoveSheet: View {
                     .disabled(saving || loading || target == currentFolderId)
                 }
             }
-            .padding(18)
+            .padding(DS.Spacing.lg)
         }
         .task { await load() }
     }
@@ -1235,7 +1235,7 @@ private struct DriveOfflineView: View {
 
     var body: some View {
         LSWrapped {
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 EmptyStateView(icon: "externaldrive.badge.exclamationmark",
                                title: "服务连接不可用",
                                message: "返回后下拉刷新，或到「我的 → 设置」检查服务端地址。")
@@ -1246,7 +1246,7 @@ private struct DriveOfflineView: View {
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
-            .padding(18)
+            .padding(DS.Spacing.lg)
         }
     }
 }

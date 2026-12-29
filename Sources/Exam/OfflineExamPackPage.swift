@@ -61,10 +61,10 @@ struct OfflineExamPackPage: View {
 
     private var statusCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "STATUS / 下载状态", tag: store.building ? "下载中" : "就绪")
                 if store.building {
-                    HStack(spacing: 9) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ProgressView().scaleEffect(0.7).tint(DS.Palette.accent)
                         Text(store.progressText.isEmpty ? "正在准备…" : store.progressText)
                             .font(DS.Typography.small)
@@ -96,7 +96,7 @@ struct OfflineExamPackPage: View {
     private var pendingCard: some View {
         if !store.pending.isEmpty {
             DSCard {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "PENDING / 待补报", tag: "\(store.pending.count)")
                     Text("离线交卷的作答已保存在本机，联网后按原试卷重新提交，服务端会重新判分并入库。")
                         .font(DS.Typography.small)
@@ -118,7 +118,7 @@ struct OfflineExamPackPage: View {
 
     private var catalogCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "CATALOG / 按整卷下载", tag: store.state == nil ? "未连接" : "\(papers.count) 份")
                 if store.state == nil {
                     Text("连接服务端后会列出科目与历史试卷；也可以只用随包题库资料。")
@@ -132,7 +132,7 @@ struct OfflineExamPackPage: View {
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             chip("全部", active: subject.isEmpty) { subject = "" }
                             ForEach(subjects, id: \.self) { item in
                                 chip(item, active: subject == item) { subject = item }
@@ -154,8 +154,8 @@ struct OfflineExamPackPage: View {
     }
 
     private func paperRow(_ row: ExamState.PaperRow) -> some View {
-        HStack(spacing: 9) {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: DS.Spacing.sm) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(row.title)
                     .font(DS.Typography.bodyStrong)
                     .foregroundStyle(DS.Palette.text1)
@@ -178,7 +178,7 @@ struct OfflineExamPackPage: View {
                 .disabled(store.building)
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -186,7 +186,7 @@ struct OfflineExamPackPage: View {
 
     private var subjectCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "SUBJECT / 按科目打包", tag: subject.isEmpty ? "先选科目" : subject)
                 Text("一次下载该科目最近 20 份试卷；适合期末或模考前把整科资料带走。")
                     .font(DS.Typography.small)
@@ -213,7 +213,7 @@ struct OfflineExamPackPage: View {
 
     private var unitCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "UNIT / 按单元打包", tag: subject.isEmpty ? "先选科目" : "\(store.units.count) 单元")
                 if subject.isEmpty {
                     Text("选择科目后，会按服务端考点图列出单元，每个单元最多取 3 个考点、约 12 道带答案的题。")
@@ -229,8 +229,8 @@ struct OfflineExamPackPage: View {
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 } else {
                     ForEach(store.units) { unit in
-                        HStack(spacing: 9) {
-                            VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(unit.name)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text1)
@@ -248,7 +248,7 @@ struct OfflineExamPackPage: View {
                             .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                             .disabled(store.building)
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }
@@ -277,10 +277,10 @@ struct OfflineExamPackPage: View {
     }
 
     private func packCard(_ pack: OfflineExamPack) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 9) {
-                    VStack(alignment: .leading, spacing: 3) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(pack.title)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -294,7 +294,7 @@ struct OfflineExamPackPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     NavigationLink {
                         OfflinePackDetailPage(pack: pack)
                     } label: {
@@ -314,10 +314,10 @@ struct OfflineExamPackPage: View {
     private func chip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(DS.Typography.micro.weight(.medium))
                 .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.tight)
                 .background {
                     Rectangle().fill(active ? DS.Palette.accentSoft : DS.Palette.card3)
                 }
@@ -361,7 +361,7 @@ struct OfflinePackDetailPage: View {
                sideTop: "\(pack.questionCount) 题", sideBottom: pack.submittable ? "SYNC" : "LOCAL") {
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "HOW / 使用方式", tag: "断网可用")
                     Text("点「练习」逐题作答，或点「模拟考」启动倒计时。答案自动存草稿；交卷时先尝试联网，失败就用本地答案判分并排进补报队列。")
                         .font(DS.Typography.small)
@@ -395,7 +395,7 @@ struct OfflinePackDetailPage: View {
         let mockAnswered = mockDraft?.answers.values.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count ?? 0
 
         return DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "PAPER / 试卷", tag: "\(entry.paper.questionCount) 题")
                 Text(entry.paper.title)
                     .font(DS.Typography.heroTitle)
@@ -403,7 +403,7 @@ struct OfflinePackDetailPage: View {
                 Text(metaLine(entry.paper))
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     LSStatStrip(items: [
                         .init(value: "\(entry.paper.questionCount)", label: "题目", hot: true),
                         .init(value: "\(entry.answers.count)", label: "有答案"),
@@ -415,7 +415,7 @@ struct OfflinePackDetailPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.success)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         attempt = OfflineAttempt(pack: pack, entry: entry, mode: .practice)
                     } label: {

@@ -30,8 +30,8 @@ struct EssayUpgradeSheet: View {
                subtitle: "不说空话评语：直接揪出 3 句大白话给 52+ 升格句，并把烂大街事例换成冷门高分人物 80 字微段。",
                sideTop: "SURGICAL", sideBottom: "52+ UP", back: true) {
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         Text("粘贴或输入你的考场作文片段")
                             .font(DS.Typography.caption.weight(.bold))
@@ -47,7 +47,7 @@ struct EssayUpgradeSheet: View {
                         .font(DS.Typography.body)
                         .frame(height: 140)
                         .scrollContentBackground(.hidden)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
@@ -55,10 +55,10 @@ struct EssayUpgradeSheet: View {
 
             if !upgrades.isEmpty {
                 LSSection(index: "01", title: "精准改写 3 句大白话", trailing: "\(upgrades.count) 句")
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     ForEach(Array(upgrades.enumerated()), id: \.element.id) { idx, item in
-                        DSCard(padding: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
+                        DSCard(padding: DS.Spacing.md) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 Text("改句 #\(idx + 1) · \(item.reason)")
                                     .font(DS.Typography.small.weight(.bold))
                                     .foregroundStyle(DS.Palette.brass)
@@ -83,10 +83,10 @@ struct EssayUpgradeSheet: View {
 
             if !replacements.isEmpty {
                 LSSection(index: "02", title: "替换老套事例 → 冷门高分人物微段", trailing: "\(replacements.count) 个")
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     ForEach(replacements) { rep in
-                        DSCard(padding: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
+                        DSCard(padding: DS.Spacing.md) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 HStack {
                                     Text("替掉「\(rep.cliche)」")
                                         .font(DS.Typography.small.weight(.bold))

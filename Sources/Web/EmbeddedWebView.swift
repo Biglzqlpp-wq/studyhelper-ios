@@ -65,8 +65,8 @@ struct NativeTopicPage: View {
     }
 
     private var practiceRow: some View {
-        DSCard(padding:12) {
-            VStack(alignment:.leading,spacing:10) {
+        DSCard(padding:DS.Spacing.md) {
+            VStack(alignment:.leading,spacing:DS.Spacing.control) {
                 if let n = matchCount {
                     if n > 0 {
                         GuideSentence(before:"同科题库可",link:"限时练 \(n) 题",after:"，优先复做刚错的题。") {
@@ -107,8 +107,8 @@ struct NativeTopicPage: View {
     private func block(_ i: Int) -> some View {
         let content = item.sections[i]
         let hidden = content.hidesAnswer && !expanded.contains(i)
-        return DSCard(padding:14) {
-            VStack(alignment:.leading,spacing:10) {
+        return DSCard(padding:DS.Layout.gutter) {
+            VStack(alignment:.leading,spacing:DS.Spacing.control) {
                 if content.hidesAnswer {
                     Button {
                         if hidden { expanded.insert(i) } else { expanded.remove(i) }

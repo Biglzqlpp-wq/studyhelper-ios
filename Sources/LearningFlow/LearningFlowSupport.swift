@@ -468,17 +468,17 @@ struct LFSegmented<Item: Hashable>: View {
     @Binding var selection: Item
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             ForEach(items, id: \.self) { item in
                 let active = item == selection
                 Button {
                     selection = item
                 } label: {
                     Text(title(item))
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(active ? .white : DS.Palette.text3)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, DS.Spacing.sm)
                         .background(active ? DS.Palette.accent : DS.Palette.card3.opacity(0.4))
                         .overlay {
                             Rectangle().stroke(active ? DS.Palette.accent : DS.Palette.separator,

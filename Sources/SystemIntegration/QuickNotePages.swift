@@ -211,7 +211,7 @@ struct VoiceNotePage: View {
                sideTop: "LOCAL", sideBottom: "OFFLINE OK") {
 
             DSCard {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "VOICE / 一句话", tag: recorder.isRecording ? "LISTEN" : "READY")
 
                     Button {
@@ -229,11 +229,11 @@ struct VoiceNotePage: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             Image(systemName: recorder.isRecording ? "stop.fill" : "mic.fill")
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(DS.Typography.reading.weight(.semibold))
                             Text(recorder.isRecording ? "停止并转写" : "开始说话")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(DS.Typography.body.weight(.bold))
                             Spacer()
                             if recorder.isRecording {
                                 Text("REC")
@@ -260,18 +260,18 @@ struct VoiceNotePage: View {
 
             if !recorder.transcript.isEmpty {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "TRANSCRIPT / 转写结果")
                         Text(recorder.transcript)
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text2)
                             .lineSpacing(4)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(Color.white.opacity(0.025))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 InboxStore.add(text: recorder.transcript, source: "voice", store: store)
                                 saved = true
@@ -300,7 +300,7 @@ struct VoiceNotePage: View {
                 InboxPage()
             } label: {
                 HStack {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("去分类")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -313,9 +313,8 @@ struct VoiceNotePage: View {
                         .font(DS.Typography.numericSmall)
                         .foregroundStyle(DS.Palette.accent)
                 }
-                .padding(12)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.md)
+                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
             }
             .buttonStyle(.plain)
 
@@ -323,7 +322,7 @@ struct VoiceNotePage: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, DS.Spacing.xxs)
         }
         .onDisappear { recorder.cancel() }
     }
@@ -348,8 +347,8 @@ struct InboxPage: View {
             } else {
                 ForEach(items) { item in
                     DSCard {
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack(spacing: 7) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Chip(text: item.source == "voice" ? "语音" : "速记",
                                      tint: DS.Palette.cold)
                                 Spacer()
@@ -369,7 +368,7 @@ struct InboxPage: View {
                                     .lineLimit(2)
                             }
 
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 classifyButton("笔记", icon: "note.text") { toNote(item) }
                                 classifyButton("错题", icon: "exclamationmark.bubble") { toMistake(item) }
                                 classifyButton("计划", icon: "checklist") { toPlan(item) }
@@ -379,9 +378,9 @@ struct InboxPage: View {
                                     reload()
                                 } label: {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 11))
+                                        .font(DS.Typography.micro)
                                         .foregroundStyle(DS.Palette.danger)
-                                        .padding(6)
+                                        .padding(DS.Spacing.tight)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -394,7 +393,7 @@ struct InboxPage: View {
                 Text(message)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.success)
-                    .padding(.horizontal, 2)
+                    .padding(.horizontal, DS.Spacing.xxs)
             }
         }
         .onAppear { reload() }
@@ -403,14 +402,14 @@ struct InboxPage: View {
 
     private func classifyButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 9, weight: .medium))
+            HStack(spacing: DS.Spacing.xs) {
+                Image(systemName: icon).font(DS.Typography.micro.weight(.medium))
                 Text(title)
             }
-            .font(.system(size: 10, weight: .semibold))
+            .font(DS.Typography.micro.weight(.semibold))
             .foregroundStyle(DS.Palette.text2)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
+            .padding(.horizontal, DS.Spacing.sm)
+            .padding(.vertical, DS.Spacing.tight)
             .background(DS.Palette.card3.opacity(0.6))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
@@ -483,14 +482,14 @@ struct QuickNoteComposer: View {
                sideTop: "CONTROL", sideBottom: "WRITING TOOLS") {
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "NOTE / 一句话")
                     TextEditor(text: $text)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text2)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 180)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(Color.white.opacity(0.025))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         .writingToolsBehavior(.complete)
@@ -511,7 +510,7 @@ struct QuickNoteComposer: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     InboxStore.add(text: text, source: "quick", original: firstDraft, store: store)
                     savedMessage = "已进收集箱；可以继续记下一条。"
@@ -595,14 +594,14 @@ struct NoteWritingSheet: View {
                sideTop: "LOCAL", sideBottom: "ORIGINAL KEPT") {
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "EDIT / 正文")
                     TextEditor(text: $text)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text2)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 240)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(Color.white.opacity(0.025))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         .writingToolsBehavior(.complete)
@@ -614,8 +613,8 @@ struct NoteWritingSheet: View {
             }
 
             if original != text {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         LSCardHeader(kicker: "ORIGINAL / 原稿")
                         Text(original)
                             .font(DS.Typography.small)
@@ -626,7 +625,7 @@ struct NoteWritingSheet: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     save()
                 } label: {

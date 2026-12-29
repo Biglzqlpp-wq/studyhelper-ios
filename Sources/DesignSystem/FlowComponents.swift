@@ -54,8 +54,8 @@ struct FlowStepHeader: View {
     var onSelect: ((Int) -> Void)? = nil
 
     var body: some View {
-        DSCard(padding: 10) {
-            HStack(spacing: 6) {
+        DSCard(padding: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { idx, title in
                     let done = idx < currentIndex
                     let active = idx == currentIndex
@@ -65,19 +65,19 @@ struct FlowStepHeader: View {
                             onSelect(idx)
                         }
                     } label: {
-                        VStack(spacing: 4) {
-                            HStack(spacing: 4) {
+                        VStack(spacing: DS.Spacing.xs) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 ZStack {
                                     Circle()
                                         .fill(done ? DS.Palette.success : (active ? accent : DS.Palette.card3))
                                         .frame(width: 18, height: 18)
                                     if done {
                                         Image(systemName: "checkmark")
-                                            .font(.system(size: 9, weight: .bold))
+                                            .font(DS.Typography.micro.weight(.bold))
                                             .foregroundStyle(Color.black)
                                     } else {
                                         Text("\(idx + 1)")
-                                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                            .font(DS.Typography.micro.monospaced().weight(.bold))
                                             .foregroundStyle(active ? Color.white : DS.Palette.text3)
                                     }
                                 }
@@ -117,7 +117,7 @@ struct StickyBottomActionBar: View {
     var secondaryAction: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             if let secondaryTitle, let secondaryAction {
                 Button {
                     DSHaptics.tap()
@@ -126,7 +126,7 @@ struct StickyBottomActionBar: View {
                     Text(secondaryTitle)
                         .font(DS.Typography.bodyStrong)
                         .frame(minHeight: 48)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, DS.Layout.gutter)
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
@@ -135,12 +135,12 @@ struct StickyBottomActionBar: View {
                 DSHaptics.tap()
                 primaryAction()
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     if primaryBusy {
                         ProgressView().tint(.white).controlSize(.small)
                     } else if let primaryIcon {
                         Image(systemName: primaryIcon)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                     }
                     Text(primaryTitle)
                         .font(DS.Typography.bodyStrong)
@@ -150,8 +150,8 @@ struct StickyBottomActionBar: View {
             .buttonStyle(LSButtonStyle(kind: .primary))
             .disabled(primaryDisabled || primaryBusy)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.control)
         .background(
             (scheme == .dark && TodayOSAppearanceStore.shared.isOLEDNightActive ? Color.black : DS.Palette.card)
                 .opacity(0.96)
@@ -221,9 +221,9 @@ struct GlobalToastOverlay: View {
         VStack {
             Spacer()
             if let banner = center.current {
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Image(systemName: banner.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(DS.Typography.body.weight(.semibold))
                         .foregroundStyle(banner.isError ? DS.Palette.warning : DS.Palette.success)
                     Text(banner.message)
                         .font(DS.Typography.caption.weight(.medium))
@@ -234,10 +234,10 @@ struct GlobalToastOverlay: View {
                         Button(undoTitle) {
                             center.triggerUndo()
                         }
-                        .font(.system(size: 12, weight: .bold))
+                        .font(DS.Typography.small.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, DS.Spacing.control)
+                        .padding(.vertical, DS.Spacing.tight)
                         .background(DS.Palette.brass.opacity(0.14))
                         .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.5), lineWidth: 1))
                     }
@@ -245,18 +245,18 @@ struct GlobalToastOverlay: View {
                         center.dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(DS.Palette.text3)
-                            .padding(4)
+                            .padding(DS.Spacing.xs)
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
+                .padding(.horizontal, DS.Layout.gutter)
+                .padding(.vertical, DS.Spacing.control)
                 .background(DS.Palette.raised.opacity(0.97))
                 .overlay(Rectangle().stroke(banner.isError ? DS.Palette.warning.opacity(0.6) : DS.Palette.hairline, lineWidth: 1))
                 .shadow(color: Color.black.opacity(0.45), radius: 12, y: 4)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, DS.Layout.gutter)
                 .padding(.bottom, 74)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }

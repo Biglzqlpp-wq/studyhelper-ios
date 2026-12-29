@@ -26,7 +26,7 @@ struct StudyStudioPage: View {
     @State private var remark = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             if !studio.notice.isEmpty {
                 Text(studio.notice).font(.footnote).foregroundStyle(DS.Palette.warning)
             }
@@ -95,8 +95,8 @@ struct StudyStudioPage: View {
     }
 
     private var settings: some View {
-        DSCard(padding: 15) {
-            VStack(alignment: .leading, spacing: 14) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack {
                     Text(mode == "drill" ? "逐题练习" : "自由计时").font(.headline)
                     Spacer()
@@ -187,8 +187,8 @@ struct StudyStudioPage: View {
 
     private var recent: some View {
         let rows = studio.recent(store).filter { $0.mode == mode }
-        return DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
+        return DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Text("最近记录").font(.headline)
                 if rows.isEmpty {
                     Text("结束一段计时后，可在这里查看用时和复盘。").font(.footnote).foregroundStyle(DS.Palette.text3)
@@ -198,7 +198,7 @@ struct StudyStudioPage: View {
                         destination = .review(r.id)
                     } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text(r.name).font(.subheadline.weight(.semibold)).lineLimit(2)
                                 Text(TaskDate.dayKey(for: StudioSession.date(r.created)) + " · " + time(StudioSession.date(r.created)))
                                     .font(.caption).foregroundStyle(DS.Palette.text3)
@@ -235,8 +235,8 @@ struct StudyStudioPage: View {
     }
 
     private var planCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 14) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Text(revising ? "还剩 \(budget) 分钟" : "晚自习").font(.headline)
                 if !revising {
                     Stepper("可用 \(budget) 分钟", value: $budget, in: 5...480, step: 5)
@@ -272,7 +272,7 @@ struct StudyStudioPage: View {
                                     }
                                     Spacer()
                                     Button("优先") { pinned = d.id; makePlan() }.buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-                                }.padding(.vertical, 5)
+                                }.padding(.vertical, DS.Spacing.xs)
                             }
                         }.tint(DS.Palette.brass)
                     }
@@ -291,10 +291,10 @@ struct StudyStudioPage: View {
     }
 
     private func planItem(_ item: StudioStep) -> some View {
-        HStack(alignment:.top,spacing:8) {
+        HStack(alignment:.top,spacing:DS.Spacing.sm) {
             Text(time(previewAt.addingTimeInterval(Double((item.offset ?? 0) * 60))))
                 .font(.caption.monospacedDigit()).foregroundStyle(DS.Palette.text3)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(item.name).font(.subheadline.weight(.medium))
                 if let why = item.why, !why.isEmpty {
                     Text(why).font(.caption).foregroundStyle(DS.Palette.text3)
@@ -345,9 +345,9 @@ struct StudyStudioPage: View {
         let t = studio.task(store).map { store.timer(for: $0.id) }
         let ms = t.map { s.phase == "linked" ? max(s.bank,$0.elapsedMs(now: now) - s.base) : 0 } ?? s.elapsed(now)
         let running = s.running || t?.isRunning == true
-        return VStack(spacing: 13) {
-            DSCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 13) {
+        return VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     HStack {
                         Text(running ? "进行中" : s.phase == "ready" ? "待开始" : s.phase == "due" ? "到点" : "已暂停")
                             .font(.caption.bold()).foregroundStyle(DS.Palette.brass)
@@ -370,7 +370,7 @@ struct StudyStudioPage: View {
             }
             if !s.isDrill { queue(s) }
             if !s.splits.isEmpty {
-                DSCard(padding: 14) {
+                DSCard(padding: DS.Layout.gutter) {
                     StudioSplitList(record:s, prior: studio.snapshot.records.first { $0.id == s.prior })
                 }
             }
@@ -386,7 +386,7 @@ struct StudyStudioPage: View {
         return StudioSession.time(s.step.minutes > 0 ? max(0, s.cap - ms) + 999 : ms)
     }
     private func bar(_ title: String, _ value: String, _ fraction: Double, _ color: Color) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: DS.Spacing.tight) {
             HStack {
                 Text(title)
                 Spacer()
@@ -444,7 +444,7 @@ struct StudyStudioPage: View {
                         Spacer()
                         if s.feedback && option.k == q.answer { Image(systemName:"checkmark").foregroundStyle(DS.Palette.success) }
                     }
-                    .padding(11)
+                    .padding(DS.Spacing.control)
                     .background((result?.choice ?? chosen) == option.k ? DS.Palette.accentSoft : DS.Palette.card3)
                     .contentShape(Rectangle())
                 }
@@ -542,8 +542,8 @@ struct StudyStudioPage: View {
     }
 
     private func queue(_ s: StudioSession) -> some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Text("本次安排").font(.headline)
                 ForEach(Array(s.steps.enumerated()), id:\.offset) { i, b in
                     HStack {

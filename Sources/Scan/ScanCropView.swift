@@ -22,21 +22,21 @@ struct ScanCropView: View {
 
             VStack(spacing: 0) {
                 header
-                    .padding(.horizontal, 18)
-                    .padding(.top, 10)
+                    .padding(.horizontal, DS.Layout.gutter)
+                    .padding(.top, DS.Spacing.control)
 
                 GeometryReader { geo in
                     canvas(size: geo.size)
                 }
 
                 footer
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, DS.Layout.gutter)
+                    .padding(.bottom, DS.Spacing.control)
             }
 
             if busy {
                 Color.black.opacity(0.55).ignoresSafeArea()
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     ProgressView().tint(.white)
                     Text("正在透视校正…")
                         .font(DS.Typography.small)
@@ -50,7 +50,7 @@ struct ScanCropView: View {
 
     private var header: some View {
         ZStack {
-            VStack(spacing: 3) {
+            VStack(spacing: DS.Spacing.xxs) {
                 Text("调整四角")
                     .font(DS.Typography.cardTitle)
                     .foregroundStyle(DS.Palette.text1)
@@ -62,20 +62,20 @@ struct ScanCropView: View {
                 Button {
                     onCancel()
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                         Text("重拍")
                             .font(DS.Typography.label)
                     }
                     .foregroundStyle(DS.Palette.text3)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, DS.Spacing.tight)
                 }
                 .buttonStyle(.plain)
                 Spacer()
             }
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, DS.Spacing.sm)
     }
 
     private func canvas(size: CGSize) -> some View {
@@ -119,7 +119,7 @@ struct ScanCropView: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DS.Spacing.control) {
             if let errorText {
                 Text(errorText)
                     .font(DS.Typography.small)
@@ -127,7 +127,7 @@ struct ScanCropView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Button {
                     onCancel()
                 } label: {
@@ -150,7 +150,7 @@ struct ScanCropView: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
         }
-        .padding(.top, 10)
+        .padding(.top, DS.Spacing.control)
     }
 
     private func fittedRect(in size: CGSize) -> CGRect {

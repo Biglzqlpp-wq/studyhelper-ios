@@ -93,11 +93,11 @@ struct PaperExamSimPage: View {
 
     private var setupSectionsView: some View {
         VStack(spacing: DS.Spacing.md) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "EXAM · 科目与试卷名", tag: "\(totalPlannedMinutes) 分钟")
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(subjects, id: \.self) { sub in
                                 Button(sub) {
                                     DSHaptics.tap()
@@ -106,8 +106,8 @@ struct PaperExamSimPage: View {
                                 }
                                 .font(.system(size: 12, weight: subject == sub ? .bold : .medium))
                                 .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
@@ -116,24 +116,24 @@ struct PaperExamSimPage: View {
 
                     TextField("本场名称", text: $examTitle)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
             }
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "SECTIONS · Taptic 静默双震节点", tag: "\(sections.count) 段")
                     Text("每到一个分段结束点，手机仅触发两次清晰震动提醒切大题，绝不出声打扰自习室。")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
 
                     ForEach(sections.indices, id: \.self) { idx in
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             TextField("分段名称", text: $sections[idx].name)
                                 .font(DS.Typography.body)
-                                .padding(8)
+                                .padding(DS.Spacing.sm)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             Stepper("\(sections[idx].minutes)m", value: $sections[idx].minutes, in: 5...120, step: 5)
@@ -142,7 +142,7 @@ struct PaperExamSimPage: View {
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button("测试双震手感") {
                             TodayOSHapticsEngine.shared.playExamSectionDoublePulse()
                             GlobalToastCenter.shared.show("已触发纸笔考场分段静默双震")
@@ -160,12 +160,12 @@ struct PaperExamSimPage: View {
             }
 
             if !history.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         LSCardHeader(kicker: "RECENT · 最近考场实录", tag: "\(history.count)")
                         ForEach(history.prefix(3)) { row in
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("\(row.subject) · \(row.title)")
                                         .font(DS.Typography.bodyStrong)
                                         .foregroundStyle(DS.Palette.text1)
@@ -175,7 +175,7 @@ struct PaperExamSimPage: View {
                                 }
                                 Spacer()
                             }
-                            .padding(.vertical, 3)
+                            .padding(.vertical, DS.Spacing.xxs)
                         }
                     }
                 }
@@ -191,8 +191,8 @@ struct PaperExamSimPage: View {
         let remain = max(0, targetSec - sectionElapsed)
 
         return VStack(spacing: DS.Spacing.md) {
-            DSCard(padding: 20) {
-                VStack(spacing: 12) {
+            DSCard(padding: DS.Spacing.airy) {
+                VStack(spacing: DS.Spacing.md) {
                     Text(activeSec?.name ?? "考场进行中")
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.brass)
@@ -203,7 +203,7 @@ struct PaperExamSimPage: View {
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Button(running ? "暂停" : "继续") {
                             if running { stopTimer() } else { startTimer() }
                         }
@@ -222,8 +222,8 @@ struct PaperExamSimPage: View {
                 .frame(maxWidth: .infinity)
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "TIMELINE · 分段进度", tag: "\(currentSectionIdx + 1)/\(sections.count)")
                     ForEach(Array(sections.enumerated()), id: \.element.id) { idx, sec in
                         HStack {
@@ -237,7 +237,7 @@ struct PaperExamSimPage: View {
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text4)
                         }
-                        .padding(.vertical, 3)
+                        .padding(.vertical, DS.Spacing.xxs)
                     }
                 }
             }
@@ -248,14 +248,14 @@ struct PaperExamSimPage: View {
 
     private var postExamReflectionView: some View {
         VStack(spacing: DS.Spacing.md) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "TRUTH ONLY · 真实交卷观察", tag: "实考 \(max(1, elapsedSeconds / 60))m")
                     Text("只填你纸笔做卷时真实观察到的现象，系统绝不编造每道题的伪精确秒数。")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         modeChip("提前交卷", code: "early")
                         modeChip("准点完成", code: "on_time")
                         modeChip("略有超时", code: "overtime")
@@ -263,19 +263,19 @@ struct PaperExamSimPage: View {
 
                     TextField("自估或批改得分（可选，如 118/150）", text: $scoreText)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                     TextField("哪些题主动跳过了？（如 第8题、第11题）", text: $skippedNotes)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                     TextField("哪里卡壳超时？（如 导数第(2)问分类讨论）", text: $stuckNotes)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
@@ -472,7 +472,7 @@ struct ExamEmergencyKitSheet: View {
                    sideTop: "OFFLINE", sideBottom: subject, back: false) {
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(subjects, id: \.self) { sub in
                             Button(sub) {
                                 DSHaptics.tap()
@@ -480,8 +480,8 @@ struct ExamEmergencyKitSheet: View {
                             }
                             .font(.system(size: 13, weight: subject == sub ? .bold : .medium))
                             .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, DS.Layout.gutter)
+                            .padding(.vertical, DS.Spacing.sm)
                             .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         }
@@ -489,8 +489,8 @@ struct ExamEmergencyKitSheet: View {
                 }
 
                 // 1. 最近真实 Top 5 失因警钟
-                DSCard(padding: 16) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "ALARM · 你最近最容易掉进的坑", tag: "TOP 5")
                         let reasons = reviewStore.topRecentReasons(subject: subject, limit: 5)
                         if reasons.isEmpty {
@@ -502,34 +502,34 @@ struct ExamEmergencyKitSheet: View {
                             ForEach(Array(reasons.enumerated()), id: \.offset) { idx, item in
                                 HStack {
                                     Text("\(idx + 1). \(item.tag)")
-                                        .font(.system(size: 15.5, weight: .semibold))
+                                        .font(DS.Typography.body.weight(.semibold))
                                         .foregroundStyle(DS.Palette.warning)
                                     Spacer()
                                     Text("近期出现 \(item.count) 次")
                                         .font(DS.Typography.caption)
                                         .foregroundStyle(DS.Palette.text3)
                                 }
-                                .padding(.vertical, 3)
+                                .padding(.vertical, DS.Spacing.xxs)
                             }
                         }
                     }
                 }
 
                 // 2. 3 条核心防踩坑公式
-                DSCard(padding: 16) {
-                    VStack(alignment: .leading, spacing: 12) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         LSCardHeader(kicker: "CORE · \(subject)考前 3 条保命铁律", tag: "3 RULES")
                         ForEach(coreFormulas[subject] ?? [], id: \.0) { title, body in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("▪ \(title)")
-                                    .font(.system(size: 15, weight: .bold))
+                                    .font(DS.Typography.body.weight(.bold))
                                     .foregroundStyle(DS.Palette.brass)
                                 Text(body)
                                     .font(DS.Typography.reading)
                                     .foregroundStyle(DS.Palette.text1)
                                     .lineSpacing(4)
                             }
-                            .padding(.vertical, 3)
+                            .padding(.vertical, DS.Spacing.xxs)
                         }
                     }
                 }

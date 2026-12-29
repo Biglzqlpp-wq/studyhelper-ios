@@ -30,7 +30,7 @@ struct AdminChangelogView: View {
                             .foregroundStyle(DS.Palette.text4)
                     }
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         ForEach(entries) { entry in
                             entryCard(entry)
                         }
@@ -39,10 +39,10 @@ struct AdminChangelogView: View {
             }
 
             LSSection(index: "01", title: "追加一条", trailing: "PUBLISH")
-                .padding(.top, 18)
+                .padding(.top, DS.Spacing.lg)
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     field("版本号", text: $version, placeholder: "例如 0.4.7")
                     field("构建号", text: $build, placeholder: "可留空")
                     field("日期", text: $date, placeholder: "YYYY-MM-DD")
@@ -52,13 +52,12 @@ struct AdminChangelogView: View {
                         .foregroundStyle(DS.Palette.text4)
 
                     TextEditor(text: $itemsText)
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(DS.Typography.small.monospaced())
                         .foregroundStyle(DS.Palette.text2)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 120)
-                        .padding(6)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.tight)
+                        .studyPanel(DS.Palette.card3)
                 }
             }
 
@@ -69,11 +68,11 @@ struct AdminChangelogView: View {
             }
             .buttonStyle(LSButtonStyle(kind: .primary))
             .disabled(publishing || version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .padding(.top, 10)
+            .padding(.top, DS.Spacing.control)
 
             if let notice {
                 AdminNotice(text: notice, tint: notice.hasPrefix("已写入") ? DS.Palette.success : DS.Palette.danger)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
         }
         .task { await load() }
@@ -81,10 +80,10 @@ struct AdminChangelogView: View {
 
     private func entryCard(_ entry: ChangelogEntry) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
                     Text("v" + entry.version)
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.caption.monospaced().weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     if let buildLabel = entry.buildLabel {
                         AdminTag(text: buildLabel)
@@ -95,11 +94,11 @@ struct AdminChangelogView: View {
                         .foregroundStyle(DS.Palette.text4)
                 }
                 ForEach(Array(entry.itemList.enumerated()), id: \.offset) { _, line in
-                    HStack(alignment: .top, spacing: 7) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Rectangle()
                             .fill(DS.Palette.accent.opacity(0.75))
                             .frame(width: 4, height: 1.5)
-                            .padding(.top, 6)
+                            .padding(.top, DS.Spacing.tight)
                         Text(line)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
@@ -112,7 +111,7 @@ struct AdminChangelogView: View {
     }
 
     private func field(_ label: String, text binding: Binding<String>, placeholder: String) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Text(label)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text4)
@@ -121,7 +120,7 @@ struct AdminChangelogView: View {
                 .textFieldStyle(.plain)
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.text1)
-                .padding(9)
+                .padding(DS.Spacing.sm)
                 .background(DS.Palette.card3)
         }
     }

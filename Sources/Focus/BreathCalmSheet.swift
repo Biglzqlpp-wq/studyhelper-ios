@@ -23,7 +23,7 @@ struct BreathCalmSheet: View {
                 Color.black.ignoresSafeArea()
 
                 VStack(spacing: 26) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: DS.Spacing.tight) {
                         Text("CALM BREATH · 4-6 触觉呼吸引导")
                             .font(DS.Typography.label)
                             .tracking(1.6)
@@ -33,7 +33,7 @@ struct BreathCalmSheet: View {
                             .foregroundStyle(DS.Palette.text2)
                             .multilineTextAlignment(.center)
                     }
-                    .padding(.top, 20)
+                    .padding(.top, DS.Spacing.airy)
 
                     Spacer()
 
@@ -57,9 +57,9 @@ struct BreathCalmSheet: View {
                             .frame(width: 220, height: 220)
                             .scaleEffect(circleScale)
 
-                        VStack(spacing: 6) {
+                        VStack(spacing: DS.Spacing.tight) {
                             Text(completed ? "完成" : (running ? (isInhale ? "慢慢吸气" : "缓缓呼气") : "准备开始"))
-                                .font(.system(size: 22, weight: .bold))
+                                .font(DS.Typography.title.weight(.bold))
                                 .foregroundStyle(DS.Palette.text1)
                             if running {
                                 Text("\(phaseRemaining)s · 第 \(cycle)/\(totalCycles) 轮")
@@ -75,7 +75,7 @@ struct BreathCalmSheet: View {
 
                     Spacer()
 
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         if completed {
                             Button {
                                 DSHaptics.tap()
@@ -108,8 +108,8 @@ struct BreathCalmSheet: View {
                             .buttonStyle(LSButtonStyle(kind: .primary))
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 24)
+                    .padding(.horizontal, DS.Spacing.airy)
+                    .padding(.bottom, DS.Layout.section)
                 }
             }
             .toolbar {

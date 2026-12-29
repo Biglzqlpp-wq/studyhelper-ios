@@ -32,7 +32,7 @@ struct DiarySection: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: DS.Layout.gutter) {
             if let error = book.error {
                 Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(DS.Palette.danger)
@@ -58,14 +58,14 @@ struct DiarySection: View {
 
     private var weather: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack {
                     Text(today ? "今天的心情" : "当天的心情")
                         .font(.headline)
                     Spacer()
                     Text(key).font(.caption.monospacedDigit()).foregroundStyle(DS.Palette.text3)
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.tight), count: 4), spacing: DS.Spacing.sm) {
                     ForEach(DiaryDay.choices, id: \.self) { mood in
                         let chosen = value.moods.contains(mood)
                         Button {
@@ -91,8 +91,8 @@ struct DiarySection: View {
                 TextField("影响心情的一件事", text: field(\.cause), axis: .vertical)
                     .lineLimit(1...4)
                     .focused($writing)
-                    .padding(12)
-                    .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(DS.Spacing.md)
+                    .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: DS.Layout.inset))
                 DiaryTrend(samples: book.trend(ending: min(selected, Date()), calendar: calendar))
             }
             .foregroundStyle(DS.Palette.text1)
@@ -103,7 +103,7 @@ struct DiarySection: View {
         let score = field(path)
         let position = Binding<Double>(get: { Double(score.wrappedValue ?? 5) },
                                        set: { score.wrappedValue = Int($0.rounded()) })
-        return HStack(spacing: 10) {
+        return HStack(spacing: DS.Spacing.control) {
             Text(label).font(.subheadline.weight(.medium))
             Slider(value: position, in: 1...10, step: 1) { active in
                 if !active && score.wrappedValue == nil { score.wrappedValue = 5 }
@@ -126,7 +126,7 @@ struct DiarySection: View {
 
     private var editor: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack {
                     Text("私密日记").font(.headline)
                     Spacer()
@@ -147,8 +147,8 @@ struct DiarySection: View {
                     .lineLimit(5...14)
                     .textFieldStyle(.plain)
                     .focused($writing)
-                    .padding(12)
-                    .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(DS.Spacing.md)
+                    .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: DS.Layout.tile))
                 HStack {
                     Text(snapshot).font(.caption).foregroundStyle(DS.Palette.text3)
                     Spacer(minLength: 0)
@@ -189,7 +189,7 @@ struct DiarySection: View {
         let dates = book.dates(matching: query)
         let earlier = dates.first { $0 < key }
         let later = dates.last { $0 > key }
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             HStack {
                 Button("上一篇") { jump(earlier) }.disabled(earlier == nil)
                 Spacer()
@@ -202,8 +202,8 @@ struct DiarySection: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .focused($writing)
-                .padding(10)
-                .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12))
+                .padding(DS.Spacing.control)
+                .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: DS.Layout.inset))
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if dates.isEmpty { Text("没有匹配的日记").font(.footnote) }
                 ForEach(dates.prefix(6), id: \.self) { date in
@@ -247,7 +247,7 @@ private struct DiaryTrend: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DS.Spacing.sm) {
             HStack {
                 Text("近 14 天").font(.subheadline.weight(.semibold))
                 Spacer()
@@ -330,12 +330,12 @@ private struct DiaryExcerptSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     Text("摘录内容").font(.headline)
                     TextField("手动输入，或点选下方的一段", text: $excerpt, axis: .vertical)
                         .lineLimit(3...8)
-                        .padding(12)
-                        .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(DS.Spacing.md)
+                        .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: DS.Layout.inset))
                     if let error { Text(error).foregroundStyle(DS.Palette.danger) }
                     Text("从正文选一段").font(.subheadline.weight(.semibold))
                     ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, line in
@@ -345,14 +345,14 @@ private struct DiaryExcerptSheet: View {
                             Text(String(line))
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
-                                .background(DS.Palette.card, in: RoundedRectangle(cornerRadius: 12))
+                                .padding(DS.Spacing.md)
+                                .background(DS.Palette.card, in: RoundedRectangle(cornerRadius: DS.Layout.inset))
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .foregroundStyle(DS.Palette.text1)
-                .padding(20)
+                .padding(DS.Spacing.airy)
             }
             .privacySensitive()
             .background(DS.Palette.canvas)

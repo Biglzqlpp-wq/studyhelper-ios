@@ -67,8 +67,8 @@ struct RealExamVocabPage: View {
                sideTop: "待复 \(dueEntries.count)", sideBottom: "共 \(entries.count) 词", back: true) {
 
             // 1. 拍阅读卷或输入生词（自动查内置高考熟词生义库）
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     HStack {
                         Text("录入刚踩坑的阅读生词")
                             .font(DS.Typography.cardTitle)
@@ -81,12 +81,12 @@ struct RealExamVocabPage: View {
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("输入单词（如 address / cover / strike）", text: $wordInput)
                             .font(DS.Typography.body)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             .onChange(of: wordInput) { _, val in
@@ -102,13 +102,13 @@ struct RealExamVocabPage: View {
 
                     TextField("高考常考熟词生义释义", text: $meaningInput)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                     TextField("真题原句（复习时自动挖空这个词）", text: $sentenceInput)
                         .font(DS.Typography.caption)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -125,7 +125,7 @@ struct RealExamVocabPage: View {
             if !dueEntries.isEmpty {
                 let item = dueEntries[reviewIdx % dueEntries.count]
                 DSHeroCard(accent: DS.Palette.brass) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         HStack {
                             Text("今天该复习 · 原句语境回忆（\(dueEntries.count) 词到期）")
                                 .font(DS.Typography.caption.weight(.bold))
@@ -137,7 +137,7 @@ struct RealExamVocabPage: View {
                         }
 
                         Text(item.word)
-                            .font(.system(size: 24, weight: .bold))
+                            .font(DS.Typography.display.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
 
                         if !item.contextSentence.isEmpty {
@@ -151,11 +151,11 @@ struct RealExamVocabPage: View {
                             Text("高考熟词生义：\(item.examMeaning)")
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.success)
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(DS.Palette.success.opacity(0.12))
 
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Button("忘了（明天再背）") {
                                     markReview(item: item, remembered: false)
                                 }
@@ -181,8 +181,8 @@ struct RealExamVocabPage: View {
             }
 
             // 3. 高频熟词生义一键导入速览
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         Text("高频高考熟词生义速览（点右侧 + 收进生词本）")
                             .font(DS.Typography.caption.weight(.bold))
@@ -192,7 +192,7 @@ struct RealExamVocabPage: View {
                     ForEach(Self.examPolysemyDict.keys.sorted().prefix(8), id: \.self) { key in
                         if let info = Self.examPolysemyDict[key] {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(key)
                                         .font(DS.Typography.bodyStrong)
                                         .foregroundStyle(DS.Palette.text1)
@@ -210,7 +210,7 @@ struct RealExamVocabPage: View {
                                 .font(DS.Typography.small.weight(.semibold))
                                 .foregroundStyle(DS.Palette.success)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, DS.Spacing.xs)
                         }
                     }
                 }

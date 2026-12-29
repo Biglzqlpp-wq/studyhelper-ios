@@ -33,11 +33,11 @@ struct AdminContentView: View {
             }
             .buttonStyle(LSButtonStyle(kind: .primary))
             .disabled(publishing)
-            .padding(.top, 12)
+            .padding(.top, DS.Spacing.md)
 
             if let notice {
                 AdminNotice(text: notice, tint: notice.hasPrefix("已发布") ? DS.Palette.success : DS.Palette.danger)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
         }
         .task { await load() }
@@ -59,22 +59,22 @@ struct AdminContentView: View {
     private func datasets(_ status: AdminContentStatus) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             LSSection(index: "01", title: "当前数据集", trailing: "ROWS")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
-            VStack(spacing: 8) {
+            VStack(spacing: DS.Spacing.sm) {
                 ForEach(status.datasets ?? []) { d in
                     DSCard {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(d.title ?? d.id)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text1)
                                 Spacer(minLength: 0)
                                 AdminTag(text: d.kind ?? "dataset")
                             }
-                            HStack(spacing: 10) {
+                            HStack(spacing: DS.Spacing.control) {
                                 Text(d.id)
-                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced())
                                     .foregroundStyle(DS.Palette.text4)
                                     .lineLimit(1)
                                 Spacer(minLength: 0)
@@ -82,7 +82,7 @@ struct AdminContentView: View {
                                     .font(DS.Typography.caption)
                                     .foregroundStyle(DS.Palette.text3)
                                 Text(d.version?.prefix(8).description ?? "—")
-                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced())
                                     .foregroundStyle(DS.Palette.text4)
                             }
                         }

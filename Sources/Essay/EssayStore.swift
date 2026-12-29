@@ -156,10 +156,15 @@ final class EssayStore: ObservableObject {
         saveDraft()
         busy = true
         errorText = nil
-        progressHint = "正在执行本地快评…"
+        progressHint = "正在检查结构与书写…"
         defer { busy = false; progressHint = nil }
 
-        let localEntry = LocalEssayEvaluator.evaluate(kind: kind, prompt: draft.prompt, text: text)
+        let submitted = draft.prompt
+        let generation = gradeGeneration
+        let localEntry = await Task.detached(priority:.userInitiated) {
+            LocalEssayEvaluator.evaluate(kind: kind, prompt: submitted, text: text)
+        }.value
+        guard generation == gradeGeneration, active, !Task.isCancelled else { return nil }
         insert(localEntry)
         return localEntry
     }
@@ -299,8 +304,11 @@ final class EssayStore: ObservableObject {
         } catch {
             guard generation == gradeGeneration else { return nil }
             guard active, !Task.isCancelled else { return nil }
-            errorText = "在线报告未通过校验或主站离线，已在手机上重新快评。"
-            let entry = LocalEssayEvaluator.evaluate(kind:kind,prompt:submittedPrompt,text:text)
+            errorText = "在线报告未通过校验或主站离线。已保留原稿并做结构体检，恢复连接后可重新精批。"
+            let entry = await Task.detached(priority:.userInitiated) {
+                LocalEssayEvaluator.evaluate(kind:kind,prompt:submittedPrompt,text:text)
+            }.value
+            guard generation == gradeGeneration, active, !Task.isCancelled else { return nil }
             insert(entry)
             return entry
         }

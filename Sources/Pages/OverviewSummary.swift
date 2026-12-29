@@ -19,7 +19,7 @@ struct StudyTrend: View {
             let values = week.trend.map { $0.value(metric) }
             let index = cursor + 7
             let peak = max(1,values.compactMap { $0 }.max() ?? 0)
-            VStack(alignment:.leading,spacing:10) {
+            VStack(alignment:.leading,spacing:DS.Spacing.control) {
                 HStack(alignment:.firstTextBaseline) {
                     Text("近七天").font(.headline)
                     Spacer()
@@ -113,66 +113,108 @@ struct StudyTrend: View {
 
 struct OverviewSummary: View {
     let pendingMinutes: Int
+    var priorityID: String? = nil
+    @Environment(\.isStudyTabActive) private var isActive
     let openGuide: () -> Void
     let openWeek: () -> Void
     @EnvironmentObject private var store: LocalStore
     @ObservedObject private var studio = StudyStudioStore.shared
-    @ObservedObject private var boot = AppBootstrapCoordinator.shared
     @Environment(\.scenePhase) private var scene
     @State private var week: StudioWeek?
     @State private var showAssistant = false
     @State private var adding = false
+    @State private var openCalendar = false
+    @State private var openQuestions = false
     @State private var nextFixed = ""
     private var list: [PlanTask] { store.todayTasks() }
-    private var pending: [PlanTask] { list.filter { !["stopped","done","已完成","已终止"].contains(store.status(for:$0.id)) } }
+    private var pending: [PlanTask] { list.filter { !$0.markedComplete && !["stopped","done","已完成","已终止"].contains(store.status(for:$0.id)) } }
 
     var body: some View {
-        let done = list.filter { store.status(for:$0.id) == "done" }.count
+        let done = list.filter { $0.markedComplete || ["done","已完成"].contains(store.status(for:$0.id)) }.count
         let ms = week?.days.first(where: { $0.date == week?.today })?.ms
-        VStack(alignment:.leading,spacing:8) {
-            Text(list.isEmpty ? "从今天要做的一件事开始。" : pending.isEmpty ? "今天的计划已收尾。" : "今天还有 \(pending.count) 项，预计要 \(max(0,pendingMinutes)) 分钟。")
-                .font(.headline).fixedSize(horizontal:false,vertical:true)
-            if !nextFixed.isEmpty { Text(nextFixed).foregroundStyle(DS.Palette.text2).font(.subheadline) }
-            GuideSentence(before:"", link:"不知道该干什么", after:"？按剩余时间和你的习惯选一步。") { showAssistant = true }
-            GuideSentence(before:"要安排新事情？",link:"添加任务",after:"，可选短期、长期或作业。") { adding = true }
-            LSStatStrip(items:[
-                .init(value:ms.map { StudioSession.shortTime($0) } ?? "—",label:"今日有效"),
-                .init(value:"\(done)/\(list.count)",label:"完成任务"),
-                .init(value:week.map { "\($0.due)" } ?? "—",label:"到期错题")
-            ])
-            if let active = studio.active {
-                NavigationLink { TimerPage(initialMode:active.mode) } label: {
-                    Label("继续「" + active.name + "」",systemImage:"timer").frame(maxWidth:.infinity,minHeight:40,alignment:.leading)
-                }
-            } else if let t = pending.first(where:{ store.timer(for:$0.id).isRunning }) ?? pending.first(where:{ store.timer(for:$0.id).status == "paused" }) {
-                let note = store.timer(for:t.id).note
-                NavigationLink { TimerPage(initialTaskID:t.id) } label: {
-                    Label("接着做 " + t.name + (note.isEmpty ? "" : " · " + String(note.prefix(36))),systemImage:"bookmark")
-                        .frame(maxWidth:.infinity,minHeight:38,alignment:.leading)
-                }
-            }
-            if let week {
-                DSCard(padding:13) {
-                    VStack(alignment:.leading,spacing:4) {
-                        StudyTrend(week:week,animateOnLaunch:true)
-                        GuideSentence(before:"本周 " + StudioSession.shortTime(week.total) + "，",link:"看周报",after:week.prior>0 ? "，上周同期 " + StudioSession.shortTime(week.prior) + "。" : "和待复练的题。",action:openWeek)
+        let next = pending.first(where:{ store.timer(for:$0.id).isRunning }) ??
+            pending.first(where:{ store.timer(for:$0.id).status == "paused" }) ??
+            pending.first(where:{ $0.id == priorityID }) ?? pending.first
+        VStack(alignment:.leading,spacing:DS.Layout.gutter) {
+            DSCard {
+                VStack(alignment:.leading,spacing:DS.Layout.gutter) {
+                    HStack(alignment:.center,spacing:DS.Layout.inset) {
+                        VStack(alignment:.leading,spacing:DS.Spacing.sm) {
+                            Text(studio.active == nil ? (next == nil ? "今天" : "下一项") : "正在专注")
+                                .font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.accent)
+                            Text(studio.active?.name ?? next?.name ?? (list.isEmpty ? "记下第一件事" : "今日已收尾"))
+                                .font(.title2.bold()).fixedSize(horizontal:false,vertical:true)
+                            Text(next == nil ? "有效 " + (ms.map { StudioSession.shortTime($0) } ?? "—") :
+                                 "剩 \(pending.count) 项 · 约 \(max(0,pendingMinutes)) 分钟")
+                                .font(.footnote.monospacedDigit()).foregroundStyle(DS.Palette.text2)
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                        StudyCompletionDial(count:done,total:list.count).frame(width:86,height:86).padding(DS.Spacing.xs)
+                    }
+                    if !nextFixed.isEmpty {
+                        Label(nextFixed,systemImage:"clock").font(.footnote).foregroundStyle(DS.Palette.text2)
+                    }
+                    HStack(spacing:DS.Layout.inset) {
+                        Group {
+                            if let active = studio.active {
+                                NavigationLink { TimerPage(initialMode:active.mode) } label: {
+                                    Label("继续专注",systemImage:"play.fill").frame(maxWidth:.infinity)
+                                }
+                            } else if let t = next {
+                                NavigationLink { TimerPage(initialTaskID:t.id) } label: {
+                                    Label("开始专注",systemImage:"play.fill").frame(maxWidth:.infinity)
+                                }
+                            } else {
+                                Button { adding=true } label: {
+                                    Label("添加任务",systemImage:"plus").frame(maxWidth:.infinity)
+                                }
+                            }
+                        }.buttonStyle(LSButtonStyle())
+                        Menu {
+                            Button { openCalendar=true } label: { Label("日历与计划",systemImage:"calendar") }
+                            Button { openQuestions=true } label: { Label("问答与讲解",systemImage:"text.bubble") }
+                            Button("帮我安排") { showAssistant = true }
+                            Button("添加任务") { adding = true }
+                            Button("上手引导",action:openGuide)
+                            Button("本周复盘",action:openWeek)
+                        } label: {
+                            Image(systemName:"ellipsis").font(.title3.bold()).frame(width:44,height:44)
+                        }.accessibilityLabel("计划与管家")
                     }
                 }
             }
-            GuideSentence(before:"找不到功能？",link:"查看使用引导",after:"，可以从上次那一步继续。",action:openGuide)
+            if let week {
+                DSCard {
+                    VStack(alignment:.leading,spacing:DS.Spacing.md) {
+                        StudyTrend(week:week,animateOnLaunch:true)
+                        HStack {
+                            Text("待复练 \(week.due) 题").font(.footnote).foregroundStyle(DS.Palette.text3)
+                            Spacer()
+                            Button("看周报",action:openWeek).font(.subheadline.bold())
+                        }
+                    }
+                }
+            }
         }
         .onAppear { update() }
+        .onChange(of:isActive) { _,active in if active { update() } }
         .onChange(of: store.dataVersion) { _,_ in update() }
         .onChange(of: store.spaceID) { _,_ in update() }
         .onChange(of: studio.snapshot.records.first?.id) { _,_ in update() }
         .onChange(of: scene) { _,s in if s == .active { update() } }
-        .onReceive(Timer.publish(every:60,on:.main,in:.common).autoconnect()) { _ in
-            if AppFlowCoordinator.shared.selectedTab == 0 && scene == .active { update() }
+        .navigationDestination(isPresented:$openCalendar) { PlanAndCalendarWorkbench() }
+        .navigationDestination(isPresented:$openQuestions) { UnifiedAIWorkbench() }
+        .task(id:isActive && scene == .active) {
+            guard isActive, scene == .active else {return}
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.seconds(60)) } catch {return}
+                update()
+            }
         }
         .sheet(isPresented:$adding) { AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date())) }
         .sheet(isPresented:$showAssistant) { PocketStudySheet() }
     }
     private func update() {
+        guard isActive, scene == .active else { return }
         week = try? StudySchedule.week(store)
         let rows = (store.rawValue(forKey:"计划") as? [String:Any])?["任务"] as? [[String:Any]] ?? []
         let time = Calendar.current.dateComponents([.hour,.minute], from:Date())
@@ -193,7 +235,7 @@ struct OverviewDetails: View {
     @ObservedObject private var booking = CS2WatchBookingStore.shared
     @AppStorage("todayos.ios.hideHomeBalance") private var hidden = false
     var body: some View {
-        VStack(alignment:.leading,spacing:10) {
+        VStack(alignment:.leading,spacing:DS.Spacing.control) {
             LSSection(index:"01",title:"今天的安排",trailing:"PLAN")
             let pending = store.todayTasks().filter { !["done","stopped","已终止","已完成"].contains(store.status(for:$0.id)) }
             if pending.isEmpty {

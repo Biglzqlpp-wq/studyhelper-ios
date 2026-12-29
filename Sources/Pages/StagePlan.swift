@@ -97,8 +97,8 @@ struct StageProgress: View {
                 }
                 let rest = matched.filter { store.status(for:$0.id) != "done" }
                 let done = matched.count - rest.count
-                DSCard(padding:12) {
-                    VStack(alignment:.leading,spacing:7) {
+                DSCard(padding:DS.Spacing.md) {
+                    VStack(alignment:.leading,spacing:DS.Spacing.tight) {
                         Text((goals[i]["name"] as? String ?? "长期目标") + "    \(done)/\(steps.count)").bold()
                         ProgressView(value:Double(done),total:Double(steps.count)).tint(DS.Palette.accent)
                         if let next = rest.first {

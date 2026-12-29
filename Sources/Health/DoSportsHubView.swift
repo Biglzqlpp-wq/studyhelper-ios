@@ -135,7 +135,7 @@ struct DoSportsHubView: View {
 
             // Do Sports 工业动能视觉头卡
             let isDay = (colorScheme == .light)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text("DO SPORTS · KEEP ENGINE")
                     .font(DS.Typography.tag)
                     .foregroundStyle(isDay ? Color(hex: 0x8A5E0A) : DS.Palette.accent)
@@ -143,10 +143,10 @@ struct DoSportsHubView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
                 Text("今日已运动 \(sports.todayMinutes) 分钟 · 消耗 \(sports.todayCalories) 千卡")
-                    .font(.system(size: 11))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.80))
             }
-            .padding(14)
+            .padding(DS.Spacing.md)
             .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
             .background {
                 Color.clear
@@ -166,9 +166,9 @@ struct DoSportsHubView: View {
                     }
                     .allowsHitTesting(false)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous).stroke(DS.Palette.accent.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             SectionTopBar(
                 scopeKey: "dosports_tabs",
@@ -182,7 +182,7 @@ struct DoSportsHubView: View {
 
             // 今日运动环总览卡
             DSCard {
-                HStack(spacing: 16) {
+                HStack(spacing: DS.Layout.gutter) {
                     let ratio = min(1.0, Double(sports.todayMinutes) / Double(max(1, sports.dailyGoalMinutes)))
                     ZStack {
                         Circle()
@@ -194,21 +194,21 @@ struct DoSportsHubView: View {
                             .animation(.spring(response: 0.45), value: ratio)
                         VStack(spacing: 1) {
                             Text("\(sports.todayMinutes)")
-                                .font(.system(size: 22, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.title.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.text1)
                             Text("分钟")
-                                .font(.system(size: 10))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text4)
                         }
                     }
                     .frame(width: 82, height: 82)
 
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("TODAY ENERGY RING")
                             .font(DS.Typography.tag)
                             .tracking(1.5)
                             .foregroundStyle(DS.Palette.success)
-                        HStack(spacing: 14) {
+                        HStack(spacing: DS.Spacing.md) {
                             metricMini(label: "今日消耗", value: "\(sports.todayCalories) kcal")
                             metricMini(label: "近7天累计", value: "\(sports.weekTotalMinutes) min")
                         }
@@ -223,7 +223,7 @@ struct DoSportsHubView: View {
             if selectedSection == "plan" {
                 // 快速自由开练 5 模式
                 LSSection(index: "01", title: "快速自由开练", trailing: "QUICK START")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.sm) {
                     ForEach(SportCategory.allCases) { cat in
                         Button {
                             DSHaptics.light()
@@ -236,22 +236,22 @@ struct DoSportsHubView: View {
                                 steps: ["动态热身 2 分钟", "保持均匀呼吸进行\(cat.rawValue)", "结束前慢速拉伸放松"]
                             )
                         } label: {
-                            VStack(spacing: 6) {
+                            VStack(spacing: DS.Spacing.tight) {
                                 Image(systemName: cat.icon)
-                                    .font(.system(size: 20, weight: .semibold))
+                                    .font(DS.Typography.headline.weight(.semibold))
                                     .foregroundStyle(DS.Palette.accent)
                                 Text(cat.rawValue)
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(DS.Typography.small.weight(.bold))
                                     .foregroundStyle(DS.Palette.text1)
                                 Text("\(Int(cat.kcalPerMin)) 千卡/分")
-                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced())
                                     .foregroundStyle(DS.Palette.text4)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, DS.Spacing.md)
                             .background(DS.Palette.card)
-                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(DS.Palette.separator, lineWidth: 0.9))
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                            .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.separator, lineWidth: 0.9))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                         .buttonStyle(.plain)
                     }
@@ -260,25 +260,25 @@ struct DoSportsHubView: View {
 
             if selectedSection == "plan" || selectedSection == "courses" {
                 LSSection(index: "02", title: "高中生专属体测 & 解压课程", trailing: "COURSES")
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     ForEach(DoSportsStore.presets) { course in
                         Button {
                             DSHaptics.light()
                             activeWorkout = course
                         } label: {
-                            DSCard(padding: 13) {
-                                HStack(spacing: 12) {
+                            DSCard(padding: DS.Layout.gutter) {
+                                HStack(spacing: DS.Spacing.md) {
                                     Image(systemName: course.category.icon)
-                                        .font(.system(size: 20, weight: .bold))
+                                        .font(DS.Typography.headline.weight(.bold))
                                         .foregroundStyle(DS.Palette.success)
                                         .frame(width: 44, height: 44)
                                         .background(DS.Palette.success.opacity(0.14))
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    VStack(alignment: .leading, spacing: 4) {
+                                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                         Text(course.title)
-                                            .font(.system(size: 14.5, weight: .bold))
+                                            .font(DS.Typography.body.weight(.bold))
                                             .foregroundStyle(DS.Palette.text1)
-                                        HStack(spacing: 8) {
+                                        HStack(spacing: DS.Spacing.sm) {
                                             Text("\(course.minutes) 分钟")
                                             Text("·")
                                             Text(course.level)
@@ -290,7 +290,7 @@ struct DoSportsHubView: View {
                                     }
                                     Spacer()
                                     Image(systemName: "play.circle.fill")
-                                        .font(.system(size: 24))
+                                        .font(DS.Typography.display)
                                         .foregroundStyle(DS.Palette.accent)
                                 }
                             }
@@ -312,27 +312,27 @@ struct DoSportsHubView: View {
                         action: { selectedSection = "plan" }
                     )
                 } else {
-                    VStack(spacing: 8) {
+                    VStack(spacing: DS.Spacing.sm) {
                         ForEach(sports.logs) { log in
-                            DSCard(padding: 12) {
+                            DSCard(padding: DS.Spacing.md) {
                                 HStack {
                                     Image(systemName: log.category.icon)
                                         .foregroundStyle(DS.Palette.success)
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                         Text(log.title)
-                                            .font(.system(size: 13.5, weight: .bold))
+                                            .font(DS.Typography.caption.weight(.bold))
                                             .foregroundStyle(DS.Palette.text1)
                                         Text("\(log.dateKey) · \(log.category.rawValue)")
                                             .font(DS.Typography.small)
                                             .foregroundStyle(DS.Palette.text4)
                                     }
                                     Spacer()
-                                    VStack(alignment: .trailing, spacing: 2) {
+                                    VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
                                         Text("\(max(1, log.durationSec / 60)) 分钟")
-                                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                            .font(DS.Typography.caption.monospaced().weight(.bold))
                                             .foregroundStyle(DS.Palette.text1)
                                         Text("\(log.calories) kcal")
-                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .font(DS.Typography.micro.monospaced())
                                             .foregroundStyle(DS.Palette.success)
                                     }
                                 }
@@ -348,9 +348,9 @@ struct DoSportsHubView: View {
     }
 
     private func metricMini(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.system(size: 10)).foregroundStyle(DS.Palette.text4)
-            Text(value).font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundStyle(DS.Palette.text1)
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            Text(label).font(DS.Typography.micro).foregroundStyle(DS.Palette.text4)
+            Text(value).font(DS.Typography.caption.monospaced().weight(.bold)).foregroundStyle(DS.Palette.text1)
         }
     }
 }
@@ -376,21 +376,21 @@ private struct WorkoutSessionSheet: View {
     var body: some View {
         ZStack {
             DS.Palette.void.ignoresSafeArea()
-            VStack(spacing: 22) {
+            VStack(spacing: DS.Layout.section) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("TRAINING SESSION · \(preset.category.rawValue)")
                             .font(DS.Typography.tag)
                             .tracking(1.6)
                             .foregroundStyle(DS.Palette.success)
                         Text(preset.title)
-                            .font(.system(size: 18, weight: .bold))
+                            .font(DS.Typography.reading.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                     }
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.text3)
                             .frame(width: 34, height: 34)
                             .background(DS.Palette.card3)
@@ -398,11 +398,11 @@ private struct WorkoutSessionSheet: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 20).padding(.top, 16)
+                .padding(.horizontal, DS.Spacing.airy).padding(.top, DS.Layout.gutter)
 
                 Spacer()
 
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     Text(formattedTime)
                         .font(.system(size: 62, weight: .bold, design: .monospaced).monospacedDigit())
                         .foregroundStyle(DS.Palette.text1)
@@ -413,7 +413,7 @@ private struct WorkoutSessionSheet: View {
 
                 // 动作阶段指引卡
                 if !preset.steps.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         HStack {
                             Text("当前动作指引 (\(stepIndex + 1)/\(preset.steps.count))")
                                 .font(DS.Typography.small)
@@ -423,36 +423,35 @@ private struct WorkoutSessionSheet: View {
                                 Button("下一动作 ›") {
                                     stepIndex = (stepIndex + 1) % preset.steps.count
                                 }
-                                .font(.system(size: 12, weight: .bold))
+                                .font(DS.Typography.small.weight(.bold))
                                 .foregroundStyle(DS.Palette.accent)
                             }
                         }
                         Text(preset.steps[stepIndex])
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(DS.Typography.reading.weight(.semibold))
                             .foregroundStyle(DS.Palette.text1)
                     }
-                    .padding(16)
+                    .padding(DS.Layout.gutter)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DS.Palette.card)
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(DS.Palette.separator, lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .padding(.horizontal, 20)
+                    .studyPanel(DS.Palette.card,radius:DS.Layout.inset)
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.inset))
+                    .padding(.horizontal, DS.Spacing.airy)
                 }
 
                 Spacer()
 
-                HStack(spacing: 14) {
+                HStack(spacing: DS.Spacing.md) {
                     Button {
                         DSHaptics.light()
                         isRunning.toggle()
                     } label: {
                         Label(isRunning ? "暂停" : "继续", systemImage: isRunning ? "pause.fill" : "play.fill")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(DS.Typography.body.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, DS.Spacing.md)
                             .background(DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
 
@@ -462,16 +461,16 @@ private struct WorkoutSessionSheet: View {
                         dismiss()
                     } label: {
                         Label("完成打卡", systemImage: "checkmark.circle.fill")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(DS.Typography.body.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, DS.Spacing.md)
                             .background(DS.Palette.success)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 20).padding(.bottom, 28)
+                .padding(.horizontal, DS.Spacing.airy).padding(.bottom, 28)
             }
         }
         .onReceive(timer) { _ in

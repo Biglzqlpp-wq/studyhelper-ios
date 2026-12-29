@@ -182,8 +182,8 @@ struct AudioMistakeBriefSheet: View {
 
                 if player.tracks.indices.contains(player.currentIndex) {
                     let cur = player.tracks[player.currentIndex]
-                    DSCard(padding: 18) {
-                        VStack(spacing: 12) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(spacing: DS.Spacing.md) {
                             Text(cur.category.uppercased())
                                 .font(DS.Typography.tag)
                                 .foregroundStyle(DS.Palette.brass)
@@ -197,13 +197,13 @@ struct AudioMistakeBriefSheet: View {
                                 .multilineTextAlignment(.center)
                                 .lineSpacing(4)
 
-                            HStack(spacing: 14) {
+                            HStack(spacing: DS.Spacing.md) {
                                 Button {
                                     DSHaptics.tap()
                                     player.previousTrack()
                                 } label: {
                                     Image(systemName: "backward.fill")
-                                        .font(.system(size: 18))
+                                        .font(DS.Typography.reading)
                                         .frame(width: 52, height: 52)
                                 }
                                 .buttonStyle(LSButtonStyle(kind: .ghost))
@@ -213,7 +213,7 @@ struct AudioMistakeBriefSheet: View {
                                     player.togglePlayPause()
                                 } label: {
                                     Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                                        .font(.system(size: 22))
+                                        .font(DS.Typography.title)
                                         .frame(maxWidth: .infinity, minHeight: 52)
                                 }
                                 .buttonStyle(LSButtonStyle(kind: .primary))
@@ -223,28 +223,28 @@ struct AudioMistakeBriefSheet: View {
                                     player.nextTrack()
                                 } label: {
                                     Image(systemName: "forward.fill")
-                                        .font(.system(size: 18))
+                                        .font(DS.Typography.reading)
                                         .frame(width: 52, height: 52)
                                 }
                                 .buttonStyle(LSButtonStyle(kind: .ghost))
                             }
-                            .padding(.top, 6)
+                            .padding(.top, DS.Spacing.tight)
                         }
                     }
                 }
 
                 LSSection(index: "01", title: "今晚播单（锁屏可听）", trailing: "\(player.tracks.count)")
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ForEach(Array(player.tracks.enumerated()), id: \.element.id) { idx, track in
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             Button {
                                 DSHaptics.tap()
                                 player.selectAndPlay(idx)
                             } label: {
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     Image(systemName: idx == player.currentIndex && player.isPlaying ? "waveform" : "play.circle")
                                         .foregroundStyle(idx == player.currentIndex ? DS.Palette.brass : DS.Palette.text3)
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                         Text(track.title)
                                             .font(DS.Typography.bodyStrong)
                                             .foregroundStyle(DS.Palette.text1)
@@ -264,11 +264,11 @@ struct AudioMistakeBriefSheet: View {
                             } label: {
                                 Image(systemName: track.markedReplayTomorrow ? "bookmark.fill" : "bookmark")
                                     .foregroundStyle(track.markedReplayTomorrow ? DS.Palette.success : DS.Palette.text4)
-                                    .padding(6)
+                                    .padding(DS.Spacing.tight)
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(12)
+                        .padding(DS.Spacing.md)
                         .background(DS.Palette.card)
                         .overlay(Rectangle().stroke(idx == player.currentIndex ? DS.Palette.brass.opacity(0.6) : DS.Palette.separator, lineWidth: 1))
                     }

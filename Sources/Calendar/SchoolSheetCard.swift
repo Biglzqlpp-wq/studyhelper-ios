@@ -35,7 +35,8 @@ struct SchoolSheetCard: View {
         let events = info.events.filter { !$0.done }.map { $0.timeText+"　"+$0.title }
         let due = ExamMistakeStore.dueRecords(from:store,today:EventDate.dayKey(date)).sorted { $0.nextReview < $1.nextReview }
         var unique = Set<String>()
-        let rows = (tasks + events).filter { unique.insert($0).inserted }
+        let extra = TopicLab.lines(store,key:TopicLab.paperKey,date:EventDate.dayKey(date))
+        let rows = (extra + tasks + events).filter { unique.insert($0).inserted }
         let page = CGRect(x:0,y:0,width:595.28,height:841.89)
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("A4-"+UUID().uuidString+".pdf")
         let pdf = UIGraphicsPDFRenderer(bounds:page).pdfData { ctx in

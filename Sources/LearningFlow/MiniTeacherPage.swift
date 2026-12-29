@@ -117,7 +117,7 @@ struct MiniTeacherPage: View {
             historySection
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("为什么讲一遍比看十遍有用")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -140,7 +140,7 @@ struct MiniTeacherPage: View {
 
     private var topicCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "TOPIC / 抽题", tag: topics.isEmpty ? "LOCAL" : "\(topics.count) 个")
                 if let topic {
                     Text(topic.name)
@@ -155,7 +155,7 @@ struct MiniTeacherPage: View {
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         drawTopic()
                     } label: {
@@ -172,11 +172,11 @@ struct MiniTeacherPage: View {
                     .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                 }
                 if showCustom {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DS.Spacing.tight) {
                         TextField("例如：楞次定律的三个方向", text: $customTopic)
                             .textFieldStyle(.plain)
                             .font(DS.Typography.small)
-                            .padding(8)
+                            .padding(DS.Spacing.sm)
                             .background(DS.Palette.card3.opacity(0.4))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         Button {
@@ -194,12 +194,12 @@ struct MiniTeacherPage: View {
 
     private var recorderCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "RECORD / 讲解录音",
                              tag: audio.phase == .recording
                                 ? "REC \(clock(elapsed))"
                                 : (audio.phase == .transcribing ? "..." : "READY"))
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
                     Text(clock(elapsed))
                         .font(DS.Typography.numeric)
                         .foregroundStyle(audio.phase == .recording ? DS.Palette.accent : DS.Palette.text1)
@@ -215,7 +215,7 @@ struct MiniTeacherPage: View {
                 }
                 LSProgressBar(value: Double(min(elapsed, maxSeconds)) / Double(maxSeconds),
                               tint: elapsed >= maxSeconds ? DS.Palette.danger : DS.Palette.accent)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     if audio.phase == .recording {
                         Button {
                             finishRecording()
@@ -255,7 +255,7 @@ struct MiniTeacherPage: View {
 
     private var ratingCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "REVIEW / 三项自评", tag: "0 未做到 · 2 做到")
                 ratingRow("概念", detail: "定义与条件讲对了没有", value: $concept)
                 ratingRow("例子", detail: "能不能举一个具体例子", value: $example)
@@ -264,7 +264,7 @@ struct MiniTeacherPage: View {
                     .textFieldStyle(.plain)
                     .font(DS.Typography.small)
                     .lineLimit(1...3)
-                    .padding(8)
+                    .padding(DS.Spacing.sm)
                     .background(DS.Palette.card3.opacity(0.4))
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 Button {
@@ -285,7 +285,7 @@ struct MiniTeacherPage: View {
     }
 
     private func ratingRow(_ title: String, detail: String, value: Binding<Int?>) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             HStack {
                 Text(title)
                     .font(DS.Typography.bodyStrong)
@@ -295,17 +295,17 @@ struct MiniTeacherPage: View {
                     .font(DS.Typography.tag)
                     .foregroundStyle(DS.Palette.text5)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(0...2, id: \.self) { score in
                     let active = value.wrappedValue == score
                     Button {
                         value.wrappedValue = score
                     } label: {
                         Text(["未做到", "一般", "做到"][score])
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(active ? .white : DS.Palette.text3)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background(active ? DS.Palette.accent : DS.Palette.card3.opacity(0.4))
                             .overlay(Rectangle().stroke(active ? DS.Palette.accent : DS.Palette.separator,
                                                         lineWidth: 1))
@@ -331,9 +331,9 @@ struct MiniTeacherPage: View {
     }
 
     private func historyRow(_ session: MiniTeacherSession) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(session.topic)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -343,13 +343,13 @@ struct MiniTeacherPage: View {
                         .font(DS.Typography.numericSmall)
                         .foregroundStyle(session.total >= 5 ? DS.Palette.success : DS.Palette.warning)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: session.subject)
                     Chip(text: "概念 \(session.concept)")
                     Chip(text: "例子 \(session.example)")
                     Chip(text: "错误 \(session.pitfalls)")
                 }
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("\(session.day) · 最弱：\(session.weakest)")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)

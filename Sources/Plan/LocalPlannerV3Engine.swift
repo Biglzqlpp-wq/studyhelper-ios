@@ -372,9 +372,9 @@ struct ReschedulePreviewSheet: View {
                     accent: DS.Palette.brass
                 )
 
-                DSCard(padding: 14) {
+                DSCard(padding: DS.Layout.gutter) {
                     HStack {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             Text("重排前 \(preview.beforeMinutes)m → 重排后 \(preview.afterMinutes)m")
                                 .font(DS.Typography.cardTitle)
                                 .foregroundStyle(DS.Palette.text1)
@@ -387,7 +387,7 @@ struct ReschedulePreviewSheet: View {
                 }
 
                 Toggle(isOn: $planner.syncCalendarOnReschedule) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("同步更新系统「学习助手」日历")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -397,23 +397,22 @@ struct ReschedulePreviewSheet: View {
                     }
                 }
                 .tint(DS.Palette.brass)
-                .padding(12)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.md)
+                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                 LSSection(index: "01", title: "任务去向", trailing: "\(preview.diffs.count)")
 
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ForEach(preview.diffs) { item in
                         let isDefer = item.action == "defer"
-                        HStack(alignment: .top, spacing: 10) {
+                        HStack(alignment: .top, spacing: DS.Spacing.control) {
                             Text(isDefer ? "顺延" : "保留")
                                 .font(DS.Typography.tag)
                                 .foregroundStyle(isDefer ? Color.black : DS.Palette.success)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.tight)
+                                .padding(.vertical, DS.Spacing.xs)
                                 .background(isDefer ? DS.Palette.warning : DS.Palette.success.opacity(0.16))
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(item.taskName)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text1)
@@ -423,7 +422,7 @@ struct ReschedulePreviewSheet: View {
                             }
                             Spacer()
                         }
-                        .padding(12)
+                        .padding(DS.Spacing.md)
                         .background(DS.Palette.card)
                         .overlay(Rectangle().stroke(isDefer ? DS.Palette.warning.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
                     }

@@ -108,7 +108,7 @@ struct PrivacyUnlockView: View {
 
     var body: some View {
         LSWrapped {
-            VStack(spacing: 16) {
+            VStack(spacing: DS.Layout.gutter) {
                 Image(systemName: "faceid")
                     .font(.system(size: 42, weight: .light))
                     .foregroundStyle(DS.Palette.accent)
@@ -129,7 +129,7 @@ struct PrivacyUnlockView: View {
                         busy = false
                     }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         if busy { ProgressView().tint(.white) }
                         Text(busy ? "验证中…" : "解锁")
                     }
@@ -143,7 +143,7 @@ struct PrivacyUnlockView: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.warning)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, DS.Layout.section)
                 }
             }
         }
@@ -163,12 +163,12 @@ struct PrivacyShieldView: View {
     var body: some View {
         ZStack {
             DS.Palette.canvas.ignoresSafeArea()
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 40, weight: .light))
                     .foregroundStyle(DS.Palette.accent)
                 Text("学习助手已锁定")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .foregroundStyle(DS.Palette.text2)
                 Text("回到 App 后用 Face ID 继续")
                     .font(DS.Typography.small)

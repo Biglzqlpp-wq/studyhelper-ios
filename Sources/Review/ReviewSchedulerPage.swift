@@ -18,7 +18,7 @@ struct ReviewSchedulerPage: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     statusCard
                     kpiRow
                     actionRow
@@ -26,7 +26,7 @@ struct ReviewSchedulerPage: View {
                     reminderCard
                     weeklyCard
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("智能复习")
@@ -43,7 +43,7 @@ struct ReviewSchedulerPage: View {
     // MARK: - 组件
 
     private var statusCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text(scheduler.available ? "服务端调度已连接" : "服务端调度未启用")
                 .font(.headline)
                 .foregroundStyle(scheduler.available ? Color.primary : Color.orange)
@@ -57,12 +57,12 @@ struct ReviewSchedulerPage: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(DS.Spacing.md)
         .background(cardBackground)
     }
 
     private var kpiRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             kpi("手机待复习", "\(scheduler.mobileDue)", "背诵类")
             kpi("电脑待复习", "\(scheduler.desktopDue)", "推演类")
             kpi("平均掌握度", "\(scheduler.averageMastery)", "SM-2")
@@ -70,25 +70,25 @@ struct ReviewSchedulerPage: View {
     }
 
     private func kpi(_ title: String, _ value: String, _ sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             Text(value).font(.system(size: 24, weight: .bold, design: .rounded))
             Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(sub).font(.system(size: 9)).foregroundStyle(.tertiary)
+            Text(sub).font(DS.Typography.micro).foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(DS.Spacing.md)
         .background(cardBackground)
     }
 
     private var actionRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Button {
                 Task { await scheduler.claimMobile() }
             } label: {
                 Text(scheduler.loading ? "读取中…" : "领取今日手机复习")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
+                    .padding(.vertical, DS.Spacing.control)
             }
             .buttonStyle(.borderedProminent)
             .disabled(scheduler.loading)
@@ -102,8 +102,8 @@ struct ReviewSchedulerPage: View {
             } label: {
                 Text("同步本机")
                     .font(.subheadline)
-                    .padding(.vertical, 11)
-                    .padding(.horizontal, 14)
+                    .padding(.vertical, DS.Spacing.control)
+                    .padding(.horizontal, DS.Layout.gutter)
             }
             .buttonStyle(.bordered)
         }
@@ -116,12 +116,12 @@ struct ReviewSchedulerPage: View {
                 Text("今天手机端没有到期内容。计算与推导类内容会留给电脑端。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .padding(14)
+                    .padding(DS.Spacing.md)
             } else {
                 ForEach(scheduler.claimed) { item in
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(item.name).font(.subheadline.weight(.semibold))
                                 Text("\(item.kindLabel)\(item.subject.isEmpty ? "" : " · " + item.subject)")
                                     .font(.caption2)
@@ -134,13 +134,13 @@ struct ReviewSchedulerPage: View {
                         }
                         ProgressView(value: Double(max(0, min(100, item.mastery))), total: 100)
                             .tint(.orange)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             gradeButton(item, .again)
                             gradeButton(item, .hard)
                             gradeButton(item, .good)
                         }
                     }
-                    .padding(12)
+                    .padding(DS.Spacing.md)
                     Divider()
                 }
             }
@@ -155,14 +155,14 @@ struct ReviewSchedulerPage: View {
             Text(grade.title)
                 .font(.caption.weight(.semibold))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 7)
+                .padding(.vertical, DS.Spacing.tight)
         }
         .buttonStyle(.bordered)
         .tint(grade.tint)
     }
 
     private var reminderCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("放学时段提醒").font(.subheadline.weight(.semibold))
             Text("只在设定的放学后 / 周末白天推送；其他时间静默，且始终只排一条待发提醒，不会堆积。")
                 .font(.caption)
@@ -173,18 +173,18 @@ struct ReviewSchedulerPage: View {
             } label: {
                 Text("按当前内容排一条时段提醒")
                     .font(.caption.weight(.semibold))
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 12)
+                    .padding(.vertical, DS.Spacing.sm)
+                    .padding(.horizontal, DS.Spacing.md)
             }
             .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(DS.Spacing.md)
         .background(cardBackground)
     }
 
     private var weeklyCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("学情周报").font(.subheadline.weight(.semibold))
             Text("每周日晚统计本周错题的科目 / 考点 / 错因分布与复习完成率，生成 PDF 推到手机。")
                 .font(.caption)
@@ -192,14 +192,14 @@ struct ReviewSchedulerPage: View {
             if !weeklyMessage.isEmpty {
                 Text(weeklyMessage).font(.caption2).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Button {
                     Task { await generateWeekly() }
                 } label: {
                     Text("立即生成")
                         .font(.caption.weight(.semibold))
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 12)
+                        .padding(.vertical, DS.Spacing.sm)
+                        .padding(.horizontal, DS.Spacing.md)
                 }
                 .buttonStyle(.bordered)
 
@@ -208,19 +208,19 @@ struct ReviewSchedulerPage: View {
                 } label: {
                     Text("打开最近一期")
                         .font(.caption)
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 12)
+                        .padding(.vertical, DS.Spacing.sm)
+                        .padding(.horizontal, DS.Spacing.md)
                 }
                 .buttonStyle(.bordered)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
+        .padding(DS.Spacing.md)
         .background(cardBackground)
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
+        RoundedRectangle(cornerRadius: DS.Layout.inset, style: .continuous)
             .fill(Color(uiColor: .secondarySystemGroupedBackground))
     }
 

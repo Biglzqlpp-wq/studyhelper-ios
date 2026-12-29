@@ -63,7 +63,7 @@ struct TrapJudgeFlashPage: View {
                subtitle: "专杀基础选择题里的文字陷阱，5 秒一题，答错立刻标红关键字与经典反例。",
                sideTop: scoreTotal > 0 ? "\(scoreCorrect)/\(scoreTotal)" : "READY", sideBottom: subjectFilter, back: true) {
 
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(["全部", "物理", "化学", "生物"], id: \.self) { sub in
                     Button(sub) {
                         DSHaptics.tap()
@@ -80,14 +80,14 @@ struct TrapJudgeFlashPage: View {
             }
 
             if let item = current {
-                DSCard(padding: 18) {
-                    VStack(alignment: .leading, spacing: 14) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         HStack {
                             Text(item.subject)
                                 .font(DS.Typography.tag)
                                 .foregroundStyle(Color.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
+                                .padding(.horizontal, DS.Spacing.sm)
+                                .padding(.vertical, DS.Spacing.xxs)
                                 .background(DS.Palette.subject(item.subject))
                             Spacer()
                             Text("第 \((index % activeList.count) + 1) / \(activeList.count) 题")
@@ -96,13 +96,13 @@ struct TrapJudgeFlashPage: View {
                         }
 
                         Text(item.statement)
-                            .font(.system(size: 18, weight: .bold))
+                            .font(DS.Typography.reading.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                             .lineSpacing(6)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
 
                         if answeredCorrect == nil {
-                            HStack(spacing: 10) {
+                            HStack(spacing: DS.Spacing.control) {
                                 Button {
                                     submit(choice: false, item: item)
                                 } label: {
@@ -123,7 +123,7 @@ struct TrapJudgeFlashPage: View {
                             }
                         } else {
                             let ok = answeredCorrect == true
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 Text(ok ? "判断正确！（该说法为「\(item.isTrue ? "正确" : "错误")」）" : "踩坑了！正确判断应为「\(item.isTrue ? "正确" : "错误")」")
                                     .font(DS.Typography.cardTitle)
                                     .foregroundStyle(ok ? DS.Palette.success : DS.Palette.danger)
@@ -137,7 +137,7 @@ struct TrapJudgeFlashPage: View {
                                     .foregroundStyle(DS.Palette.text1)
                                     .lineSpacing(4)
                             }
-                            .padding(12)
+                            .padding(DS.Spacing.md)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(ok ? DS.Palette.success.opacity(0.10) : DS.Palette.accentSoft)
                             .overlay(Rectangle().stroke(ok ? DS.Palette.success.opacity(0.5) : DS.Palette.danger.opacity(0.6), lineWidth: 1))

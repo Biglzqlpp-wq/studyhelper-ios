@@ -175,7 +175,7 @@ struct ThumbQuickDockOverlay: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 8) {
+                    VStack(alignment: .trailing, spacing: DS.Spacing.sm) {
                         if flow.showThumbMenu {
                             dockButton(icon: "location.north.circle", title: "学习助手", tint: DS.Palette.brass) {
                                 flow.showThumbMenu = false
@@ -212,7 +212,7 @@ struct ThumbQuickDockOverlay: View {
                             Group {
                                 if flow.showThumbMenu {
                                     Image(systemName: "xmark")
-                                        .font(.system(size: 15, weight: .bold))
+                                        .font(DS.Typography.body.weight(.bold))
                                         .foregroundStyle(Color.white)
                                         .frame(width: 38, height: 38)
                                         .background(DS.Palette.raised)
@@ -230,7 +230,7 @@ struct ThumbQuickDockOverlay: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("快捷工具")
                     }
-                    .padding(.trailing, 12)
+                    .padding(.trailing, DS.Spacing.md)
                     .padding(.bottom, 60)
                 }
             }
@@ -242,19 +242,19 @@ struct ThumbQuickDockOverlay: View {
             DSHaptics.tap()
             action()
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(DS.Typography.small.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(tint)
                     .frame(width: 24, height: 24)
                     .background(tint.opacity(0.16))
                     .clipShape(Circle())
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, DS.Spacing.md)
+            .padding(.vertical, DS.Spacing.sm)
             .background(DS.Palette.raised.opacity(0.96))
             .clipShape(Capsule())
             .overlay(Capsule().stroke(DS.Palette.hairline, lineWidth: 1))

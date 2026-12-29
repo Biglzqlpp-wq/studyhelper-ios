@@ -9,12 +9,12 @@ struct HomeHeader: View {
     var line: String
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Spacing.md) {
             AvatarButton(size: 50)
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(greeting)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(DS.Typography.reading.weight(.bold))
                     .foregroundStyle(DS.Palette.text1)
                 Text(line)
                     .font(DS.Typography.small)
@@ -25,7 +25,7 @@ struct HomeHeader: View {
 
             Spacer(minLength: 4)
 
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
                 Text("\(streak)")
                     .font(DS.Typography.numericSmall)
                     .foregroundStyle(streak > 0 ? DS.Palette.accent : DS.Palette.text3)
@@ -72,8 +72,8 @@ struct TodayActionCard: View {
                     .offset(x: 14, y: 32)
                     .allowsHitTesting(false)
 
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Rectangle()
                             .fill(DS.Palette.accent)
                             .frame(width: 4, height: 4)
@@ -98,7 +98,7 @@ struct TodayActionCard: View {
                     NavigationLink {
                         destination
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Text(primary)
                             Spacer()
                             Text("GO")
@@ -108,7 +108,7 @@ struct TodayActionCard: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(LSButtonStyle())
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -141,14 +141,14 @@ struct VocabHomeCard: View {
         let active = snap.activeDays(in: 7)
 
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "VOCAB / 今日词汇", tag: "STREAK \(snap.streak)")
 
-                HStack(spacing: 14) {
+                HStack(spacing: DS.Spacing.md) {
                     ring(progress: Double(active) / 7.0, text: "\(active)/7")
 
-                    VStack(alignment: .leading, spacing: 7) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Text("\(today.newCount) / \(dailyNew)")
                                 .font(DS.Typography.numericSmall)
                                 .foregroundStyle(DS.Palette.text1)
@@ -156,7 +156,7 @@ struct VocabHomeCard: View {
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.text4)
                         }
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Text("\(due)")
                                 .font(DS.Typography.numericSmall)
                                 .foregroundStyle(due > 0 ? DS.Palette.accent : DS.Palette.text2)
@@ -194,7 +194,7 @@ struct VocabHomeCard: View {
                 .shadow(color: DS.Palette.accent.opacity(0.35), radius: 5)
             VStack(spacing: 1) {
                 Text(text)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                 Text("7D")
                     .font(.system(size: 6, weight: .medium, design: .monospaced))
@@ -217,7 +217,7 @@ struct TimeHomeCard: View {
         let sum = totals.reduce(0) { $0 + $1.minutes }
 
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "TIME / 本周科目用时", tag: "自报口径")
 
                 if totals.isEmpty {
@@ -227,7 +227,7 @@ struct TimeHomeCard: View {
                         .lineSpacing(3)
                 } else {
                     ForEach(totals.prefix(4)) { item in
-                        VStack(spacing: 5) {
+                        VStack(spacing: DS.Spacing.xs) {
                             HStack {
                                 Text(item.subject)
                                     .font(DS.Typography.small)
@@ -252,7 +252,7 @@ struct TimeHomeCard: View {
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text2)
                     }
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
                 }
 
                 Button {
@@ -286,7 +286,7 @@ struct HomeSuggestionCard: View {
         let items = suggestions
 
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "SUGGESTION / 今日建议", tag: items.isEmpty ? "数据不足" : "\(items.count) 条")
 
                 if items.isEmpty {
@@ -296,12 +296,12 @@ struct HomeSuggestionCard: View {
                         .lineSpacing(3)
                 } else {
                     ForEach(items) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .top, spacing: 7) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                            HStack(alignment: .top, spacing: DS.Spacing.tight) {
                                 Rectangle()
                                     .fill(DS.Palette.accent)
                                     .frame(width: 2, height: 13)
-                                    .padding(.top, 2)
+                                    .padding(.top, DS.Spacing.xxs)
                                 Text(item.text)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text2)
@@ -315,11 +315,11 @@ struct HomeSuggestionCard: View {
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text4)
                                     .lineSpacing(3)
-                                    .padding(.leading, 9)
+                                    .padding(.leading, DS.Spacing.sm)
                                     .transition(.opacity)
                             }
 
-                            HStack(spacing: 14) {
+                            HStack(spacing: DS.Spacing.md) {
                                 Button {
                                     withAnimation(.easeOut(duration: 0.16)) {
                                         expanded = (expanded == item.id) ? nil : item.id
@@ -342,9 +342,9 @@ struct HomeSuggestionCard: View {
 
                                 Spacer()
                             }
-                            .padding(.leading, 9)
+                            .padding(.leading, DS.Spacing.sm)
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }
@@ -435,16 +435,16 @@ struct SubjectTimeSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     Text("手动补录")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(DS.Typography.reading.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text("用于补平时没计时到的科目。来源会标记为「手动」，不会伪装成系统读取。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("科目")
                             .font(DS.Typography.label)
                             .tracking(1.2)
@@ -457,12 +457,12 @@ struct SubjectTimeSheet: View {
                         .pickerStyle(.segmented)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("时长")
                             .font(DS.Typography.label)
                             .tracking(1.2)
                             .foregroundStyle(DS.Palette.text4)
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             Button { minutes = max(5, minutes - 5) } label: {
                                 Text("− 5").frame(maxWidth: .infinity)
                             }
@@ -480,7 +480,7 @@ struct SubjectTimeSheet: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("日期")
                             .font(DS.Typography.label)
                             .tracking(1.2)
@@ -490,16 +490,16 @@ struct SubjectTimeSheet: View {
                             .tint(DS.Palette.accent)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("备注（选填）")
                             .font(DS.Typography.label)
                             .tracking(1.2)
                             .foregroundStyle(DS.Palette.text4)
                         TextField("例如：晚自习第 2 节", text: $note)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text2)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.card3)
                     }
 
@@ -516,7 +516,7 @@ struct SubjectTimeSheet: View {
                     }
                     .buttonStyle(LSButtonStyle())
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .background(DS.Palette.canvas)
             .scrollIndicators(.hidden)

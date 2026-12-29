@@ -43,20 +43,20 @@ struct AdminInvitesView: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: filter) { _, _ in Task { await load() } }
-            .padding(.top, 12)
+            .padding(.top, DS.Spacing.md)
 
             if let notice {
                 AdminNotice(text: notice, tint: notice.hasPrefix("已") ? DS.Palette.success : DS.Palette.danger)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
 
             switch phase {
             case .idle, .loading:
                 AdminLoadingCard(text: "读取邀请码…")
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
             case .failed(let message):
                 AdminErrorCard(text: message) { Task { await load() } }
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
             case .ready:
                 if rows.isEmpty {
                     DSCard {
@@ -64,22 +64,22 @@ struct AdminInvitesView: View {
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                     }
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         ForEach(rows) { row in
                             rowCard(row)
                         }
                     }
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
                 }
             }
 
             LSSection(index: "01", title: "生成邀请码", trailing: "CREATE")
-                .padding(.top, 18)
+                .padding(.top, DS.Spacing.lg)
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Stepper("生成数量：\(count)", value: $count, in: 1...50)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text2)
@@ -94,7 +94,7 @@ struct AdminInvitesView: View {
                         .textFieldStyle(.plain)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text1)
-                        .padding(9)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3)
                 }
             }
@@ -106,7 +106,7 @@ struct AdminInvitesView: View {
             }
             .buttonStyle(LSButtonStyle(kind: .primary))
             .disabled(busy)
-            .padding(.top, 10)
+            .padding(.top, DS.Spacing.control)
 
             if !createdCodes.isEmpty {
                 createdCard
@@ -137,7 +137,7 @@ struct AdminInvitesView: View {
 
     private var summaryRow: some View {
         DSCard {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 summaryChip("全部", summary?.total ?? rows.count, DS.Palette.text2)
                 summaryChip("可用", summary?.unused ?? 0, DS.Palette.success)
                 summaryChip("用完", summary?.used ?? 0, DS.Palette.warning)
@@ -148,9 +148,9 @@ struct AdminInvitesView: View {
     }
 
     private func summaryChip(_ label: String, _ value: Int, _ tint: Color) -> some View {
-        VStack(spacing: 3) {
+        VStack(spacing: DS.Spacing.xxs) {
             Text("\(value)")
-                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                .font(DS.Typography.body.monospaced().weight(.bold))
                 .foregroundStyle(tint)
             Text(label)
                 .font(DS.Typography.caption)
@@ -161,17 +161,17 @@ struct AdminInvitesView: View {
 
     private func rowCard(_ row: InviteCodeRow) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.sm) {
                     Text(row.code)
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.caption.monospaced().weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                         .textSelection(.enabled)
                     Spacer(minLength: 0)
                     AdminTag(text: row.statusLabel, tint: statusColor(row.status))
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Text("已用 \(row.usedCount ?? 0)/\(row.maxUses ?? 0)")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
@@ -197,7 +197,7 @@ struct AdminInvitesView: View {
                         .foregroundStyle(DS.Palette.text4)
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         UIPasteboard.general.string = row.code
                         notice = "已复制邀请码 \(row.code)"
@@ -223,7 +223,7 @@ struct AdminInvitesView: View {
 
     private var createdCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text("刚生成的邀请码")
                         .font(DS.Typography.label)
@@ -240,13 +240,13 @@ struct AdminInvitesView: View {
                 }
                 ForEach(createdCodes, id: \.self) { code in
                     Text(code)
-                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .font(DS.Typography.caption.monospaced().weight(.semibold))
                         .foregroundStyle(DS.Palette.text2)
                         .textSelection(.enabled)
                 }
             }
         }
-        .padding(.top, 10)
+        .padding(.top, DS.Spacing.control)
     }
 
     private func statusColor(_ status: String?) -> Color {

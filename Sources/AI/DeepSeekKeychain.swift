@@ -124,7 +124,7 @@ struct DeepSeekKeySettings: View {
     @State private var confirmRemoval = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             Text(configured ? "DeepSeek · 已配置本机直连" : "DeepSeek · 手机直连").font(.headline)
             Text(space == LocalStore.anonymousSpace ? "当前为未登录空间。共用设备请先登录自己的账号。" : "仅当前账号可用，保存在本机钥匙串。")
                 .font(.footnote).foregroundStyle(DS.Palette.text2)
@@ -135,8 +135,8 @@ struct DeepSeekKeySettings: View {
             }
             SecureField(claiming ? "输入旧 Key 的末 8 位" : (configured ? "输入新 Key 替换" : "粘贴 DeepSeek API Key"), text: $draft)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(10).background(DS.Palette.card).overlay(Rectangle().stroke(DS.Palette.separator))
-            HStack(spacing: 18) {
+                .padding(DS.Spacing.control).background(DS.Palette.card).overlay(Rectangle().stroke(DS.Palette.separator))
+            HStack(spacing: DS.Spacing.lg) {
                 Button(claiming ? "转入当前账号" : "保存 Key") {
                     do {
                         try DeepSeekKeychain.save(draft, for: space, claiming: claiming)

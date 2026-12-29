@@ -77,20 +77,20 @@ struct InkEditorPage: View {
     // MARK: - 顶栏
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Button {
                 if let doc { store.save(doc) }
                 dismiss()
             } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel("完成并返回")
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(doc?.title ?? "手写批注")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(1)
                 Text("\(doc?.pages.count ?? 0) 页 · \(doc?.strokeCount ?? 0) 笔")
@@ -104,7 +104,7 @@ struct InkEditorPage: View {
                 undo()
             } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel("撤销最后一笔")
@@ -114,7 +114,7 @@ struct InkEditorPage: View {
                 showLayers = true
             } label: {
                 Image(systemName: "square.3.layers.3d")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel("图层")
@@ -124,14 +124,14 @@ struct InkEditorPage: View {
                 Button("AirPrint 打印") { exportPDF(printAfter: true) }
             } label: {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .disabled(busy)
         }
         .foregroundStyle(DS.Palette.text1)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.sm)
         .background(Color(hex: 0x0A0B0E))
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -159,7 +159,7 @@ struct InkEditorPage: View {
                     .frame(width: width, height: height)
                     .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
                 } else if doc == nil {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         ProgressView().tint(DS.Palette.accent)
                         Text("正在读取批注稿…")
                             .font(DS.Typography.small)
@@ -176,7 +176,7 @@ struct InkEditorPage: View {
     // MARK: - 翻页
 
     private var pageBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: DS.Spacing.md) {
             Button {
                 pageIndex = max(0, pageIndex - 1)
             } label: {
@@ -203,8 +203,8 @@ struct InkEditorPage: View {
                 .foregroundStyle(DS.Palette.text4)
         }
         .foregroundStyle(DS.Palette.text2)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.tight)
         .background(Color(hex: 0x0A0B0E))
         .overlay(alignment: .top) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -222,8 +222,8 @@ struct InkEditorPage: View {
     // MARK: - 工具条
 
     private var toolBar: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
+        VStack(spacing: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.md) {
                 ForEach(Array(InkTool.palette.enumerated()), id: \.offset) { _, item in
                     Button {
                         tool.colorHex = item.hex
@@ -262,7 +262,7 @@ struct InkEditorPage: View {
                     tool.highlighter.toggle()
                 } label: {
                     Image(systemName: "highlighter")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(DS.Typography.caption.weight(.semibold))
                         .foregroundStyle(tool.highlighter ? DS.Palette.brass : DS.Palette.text4)
                         .frame(width: 32, height: 30)
                         .background(tool.highlighter ? DS.Palette.brass.opacity(0.14) : .clear)
@@ -271,9 +271,9 @@ struct InkEditorPage: View {
                 .accessibilityLabel("荧光笔")
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 18)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.top, DS.Spacing.control)
+        .padding(.bottom, DS.Spacing.lg)
         .background(Color(hex: 0x0A0B0E))
         .overlay(alignment: .top) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -388,17 +388,17 @@ private struct InkLayerPanel: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ForEach(rows) { layer in
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             Button {
                                 onSelect(layer.id)
                                 dismiss()
                             } label: {
-                                HStack(spacing: 8) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: layer.id == activeID ? "largecircle.fill.circle" : "circle")
                                         .foregroundStyle(layer.id == activeID ? DS.Palette.accent : DS.Palette.text4)
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                         Text(layer.name)
                                             .font(DS.Typography.bodyStrong)
                                             .foregroundStyle(DS.Palette.text1)
@@ -428,13 +428,13 @@ private struct InkLayerPanel: View {
                                     rows.removeAll { $0.id == layer.id }
                                 } label: {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 12, weight: .semibold))
+                                        .font(DS.Typography.small.weight(.semibold))
                                         .foregroundStyle(DS.Palette.danger)
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(12)
+                        .padding(DS.Spacing.md)
                         .background(DS.Palette.card3)
                     }
 
@@ -446,9 +446,9 @@ private struct InkLayerPanel: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(LSButtonStyle())
-                    .padding(.top, 6)
+                    .padding(.top, DS.Spacing.tight)
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(LSBackground())
             .navigationTitle("笔迹图层")

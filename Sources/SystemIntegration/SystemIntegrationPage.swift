@@ -32,7 +32,7 @@ struct SystemIntegrationPage: View {
 
             LSSection(index: "01", title: "桌面与锁屏", trailing: "04")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSRouteRow(title: "桌面作战台", subtitle: "充电横放时显示专注 / 完成度 / 下一项 / 到期",
                                value: "StandBy", icon: "display") {
@@ -56,7 +56,7 @@ struct SystemIntegrationPage: View {
 
             LSSection(index: "02", title: "速记与写作", trailing: "03")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSRouteRow(title: "语音速记", subtitle: "说一句自动转文字进收集箱",
                                value: "VOICE", icon: "mic") {
@@ -76,9 +76,9 @@ struct SystemIntegrationPage: View {
             LSSection(index: "03", title: "免打扰与通知", trailing: "DND")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     Toggle(isOn: $manualDND) {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("手动免打扰")
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text2)
@@ -94,7 +94,7 @@ struct SystemIntegrationPage: View {
                     }
 
                     Toggle(isOn: $filterNotifications) {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("专注时筛选通知")
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text2)
@@ -115,7 +115,7 @@ struct SystemIntegrationPage: View {
                 }
             }
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 LSRouteRow(title: "白噪音与休息",
                            subtitle: "雨声 / 咖啡馆 / 图书馆；每轮结束提醒远眺喝水",
                            value: "AUDIO", icon: "waveform") {
@@ -126,17 +126,17 @@ struct SystemIntegrationPage: View {
             LSSection(index: "04", title: "学习简报", trailing: "LOCAL")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     HStack {
                         Toggle("每日简报", isOn: $briefDaily)
                             .font(DS.Typography.body)
                             .tint(DS.Palette.accent)
                         Spacer()
                         TextField("21:30", text: $dailyTime)
-                            .font(.system(size: 10.5, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced())
                             .multilineTextAlignment(.trailing)
                             .frame(width: 70)
-                            .padding(7)
+                            .padding(DS.Spacing.tight)
                             .background(DS.Palette.card3.opacity(0.5))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
@@ -153,10 +153,10 @@ struct SystemIntegrationPage: View {
                         .labelsHidden()
                         .tint(DS.Palette.text3)
                         TextField("20:00", text: $weeklyTime)
-                            .font(.system(size: 10.5, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced())
                             .multilineTextAlignment(.trailing)
                             .frame(width: 70)
-                            .padding(7)
+                            .padding(DS.Spacing.tight)
                             .background(DS.Palette.card3.opacity(0.5))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
@@ -165,7 +165,7 @@ struct SystemIntegrationPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task {
                                 await ReminderScheduler.shared.requestAuthorization()
@@ -197,9 +197,9 @@ struct SystemIntegrationPage: View {
             LSSection(index: "05", title: "隐私锁", trailing: "FACE ID")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     Toggle(isOn: $privacyEnabled) {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("保护成绩、问卷与笔记")
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text2)
@@ -217,7 +217,7 @@ struct SystemIntegrationPage: View {
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task { _ = await PrivacyLockManager.shared.unlock() }
                         } label: {
@@ -243,7 +243,7 @@ struct SystemIntegrationPage: View {
             LSSection(index: "06", title: "能力与降级", trailing: "TRUTH")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Text("• StandBy / 交互式小组件 / 锁屏卡 / 控制中心：现有 WidgetKit 扩展即可，不需要新 target。\n• 实时活动按钮：使用 LiveActivityIntent；需要 NSSupportsLiveActivities（已具备）。\n• 手动免打扰：只控制本 App 的提醒与简报，不读取系统专注状态。\n• 真正屏蔽其他 App：需要 Screen Time / Family Controls 特权，免费自签不可行（详见落实说明）。\n• Share Extension、Camera Control：本次没有新增 target；需要时再单独申请。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
@@ -255,7 +255,7 @@ struct SystemIntegrationPage: View {
                 Text(feedback)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.success)
-                    .padding(.horizontal, 2)
+                    .padding(.horizontal, DS.Spacing.xxs)
             }
         }
         .task {
@@ -276,16 +276,16 @@ struct SystemIntegrationPage: View {
 
     private var statusCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "STATUS / 当前状态",
                              tag: SystemDND.isActive ? "DND ON" : "NORMAL")
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     statusChip("手动免打扰", value: SystemDND.isActive ? "已开启" : "已关闭",
                                ok: SystemDND.isActive)
                     statusChip("隐私锁", value: privacy.enabled ? (privacy.isUnlocked ? "已解锁" : "已上锁") : "关闭",
                                ok: privacy.enabled)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     statusChip("小组件命令", value: "\(WidgetCommandCenter.pendingCount()) 条待结算",
                                ok: WidgetCommandCenter.pendingCount() == 0)
                     statusChip("收集箱", value: "\(snapshot.inboxCount) 条",
@@ -300,7 +300,7 @@ struct SystemIntegrationPage: View {
     }
 
     private func statusChip(_ title: String, value: String, ok: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             Text(title)
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text5)
@@ -310,7 +310,7 @@ struct SystemIntegrationPage: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .padding(9)
+        .padding(DS.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.025))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -381,8 +381,8 @@ struct WidgetCommandDetailPage: View {
                                message: "在小组件或控制中心点按钮后，回到 App 会在这里短暂出现。")
             } else {
                 ForEach(rows) { row in
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 5) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             Text(row.kind.rawValue)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text2)
@@ -418,7 +418,7 @@ struct WidgetCommandDetailPage: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, DS.Spacing.xxs)
         }
         .onAppear { reload() }
     }

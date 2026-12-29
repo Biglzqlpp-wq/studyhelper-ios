@@ -32,17 +32,17 @@ struct AdminExamView: View {
                         Text(phase == .loading ? "读取题库状态…" : "题库状态未加载")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                     }
                 }
             }
 
             LSSection(index: "01", title: "导入设置", trailing: "IMPORT")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    HStack(spacing: DS.Spacing.control) {
                         Text("科目")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
@@ -60,7 +60,7 @@ struct AdminExamView: View {
                         Spacer(minLength: 0)
                     }
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Text("学段")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
@@ -72,7 +72,7 @@ struct AdminExamView: View {
                         .pickerStyle(.segmented)
                     }
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Text("年级")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
@@ -81,34 +81,33 @@ struct AdminExamView: View {
                             .textFieldStyle(.plain)
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text1)
-                            .padding(9)
+                            .padding(DS.Spacing.sm)
                             .background(DS.Palette.card3)
                     }
                 }
             }
 
             LSSection(index: "02", title: "题目文本", trailing: "TEXT")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
             DSCard {
                 TextEditor(text: $text)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(DS.Typography.small.monospaced())
                     .foregroundStyle(DS.Palette.text2)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 220)
-                    .padding(6)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(DS.Spacing.tight)
+                    .studyPanel(DS.Palette.card3)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Text("\(text.count) 字符")
                     .font(DS.Typography.caption)
                     .foregroundStyle(DS.Palette.text4)
                 Spacer(minLength: 0)
                 if importing { ProgressView().controlSize(.mini) }
             }
-            .padding(.top, 8)
+            .padding(.top, DS.Spacing.sm)
 
             Button {
                 Task { await runImport() }
@@ -117,11 +116,11 @@ struct AdminExamView: View {
             }
             .buttonStyle(LSButtonStyle(kind: .primary))
             .disabled(importing || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || subject.isEmpty)
-            .padding(.top, 10)
+            .padding(.top, DS.Spacing.control)
 
             if let notice {
                 AdminNotice(text: notice, tint: notice.hasPrefix("导入成功") ? DS.Palette.success : DS.Palette.danger)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
         }
         .task { await load() }

@@ -31,8 +31,8 @@ struct LightningInboxV3Sheet: View {
                    sideTop: "\(localItems.count) LOCAL", sideBottom: "UNDOABLE", back: false) {
 
                 // 1. 1 秒采集卡（支持语音、打字、免弹窗 PasteButton）
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         HStack {
                             Text("CAPTURE · 1 秒先记下来")
                                 .font(DS.Typography.label)
@@ -51,11 +51,11 @@ struct LightningInboxV3Sheet: View {
                             .font(DS.Typography.body)
                             .frame(height: 84)
                             .scrollContentBackground(.hidden)
-                            .padding(8)
+                            .padding(DS.Spacing.sm)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 DSHaptics.tap()
                                 if recorder.isRecording {
@@ -98,7 +98,7 @@ struct LightningInboxV3Sheet: View {
                 }
 
                 // 2. 分流队列切换
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     tabChip("本机待分流 (\(localItems.count))", active: activeTab == 0) { activeTab = 0 }
                     tabChip("电脑端队列 (\(remoteItems.count))", active: activeTab == 1) {
                         activeTab = 1
@@ -108,13 +108,13 @@ struct LightningInboxV3Sheet: View {
 
                 if activeTab == 0 {
                     if localItems.isEmpty {
-                        DSCard(padding: 16) {
+                        DSCard(padding: DS.Layout.gutter) {
                             Text("收件箱已清空！随时按操作按钮、控制中心或摇一摇 1 秒记新灵感。")
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text3)
                         }
                     } else {
-                        VStack(spacing: 10) {
+                        VStack(spacing: DS.Spacing.control) {
                             ForEach(localItems) { item in
                                 inboxTriageCard(item: item)
                             }
@@ -124,15 +124,15 @@ struct LightningInboxV3Sheet: View {
                     if syncing {
                         ProgressView("正在同步电脑端闪电收件箱…")
                             .frame(maxWidth: .infinity)
-                            .padding(20)
+                            .padding(DS.Spacing.airy)
                     } else if remoteItems.isEmpty {
-                        DSCard(padding: 16) {
+                        DSCard(padding: DS.Layout.gutter) {
                             Text("电脑端暂无待处理项（或电脑当前离线，本机记录联网后自动同步）。")
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text3)
                         }
                     } else {
-                        VStack(spacing: 10) {
+                        VStack(spacing: DS.Spacing.control) {
                             ForEach(remoteItems) { item in
                                 remoteInboxCard(item: item)
                             }
@@ -169,8 +169,8 @@ struct LightningInboxV3Sheet: View {
     }
 
     private func inboxTriageCard(item: InboxStore.Item) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 9) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text(item.source.uppercased())
                         .font(DS.Typography.tag)
@@ -185,7 +185,7 @@ struct LightningInboxV3Sheet: View {
                     .foregroundStyle(DS.Palette.text1)
 
                 // 三去向人工确认按钮（转任务 / 转错题 / 转知识笔记）
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     triageBtn("转今日任务", tint: DS.Palette.accent) {
                         triageLocal(item: item, target: "task")
                     }
@@ -201,8 +201,8 @@ struct LightningInboxV3Sheet: View {
     }
 
     private func remoteInboxCard(item: RemoteInboxItem) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text("PC · \(item.source.uppercased())")
                         .font(DS.Typography.tag)
@@ -215,7 +215,7 @@ struct LightningInboxV3Sheet: View {
                 Text(item.text)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     triageBtn("转任务", tint: DS.Palette.accent) { triageRemote(item: item, target: "task") }
                     triageBtn("转错题", tint: DS.Palette.warning) { triageRemote(item: item, target: "mistake") }
                     triageBtn("转笔记", tint: DS.Palette.success) { triageRemote(item: item, target: "note") }
@@ -230,7 +230,7 @@ struct LightningInboxV3Sheet: View {
             action()
         } label: {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(DS.Typography.small.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity, minHeight: 36)
                 .background(tint.opacity(0.13))

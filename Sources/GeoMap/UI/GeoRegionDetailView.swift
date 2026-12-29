@@ -17,7 +17,7 @@ struct GeoRegionDetailView: View {
         ZStack {
             LSBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     header
                     if let country {
                         regionBody(country, isCountry: true)
@@ -26,8 +26,8 @@ struct GeoRegionDetailView: View {
                         countryList
                     }
                 }
-                .padding(18)
-                .padding(.bottom, 24)
+                .padding(DS.Spacing.lg)
+                .padding(.bottom, DS.Layout.section)
             }
         }
         .presentationDetents([.medium, .large])
@@ -37,8 +37,8 @@ struct GeoRegionDetailView: View {
     // MARK: - 头部
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.sm) {
                 LSTag(text: country == nil ? "CONTINENT" : "COUNTRY",
                       tone: country == nil ? .red : .cold)
                 Spacer()
@@ -49,8 +49,8 @@ struct GeoRegionDetailView: View {
                         .font(DS.Typography.label)
                         .tracking(1.4)
                         .foregroundStyle(DS.Palette.text3)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, DS.Spacing.control)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay {
                             Rectangle().stroke(DS.Palette.hairline, lineWidth: 1)
                         }
@@ -71,7 +71,7 @@ struct GeoRegionDetailView: View {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) { self.country = nil }
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Text("←")
                         Text("返回 \(continent.name)")
                     }
@@ -81,7 +81,7 @@ struct GeoRegionDetailView: View {
                 .buttonStyle(.plain)
             }
 
-            HStack(spacing: 14) {
+            HStack(spacing: DS.Spacing.md) {
                 if let area = (country ?? continent).area {
                     meta("面积", area)
                 }
@@ -91,13 +91,13 @@ struct GeoRegionDetailView: View {
             }
 
             if let keywords = (country ?? continent).keywords, !keywords.isEmpty {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(keywords, id: \.self) { keyword in
                         Text(keyword)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, DS.Spacing.tight)
+                            .padding(.vertical, DS.Spacing.xxs)
                             .overlay {
                                 Rectangle().stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1)
                             }
@@ -108,7 +108,7 @@ struct GeoRegionDetailView: View {
     }
 
     private func meta(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: DS.Spacing.xs) {
             Text(label)
                 .font(DS.Typography.label)
                 .tracking(1.2)
@@ -122,7 +122,7 @@ struct GeoRegionDetailView: View {
     // MARK: - 正文
 
     private func regionBody(_ region: GeoRegion, isCountry: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             if let summary = region.summary, !summary.isEmpty {
                 Text(summary)
                     .font(DS.Typography.body)
@@ -131,7 +131,7 @@ struct GeoRegionDetailView: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "NATURAL / 自然", tag: isCountry ? "COUNTRY" : "CONTINENT")
                     sectionRow("地形", region.natural?.landform)
                     sectionRow("气候", region.natural?.climate)
@@ -141,7 +141,7 @@ struct GeoRegionDetailView: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "HUMAN / 人文", tag: "2024")
                     sectionRow("人口", region.human?.population)
                     sectionRow("经济", region.human?.economy)
@@ -153,13 +153,13 @@ struct GeoRegionDetailView: View {
     }
 
     private func sectionRow(_ label: String, _ value: String?) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: DS.Spacing.control) {
             Text(label)
                 .font(DS.Typography.label)
                 .tracking(1.4)
                 .foregroundStyle(DS.Palette.text4)
                 .frame(width: 36, alignment: .leading)
-                .padding(.top, 2)
+                .padding(.top, DS.Spacing.xxs)
             Text((value?.isEmpty == false ? value : nil) ?? "资料待补")
                 .font(DS.Typography.body)
                 .foregroundStyle(value?.isEmpty == false ? DS.Palette.text2 : DS.Palette.text4)
@@ -172,7 +172,7 @@ struct GeoRegionDetailView: View {
 
     private var countryList: some View {
         let countries = store.regionFile(forContinent: continent.id)?.countries ?? []
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "03", title: "国家与地区", trailing: "\(countries.count)")
             if countries.isEmpty {
                 Text("该大洲暂无国家条目。")
@@ -183,7 +183,7 @@ struct GeoRegionDetailView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { country = item }
                     } label: {
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             Text(item.name)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
@@ -197,7 +197,7 @@ struct GeoRegionDetailView: View {
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text4)
                         }
-                        .padding(.vertical, 9)
+                        .padding(.vertical, DS.Spacing.sm)
                         .contentShape(Rectangle())
                         Rectangle().fill(DS.Palette.hairline).frame(height: 1)
                     }

@@ -104,6 +104,15 @@ body.light #cityModel{
  #cityModel .cmFind{flex:1 1 158px}
  .cmSteps{gap:4px}
 }
+/* Keep the city list inside the panel even with desktop scrollbars. */
+@media(min-width:661px) and (max-width:845px){
+ #cityModel .cmHead{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content}
+ #cityModel .cmFind{grid-area:2/1/3/3}
+ #cityModel .cmSteps{grid-area:2/3;justify-self:end}
+ #cityModel #cmLocate{grid-area:1/2}
+ #cityModel #cmClose{grid-area:1/3;justify-self:end}
+ #cityModel #cmList{left:0;right:auto;width:100%}
+}
 @media(max-width:660px){
  #cityModel{width:100vw;max-height:100dvh;--cmPad:12px}
  #cityModel .cmHead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}

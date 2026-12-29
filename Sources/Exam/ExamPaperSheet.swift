@@ -32,7 +32,7 @@ struct ExamPaperSheet: View {
 
             ForEach(paper.sections) { section in
                 DSCard {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         LSCardHeader(kicker: section.title.uppercased(),
                                      tag: "\(section.questions.count) 题")
                         ForEach(section.questions) { question in
@@ -102,7 +102,7 @@ struct ExamPaperSheet: View {
     /// 试卷页顶部的「开始做题」入口：有草稿就续做，没草稿就从第一题开始。
     private var practiceCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "PRACTICE / 作答",
                              tag: submittedScore != nil ? "已交卷" : (draft == nil ? "未开始" : "有草稿"))
                 Text(practiceHint)
@@ -158,7 +158,7 @@ struct ExamPaperSheet: View {
 
     private var mockCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "MOCK EXAM / 整卷模拟考",
                              tag: mockResumeID == nil ? "独立试卷" : "可续考")
                 Text("复制成独立试卷，不与练习结果互相覆盖。计时、答题卡、标记、暂停与灵动岛倒计时会在考试中启用。")
@@ -171,7 +171,7 @@ struct ExamPaperSheet: View {
                 Button {
                     Task { await beginMock() }
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         if mockStarting { ProgressView().tint(.white) }
                         Text(mockStarting ? "正在准备试卷…" : (mockResumeID == nil ? "开始整卷模拟考" : "继续 / 查看模拟考"))
                         Spacer(minLength: 0)
@@ -199,7 +199,7 @@ struct ExamPaperSheet: View {
     @ViewBuilder
     private var exportCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "EXPORT / 导出", tag: "PDF")
                 if let exportURL {
                     ShareLink(item: exportURL) {
@@ -210,7 +210,7 @@ struct ExamPaperSheet: View {
                 } else if exportFailed {
                     ErrorBanner(message: "PDF 生成失败，可以重试一次。", onRetry: generatePDF)
                 } else {
-                    HStack(spacing: 9) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ProgressView().tint(DS.Palette.accent)
                         Text("正在生成 PDF…")
                             .font(DS.Typography.small)
@@ -227,10 +227,10 @@ struct ExamPaperSheet: View {
     }
 
     private func questionBlock(_ question: ExamPaperQuestion) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(alignment: .top, spacing: DS.Spacing.tight) {
                 Text("\(question.no).")
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.small.monospaced().weight(.semibold))
                     .foregroundStyle(DS.Palette.accent)
                 Text(question.stem)
                     .font(DS.Typography.body)
@@ -242,9 +242,9 @@ struct ExamPaperSheet: View {
                     .foregroundStyle(DS.Palette.text5)
             }
             ForEach(question.options) { option in
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .top, spacing: DS.Spacing.tight) {
                     Text(option.k.isEmpty ? "·" : option.k)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced().weight(.semibold))
                         .foregroundStyle(DS.Palette.text4)
                         .frame(width: 12, alignment: .leading)
                     Text(option.v)
@@ -252,10 +252,10 @@ struct ExamPaperSheet: View {
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(2)
                 }
-                .padding(.leading, 18)
+                .padding(.leading, DS.Spacing.lg)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }

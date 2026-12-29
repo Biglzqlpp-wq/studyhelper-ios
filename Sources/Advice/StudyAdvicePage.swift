@@ -56,7 +56,7 @@ struct StudyAdvicePage: View {
 
     private var needDataCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 LSCardHeader(kicker: "NEED DATA / 还差一点",
                              tag: pulling ? "同步中" : "\(placement.completedSubjects.count)/7")
                 Text("至少填 3 科成绩，且包含语文/数学/英语之一，才会按数据排序。现在填的是 \(placement.completedSubjects.joined(separator: "、"))。")
@@ -64,7 +64,7 @@ struct StudyAdvicePage: View {
                     .foregroundStyle(DS.Palette.text2)
                     .lineSpacing(3)
                 if pulling {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ProgressView()
                         Text("正在从服务端同步成绩…")
                             .font(DS.Typography.small)
@@ -95,7 +95,7 @@ struct StudyAdvicePage: View {
 
     private func conclusionCard(_ report: StudyAdviceReport) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     LSCardHeader(kicker: "CONCLUSION / 结论", tag: "置信度 \(report.confidence)")
                     Spacer()
@@ -104,7 +104,7 @@ struct StudyAdvicePage: View {
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
                     .lineSpacing(4)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     LSKPI(label: "DAILY / 每日投入", value: "\(report.dailyMinutes)", unit: "分钟", hot: true)
                     LSKPI(label: "EXAM / 距考试", value: "\(report.daysToExam)", unit: "天")
                 }
@@ -116,9 +116,9 @@ struct StudyAdvicePage: View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             LSSection(index: "01", title: "优先科目", trailing: "TOP 3")
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     ForEach(report.subjects.sorted { $0.risk > $1.risk }) { item in
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Text(item.subject)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.subject(item.subject))
@@ -154,7 +154,7 @@ struct StudyAdvicePage: View {
             LSSection(index: "02", title: "分阶段攻略", trailing: "\(report.stages.count) 段")
             ForEach(report.stages) { stage in
                 DSCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         HStack {
                             Text(stage.title)
                                 .font(DS.Typography.bodyStrong)
@@ -168,7 +168,7 @@ struct StudyAdvicePage: View {
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
                         ForEach(Array(stage.items.enumerated()), id: \.offset) { index, item in
-                            HStack(alignment: .top, spacing: 6) {
+                            HStack(alignment: .top, spacing: DS.Spacing.tight) {
                                 Text("\(index + 1).")
                                     .font(DS.Typography.label)
                                     .foregroundStyle(DS.Palette.text5)
@@ -188,9 +188,9 @@ struct StudyAdvicePage: View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             LSSection(index: "03", title: "今日动作")
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     ForEach(Array(report.actions.enumerated()), id: \.offset) { index, item in
-                        HStack(alignment: .top, spacing: 7) {
+                        HStack(alignment: .top, spacing: DS.Spacing.tight) {
                             Text(String(format: "%02d", index + 1))
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.accent)
@@ -224,13 +224,13 @@ struct StudyAdviceCard: View {
     var body: some View {
         DSCard {
             if !placement.canGenerateAdvice {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "ADVICE / 学习攻略", tag: "待补录")
                     Text("补填至少 3 科成绩（含语文/数学/英语之一），攻略会按成绩 45%、错题 25%、记忆强度 20%、停学天数 10% 排序。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(3)
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         NavigationLink {
                             PlacementPage()
                                 .environmentObject(store)
@@ -261,14 +261,14 @@ struct StudyAdviceCard: View {
         let report = StudyAdviceEngine.build(store: store,
                                              placement: placement.doc,
                                              review: review.doc)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.control) {
             LSCardHeader(kicker: "ADVICE / 学习攻略", tag: "置信度 \(report.confidence)")
             Text(report.conclusion)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text2)
                 .lineLimit(3)
                 .lineSpacing(3)
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(report.prioritySubjects.prefix(2), id: \.self) { subject in
                     Chip(text: "优先 \(subject)", tint: DS.Palette.subject(subject))
                 }
@@ -303,7 +303,7 @@ struct ReviewHomeCard: View {
 
     var body: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "REVIEW / 考点复习",
                              tag: review.doc.targets.isEmpty ? "未设置" : "\(allDueCount) DUE")
 
@@ -313,7 +313,7 @@ struct ReviewHomeCard: View {
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(3)
                 } else {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         LSKPI(label: "DUE / 到期", value: "\(allDueCount)", hot: allDueCount > 0)
                         LSKPI(label: "STRENGTH / 强度", value: "\(review.averageStrength)")
                         LSKPI(label: "DONE / 今日", value: "\(review.todayDone)")

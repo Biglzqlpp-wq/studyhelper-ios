@@ -43,7 +43,7 @@ struct NotesPage: View {
 
             if notes.isEmpty {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("还没有笔记。")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text2)
@@ -111,22 +111,22 @@ struct NotesPage: View {
 
     private func noteCard(_ note: NoteItem) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(note.badge)
                         .font(DS.Typography.tag)
                         .tracking(0.8)
                         .foregroundStyle(badgeColor(note.mode))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, DS.Spacing.tight)
+                        .padding(.vertical, DS.Spacing.xxs)
                         .background(badgeColor(note.mode).opacity(0.12))
                         .overlay(Rectangle().stroke(badgeColor(note.mode).opacity(0.35), lineWidth: 1))
                     if note.isPrivate {
                         Text("私密")
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, DS.Spacing.xs)
+                            .padding(.vertical, DS.Spacing.xxs)
                             .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.4), lineWidth: 1))
                     }
                     Spacer()
@@ -145,7 +145,7 @@ struct NotesPage: View {
 
                 if !note.attachments.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(note.attachments) { attachment in
                                 Button {
                                     previewImage = thumbs[attachment.file]
@@ -158,7 +158,7 @@ struct NotesPage: View {
                                                 .scaledToFill()
                                         } else {
                                             Image(systemName: "photo")
-                                                .font(.system(size: 14))
+                                                .font(DS.Typography.caption)
                                                 .foregroundStyle(DS.Palette.text5)
                                         }
                                     }
@@ -175,7 +175,7 @@ struct NotesPage: View {
                         .foregroundStyle(DS.Palette.text5)
                 }
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     if !note.attachments.isEmpty {
                         Button {
                             Task { await runOCR(note) }
@@ -199,9 +199,9 @@ struct NotesPage: View {
                         togglePrivate(note)
                     } label: {
                         Image(systemName: note.isPrivate ? "lock.fill" : "lock.open")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(DS.Typography.micro.weight(.medium))
                             .foregroundStyle(note.isPrivate ? DS.Palette.brass : DS.Palette.text4)
-                            .padding(6)
+                            .padding(DS.Spacing.tight)
                     }
                     .buttonStyle(.plain)
                     Spacer()
@@ -209,9 +209,9 @@ struct NotesPage: View {
                         deleteTarget = note
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(DS.Typography.micro.weight(.medium))
                             .foregroundStyle(DS.Palette.danger)
-                            .padding(6)
+                            .padding(DS.Spacing.tight)
                     }
                     .buttonStyle(.plain)
                 }
@@ -233,7 +233,7 @@ struct NotesPage: View {
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
-                .padding(12)
+                .padding(DS.Spacing.md)
             VStack {
                 HStack {
                     Spacer()
@@ -241,9 +241,9 @@ struct NotesPage: View {
                         previewImage = nil
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(.white)
-                            .padding(12)
+                            .padding(DS.Spacing.md)
                     }
                     .buttonStyle(.plain)
                 }

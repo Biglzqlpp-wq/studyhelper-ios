@@ -32,10 +32,10 @@ struct WirelessScannerSheet: View {
                 )
 
                 // 1. 拍摄与导入动作
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "CAPTURE · 采图", tag: core.status.badgeText)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 DSHaptics.tap()
                                 showScanner = true
@@ -51,14 +51,13 @@ struct WirelessScannerSheet: View {
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text1)
                                     .frame(maxWidth: .infinity, minHeight: 46)
-                                    .background(DS.Palette.card3)
-                                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                                    .studyPanel(DS.Palette.card3)
                             }
                         }
 
                         if !pages.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     ForEach(Array(pages.enumerated()), id: \.offset) { idx, img in
                                         ZStack(alignment: .topTrailing) {
                                             Image(uiImage: img)
@@ -72,7 +71,7 @@ struct WirelessScannerSheet: View {
                                             } label: {
                                                 Image(systemName: "xmark.circle.fill")
                                                     .foregroundStyle(Color.white, DS.Palette.danger)
-                                                    .padding(4)
+                                                    .padding(DS.Spacing.xs)
                                             }
                                         }
                                     }
@@ -87,11 +86,11 @@ struct WirelessScannerSheet: View {
                 }
 
                 // 2. 科目与备注
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "TAG · 归类信息", tag: subject)
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 ForEach(subjects, id: \.self) { sub in
                                     Button(sub) {
                                         DSHaptics.tap()
@@ -99,8 +98,8 @@ struct WirelessScannerSheet: View {
                                     }
                                     .font(.system(size: 12, weight: subject == sub ? .bold : .medium))
                                     .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 7)
+                                    .padding(.horizontal, DS.Spacing.md)
+                                    .padding(.vertical, DS.Spacing.tight)
                                     .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                                 }
@@ -109,13 +108,13 @@ struct WirelessScannerSheet: View {
 
                         TextField("卷子名称（如：12月数学月考错题页）", text: $titleText)
                             .font(DS.Typography.body)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                         TextField("简短备注（可选，如：第12、19题压轴）", text: $noteText)
                             .font(DS.Typography.body)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
@@ -123,12 +122,12 @@ struct WirelessScannerSheet: View {
 
                 // 3. 最近传输记录
                 if !core.pendingWirelessScans.isEmpty {
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 8) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             LSCardHeader(kicker: "RECENT · 最近高拍记录", tag: "\(core.pendingWirelessScans.count)")
                             ForEach(core.pendingWirelessScans.prefix(4)) { row in
                                 HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                         Text(row.title)
                                             .font(DS.Typography.bodyStrong)
                                             .foregroundStyle(DS.Palette.text1)
@@ -142,7 +141,7 @@ struct WirelessScannerSheet: View {
                                         .font(DS.Typography.tag)
                                         .foregroundStyle(row.pushed ? DS.Palette.success : DS.Palette.warning)
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, DS.Spacing.xs)
                             }
                         }
                     }

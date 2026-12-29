@@ -242,9 +242,9 @@ struct BiliProfilePage: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     DSCard {
-                        HStack(spacing: 14) {
+                        HStack(spacing: DS.Spacing.md) {
                             AsyncImage(url: URL(string: auth.credentials?.faceURL ?? "")) { phase in
                                 if case .success(let img) = phase {
                                     img.resizable().scaledToFill()
@@ -257,24 +257,24 @@ struct BiliProfilePage: View {
                             .clipShape(Circle())
                             .overlay(Circle().stroke(DS.Palette.brass, lineWidth: 1.5))
 
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     Text(auth.username)
-                                        .font(.system(size: 17, weight: .bold))
+                                        .font(DS.Typography.reading.weight(.bold))
                                         .foregroundStyle(DS.Palette.text1)
                                     Text("Lv\(auth.level)")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .font(DS.Typography.micro.monospaced().weight(.bold))
                                         .foregroundStyle(.white)
-                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
                                         .background(DS.Palette.accent)
-                                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                                 }
-                                HStack(spacing: 12) {
+                                HStack(spacing: DS.Spacing.md) {
                                     Label(String(format: "硬币 %.1f", auth.coinCount), systemImage: "bitcoinsign.circle.fill")
-                                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                        .font(DS.Typography.small.monospaced().weight(.semibold))
                                         .foregroundStyle(DS.Palette.brass)
                                     Text("UID \(auth.credentials?.dedeUserID ?? "--")")
-                                        .font(.system(size: 11, design: .monospaced))
+                                        .font(DS.Typography.micro.monospaced())
                                         .foregroundStyle(DS.Palette.text4)
                                 }
                             }
@@ -282,14 +282,14 @@ struct BiliProfilePage: View {
                         }
                     }
 
-                    DSCard(padding: 12) {
+                    DSCard(padding: DS.Spacing.md) {
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text("B 站使用时长（已开启 E2EE 双端同步）")
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text4)
                                 Text("今日 \(usage.todayMinutes) 分钟 · 近 7 天 \(usage.weekMinutes) 分钟")
-                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                    .font(DS.Typography.caption.monospaced().weight(.bold))
                                     .foregroundStyle(DS.Palette.text1)
                             }
                             Spacer()
@@ -298,20 +298,20 @@ struct BiliProfilePage: View {
                         }
                     }
 
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 8) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             HStack {
                                 Text("账号管理与多账号切换")
-                                    .font(.system(size: 12.5, weight: .bold))
+                                    .font(DS.Typography.small.weight(.bold))
                                     .foregroundStyle(DS.Palette.text2)
                                 Spacer()
                                 Button("+ 扫码添加/切换") { showQRLogin = true }
-                                    .font(.system(size: 11.5, weight: .bold))
+                                    .font(DS.Typography.small.weight(.bold))
                                     .foregroundStyle(DS.Palette.accent)
                             }
                             if !auth.savedAccounts.isEmpty {
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 8) {
+                                    HStack(spacing: DS.Spacing.sm) {
                                         ForEach(auth.savedAccounts, id: \.dedeUserID) { acc in
                                             let isCur = acc.dedeUserID == auth.credentials?.dedeUserID
                                             Button {
@@ -321,7 +321,7 @@ struct BiliProfilePage: View {
                                                 Text(acc.username.isEmpty ? acc.dedeUserID : acc.username)
                                                     .font(.system(size: 11.5, weight: isCur ? .bold : .medium))
                                                     .foregroundStyle(isCur ? .white : DS.Palette.text2)
-                                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                                    .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                                     .background(isCur ? DS.Palette.accent : DS.Palette.card3)
                                                     .clipShape(Capsule())
                                             }
@@ -334,7 +334,7 @@ struct BiliProfilePage: View {
                                 Button("退出当前 B 站账号", role: .destructive) {
                                     auth.logout()
                                 }
-                                .font(.system(size: 12))
+                                .font(DS.Typography.small)
                             }
                         }
                     }
@@ -367,39 +367,39 @@ struct BiliProfilePage: View {
                             guidance: "登录后会自动同步你的观看历史、稍后再看与个人投稿；下拉或切换栏目可刷新。"
                         )
                     } else {
-                        VStack(spacing: 8) {
+                        VStack(spacing: DS.Spacing.sm) {
                             ForEach(list) { v in
                                 Button {
                                     playingVideo = v
                                 } label: {
-                                    HStack(spacing: 10) {
+                                    HStack(spacing: DS.Spacing.control) {
                                         AsyncImage(url: v.coverURL) { ph in
                                             if case .success(let im) = ph { im.resizable().scaledToFill() }
                                             else { DS.Palette.card3 }
                                         }
                                         .frame(width: 96, height: 60)
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                                        VStack(alignment: .leading, spacing: 4) {
+                                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                             Text(v.title)
-                                                .font(.system(size: 13, weight: .semibold))
+                                                .font(DS.Typography.caption.weight(.semibold))
                                                 .foregroundStyle(DS.Palette.text1)
                                                 .lineLimit(2)
                                             Text("\(v.author) · \(v.durationText)")
-                                                .font(.system(size: 11))
+                                                .font(DS.Typography.micro)
                                                 .foregroundStyle(DS.Palette.text4)
                                         }
                                         Spacer()
                                     }
-                                    .padding(9)
+                                    .padding(DS.Spacing.sm)
                                     .background(DS.Palette.card)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("我的 B 站主页")
@@ -443,15 +443,15 @@ struct BiliUserSpacePage: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     DSCard {
-                        HStack(spacing: 12) {
+                        HStack(spacing: DS.Spacing.md) {
                             Image(systemName: "person.crop.circle.badge.checkmark")
                                 .font(.system(size: 36))
                                 .foregroundStyle(DS.Palette.brass)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(authorName)
-                                    .font(.system(size: 17, weight: .bold))
+                                    .font(DS.Typography.reading.weight(.bold))
                                     .foregroundStyle(DS.Palette.text1)
                                 Text(mid.isEmpty ? "UP 主投稿检索" : "UID: \(mid)")
                                     .font(DS.Typography.small)
@@ -473,28 +473,28 @@ struct BiliUserSpacePage: View {
                     } else {
                         ForEach(videos) { v in
                             Button { playingVideo = v } label: {
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     AsyncImage(url: v.coverURL) { ph in
                                         if case .success(let im) = ph { im.resizable().scaledToFill() }
                                         else { DS.Palette.card3 }
                                     }
                                     .frame(width: 104, height: 64)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(v.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(DS.Palette.text1).lineLimit(2)
-                                        Text("\(v.viewsText) 播放 · \(v.durationText)").font(.system(size: 11)).foregroundStyle(DS.Palette.text4)
+                                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                        Text(v.title).font(DS.Typography.caption.weight(.semibold)).foregroundStyle(DS.Palette.text1).lineLimit(2)
+                                        Text("\(v.viewsText) 播放 · \(v.durationText)").font(DS.Typography.micro).foregroundStyle(DS.Palette.text4)
                                     }
                                     Spacer()
                                 }
-                                .padding(9)
+                                .padding(DS.Spacing.sm)
                                 .background(DS.Palette.card)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("UP 主主页")
@@ -582,7 +582,7 @@ struct BiliExtraModuleSheet: View {
                     shortsBody
                 } else {
                     ScrollView {
-                        VStack(spacing: 12) {
+                        VStack(spacing: DS.Spacing.md) {
                             if loading {
                                 ProgressView("正在加载 \(section.rawValue)...").padding(.top, 40)
                             } else {
@@ -594,7 +594,7 @@ struct BiliExtraModuleSheet: View {
                                 }
                             }
                         }
-                        .padding(16)
+                        .padding(DS.Layout.gutter)
                     }
                     .background(DS.Palette.canvas.ignoresSafeArea())
                 }
@@ -654,16 +654,16 @@ struct BiliExtraModuleSheet: View {
             )
         } else {
             ForEach(dynamics) { d in
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Button {
                             selectedAuthor = d.author
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Image(systemName: "person.circle.fill").foregroundStyle(DS.Palette.brass)
-                                Text(d.author).font(.system(size: 13.5, weight: .bold)).foregroundStyle(DS.Palette.text1)
+                                Text(d.author).font(DS.Typography.caption.weight(.bold)).foregroundStyle(DS.Palette.text1)
                                 Spacer()
-                                Text("TA的主页 ›").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text4)
+                                Text("TA的主页 ›").font(DS.Typography.micro).foregroundStyle(DS.Palette.text4)
                             }
                         }
                         .buttonStyle(.plain)
@@ -675,19 +675,19 @@ struct BiliExtraModuleSheet: View {
                             Button {
                                 playingVideo = BiliFeedVideo(bvid: bvid, title: d.videoTitle ?? bvid, coverURL: d.coverURL, author: d.author, durationSec: 0, views: 0, likes: 0, tag: "动态")
                             } label: {
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     AsyncImage(url: d.coverURL) { ph in
                                         if case .success(let im) = ph { im.resizable().scaledToFill() }
                                         else { DS.Palette.card3 }
                                     }
-                                    .frame(width: 96, height: 60).clipShape(RoundedRectangle(cornerRadius: 6))
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(d.videoTitle ?? bvid).font(.system(size: 12.5, weight: .bold)).foregroundStyle(DS.Palette.text1).lineLimit(2)
-                                        Label("点击直接本地播放", systemImage: "play.fill").font(.system(size: 10.5)).foregroundStyle(DS.Palette.accent)
+                                    .frame(width: 96, height: 60).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                        Text(d.videoTitle ?? bvid).font(DS.Typography.small.weight(.bold)).foregroundStyle(DS.Palette.text1).lineLimit(2)
+                                        Label("点击直接本地播放", systemImage: "play.fill").font(DS.Typography.micro).foregroundStyle(DS.Palette.accent)
                                     }
                                     Spacer()
                                 }
-                                .padding(8).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: 8))
+                                .padding(DS.Spacing.sm).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                             }
                             .buttonStyle(.plain)
                         }
@@ -701,25 +701,25 @@ struct BiliExtraModuleSheet: View {
         if lives.isEmpty {
             IndustrialEmptyStateView(code: "BILI LIVE", icon: "dot.radiowaves.left.and.right", title: "暂无热门直播数据", guidance: "请检查网络后稍后重试。")
         } else {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Spacing.control), GridItem(.flexible(), spacing: DS.Spacing.control)], spacing: DS.Spacing.control) {
                 ForEach(lives) { room in
                     Button {
                         openingLiveURL = room.roomURL
                     } label: {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             AsyncImage(url: room.coverURL) { ph in
                                 if case .success(let im) = ph { im.resizable().scaledToFill() }
                                 else { DS.Palette.card3 }
                             }
-                            .frame(height: 98).clipped().clipShape(RoundedRectangle(cornerRadius: 7))
-                            Text(room.title).font(.system(size: 12.5, weight: .bold)).foregroundStyle(DS.Palette.text1).lineLimit(1)
+                            .frame(height: 98).clipped().clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                            Text(room.title).font(DS.Typography.small.weight(.bold)).foregroundStyle(DS.Palette.text1).lineLimit(1)
                             HStack {
-                                Text(room.uname).font(.system(size: 10.5)).foregroundStyle(DS.Palette.text4).lineLimit(1)
+                                Text(room.uname).font(DS.Typography.micro).foregroundStyle(DS.Palette.text4).lineLimit(1)
                                 Spacer()
-                                Text("LIVE").font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(DS.Palette.danger)
+                                Text("LIVE").font(DS.Typography.micro.monospaced().weight(.bold)).foregroundStyle(DS.Palette.danger)
                             }
                         }
-                        .padding(8).background(DS.Palette.card).clipShape(RoundedRectangle(cornerRadius: 9))
+                        .padding(DS.Spacing.sm).background(DS.Palette.card).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
@@ -737,11 +737,11 @@ struct BiliExtraModuleSheet: View {
             )
         } else {
             ForEach(dms) { s in
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         HStack {
                             Text("会话 UID \(s.talkerID)")
-                                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.caption.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.text1)
                             Spacer()
                             if let bv = s.detectedBvid {
@@ -749,9 +749,9 @@ struct BiliExtraModuleSheet: View {
                                     playingVideo = BiliFeedVideo(bvid: bv, title: "私信分享视频 \(bv)", coverURL: nil, author: "私信分享", durationSec: 0, views: 0, likes: 0, tag: "私信")
                                 } label: {
                                     Label("播 \(bv)", systemImage: "play.circle.fill")
-                                        .font(.system(size: 11, weight: .bold))
+                                        .font(DS.Typography.micro.weight(.bold))
                                         .foregroundStyle(.white)
-                                        .padding(.horizontal, 9).padding(.vertical, 4)
+                                        .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                         .background(DS.Palette.accent)
                                         .clipShape(Capsule())
                                 }
@@ -776,13 +776,13 @@ struct BiliExtraModuleSheet: View {
         let selected = items.first(where: { $0.bvid == activeShortID })?.bvid ?? items.first?.bvid
         return Group {
             if items.isEmpty {
-                VStack(spacing: 12) {
+                VStack(spacing: DS.Spacing.md) {
                     IndustrialEmptyStateView(code: "BILI SHORTS", icon: "play.rectangle.on.rectangle",
                         title: loading ? "正在加载竖屏短视频流" : "暂时没有可播放的视频",
                         guidance: loading ? "正在拉取推荐视频。" : "推荐列表可能暂时不可用，可以重试。")
                     if !loading { Button("重新加载") { shortReload += 1 }.buttonStyle(.borderedProminent) }
                 }
-                .padding(20)
+                .padding(DS.Spacing.airy)
             } else {
                 ScrollView(.vertical) {
                     LazyVStack(spacing: 0) {
@@ -880,7 +880,7 @@ private struct BiliShortVideoCard: View {
             } else if isActive && !wantsPlayback {
                 Label(transportLabel, systemImage: ended ? "arrow.counterclockwise.circle.fill" : "play.circle.fill")
                     .font(.headline)
-                    .padding(14)
+                    .padding(DS.Spacing.md)
                     .foregroundStyle(.white)
                     .background(.black.opacity(0.72), in: Capsule())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -894,38 +894,38 @@ private struct BiliShortVideoCard: View {
             }
 
             // 底部信息 + 右侧互动栏
-            HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom, spacing: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Button(action: onOpenAuthor) {
                         Label("@\(video.author)", systemImage: "person.circle.fill")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
                     }
                     .buttonStyle(.plain)
 
                     Text(video.title)
-                        .font(.system(size: 15.5, weight: .bold))
+                        .font(DS.Typography.body.weight(.bold))
                         .foregroundStyle(.white)
                         .lineLimit(3)
 
                     Text("\(video.viewsText) 播放 · \(video.durationText) · 上下滑切换")
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(DS.Typography.small.monospaced())
                         .foregroundStyle(.white.opacity(0.75))
                 }
 
                 Spacer(minLength: 8)
 
-                VStack(spacing: 16) {
+                VStack(spacing: DS.Layout.gutter) {
                     Button {
                         DSHaptics.tap()
                         liked.toggle()
                         Task { _ = await BiliAuthStore.shared.likeVideo(bvid: video.bvid) }
                     } label: {
-                        VStack(spacing: 3) {
+                        VStack(spacing: DS.Spacing.xxs) {
                             Image(systemName: liked ? "heart.fill" : "heart")
-                                .font(.system(size: 24))
+                                .font(DS.Typography.display)
                                 .foregroundStyle(liked ? DS.Palette.danger : .white)
-                            Text("点赞").font(.system(size: 10)).foregroundStyle(.white)
+                            Text("点赞").font(DS.Typography.micro).foregroundStyle(.white)
                         }
                     }
                     .buttonStyle(.plain)
@@ -938,11 +938,11 @@ private struct BiliShortVideoCard: View {
                             }
                         }
                     } label: {
-                        VStack(spacing: 3) {
+                        VStack(spacing: DS.Spacing.xxs) {
                             Image(systemName: offlineCache.isCached(video.bvid) ? "checkmark.circle.fill" : "arrow.down.circle.fill")
-                                .font(.system(size: 24))
+                                .font(DS.Typography.display)
                                 .foregroundStyle(offlineCache.isCached(video.bvid) ? DS.Palette.success : .white)
-                            Text(offlineCache.isCached(video.bvid) ? "已缓存" : "下载").font(.system(size: 10)).foregroundStyle(.white)
+                            Text(offlineCache.isCached(video.bvid) ? "已缓存" : "下载").font(DS.Typography.micro).foregroundStyle(.white)
                         }
                     }
                     .buttonStyle(.plain)
@@ -951,17 +951,17 @@ private struct BiliShortVideoCard: View {
                         player.pause()
                         onOpenFullPlayer()
                     } label: {
-                        VStack(spacing: 3) {
+                        VStack(spacing: DS.Spacing.xxs) {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .font(.system(size: 22))
+                                .font(DS.Typography.title)
                                 .foregroundStyle(DS.Palette.brass)
-                            Text("详情/弹幕").font(.system(size: 10)).foregroundStyle(.white)
+                            Text("详情/弹幕").font(DS.Typography.micro).foregroundStyle(.white)
                         }
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, DS.Layout.gutter)
             .padding(.bottom, 28)
         }
         .onChange(of: isActive) { _, active in

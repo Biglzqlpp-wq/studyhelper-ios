@@ -15,8 +15,8 @@ struct KnowledgeGridPage: View {
     @State private var didAutoExpand = false
 
     private let columns = [
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8)
+        GridItem(.flexible(), spacing: DS.Spacing.sm),
+        GridItem(.flexible(), spacing: DS.Spacing.sm)
     ]
 
     var body: some View {
@@ -65,10 +65,10 @@ struct KnowledgeGridPage: View {
 
     private var searchCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DS.Typography.small.weight(.medium))
                         .foregroundStyle(DS.Palette.text4)
                     TextField("搜索考点 / 单元 / 考点 ID", text: $query)
                         .font(DS.Typography.body)
@@ -81,18 +81,18 @@ struct KnowledgeGridPage: View {
                             query = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12))
+                                .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text4)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 10)
+                .padding(.horizontal, DS.Spacing.control)
+                .padding(.vertical, DS.Spacing.control)
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(trimmedQuery.isEmpty ? "六个科目，按单元折叠" : "命中 \(hits.count) 个考点")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
@@ -109,13 +109,13 @@ struct KnowledgeGridPage: View {
 
     private var loadingCard: some View {
         DSCard {
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 ProgressView().tint(DS.Palette.accent)
                 Text("正在同步考点清单…")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, DS.Spacing.tight)
         }
     }
 
@@ -146,7 +146,7 @@ struct KnowledgeGridPage: View {
         let emptyCount = rows.filter(\.isPendingQuestions).count
         let expanded = expandedSubjects.contains(subject)
 
-        return DSCard(padding: 12) {
+        return DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
                 Button {
                     withAnimation(.easeOut(duration: 0.18)) {
@@ -157,7 +157,7 @@ struct KnowledgeGridPage: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 9) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Rectangle()
                             .fill(DS.Palette.subject(subject))
                             .frame(width: 3, height: 16)
@@ -169,7 +169,7 @@ struct KnowledgeGridPage: View {
                             .foregroundStyle(emptyCount > 0 ? DS.Palette.brass : DS.Palette.text5)
                         Spacer(minLength: 4)
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.text4)
                     }
                     .contentShape(Rectangle())
@@ -200,7 +200,7 @@ struct KnowledgeGridPage: View {
                     }
                 }
             } label: {
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: expanded ? "minus" : "plus")
                         .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(DS.Palette.text4)
@@ -216,18 +216,18 @@ struct KnowledgeGridPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, DS.Spacing.sm)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             if expanded {
-                LazyVGrid(columns: columns, spacing: 8) {
+                LazyVGrid(columns: columns, spacing: DS.Spacing.sm) {
                     ForEach(unit.points) { point in
                         pointCard(subject: subject, point: point)
                     }
                 }
-                .padding(.bottom, 10)
+                .padding(.bottom, DS.Spacing.control)
             }
 
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -241,12 +241,12 @@ struct KnowledgeGridPage: View {
             KnowledgePointPage(subject: subject, pointID: point.id,
                                knowledge: knowledge, fallback: point)
         } label: {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .top, spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(alignment: .top, spacing: DS.Spacing.tight) {
                     Circle()
                         .fill(level.color)
                         .frame(width: 5, height: 5)
-                        .padding(.top, 4)
+                        .padding(.top, DS.Spacing.xs)
                     Text(point.name)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -257,7 +257,7 @@ struct KnowledgeGridPage: View {
 
                 Spacer(minLength: 0)
 
-                HStack(spacing: 4) {
+                HStack(spacing: DS.Spacing.xs) {
                     Text("\(point.count) 题")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -277,7 +277,7 @@ struct KnowledgeGridPage: View {
                     .fill(level.color.opacity(0.8))
                     .frame(height: 2)
             }
-            .padding(9)
+            .padding(DS.Spacing.sm)
             .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
             .background(DS.Palette.card3.opacity(0.45))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -289,13 +289,13 @@ struct KnowledgeGridPage: View {
     // MARK: - 搜索结果
 
     private var searchResults: some View {
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
                 if hits.isEmpty {
                     Text("没有匹配的考点。换个关键词，或清空搜索回到树视图。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, DS.Spacing.sm)
                 } else {
                     ForEach(hits) { hit in
                         NavigationLink {
@@ -314,9 +314,9 @@ struct KnowledgeGridPage: View {
     private func hitRow(_ hit: KnowledgeHit) -> some View {
         let level = knowledge.masteryLevel(subject: hit.subject, point: hit.point)
 
-        return HStack(spacing: 9) {
+        return HStack(spacing: DS.Spacing.sm) {
             Circle().fill(level.color).frame(width: 5, height: 5)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(hit.point.name)
                     .font(DS.Typography.bodyStrong)
                     .foregroundStyle(DS.Palette.text1)
@@ -327,7 +327,7 @@ struct KnowledgeGridPage: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
                 Text(hit.point.isPendingQuestions ? "题目待补" : "\(hit.point.count) 题")
                     .font(DS.Typography.label)
                     .foregroundStyle(hit.point.isPendingQuestions ? DS.Palette.brass : DS.Palette.text4)
@@ -336,10 +336,10 @@ struct KnowledgeGridPage: View {
                     .foregroundStyle(level.color)
             }
             Text("›")
-                .font(.system(size: 14))
+                .font(DS.Typography.caption)
                 .foregroundStyle(DS.Palette.text5)
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DS.Spacing.sm)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -350,8 +350,8 @@ struct KnowledgeGridPage: View {
 
     private var footerCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.sm) {
                     LSTag(text: "LOCAL CACHE", tone: .ghost)
                     Spacer()
                     Button {

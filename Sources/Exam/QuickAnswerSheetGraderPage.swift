@@ -32,10 +32,10 @@ struct QuickAnswerSheetGraderPage: View {
                sideTop: "\(userAnswers.count)/\(questionCount)", sideBottom: subject, back: true) {
 
             // 1. 科目与题数配置
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(subjects, id: \.self) { sub in
                                 Button(sub) {
                                     DSHaptics.tap()
@@ -43,8 +43,8 @@ struct QuickAnswerSheetGraderPage: View {
                                 }
                                 .font(DS.Typography.caption.weight(subject == sub ? .bold : .medium))
                                 .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
@@ -61,8 +61,8 @@ struct QuickAnswerSheetGraderPage: View {
             }
 
             // 2. 一屏极速涂卡区（支持单选与多选点击切换）
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         Text("点选你的答案（多选题可连点多个字母）")
                             .font(DS.Typography.caption.weight(.semibold))
@@ -76,11 +76,11 @@ struct QuickAnswerSheetGraderPage: View {
                         .foregroundStyle(DS.Palette.text3)
                     }
 
-                    VStack(spacing: 6) {
+                    VStack(spacing: DS.Spacing.tight) {
                         ForEach(1...questionCount, id: \.self) { no in
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Text(String(format: "%02d", no))
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                    .font(DS.Typography.small.monospaced().weight(.bold))
                                     .foregroundStyle(DS.Palette.text3)
                                     .frame(width: 26, alignment: .leading)
 
@@ -91,7 +91,7 @@ struct QuickAnswerSheetGraderPage: View {
                                         DSHaptics.tap()
                                         toggleChoice(no: no, letter: letter)
                                     }
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(DS.Typography.caption.weight(.bold))
                                     .foregroundStyle(selected ? Color.black : DS.Palette.text2)
                                     .frame(maxWidth: .infinity, minHeight: 36)
                                     .background(selected ? DS.Palette.brass : DS.Palette.canvas)
@@ -104,8 +104,8 @@ struct QuickAnswerSheetGraderPage: View {
             }
 
             // 3. 标准答案输入（支持 1-5 ACBDA 6-8 BCD 或纯字母串）
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         Text("粘贴标准答案（如：1-5 ACBDA 6-12 BCDACBA）")
                             .font(DS.Typography.caption.weight(.semibold))
@@ -124,7 +124,7 @@ struct QuickAnswerSheetGraderPage: View {
                         .font(DS.Typography.body)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
@@ -133,7 +133,7 @@ struct QuickAnswerSheetGraderPage: View {
             // 4. 判分结果卡
             if let rep = gradedResult {
                 DSHeroCard(accent: rep.wrongNumbers.isEmpty ? DS.Palette.success : DS.Palette.accent) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         HStack {
                             Text("客观题得分：\(rep.score) / \(rep.maxScore)")
                                 .font(DS.Typography.heroTitle)

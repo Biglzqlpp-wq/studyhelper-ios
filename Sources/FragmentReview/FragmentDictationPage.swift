@@ -154,7 +154,7 @@ struct FragmentDictationPage: View {
 
     private var modeCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "MODE / 模式", tag: mode.icon)
                 LFSegmented(items: FragmentDictationMode.allCases,
                             title: { $0.rawValue },
@@ -179,7 +179,7 @@ struct FragmentDictationPage: View {
     }
 
     private var filterCard: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             HStack {
                 Text("内容")
                     .font(DS.Typography.label)
@@ -190,7 +190,7 @@ struct FragmentDictationPage: View {
                     .foregroundStyle(DS.Palette.text5)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     filterChip(title: "全部", value: nil)
                     ForEach(availableKinds) { kind in
                         filterChip(title: kind.rawValue, value: kind)
@@ -206,10 +206,10 @@ struct FragmentDictationPage: View {
             kindFilter = value
         } label: {
             Text(title)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(DS.Typography.micro.weight(.medium))
                 .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.tight)
                 .background {
                     Rectangle().fill(active ? DS.Palette.accentSoft : DS.Palette.card3)
                 }
@@ -225,15 +225,15 @@ struct FragmentDictationPage: View {
 
     private func itemCard(_ item: FragmentStudyItem) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: item.kind.rawValue, tint: DS.Palette.accent)
                     Spacer()
                     Text("\(index + 1)/\(session.count)")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
                     Text(timeText)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced().weight(.semibold))
                         .foregroundStyle(sessionActive ? DS.Palette.accent : DS.Palette.text4)
                 }
 
@@ -251,7 +251,7 @@ struct FragmentDictationPage: View {
                 }
 
                 if showAnswer || mode == .listen {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text(mode == .listen ? "朗读原文" : "参考答案")
                             .font(DS.Typography.label)
                             .tracking(1.2)
@@ -262,7 +262,7 @@ struct FragmentDictationPage: View {
                             .lineSpacing(5)
                             .textSelection(.enabled)
                     }
-                    .padding(10)
+                    .padding(DS.Spacing.control)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(DS.Palette.card3.opacity(0.35))
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -295,8 +295,8 @@ struct FragmentDictationPage: View {
 
     private func actionCard(_ item: FragmentStudyItem) -> some View {
         DSCard {
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         showHint.toggle()
                     } label: {
@@ -320,7 +320,7 @@ struct FragmentDictationPage: View {
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     gradeButton("会了", icon: "checkmark", tint: DS.Palette.success) {
                         grade(item, right: true)
                     }
@@ -339,10 +339,10 @@ struct FragmentDictationPage: View {
                              action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(DS.Typography.micro.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
+                .padding(.vertical, DS.Spacing.control)
                 .background(tint.opacity(0.10))
                 .overlay(Rectangle().stroke(tint.opacity(0.35), lineWidth: 1))
         }
@@ -353,7 +353,7 @@ struct FragmentDictationPage: View {
 
     private var resultCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "DONE / 本轮完成", tag: "\(session.count) 条")
                 Text("这一轮用时 \(sessionSeconds / 60) 分 \(sessionSeconds % 60) 秒，答对 \(stats.right)/\(stats.answered)。卡住的条目下次会更早出现。")
                     .font(DS.Typography.small)
@@ -371,9 +371,9 @@ struct FragmentDictationPage: View {
 
     private var statsCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "TODAY / 今日", tag: "\(stats.sessions(on: today)) 轮")
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     statCell(value: "\(stats.answered)", label: "已答")
                     statCell(value: accuracyText, label: "正确率")
                     statCell(value: "\(stats.seconds(on: today) / 60) 分", label: "累计")
@@ -386,7 +386,7 @@ struct FragmentDictationPage: View {
     }
 
     private func statCell(value: String, label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             Text(value)
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundStyle(DS.Palette.text1)

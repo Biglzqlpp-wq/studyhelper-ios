@@ -145,10 +145,10 @@ struct CompletionPhotoRow: View {
         hasCache=activeHash.map { FileManager.default.fileExists(atPath:CompletionPhoto.cache(item.owner,$0).path) } ?? false
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:6) {
+        VStack(alignment:.leading,spacing:DS.Spacing.tight) {
             ViewThatFits(in:.horizontal) {
-                HStack(spacing:14) { controls }
-                VStack(alignment:.leading,spacing:8) { controls }
+                HStack(spacing:DS.Spacing.md) { controls }
+                VStack(alignment:.leading,spacing:DS.Spacing.sm) { controls }
             }.disabled(sending)
             if sending { ProgressView("正在核对完成照片…").font(.caption) }
             else if !notice.isEmpty || hasPending {

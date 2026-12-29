@@ -35,7 +35,7 @@ struct SchoolCheckInView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 15) {
+                LazyVStack(alignment: .leading, spacing: DS.Spacing.lg) {
                     DatePicker("学习日期", selection: $day, displayedComponents: .date)
                     Picker("统计方式", selection: $mode) {
                         ForEach(SchoolMode.allCases, id: \.self) { m in Text(m.title).tag(m) }
@@ -47,7 +47,7 @@ struct SchoolCheckInView: View {
                     HStack {
                         TextField("输入纸上编号，多个用空格分开", text: $codes).focused($typing).submitLabel(.done).onSubmit { match() }
                         Button("匹配") { match() }
-                    }.padding(11).background(DS.Palette.card)
+                    }.padding(DS.Spacing.control).background(DS.Palette.card)
                     HStack {
                         Text("当天计划").font(.headline)
                         Spacer()
@@ -73,7 +73,7 @@ struct SchoolCheckInView: View {
                         Text(behavior).font(.footnote).foregroundStyle(DS.Palette.text2)
                         Button("查看剩余安排") { openPlan = true }
                     }
-                }.padding(18)
+                }.padding(DS.Spacing.lg)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
@@ -81,7 +81,7 @@ struct SchoolCheckInView: View {
                     Text("已选 \(selected.count) 项" + (mode == .done ? "" : " · \(sum) 分钟")).font(.subheadline)
                     Spacer()
                     Button("核对并记入") { typing = false; confirm = true }.buttonStyle(PocketActionStyle()).disabled(!valid)
-                }.padding(.horizontal, 18).padding(.vertical, 10).background(DS.Palette.card)
+                }.padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.control).background(DS.Palette.card)
             }
             .navigationTitle("在校完成")
             .navigationBarTitleDisplayMode(.inline)
@@ -121,10 +121,10 @@ struct SchoolCheckInView: View {
 
     private func row(_ binding: Binding<SchoolItem>) -> some View {
         let item = binding.wrappedValue
-        return VStack(alignment: .leading, spacing: 11) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.control) {
             if let task = item.task {
                 Toggle(isOn: binding.selected) {
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text(SchoolCode.make(iso,task) + "　" + task.name).font(.subheadline.weight(.semibold))
                         Text(item.disabled ? "已完成、计时中或存在同名冲突" : "\(task.slot) · 已计时 \(store.timer(for: task.id).elapsedMs / 60_000) 分钟")
                             .foregroundStyle(DS.Palette.text3).font(.caption)
@@ -142,21 +142,21 @@ struct SchoolCheckInView: View {
                 TextField("试卷名称或卷号（选填）", text: binding.paper)
             }
         }
-        .padding(12).background(DS.Palette.card)
+        .padding(DS.Spacing.md).background(DS.Palette.card)
     }
 
     private var history: some View {
         let summary = store.schoolSummary(on: day)
         return DisclosureGroup(summary.label) {
             ForEach(summary.rows.indices, id: \.self) { i in
-                Text(summary.rows[i]).font(.footnote).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5)
+                Text(summary.rows[i]).font(.footnote).frame(maxWidth: .infinity, alignment: .leading).padding(.top, DS.Spacing.xs)
             }
         }
     }
 
     private var printControls: some View {
         DisclosureGroup("纸质清单与打印") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 TextField("清单标题（选填）", text: $title)
                 Toggle("整周清单", isOn: $week)
                 Picker("尺寸", selection: $compact) { Text("A4").tag(false); Text("A5").tag(true) }.pickerStyle(.segmented)
@@ -170,7 +170,7 @@ struct SchoolCheckInView: View {
                     }
                     StudyPrintService.print(url: file, jobName: doc.title)
                 }
-            }.padding(.top, 10)
+            }.padding(.top, DS.Spacing.control)
         }
     }
 

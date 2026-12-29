@@ -93,13 +93,13 @@ struct CoverageHeatmapPage: View {
 
             if totalPoints == 0 && (knowledge.refreshing || !knowledge.started) {
                 DSCard {
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         ProgressView().tint(DS.Palette.accent)
                         Text("正在同步考点与掌握度…")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, DS.Spacing.tight)
                 }
             } else if totalPoints == 0 {
                 EmptyStateView(icon: "square.grid.3x3",
@@ -131,7 +131,7 @@ struct CoverageHeatmapPage: View {
 
     private var statsCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "COVERAGE / 覆盖率",
                              tag: knowledge.cachedAt.map { "缓存 \($0)" } ?? "LIVE")
                 LSStatStrip(items: [
@@ -150,12 +150,12 @@ struct CoverageHeatmapPage: View {
 
     private var legendCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "LEGEND / 三段状态")
                 legendRow(color: DS.Palette.cold, title: "学过", detail: "看过讲解、视频，或掌握度 ≥ 薄弱")
                 legendRow(color: DS.Palette.warning, title: "练过", detail: "作答记录推到「在做」，或错题本里仍有它")
                 legendRow(color: DS.Palette.success, title: "掌握", detail: "掌握度 = 熟练（服务端口径）")
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Rectangle()
                         .fill(DS.Palette.text5)
                         .frame(width: 14, height: 14)
@@ -168,11 +168,11 @@ struct CoverageHeatmapPage: View {
     }
 
     private func legendRow(color: Color, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Rectangle()
                 .fill(color)
                 .frame(width: 14, height: 4)
-                .padding(.top, 5)
+                .padding(.top, DS.Spacing.xs)
             Text(title)
                 .font(DS.Typography.bodyStrong)
                 .foregroundStyle(color)
@@ -187,11 +187,11 @@ struct CoverageHeatmapPage: View {
     private var priorityCard: some View {
         Group {
             if !uncoveredChapters.isEmpty {
-                DSCard(padding: 12) {
+                DSCard(padding: DS.Spacing.md) {
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 7) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Image(systemName: "exclamationmark.triangle")
-                                .font(.system(size: 10))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.danger)
                             Text("优先补齐 · 完全未覆盖章节")
                                 .font(DS.Typography.label)
@@ -202,9 +202,9 @@ struct CoverageHeatmapPage: View {
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.text4)
                         }
-                        .padding(.bottom, 5)
+                        .padding(.bottom, DS.Spacing.xs)
                         ForEach(uncoveredChapters.prefix(6)) { chapter in
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Rectangle()
                                     .fill(DS.Palette.subject(chapter.subject))
                                     .frame(width: 2, height: 14)
@@ -220,7 +220,7 @@ struct CoverageHeatmapPage: View {
                                     .font(DS.Typography.tag)
                                     .foregroundStyle(DS.Palette.text5)
                             }
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }
@@ -257,14 +257,14 @@ struct CoverageHeatmapPage: View {
 
     private func subjectCard(_ subject: CoverageSubject) -> some View {
         let open = expanded.contains(subject.subject)
-        return DSCard(padding: 12) {
+        return DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
                 Button {
                     withAnimation(.easeOut(duration: 0.18)) {
                         if open { expanded.remove(subject.subject) } else { expanded.insert(subject.subject) }
                     }
                 } label: {
-                    HStack(spacing: 9) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Rectangle()
                             .fill(DS.Palette.subject(subject.subject))
                             .frame(width: 3, height: 18)
@@ -284,7 +284,7 @@ struct CoverageHeatmapPage: View {
                             .font(DS.Typography.numericSmall)
                             .foregroundStyle(subject.coverage >= 0.6 ? DS.Palette.success : DS.Palette.warning)
                         Image(systemName: open ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.text4)
                     }
                     .contentShape(Rectangle())
@@ -302,8 +302,8 @@ struct CoverageHeatmapPage: View {
     }
 
     private func chapterRow(_ chapter: CoverageChapter) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.tight) {
                 Text(chapter.chapterTitle)
                     .font(DS.Typography.bodyStrong)
                     .foregroundStyle(chapter.uncovered ? DS.Palette.danger : DS.Palette.text2)
@@ -312,8 +312,8 @@ struct CoverageHeatmapPage: View {
                     Text("完全未覆盖")
                         .font(DS.Typography.tag)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, DS.Spacing.xs)
+                        .padding(.vertical, DS.Spacing.xxs)
                         .background(DS.Palette.danger)
                 }
                 Rectangle()
@@ -325,7 +325,7 @@ struct CoverageHeatmapPage: View {
                     .foregroundStyle(DS.Palette.text5)
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 26), spacing: 5)], spacing: 5) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 26), spacing: DS.Spacing.xs)], spacing: DS.Spacing.xs) {
                 ForEach(chapter.cells) { cell in
                     NavigationLink {
                         KnowledgePointPage(subject: cell.subject,
@@ -338,7 +338,7 @@ struct CoverageHeatmapPage: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, DS.Spacing.control)
 
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -356,7 +356,7 @@ struct CoverageHeatmapPage: View {
                 .fill(cell.mastered ? DS.Palette.success : DS.Palette.text5)
                 .frame(height: 4)
         }
-        .padding(3)
+        .padding(DS.Spacing.xxs)
         .frame(width: 26, height: 26)
         .background(cell.uncovered ? DS.Palette.card3.opacity(0.5) : DS.Palette.card)
         .overlay {
@@ -376,8 +376,8 @@ struct CoverageHeatmapPage: View {
 
     private var footerCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.sm) {
                     LSTag(text: "READ ONLY", tone: .ghost)
                     Spacer()
                     Button {

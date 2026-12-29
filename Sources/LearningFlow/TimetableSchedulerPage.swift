@@ -325,7 +325,7 @@ struct TimetableSchedulerPage: View {
             weekdayStrip
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "TODAY / 今日空档",
                                  tag: "\(slots.count) 段")
                     if slots.isEmpty {
@@ -337,7 +337,7 @@ struct TimetableSchedulerPage: View {
                             slotCard(slot)
                         }
                     }
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Chip(text: "今天 \(todayTasks.count) 项待办")
                         Chip(text: "已排 \(placements.filter { $0.kind == "task" }.count) 项",
                              tint: DS.Palette.success)
@@ -350,7 +350,7 @@ struct TimetableSchedulerPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "COURSES / \(LFDate.weekdayName(weekday)) 课表",
                                  tag: "\(dayCourses.count)")
                     if dayCourses.isEmpty {
@@ -363,7 +363,7 @@ struct TimetableSchedulerPage: View {
                             courseRow(course)
                         }
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             showImport = true
                         } label: {
@@ -388,7 +388,7 @@ struct TimetableSchedulerPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("怎么算空档")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -419,21 +419,21 @@ struct TimetableSchedulerPage: View {
     }
 
     private var weekdayStrip: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DS.Spacing.xs) {
             ForEach(1...7, id: \.self) { day in
                 let active = day == weekday
                 Button {
                     weekday = day
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: DS.Spacing.xxs) {
                         Text(LFDate.weekdayNames[day - 1])
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                         Text(day == LFDate.weekday() ? "今天" : " ")
                             .font(.system(size: 7))
                     }
                     .foregroundStyle(active ? .white : DS.Palette.text3)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, DS.Spacing.tight)
                     .background(active ? DS.Palette.accent : DS.Palette.card)
                     .overlay(Rectangle().stroke(active ? DS.Palette.accent : DS.Palette.separator,
                                                 lineWidth: 1))
@@ -446,8 +446,8 @@ struct TimetableSchedulerPage: View {
     private func slotCard(_ slot: FreeSlot) -> some View {
         let items = placements.filter { $0.slot == slot }
         let isPast = weekday == LFDate.weekday() && slot.endMinute <= LFDate.minuteOfDay()
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.tight) {
                 Text(slot.timeText)
                     .font(DS.Typography.numericSmall)
                     .foregroundStyle(isPast ? DS.Palette.text5 : DS.Palette.brass)
@@ -467,12 +467,12 @@ struct TimetableSchedulerPage: View {
                     .foregroundStyle(DS.Palette.text5)
             } else {
                 ForEach(items) { item in
-                    HStack(alignment: .top, spacing: 7) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Rectangle()
                             .fill(item.kind == "task" ? DS.Palette.accent : DS.Palette.cold)
                             .frame(width: 2, height: 14)
-                            .padding(.top, 2)
-                        VStack(alignment: .leading, spacing: 3) {
+                            .padding(.top, DS.Spacing.xxs)
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text(item.title)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text2)
@@ -486,13 +486,13 @@ struct TimetableSchedulerPage: View {
                 }
             }
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.card3.opacity(0.35))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
     private func courseRow(_ course: TimetableCourse) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: DS.Spacing.sm) {
             Text(course.timeText)
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.brass)
@@ -500,7 +500,7 @@ struct TimetableSchedulerPage: View {
             Rectangle()
                 .fill(DS.Palette.subject(course.subject))
                 .frame(width: 2, height: 18)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(course.displayTitle)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
@@ -516,13 +516,13 @@ struct TimetableSchedulerPage: View {
                 persist()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DS.Typography.micro.weight(.bold))
                     .foregroundStyle(DS.Palette.text5)
                     .frame(width: 26, height: 26)
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -532,24 +532,23 @@ struct TimetableSchedulerPage: View {
         NavigationStack {
             ZStack {
                 LSBackground()
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     Text("每行一节课，支持这些写法：")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
                     Text("周一 08:00-08:45 数学\n周二|10:00|10:45|物理|实验楼 302\n3 14:00 14:45 英语")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced())
                         .foregroundStyle(DS.Palette.text4)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.card3.opacity(0.4))
                     TextEditor(text: $importText)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text1)
                         .scrollContentBackground(.hidden)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .frame(minHeight: 220)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     Spacer(minLength: 0)
                     Button {
                         let parsed = TimetableParser.parse(importText)
@@ -569,7 +568,7 @@ struct TimetableSchedulerPage: View {
                     .buttonStyle(LSButtonStyle())
                     .disabled(importText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -604,12 +603,12 @@ private struct CourseEditorSheet: View {
         NavigationStack {
             ZStack {
                 LSBackground()
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     Text("\(LFDate.weekdayName(weekday)) · 新增课程")
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text("科目")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text4)
@@ -621,13 +620,13 @@ private struct CourseEditorSheet: View {
                             Text(subject)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
+                                .padding(.horizontal, DS.Spacing.control)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background(DS.Palette.card3)
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         timeField("开始", text: $startText)
                         timeField("结束", text: $endText)
                     }
@@ -635,16 +634,14 @@ private struct CourseEditorSheet: View {
                     TextField("标题（可空，默认用科目）", text: $title)
                         .textFieldStyle(.plain)
                         .font(DS.Typography.body)
-                        .padding(9)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.sm)
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                     TextField("教室（可空）", text: $room)
                         .textFieldStyle(.plain)
                         .font(DS.Typography.body)
-                        .padding(9)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.sm)
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                     if let error {
                         Text(error)
@@ -674,7 +671,7 @@ private struct CourseEditorSheet: View {
                     }
                     .buttonStyle(LSButtonStyle())
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -687,16 +684,15 @@ private struct CourseEditorSheet: View {
     }
 
     private func timeField(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(label)
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text4)
             TextField("08:00", text: text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                .padding(9)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .font(DS.Typography.body.monospaced().weight(.semibold))
+                .padding(DS.Spacing.sm)
+                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                 .keyboardType(.numbersAndPunctuation)
         }
     }

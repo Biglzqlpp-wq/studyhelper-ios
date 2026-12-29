@@ -99,7 +99,7 @@ struct TimerPage: View {
                 }
                 LSSection(index: "01", title: "今日记录",
                           trailing: String(format: "%02d", history.count))
-                DSCard(padding: 12) {
+                DSCard(padding: DS.Spacing.md) {
                     if history.isEmpty {
                         EmptyStateView(icon: "timer",
                                        title: "还没有计时记录",
@@ -196,8 +196,8 @@ struct TimerPage: View {
         let timed = target > 0 && length > 0
         let progress = timed ? max(0, 1 - Double(left) / Double(length)) : plannedProgress
 
-        DSCard(padding: 13) {
-            VStack(spacing: 12) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(spacing: DS.Spacing.md) {
                 ZStack {
                     Circle()
                         .stroke(DS.Palette.separator, lineWidth: 5)
@@ -212,8 +212,8 @@ struct TimerPage: View {
                     Circle()
                         .stroke(Color.white.opacity(0.045), lineWidth: 1)
                         .frame(width: 190, height: 190)
-                    VStack(spacing: 7) {
-                        HStack(spacing: 6) {
+                    VStack(spacing: DS.Spacing.tight) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Rectangle()
                                 .fill(timer.isRunning ? DS.Palette.accent : DS.Palette.text4)
                                 .frame(width: 5, height: 5)
@@ -235,14 +235,14 @@ struct TimerPage: View {
                 }
 
                 if timed {
-                    VStack(spacing: 5) {
+                    VStack(spacing: DS.Spacing.xs) {
                         LSProgressMeta(left: "本轮 \(length / 60_000) 分钟",
                                        right: timer.isRunning ? "预计 " + now.addingTimeInterval(Double(left) / 1000).formatted(date: .omitted, time: .shortened) + " 到点" : "已暂停")
                         LSProgressBar(value: progress)
                     }
                 }
                 if plannedMS > 0 {
-                    VStack(spacing: 5) {
+                    VStack(spacing: DS.Spacing.xs) {
                         LSProgressMeta(left: "累计 \(elapsedText(elapsedMS)) / 预计 \(plannedMS / 60_000) 分钟",
                                        right: elapsedMS > plannedMS ? "超出 " + elapsedText(elapsedMS - plannedMS) : "\(Int(plannedProgress * 100))%")
                         LSProgressBar(value: plannedProgress)
@@ -259,7 +259,7 @@ struct TimerPage: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text("任务")
                             .font(DS.Typography.label)
                             .tracking(1.4)
@@ -273,8 +273,8 @@ struct TimerPage: View {
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text4)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, DS.Spacing.control)
+                    .padding(.vertical, DS.Spacing.sm)
                     .background(Color.white.opacity(0.02))
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
@@ -287,7 +287,7 @@ struct TimerPage: View {
     private func roundPicker(_ task: PlanTask) -> some View {
         let timer = store.timer(for: task.id)
         let profile = store.materialProgress(for:task)
-        return VStack(alignment:.leading,spacing:9) {
+        return VStack(alignment:.leading,spacing:DS.Spacing.sm) {
             if !timer.note.isEmpty {
                 Label(timer.note, systemImage: "bookmark").font(.footnote).foregroundStyle(DS.Palette.text2)
             }
@@ -335,12 +335,12 @@ struct TimerPage: View {
     private func controls(_ task: PlanTask) -> some View {
         let timer = store.timer(for: task.id)
 
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             if timer.isRunning {
                 Button {
                     pause(task)
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Text("暂停")
                         Text("PAUSE").font(DS.Typography.tag).foregroundStyle(.white.opacity(0.7))
                     }
@@ -351,7 +351,7 @@ struct TimerPage: View {
                 Button {
                     startOrResume(task)
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Text(timer.status == "todo" ? "开始专注" : "继续")
                         Text("START").font(DS.Typography.tag).foregroundStyle(.white.opacity(0.7))
                     }

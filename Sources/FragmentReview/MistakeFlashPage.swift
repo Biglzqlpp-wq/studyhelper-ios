@@ -131,7 +131,7 @@ struct MistakeFlashPage: View {
 
     private var introCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 LSCardHeader(kicker: "RULE / 只看题干", tag: "NO ANSWER")
                 Text("每题只显示题干与科目。先在心里过一遍：数学先想辅助线怎么作，物理先想动量还是能量守恒，文科先定设问角度。想出来点「手动归档」；卡住点「卡壳」，题会标到下一个周末，电脑端重做。")
                     .font(DS.Typography.small)
@@ -143,7 +143,7 @@ struct MistakeFlashPage: View {
 
     private var subjectFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 subjectChip("全部", value: "")
                 ForEach(subjects, id: \.self) { item in
                     subjectChip(item, value: item)
@@ -159,10 +159,10 @@ struct MistakeFlashPage: View {
             reload()
         } label: {
             Text(title)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(DS.Typography.micro.weight(.medium))
                 .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.tight)
                 .background {
                     Rectangle().fill(active ? DS.Palette.accentSoft : DS.Palette.card3)
                 }
@@ -177,8 +177,8 @@ struct MistakeFlashPage: View {
     private func flashCard(_ record: ExamMistakeRecord) -> some View {
         let stuck = pendingBackflow.contains { $0.id == record.id }
         return DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: record.subjectText, tint: DS.Palette.accent)
                     Chip(text: record.typeText)
                     Spacer()
@@ -193,7 +193,7 @@ struct MistakeFlashPage: View {
                     .lineSpacing(5)
                     .textSelection(.enabled)
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(record.pointText)
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -215,7 +215,7 @@ struct MistakeFlashPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(4)
-                        .padding(9)
+                        .padding(DS.Spacing.sm)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.card3.opacity(0.35))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -225,7 +225,7 @@ struct MistakeFlashPage: View {
     }
 
     private func actionCard(_ record: ExamMistakeRecord) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DS.Spacing.sm) {
             Button {
                 showHint.toggle()
             } label: {
@@ -233,7 +233,7 @@ struct MistakeFlashPage: View {
             }
             .buttonStyle(LSButtonStyle(kind: .ghost))
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     markMastered(record)
                 } label: {
@@ -255,7 +255,7 @@ struct MistakeFlashPage: View {
 
     private var backflowCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     LSCardHeader(kicker: "WEEKEND / 周末回流", tag: "\(pendingBackflow.count) 题")
                     Spacer()
@@ -273,8 +273,8 @@ struct MistakeFlashPage: View {
                 }
 
                 ForEach(backflow.prefix(8)) { entry in
-                    HStack(alignment: .top, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("\(entry.subject) · \(entry.point)")
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.accent)
@@ -293,16 +293,16 @@ struct MistakeFlashPage: View {
                                 backflow = MistakeFlashStore.entries(store: store)
                             } label: {
                                 Text("已处理")
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(DS.Typography.micro.weight(.semibold))
                                     .foregroundStyle(DS.Palette.text3)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 6)
+                                    .padding(.horizontal, DS.Spacing.sm)
+                                    .padding(.vertical, DS.Spacing.tight)
                                     .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 7)
+                    .padding(.vertical, DS.Spacing.tight)
                     .overlay(alignment: .bottom) {
                         Rectangle().fill(DS.Palette.separator).frame(height: 1)
                     }

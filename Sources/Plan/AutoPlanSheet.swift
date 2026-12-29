@@ -22,7 +22,7 @@ struct AutoPlanSheet: View {
         ZStack {
             LSBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     header
                     inputCard
                     if let parseError { guidance(parseError, tint: DS.Palette.danger) }
@@ -37,8 +37,8 @@ struct AutoPlanSheet: View {
                     if let insertedCount { successCard(insertedCount) }
                     actions
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
+                .padding(.horizontal, DS.Layout.gutter)
+                .padding(.top, DS.Spacing.sm)
                 .padding(.bottom, 30)
             }
             .scrollIndicators(.hidden)
@@ -62,7 +62,7 @@ struct AutoPlanSheet: View {
     // MARK: - 输入
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             HStack {
                 Button("取消") { dismiss() }
                     .font(DS.Typography.label)
@@ -79,7 +79,7 @@ struct AutoPlanSheet: View {
                     .foregroundStyle(DS.Palette.text4)
             }
             Text("智能排")
-                .font(.system(size: 25, weight: .bold))
+                .font(DS.Typography.display.weight(.bold))
                 .foregroundStyle(DS.Palette.text1)
             Text("写下日期、时段和总时长。先看预览，再决定是否写入；原任务不会删除或移动。")
                 .font(DS.Typography.caption)
@@ -91,22 +91,21 @@ struct AutoPlanSheet: View {
 
     private var inputCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "INPUT / 自然语言", tag: "5–360 MIN")
                 TextEditor(text: $input)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
                     .frame(minHeight: 88)
-                    .padding(8)
-                    .background(DS.Palette.accentSoft)
-                    .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                    .padding(DS.Spacing.sm)
+                    .studyPanel(DS.Palette.accentSoft)
                     .overlay(alignment: .topLeading) {
                         if input.isEmpty {
                             Text("例如：今晚 90 分钟")
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text4)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 16)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Layout.gutter)
                                 .allowsHitTesting(false)
                         }
                     }
@@ -134,7 +133,7 @@ struct AutoPlanSheet: View {
 
     private var examples: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 example("今晚 90 分钟")
                 example("明晚7点开始 数学英语 2小时")
                 example("明天下午 90 分钟")
@@ -150,8 +149,8 @@ struct AutoPlanSheet: View {
             Text(text)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.tight)
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -162,7 +161,7 @@ struct AutoPlanSheet: View {
 
     private func previewSummary(_ value: AutoPlanPreview) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "PREVIEW / 排程预览", tag: "不提醒")
                 Text(dateLabel(value.request.date))
                     .font(DS.Typography.cardTitle)
@@ -196,13 +195,13 @@ struct AutoPlanSheet: View {
     }
 
     private func sourceCounts(_ counts: [AutoPlanSourceCount]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text("候选来源")
                 .font(DS.Typography.label)
                 .tracking(1)
                 .foregroundStyle(DS.Palette.text4)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(counts) { count in
                         let title = AutoPlanCandidate.Source(rawValue: count.id)?.title ?? count.id
                         Chip(text: "\(title) \(count.count)", tint: DS.Palette.cold)
@@ -213,7 +212,7 @@ struct AutoPlanSheet: View {
     }
 
     private func previewBlocks(_ value: AutoPlanPreview) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             LSSection(index: "01", title: "时间块", trailing: "\(value.blocks.count) 项")
             ForEach(value.blocks) { block in
                 previewBlock(block)
@@ -222,9 +221,9 @@ struct AutoPlanSheet: View {
     }
 
     private func previewBlock(_ block: AutoPlanBlock) -> some View {
-        DSCard(padding: 11) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
+        DSCard(padding: DS.Spacing.control) {
+            HStack(alignment: .top, spacing: DS.Spacing.control) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text(block.timeText)
                         .font(DS.Typography.numericSmall)
                         .foregroundStyle(block.isRest ? DS.Palette.text3 : DS.Palette.brass)
@@ -233,8 +232,8 @@ struct AutoPlanSheet: View {
                         .foregroundStyle(DS.Palette.text4)
                 }
                 .frame(width: 54, alignment: .leading)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Text(block.name)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(block.isRest ? DS.Palette.text3 : DS.Palette.text1)
@@ -259,7 +258,7 @@ struct AutoPlanSheet: View {
     }
 
     private func previewReasons(_ value: AutoPlanPreview) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             LSSection(index: "02", title: "数据依据", trailing: "LOCAL")
             if value.candidateReasons.isEmpty {
                 Text("没有可匹配的待办、到期错题、今日三题或薄弱知识点。")
@@ -267,10 +266,10 @@ struct AutoPlanSheet: View {
                     .foregroundStyle(DS.Palette.text4)
             } else {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         ForEach(value.candidateReasons) { candidate in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     Rectangle().fill(DS.Palette.accent).frame(width: 3, height: 9)
                                     Text(candidate.source.title)
                                         .font(DS.Typography.label)
@@ -296,7 +295,7 @@ struct AutoPlanSheet: View {
 
     private func guidanceCard(_ title: String, lines: [String], danger: Bool = false) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: title, tag: "\(lines.count)")
                 ForEach(lines.indices, id: \.self) { index in
                     Text(lines[index])
@@ -315,7 +314,7 @@ struct AutoPlanSheet: View {
             .foregroundStyle(tint)
             .fixedSize(horizontal: false, vertical: true)
             .lineSpacing(3)
-            .padding(10)
+            .padding(DS.Spacing.control)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(tint.opacity(0.07))
             .overlay(Rectangle().stroke(tint.opacity(0.3), lineWidth: 1))
@@ -325,7 +324,7 @@ struct AutoPlanSheet: View {
 
     private func successCard(_ count: Int) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 LSCardHeader(kicker: "SAVED / 已写入计划", tag: "\(count) 项")
                 Text(count == 0 ? "没有新增时间块，重复项已跳过。" : "已一次性写入 \(count) 个时间块。原任务保持不变，所有新块均不提醒。")
                     .font(DS.Typography.bodyStrong)
@@ -348,7 +347,7 @@ struct AutoPlanSheet: View {
             .buttonStyle(LSButtonStyle())
             .accessibilityLabel("完成，已写入 \(insertedCount) 个时间块")
         } else {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     dismiss()
                 } label: {

@@ -27,8 +27,8 @@ struct ServerQRScannerSheet: View {
                 )
 
                 // 1. 局域网 3 秒自动寻机（免抄 IP）
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "AUTO LAN · 告别路由器换 IP", tag: core.status.badgeText)
                         Text("手机与电脑连在同一个 Wi-Fi 时，直接点下方按钮 3 秒扫出电脑新地址并自动置顶。")
                             .font(DS.Typography.caption)
@@ -38,7 +38,7 @@ struct ServerQRScannerSheet: View {
                                 _ = await core.discoverLanCore(sync: sync)
                             }
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 if core.isDiscoveringLan {
                                     ProgressView().tint(.white).controlSize(.small)
                                 } else {
@@ -60,8 +60,8 @@ struct ServerQRScannerSheet: View {
                 }
 
                 // 2. 相机扫码区
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "QR SCAN · 扫电脑端地址二维码", tag: "CAMERA")
                         if cameraAuthorized {
                             ZStack {
@@ -69,9 +69,9 @@ struct ServerQRScannerSheet: View {
                                     handleScannedPayload(code)
                                 }
                                 .frame(height: 220)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
-                                RoundedRectangle(cornerRadius: 6)
+                                RoundedRectangle(cornerRadius: DS.Layout.control)
                                     .stroke(DS.Palette.brass.opacity(0.8), lineWidth: 2)
                                     .frame(width: 156, height: 156)
                             }
@@ -98,15 +98,15 @@ struct ServerQRScannerSheet: View {
                 }
 
                 // 3. 粘贴或手填兜底（带官方免弹窗 PasteButton）
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "MANUAL · 粘贴地址直连", tag: "BACKUP")
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             TextField("http://192.168.x.x:8000 或 https://fxerly.asia:8443", text: $manualURL)
                                 .font(DS.Typography.body)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             PasteButton(payloadType: String.self) { items in

@@ -56,8 +56,8 @@ struct SurveyPage: View {
     // MARK: - 进度
 
     private var progressRow: some View {
-        VStack(spacing: 7) {
-            HStack(spacing: 3) {
+        VStack(spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.xxs) {
                 ForEach(0..<total, id: \.self) { i in
                     Rectangle()
                         .fill(i <= index ? DS.Palette.accent : Color.white.opacity(0.09))
@@ -74,10 +74,10 @@ struct SurveyPage: View {
 
     private var questionCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "QUESTION \(String(format: "%02d", index + 1)) / \(questionKindLabel(current))")
                 Text(current.title)
-                    .font(.system(size: 15, weight: .bold))
+                    .font(DS.Typography.body.weight(.bold))
                     .foregroundStyle(DS.Palette.text1)
                 if let hintText = current.hint {
                     Text(hintText)
@@ -93,7 +93,7 @@ struct SurveyPage: View {
     private func control(for question: SurveyQuestion) -> some View {
         switch question.kind {
         case .choice:
-            VStack(spacing: 7) {
+            VStack(spacing: DS.Spacing.tight) {
                 ForEach(question.options, id: \.self) { option in
                     choiceRow(option, selected: value(of: question) == option) {
                         setValue(option, for: question)
@@ -101,11 +101,11 @@ struct SurveyPage: View {
                 }
             }
         case .number:
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 TextField("0", text: textBinding(for: question))
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 15, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.body.monospaced().weight(.medium))
                     .foregroundStyle(DS.Palette.text1)
                 if let unit = question.unit {
                     Text(unit)
@@ -113,7 +113,7 @@ struct SurveyPage: View {
                         .foregroundStyle(DS.Palette.text4)
                 }
             }
-            .padding(11)
+            .padding(DS.Spacing.control)
             .background(DS.Palette.card3.opacity(0.5))
             .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
         case .text:
@@ -122,15 +122,15 @@ struct SurveyPage: View {
                     Text(question.placeholder ?? "简短一两句就行")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 12)
+                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.vertical, DS.Spacing.md)
                 }
                 TextEditor(text: textBinding(for: question))
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
                     .scrollContentBackground(.hidden)
                     .frame(height: 66)
-                    .padding(6)
+                    .padding(DS.Spacing.tight)
             }
             .background(DS.Palette.card3.opacity(0.5))
             .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
@@ -139,7 +139,7 @@ struct SurveyPage: View {
 
     private func choiceRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 9) {
+            HStack(spacing: DS.Spacing.sm) {
                 ZStack {
                     Rectangle()
                         .fill(selected ? DS.Palette.accent : .clear)
@@ -158,7 +158,7 @@ struct SurveyPage: View {
                     .foregroundStyle(selected ? DS.Palette.text1 : DS.Palette.text2)
                 Spacer()
             }
-            .padding(11)
+            .padding(DS.Spacing.control)
             .background(selected ? DS.Palette.accentSoft : Color.white.opacity(0.015))
             .overlay {
                 Rectangle().stroke(selected ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1)
@@ -171,7 +171,7 @@ struct SurveyPage: View {
     // MARK: - 导航
 
     private var navRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Button {
                 goPrev()
             } label: {
@@ -193,8 +193,8 @@ struct SurveyPage: View {
     }
 
     private func noticeCard(_ message: String) -> some View {
-        DSCard(padding: 11) {
-            HStack(spacing: 8) {
+        DSCard(padding: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.sm) {
                 LSTag(text: "已存档", tone: .ghost)
                 Text(message)
                     .font(DS.Typography.small)
@@ -206,10 +206,10 @@ struct SurveyPage: View {
 
     private func resultCard(_ record: SurveyRecord) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 12))
+                        .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.success)
                     Text("已提交并存档")
                         .font(DS.Typography.bodyStrong)
@@ -239,13 +239,13 @@ struct SurveyPage: View {
     }
 
     private var recentCard: some View {
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(recent.prefix(7)) { record in
-                    HStack(alignment: .top, spacing: 8) {
-                        VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text(record.date)
-                                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                .font(DS.Typography.small.monospaced().weight(.medium))
                                 .foregroundStyle(DS.Palette.text2)
                             Text(record.summary)
                                 .font(DS.Typography.small)
@@ -257,7 +257,7 @@ struct SurveyPage: View {
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text5)
                     }
-                    .padding(.vertical, 9)
+                    .padding(.vertical, DS.Spacing.sm)
                     .overlay(alignment: .bottom) {
                         Rectangle().fill(DS.Palette.separator).frame(height: 1)
                     }
@@ -359,25 +359,25 @@ struct DictationPage: View {
 
             DSCard {
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "UNIT 05 / 词汇表")
                         Text("Great Scientists")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(DS.Typography.reading.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                     }
                     Spacer()
                     LSTag(text: "24 / 32")
                 }
-                VStack(spacing: 6) {
+                VStack(spacing: DS.Spacing.tight) {
                     LSProgressBar(value: 0.75)
                     LSProgressMeta(left: "已掌握 24 · 待复习 5 · 易错 3", right: "75%")
                 }
-                .padding(.top, 10)
+                .padding(.top, DS.Spacing.control)
             }
 
             LSSection(index: "01", title: "易错词", trailing: "置顶")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     wordRow("characteristic", "n. 特征；adj. 典型的", "易错 ×3", DS.Palette.accent)
                     wordRow("conclude", "v. 得出结论；推断", "易错 ×2", DS.Palette.accent)
@@ -387,7 +387,7 @@ struct DictationPage: View {
 
             LSSection(index: "02", title: "全部词条", trailing: "32")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     wordRow("defeat", "v. 打败；n. 失败", "已掌握", DS.Palette.success)
                     wordRow("attend", "v. 出席；照料", "已掌握", DS.Palette.success)
@@ -407,10 +407,10 @@ struct DictationPage: View {
     }
 
     private func wordRow(_ word: String, _ meaning: String, _ state: String, _ tint: Color) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: DS.Spacing.sm) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(word)
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.small.monospaced().weight(.medium))
                     .foregroundStyle(DS.Palette.text1)
                 Text(meaning)
                     .font(DS.Typography.small)
@@ -419,7 +419,7 @@ struct DictationPage: View {
             Spacer()
             Chip(text: state, tint: tint)
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -647,10 +647,10 @@ struct UnitReviewPage: View {
     // MARK: - 选择科目 / 单元
 
     private var subjectSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSCardHeader(kicker: "SUBJECT / 科目", tag: store.selectedSubject.isEmpty ? "未选" : store.selectedSubject)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(store.subjects) { subject in
                         Button {
                             Task { await store.selectSubject(subject.name) }
@@ -666,20 +666,20 @@ struct UnitReviewPage: View {
     }
 
     private var unitSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "00", title: "选择单元", trailing: "\(store.units.count) 个")
-            DSCard(padding: 10) {
+            DSCard(padding: DS.Spacing.control) {
                 VStack(spacing: 0) {
                     ForEach(store.units) { unit in
                         Button {
                             Task { await store.selectUnit(unit.id) }
                         } label: {
-                            HStack(spacing: 9) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(String(format: "%02d", unit.order))
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                                     .foregroundStyle(store.selectedUnitID == unit.id ? DS.Palette.accent : DS.Palette.text5)
                                     .frame(width: 22, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                     Text(unit.name)
                                         .font(DS.Typography.body)
                                         .foregroundStyle(store.selectedUnitID == unit.id ? DS.Palette.text1 : DS.Palette.text2)
@@ -691,11 +691,11 @@ struct UnitReviewPage: View {
                                 Spacer(minLength: 4)
                                 if store.selectedUnitID == unit.id {
                                     Image(systemName: "checkmark")
-                                        .font(.system(size: 10, weight: .bold))
+                                        .font(DS.Typography.micro.weight(.bold))
                                         .foregroundStyle(DS.Palette.accent)
                                 }
                             }
-                            .padding(.vertical, 9)
+                            .padding(.vertical, DS.Spacing.sm)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -710,7 +710,7 @@ struct UnitReviewPage: View {
 
     private func loadingCard(_ text: String) -> some View {
         DSCard {
-            HStack(spacing: 9) {
+            HStack(spacing: DS.Spacing.sm) {
                 ProgressView().tint(DS.Palette.accent)
                 Text(text)
                     .font(DS.Typography.small)
@@ -723,8 +723,8 @@ struct UnitReviewPage: View {
 
     private func reviewHeader(_ detail: ExamUnitReview) -> some View {
         DSCard {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: DS.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text(detail.unit.name)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text1)
@@ -740,8 +740,8 @@ struct UnitReviewPage: View {
                           systemImage: "arrow.clockwise")
                         .font(DS.Typography.label)
                         .foregroundStyle(store.refreshing ? DS.Palette.text5 : DS.Palette.accent)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(Rectangle().stroke(store.refreshing ? DS.Palette.separator : DS.Palette.accent.opacity(0.5), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
@@ -751,7 +751,7 @@ struct UnitReviewPage: View {
                 Text(detail.review.note)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.warning)
-                    .padding(.top, 6)
+                    .padding(.top, DS.Spacing.tight)
             }
         }
     }
@@ -759,10 +759,10 @@ struct UnitReviewPage: View {
     // MARK: - 01 知识脉络
 
     private func knowledgeSection(_ detail: ExamUnitReview) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "01", title: "单元知识脉络", trailing: "\(detail.knowledge.count) 考点")
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     if !detail.review.knowledge.isEmpty {
                         Text(detail.review.knowledge)
                             .font(DS.Typography.small)
@@ -770,7 +770,7 @@ struct UnitReviewPage: View {
                             .lineSpacing(4)
                     }
                     ForEach(detail.knowledge) { point in
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             Text(point.name)
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text1)
@@ -787,7 +787,7 @@ struct UnitReviewPage: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }
@@ -800,10 +800,10 @@ struct UnitReviewPage: View {
     // MARK: - 02 掌握度
 
     private func masterySection(_ detail: ExamUnitReview) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "02", title: "我的掌握度", trailing: masteryTrailing(detail.mastery))
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSStatStrip(items: [
                         .init(value: "\(detail.mastery.attempts)", label: "已答客观题"),
                         .init(value: "\(detail.mastery.correct)", label: "答对"),
@@ -830,8 +830,8 @@ struct UnitReviewPage: View {
     }
 
     private func masteryRow(_ point: ExamUnitMasteryPoint) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.tight) {
                 Text(point.name)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
@@ -846,7 +846,7 @@ struct UnitReviewPage: View {
             }
             if point.hasData {
                 LSProgressBar(value: point.accuracy, tint: accuracyTint(point.accuracy))
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     if point.wrong > 0 {
                         Text("错 \(point.wrong) 题")
                             .font(DS.Typography.label)
@@ -866,7 +866,7 @@ struct UnitReviewPage: View {
                 }
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -875,7 +875,7 @@ struct UnitReviewPage: View {
     // MARK: - 03 典型错题
 
     private func mistakeSection(_ detail: ExamUnitReview) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "03", title: "典型错题精讲", trailing: "\(detail.mistakes.count) 题")
             if detail.mistakes.isEmpty {
                 DSCard {
@@ -896,8 +896,8 @@ struct UnitReviewPage: View {
 
     private func mistakeCard(_ mistake: ExamUnitMistake) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: mistake.pointName.isEmpty ? "未标考点" : mistake.pointName,
                          tint: DS.Palette.danger)
                     Chip(text: mistake.typeLabel)
@@ -912,7 +912,7 @@ struct UnitReviewPage: View {
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
                     .lineSpacing(3)
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Text("我的答案：\(mistake.given.isEmpty ? "未作答" : mistake.given)")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.danger)
@@ -920,7 +920,7 @@ struct UnitReviewPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.success)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     if !mistake.cause.isEmpty {
                         labelledText("错因", mistake.cause, tint: DS.Palette.danger)
                     }
@@ -939,7 +939,7 @@ struct UnitReviewPage: View {
     }
 
     private func labelledText(_ label: String, _ text: String, tint: Color) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .top, spacing: DS.Spacing.tight) {
             Text(label)
                 .font(DS.Typography.label)
                 .foregroundStyle(tint)
@@ -955,11 +955,11 @@ struct UnitReviewPage: View {
     // MARK: - 04 推荐补练
 
     private func recommendSection(_ detail: ExamUnitReview) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "04", title: "推荐补练",
                       trailing: detail.recommend.map { "\($0.points.count) 考点" } ?? "暂无")
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     if let recommend = detail.recommend, !recommend.points.isEmpty {
                         if !recommend.reason.isEmpty {
                             Text(recommend.reason)
@@ -967,7 +967,7 @@ struct UnitReviewPage: View {
                                 .foregroundStyle(DS.Palette.text5)
                         }
                         ForEach(recommend.points) { point in
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(point.name)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text1)
@@ -979,7 +979,7 @@ struct UnitReviewPage: View {
                                     .font(DS.Typography.label)
                                     .foregroundStyle(DS.Palette.text5)
                             }
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }
@@ -994,7 +994,7 @@ struct UnitReviewPage: View {
                             Task { await store.startPractice() }
                         } label: {
                             if store.composing {
-                                HStack(spacing: 7) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     ProgressView().tint(.white)
                                     Text("正在组卷…")
                                 }
@@ -1124,7 +1124,7 @@ private struct AccountQuestionPage: View {
                subtitle: "V3 / R1 兼容模式 · 费用与学习助手分开",
                sideTop: "DEEPSEEK", sideBottom: messages.isEmpty ? "新对话" : "\(userTurns) 轮") {
 
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 modelChip(StudyChatOptions.quick, label: "V3 快答")
                 modelChip(StudyChatOptions.reasoning, label: "R1 推理")
                 modelChip(StudyChatOptions.pro, label: "Pro")
@@ -1156,7 +1156,7 @@ private struct AccountQuestionPage: View {
 
             if messages.isEmpty {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "START / 新对话", tag: "LIVE")
                         Text(channel == "device" ? "用本机密钥发送，历史记录沿用原同步设置。" : "通过电脑提问，可以连续追问。")
                             .font(DS.Typography.body)
@@ -1164,14 +1164,14 @@ private struct AccountQuestionPage: View {
                             .lineSpacing(3)
                         ForEach(starters, id: \.self) { question in
                             Button { send(question) } label: {
-                                HStack(spacing: 6) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     Text("›").font(DS.Typography.label).foregroundStyle(DS.Palette.accent)
                                     Text(question)
                                         .font(DS.Typography.small)
                                         .foregroundStyle(DS.Palette.text2)
                                     Spacer(minLength: 0)
                                 }
-                                .padding(.vertical, 6)
+                                .padding(.vertical, DS.Spacing.tight)
                             }
                             .buttonStyle(.plain)
                         }
@@ -1184,18 +1184,18 @@ private struct AccountQuestionPage: View {
             }
 
             if streaming && thinking {
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     ProgressView().scaleEffect(0.6).tint(DS.Palette.accent)
                     Text("PRTS 正在组织答案…")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
                     Spacer()
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, DS.Spacing.xxs)
             }
 
             if let errorText {
-                HStack(alignment: .top, spacing: 7) {
+                HStack(alignment: .top, spacing: DS.Spacing.tight) {
                     Rectangle().fill(DS.Palette.warning).frame(width: 2)
                     Text(errorText)
                         .font(DS.Typography.small)
@@ -1203,26 +1203,25 @@ private struct AccountQuestionPage: View {
                         .lineSpacing(2)
                     Spacer(minLength: 0)
                 }
-                .padding(9)
+                .padding(DS.Spacing.sm)
                 .background(DS.Palette.card)
                 .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }
             }
 
-            HStack(spacing: 7) {
+            HStack(spacing: DS.Spacing.tight) {
                 TextField("继续追问…", text: $draft)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
                     .submitLabel(.send)
                     .onSubmit { send() }
-                    .padding(10)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(DS.Spacing.control)
+                    .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                 Button {
                     if streaming { stop() } else { send() }
                 } label: {
                     Image(systemName: streaming ? "stop.fill" : "arrow.right")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DS.Typography.caption.weight(.semibold))
                         .frame(width: 38, height: 38)
                         .foregroundStyle(streaming || canSend ? .white : DS.Palette.text5)
                         .background(streaming ? DS.Palette.danger : (canSend ? DS.Palette.accent : Color(hex: 0x20242B)))
@@ -1230,7 +1229,7 @@ private struct AccountQuestionPage: View {
                 .buttonStyle(.plain)
                 .disabled(!streaming && !canSend)
             }
-            .padding(.top, 2)
+            .padding(.top, DS.Spacing.xxs)
         }
         .onDisappear {
             reader.stop()
@@ -1293,8 +1292,8 @@ private struct AccountQuestionPage: View {
 
     private var promptCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("提示配置档")
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -1330,8 +1329,8 @@ private struct AccountQuestionPage: View {
     }
 
     private var promptEditor: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack(spacing: DS.Spacing.tight) {
                 Menu {
                     ForEach(promptCfg?.presets ?? []) { preset in
                         Button(preset.name) { switchPrompt(to: preset) }
@@ -1361,7 +1360,7 @@ private struct AccountQuestionPage: View {
                 .lineSpacing(2)
             promptField("PERSONA 前缀", text: $prPrefix)
             promptField("PERSONA 后缀", text: $prSuffix)
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 Menu {
                     Button("普通") { prPriority = "normal"; savePrompt(silent: true) }
                     Button("优先于默认身份") { prPriority = "high"; savePrompt(silent: true) }
@@ -1382,7 +1381,7 @@ private struct AccountQuestionPage: View {
             }))
             .font(DS.Typography.small)
             .tint(DS.Palette.accent)
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 promptAction("保存并应用") { savePrompt(silent: false) }
                 promptAction("还原默认") { resetPrompt() }
                 promptAction("再次应用") { reapplyPrompt() }
@@ -1402,7 +1401,7 @@ private struct AccountQuestionPage: View {
     }
 
     private func promptField(_ title: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(title)
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text5)
@@ -1411,7 +1410,7 @@ private struct AccountQuestionPage: View {
                 .foregroundStyle(DS.Palette.text2)
                 .scrollContentBackground(.hidden)
                 .frame(height: 62)
-                .padding(5)
+                .padding(DS.Spacing.xs)
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
@@ -1421,8 +1420,8 @@ private struct AccountQuestionPage: View {
         Text(text)
             .font(DS.Typography.label)
             .foregroundStyle(DS.Palette.text2)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, DS.Spacing.sm)
+            .padding(.vertical, DS.Spacing.xs)
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
@@ -1432,7 +1431,7 @@ private struct AccountQuestionPage: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text1)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                .padding(.vertical, DS.Spacing.tight)
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -1589,7 +1588,7 @@ private struct AccountQuestionPage: View {
     // MARK: - 回答产物
 
     private func answerActions(_ message: AIChatMessage) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: DS.Spacing.tight) {
             Menu {
                 Button("Markdown (.md)") { answerFormat = "md" }
                 Button("纯文本 (.txt)") { answerFormat = "txt" }
@@ -1597,8 +1596,8 @@ private struct AccountQuestionPage: View {
                 Text(answerFormat)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, DS.Spacing.xs)
+                    .padding(.vertical, DS.Spacing.xxs)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
             Button {
@@ -1612,7 +1611,7 @@ private struct AccountQuestionPage: View {
             Button {
                 saveAnswerToDrive(message)
             } label: {
-                HStack(spacing: 3) {
+                HStack(spacing: DS.Spacing.xxs) {
                     if busyAnswer == message.id {
                         ProgressView().scaleEffect(0.45)
                     }
@@ -1699,8 +1698,8 @@ private struct AccountQuestionPage: View {
             Text(label)
                 .font(DS.Typography.label)
                 .foregroundStyle(active ? Color.white : DS.Palette.text3)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
                 .background(active ? DS.Palette.accent : DS.Palette.card)
                 .overlay(Rectangle().stroke(active ? Color.clear : DS.Palette.separator, lineWidth: 1))
         }
@@ -1711,8 +1710,8 @@ private struct AccountQuestionPage: View {
     }
 
     @ViewBuilder private var answerSettings: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack(spacing: DS.Spacing.tight) {
                 Menu {
                     Picker("发送通道", selection: $channel) {
                         Text("电脑 · 自动").tag("auto")
@@ -1726,7 +1725,7 @@ private struct AccountQuestionPage: View {
                     let name = channel == "device" ? "直连" : channel == "cloud" ? "云端" : channel == "harness" ? "Harness" : "自动"
                     Label(name, systemImage: "chevron.down.circle")
                         .font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.text2)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, DS.Spacing.tight)
                 }
                 if model != StudyChatOptions.quick {
                     Spacer(minLength: 4)
@@ -1821,7 +1820,7 @@ private struct AccountQuestionPage: View {
         let mine = message.role == .user
         return HStack {
             if mine { Spacer(minLength: 30) }
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(mine ? "YOU" : "PRTS ASSIST")
                     .font(.system(size: 7, weight: .semibold, design: .monospaced))
                     .tracking(1.4)
@@ -1842,10 +1841,10 @@ private struct AccountQuestionPage: View {
                 if !mine && !message.text.isEmpty && !(streaming && messages.last?.id == message.id) {
                     AnswerPlayback(reader: reader, id: message.id, text: message.text)
                     answerActions(message)
-                        .padding(.top, 4)
+                        .padding(.top, DS.Spacing.xs)
                 }
             }
-            .padding(11)
+            .padding(DS.Spacing.control)
             .background(mine ? DS.Palette.raised : DS.Palette.card)
             .overlay(alignment: .leading) {
                 if !mine {
@@ -2050,7 +2049,7 @@ struct BriefAIPage: View {
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
                     LSCardHeader(kicker: "CHANNEL / 通道", tag: "LOCAL")
-                        .padding(.bottom, 8)
+                        .padding(.bottom, DS.Spacing.sm)
                     kv("模型", "gpt-5 / 本地代理")
                     kv("产物目录", "outputs/ai-brief")
                     kv("回调", "已连接", tint: DS.Palette.success, last: true)
@@ -2114,7 +2113,7 @@ struct BriefAIPage: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(tint)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             if !last {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)
@@ -2125,9 +2124,9 @@ struct BriefAIPage: View {
     private func briefCard(_ title: String, state: String, tint: Color,
                            meta: String, progress: Double? = nil,
                            failed: Bool = false) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 7) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(title)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text1)
@@ -2139,7 +2138,7 @@ struct BriefAIPage: View {
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
                 if let progress {
-                    VStack(spacing: 5) {
+                    VStack(spacing: DS.Spacing.xs) {
                         LSProgressBar(value: progress)
                         LSProgressMeta(left: "已运行 2:48", right: "\(Int(progress * 100))%")
                     }

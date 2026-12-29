@@ -20,12 +20,12 @@ struct RelaxAdBlockBrowserSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 // 精致 PRTS 顶部护航控制条
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Button {
                         navCommand = .goBack
                     } label: {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                             .foregroundStyle(canGoBack ? DS.Palette.text1 : DS.Palette.text3)
                             .frame(width: 30, height: 30)
                     }
@@ -35,7 +35,7 @@ struct RelaxAdBlockBrowserSheet: View {
                         navCommand = .goForward
                     } label: {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                             .foregroundStyle(canGoForward ? DS.Palette.text1 : DS.Palette.text3)
                             .frame(width: 30, height: 30)
                     }
@@ -45,7 +45,7 @@ struct RelaxAdBlockBrowserSheet: View {
                         navCommand = .reload
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                             .foregroundStyle(DS.Palette.text2)
                             .frame(width: 30, height: 30)
                     }
@@ -57,18 +57,18 @@ struct RelaxAdBlockBrowserSheet: View {
                         relaxStore.adBlockEnabled.toggle()
                         navCommand = .reload
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Image(systemName: relaxStore.adBlockEnabled ? "shield.checkered" : "shield.slash")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(DS.Typography.micro.weight(.bold))
                             Text(relaxStore.adBlockEnabled ? "去广告 ON" : "去广告 OFF")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(DS.Typography.micro.weight(.bold))
                             if blockedPopups > 0 && relaxStore.adBlockEnabled {
                                 Text("·\(blockedPopups)")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced().weight(.bold))
                             }
                         }
                         .foregroundStyle(relaxStore.adBlockEnabled ? DS.Palette.success : DS.Palette.text3)
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, DS.Spacing.sm)
                         .frame(height: 28)
                         .background(DS.Palette.card)
                         .overlay(Rectangle().stroke(relaxStore.adBlockEnabled ? DS.Palette.success.opacity(0.6) : DS.Palette.separator, lineWidth: 1))
@@ -78,14 +78,14 @@ struct RelaxAdBlockBrowserSheet: View {
                     if let u = URL(string: currentUrl.isEmpty ? site.url : currentUrl) {
                         Link(destination: u) {
                             Image(systemName: "safari")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text2)
                                 .frame(width: 30, height: 30)
                         }
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.md)
+                .padding(.vertical, DS.Spacing.tight)
                 .background(DS.Palette.canvas)
                 .overlay(Rectangle().frame(height: 1).foregroundStyle(DS.Palette.separator), alignment: .bottom)
 
@@ -262,7 +262,7 @@ struct IdeaSparkSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     if ideaStore.storageIssue {
                         Text("本机记录格式或存储异常，已暂停写入。请核对备份。").font(DS.Typography.small)
                     } else if ideaStore.canImport {
@@ -271,14 +271,14 @@ struct IdeaSparkSheet: View {
                         }.buttonStyle(LSButtonStyle(kind:.ghost))
                     }
                     // 输入区卡片
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 10) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             Text("IDEA SPARK // 随时秒记一闪念")
                                 .font(DS.Typography.caption.weight(.bold))
                                 .foregroundStyle(DS.Palette.brass)
 
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 6) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     ForEach(IdeaSparkTag.allCases) { tag in
                                         let active = selectedTag == tag
                                         Button {
@@ -288,7 +288,7 @@ struct IdeaSparkSheet: View {
                                             Text(tag.label)
                                                 .font(.system(size: 11.5, weight: active ? .bold : .medium))
                                                 .foregroundStyle(active ? Color.black : DS.Palette.text2)
-                                                .padding(.horizontal, 10)
+                                                .padding(.horizontal, DS.Spacing.control)
                                                 .frame(height: 30)
                                                 .background(active ? DS.Palette.brass : DS.Palette.canvas)
                                                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -302,7 +302,7 @@ struct IdeaSparkSheet: View {
                                 .lineLimit(3...6)
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text1)
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -320,17 +320,16 @@ struct IdeaSparkSheet: View {
                     }
 
                     // 搜索与筛选
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         TextField("搜索历史灵感…", text: $searchText)
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text1)
-                            .padding(.horizontal, 11)
+                            .padding(.horizontal, DS.Spacing.control)
                             .frame(height: 36)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 filterChip(title: "全部 (\(ideaStore.items.count))", active: filterTag == nil) {
                                     filterTag = nil
                                 }
@@ -346,7 +345,7 @@ struct IdeaSparkSheet: View {
                     // 灵感卡片列表
                     let list = ideaStore.sortedItems(filter: filterTag, keyword: searchText)
                     if list.isEmpty {
-                        DSCard(padding: 16) {
+                        DSCard(padding: DS.Layout.gutter) {
                             Text("还没有记录灵感，写下一条作文金句、解题顿悟或看番台词吧。")
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text3)
@@ -354,15 +353,15 @@ struct IdeaSparkSheet: View {
                         }
                     } else {
                         ForEach(list) { item in
-                            DSCard(padding: 12) {
-                                VStack(alignment: .leading, spacing: 8) {
+                            DSCard(padding: DS.Spacing.md) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                     HStack {
                                         Text(item.tag.label)
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(DS.Typography.micro.weight(.semibold))
                                             .foregroundStyle(DS.Palette.brass)
                                         Spacer()
                                         Text(formatDate(item.createdAt))
-                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .font(DS.Typography.micro.monospaced())
                                             .foregroundStyle(DS.Palette.text3)
                                     }
 
@@ -371,7 +370,7 @@ struct IdeaSparkSheet: View {
                                         .foregroundStyle(DS.Palette.text1)
                                         .fixedSize(horizontal: false, vertical: true)
 
-                                    HStack(spacing: 12) {
+                                    HStack(spacing: DS.Spacing.md) {
                                         Button {
                                             DSHaptics.tap()
                                             ideaStore.togglePin(id: item.id)
@@ -415,7 +414,7 @@ struct IdeaSparkSheet: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas)
             .navigationTitle("灵感速记本")
@@ -437,7 +436,7 @@ struct IdeaSparkSheet: View {
             Text(title)
                 .font(.system(size: 11, weight: active ? .bold : .medium))
                 .foregroundStyle(active ? Color.black : DS.Palette.text2)
-                .padding(.horizontal, 9)
+                .padding(.horizontal, DS.Spacing.sm)
                 .frame(height: 28)
                 .background(active ? DS.Palette.brass : DS.Palette.card)
                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -466,7 +465,7 @@ struct KnowledgeRaidManagerSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     if raidStore.storageIssue {
                         Text("本机记录格式或存储异常，已暂停写入。请核对备份。").font(DS.Typography.small)
                     } else if raidStore.canImport {
@@ -474,14 +473,14 @@ struct KnowledgeRaidManagerSheet: View {
                             raidStore.importPrevious()
                         }.buttonStyle(LSButtonStyle(kind:.ghost))
                     }
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 10) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             Text("设定新固定攻关知识点")
                                 .font(DS.Typography.caption.weight(.bold))
                                 .foregroundStyle(DS.Palette.brass)
 
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 6) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     ForEach(KnowledgeRaidStore.subjects, id: \.self) { sub in
                                         let active = subject == sub
                                         Button {
@@ -491,7 +490,7 @@ struct KnowledgeRaidManagerSheet: View {
                                             Text(sub)
                                                 .font(.system(size: 12, weight: active ? .bold : .medium))
                                                 .foregroundStyle(active ? Color.black : DS.Palette.text2)
-                                                .padding(.horizontal, 10)
+                                                .padding(.horizontal, DS.Spacing.control)
                                                 .frame(height: 30)
                                                 .background(active ? DS.Palette.brass : DS.Palette.canvas)
                                                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -504,14 +503,14 @@ struct KnowledgeRaidManagerSheet: View {
                             TextField("知识点名称（如：电磁感应双杆模型）", text: $topic)
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text1)
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                             TextField("核心卡壳点 / 破题口诀（可选）", text: $note)
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text1)
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -538,21 +537,21 @@ struct KnowledgeRaidManagerSheet: View {
                         .foregroundStyle(DS.Palette.text2)
 
                     ForEach(raidStore.items) { item in
-                        DSCard(padding: 12) {
-                            VStack(alignment: .leading, spacing: 8) {
+                        DSCard(padding: DS.Spacing.md) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 HStack {
                                     Text(item.subject)
-                                        .font(.system(size: 11, weight: .bold))
+                                        .font(DS.Typography.micro.weight(.bold))
                                         .foregroundStyle(DS.Palette.brass)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
+                                        .padding(.horizontal, DS.Spacing.tight)
+                                        .padding(.vertical, DS.Spacing.xxs)
                                         .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.5), lineWidth: 1))
                                     Text(item.topic)
                                         .font(DS.Typography.bodyStrong)
                                         .foregroundStyle(DS.Palette.text1)
                                     Spacer()
                                     Text("\(item.doneRounds)/\(item.targetRounds)")
-                                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                        .font(DS.Typography.small.monospaced().weight(.bold))
                                         .foregroundStyle(DS.Palette.brass)
                                 }
 
@@ -570,7 +569,7 @@ struct KnowledgeRaidManagerSheet: View {
                                 }
                                 .frame(height: 4)
 
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     if item.isLocked {
                                         Text("★ 当前锁定主攻")
                                             .font(DS.Typography.small.weight(.bold))
@@ -604,7 +603,7 @@ struct KnowledgeRaidManagerSheet: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas)
             .navigationTitle("固定攻关知识点")

@@ -181,7 +181,7 @@ struct TodayNextLessonView: View {
                 Text("记账本").tag(2)
             }
             .pickerStyle(.segmented)
-            .padding(.bottom, 4)
+            .padding(.bottom, DS.Spacing.xs)
 
             if activeTab == 0 {
                 actionAndLessonSection
@@ -196,17 +196,17 @@ struct TodayNextLessonView: View {
 
     // MARK: - 1. 行动引导 + 离线微课与纯音频通勤
     private var actionAndLessonSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     ForEach(NextScene.allCases) { s in
                         Button {
                             scene = s
                         } label: {
                             Text(s.rawValue)
-                                .font(.system(size: 12, weight: .semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
+                                .font(DS.Typography.small.weight(.semibold))
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Spacing.sm)
                                 .background(scene == s ? DS.Palette.accent : DS.Palette.card3)
                                 .foregroundStyle(scene == s ? Color.white : DS.Palette.text2)
                                 .clipShape(Capsule())
@@ -216,32 +216,32 @@ struct TodayNextLessonView: View {
                 }
             }
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     HStack {
                         Text(scene.rawValue)
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.brass)
                         Spacer()
                         Text(scene.duration)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .font(DS.Typography.small.monospaced().weight(.semibold))
                             .foregroundStyle(DS.Palette.success)
                     }
                     Text(scene.taskTitle)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(DS.Typography.reading.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text("为什么推荐：\(scene.why)")
-                        .font(.system(size: 13))
+                        .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text2)
                     Text("完成后下一步：\(scene.nextStep)")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(DS.Typography.small.weight(.medium))
                         .foregroundStyle(DS.Palette.brass)
                 }
             }
 
             // 离线微课与纯音频通勤播放器
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     HStack {
                         Text("离线微课 · 30 秒速览")
                             .font(DS.Typography.cardTitle)
@@ -250,11 +250,11 @@ struct TodayNextLessonView: View {
                         Toggle("纯音频", isOn: $audioOnly)
                             .labelsHidden()
                         Text("纯听")
-                            .font(.system(size: 12))
+                            .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text2)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ForEach(Array(NEXT_LESSONS.enumerated()), id: \.offset) { idx, item in
                             Button {
                                 speech.stop()
@@ -263,40 +263,40 @@ struct TodayNextLessonView: View {
                                 submitted = false
                             } label: {
                                 Text(item.subject)
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(DS.Typography.small.weight(.bold))
                                     .frame(maxWidth: .infinity, minHeight: 34)
                                     .background(lessonIdx == idx ? DS.Palette.brass.opacity(0.22) : DS.Palette.card3)
                                     .foregroundStyle(lessonIdx == idx ? DS.Palette.brass : DS.Palette.text2)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                             }
                             .buttonStyle(.plain)
                         }
                     }
 
                     Text("\(lesson.title)（\(lesson.teacher)）")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(DS.Typography.body.weight(.semibold))
                         .foregroundStyle(DS.Palette.text1)
 
                     if !audioOnly {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             ForEach(lesson.quick30s, id: \.self) { line in
                                 Text("• \(line)")
-                                    .font(.system(size: 13))
+                                    .font(DS.Typography.caption)
                                     .foregroundStyle(DS.Palette.text2)
                             }
                         }
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     } else {
                         Text("纯音频模式已开启：屏幕零干扰，系统语音将朗读公式口语化讲稿。")
-                            .font(.system(size: 13))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.success)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
 
                     // 底部拇指热区大按钮（≥ 46pt）
@@ -306,12 +306,12 @@ struct TodayNextLessonView: View {
                         HStack {
                             Image(systemName: speech.isSpeaking ? "stop.fill" : "play.fill")
                             Text(speech.isSpeaking ? "停止离线朗读" : "开始离线纯听讲解")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(DS.Typography.body.weight(.bold))
                         }
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(DS.Palette.accent)
                         .foregroundStyle(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
@@ -321,20 +321,20 @@ struct TodayNextLessonView: View {
 
     // MARK: - 2. 随堂训练与幂等积分
     private var trainingSection: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack {
                     Text("\(lesson.subject) · 随堂独立训练")
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
                     Spacer()
                     Text("累计积分 \(rewardPoints)")
-                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.small.monospaced().weight(.bold))
                         .foregroundStyle(DS.Palette.success)
                 }
 
                 Text(lesson.questionPrompt)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
 
                 ForEach(Array(lesson.options.enumerated()), id: \.offset) { idx, opt in
@@ -343,7 +343,7 @@ struct TodayNextLessonView: View {
                     } label: {
                         HStack {
                             Text(opt)
-                                .font(.system(size: 14))
+                                .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text1)
                             Spacer()
                             if selectedOpt == idx {
@@ -351,10 +351,10 @@ struct TodayNextLessonView: View {
                                     .foregroundStyle(DS.Palette.accent)
                             }
                         }
-                        .padding(12)
+                        .padding(DS.Spacing.md)
                         .frame(minHeight: 46)
                         .background(selectedOpt == idx ? DS.Palette.accent.opacity(0.16) : DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
@@ -369,29 +369,29 @@ struct TodayNextLessonView: View {
                     }
                 } label: {
                     Text("提交并本地判分")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(DS.Typography.body.weight(.bold))
                         .frame(maxWidth: .infinity, minHeight: 46)
                         .background(selectedOpt == nil ? DS.Palette.card3 : DS.Palette.accent)
                         .foregroundStyle(selectedOpt == nil ? DS.Palette.text2 : Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .disabled(selectedOpt == nil)
                 .buttonStyle(.plain)
 
                 if submitted, let pick = selectedOpt {
                     let ok = pick == lesson.answerIndex
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text(ok ? "回答正确 · 已幂等记入学习积分" : "判断偏差 · 建议回听讲解后复核")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(ok ? DS.Palette.success : DS.Palette.warning)
                         Text("解析：\(lesson.explanation)")
-                            .font(.system(size: 13))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text2)
                     }
-                    .padding(10)
+                    .padding(DS.Spacing.control)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(DS.Palette.card3)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
             }
         }

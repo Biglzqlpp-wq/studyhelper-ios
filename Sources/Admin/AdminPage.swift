@@ -34,8 +34,8 @@ struct AdminPage: View {
     private func content(_ status: AdminStatus) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             DSCard {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Rectangle()
                             .fill(DS.Palette.success)
                             .frame(width: 5, height: 5)
@@ -47,7 +47,7 @@ struct AdminPage: View {
                         Spacer(minLength: 0)
                     }
                     Text(status.user ?? auth.accountName)
-                        .font(.system(size: 15, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.body.monospaced().weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text("下面的能力按服务端现有管理接口接入；切换账号后入口与接口都会失效。")
                         .font(DS.Typography.small)
@@ -57,9 +57,9 @@ struct AdminPage: View {
             }
 
             LSSection(index: "01", title: "审核与题库", trailing: "CONTENT")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(alignment: .leading, spacing: 0) {
                     LSRouteRow(title: "审核入库",
                                subtitle: "AI 初稿与待审条目的人工复核",
@@ -76,9 +76,9 @@ struct AdminPage: View {
             }
 
             LSSection(index: "02", title: "账号与资源", trailing: "OPS")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(alignment: .leading, spacing: 0) {
                     LSRouteRow(title: "成员管理",
                                subtitle: "查看账号、移除成员、清理过期访客",
@@ -107,9 +107,9 @@ struct AdminPage: View {
             }
 
             LSSection(index: "03", title: "邀请码", trailing: "INVITE")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 LSRouteRow(title: "邀请码管理",
                            subtitle: "生成、查看已用次数与有效期、吊销",
                            value: "进入", icon: "ticket") {
@@ -160,7 +160,7 @@ struct AdminLoadingCard: View {
 
     var body: some View {
         DSCard {
-            HStack(spacing: 9) {
+            HStack(spacing: DS.Spacing.sm) {
                 ProgressView().controlSize(.small)
                 Text(text)
                     .font(DS.Typography.small)
@@ -177,8 +177,8 @@ struct AdminErrorCard: View {
 
     var body: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(alignment: .top, spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.tight) {
                     Rectangle()
                         .fill(DS.Palette.danger)
                         .frame(width: 2)
@@ -206,7 +206,7 @@ struct AdminNotice: View {
     var tint: Color = DS.Palette.success
 
     var body: some View {
-        HStack(alignment: .top, spacing: 7) {
+        HStack(alignment: .top, spacing: DS.Spacing.tight) {
             Rectangle()
                 .fill(tint)
                 .frame(width: 2)
@@ -216,7 +216,7 @@ struct AdminNotice: View {
                 .lineSpacing(2)
             Spacer(minLength: 0)
         }
-        .padding(8)
+        .padding(DS.Spacing.sm)
         .background(DS.Palette.card3.opacity(0.4))
     }
 }
@@ -229,17 +229,17 @@ struct AdminKVRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: DS.Spacing.control) {
                 Text(label)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
                 Spacer(minLength: 6)
                 Text(value)
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.small.monospaced().weight(.medium))
                     .foregroundStyle(tint)
                     .multilineTextAlignment(.trailing)
             }
-            .padding(.vertical, 7)
+            .padding(.vertical, DS.Spacing.tight)
             if !last {
                 Rectangle()
                     .fill(DS.Palette.separator)
@@ -259,8 +259,8 @@ struct AdminTag: View {
             .font(DS.Typography.label)
             .tracking(0.6)
             .foregroundStyle(tint)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
+            .padding(.horizontal, DS.Spacing.tight)
+            .padding(.vertical, DS.Spacing.xxs)
             .background(tint.opacity(0.10))
             .overlay(Rectangle().stroke(tint.opacity(0.28), lineWidth: 1))
     }

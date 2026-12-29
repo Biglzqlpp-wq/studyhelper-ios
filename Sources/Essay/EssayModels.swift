@@ -171,8 +171,10 @@ struct EssayReport: Codable, Equatable {
 
     var ratio: Double { maxScore > 0 ? min(1, Double(total) / Double(maxScore)) : 0 }
     var isOffline: Bool { (evaluationSource ?? "").hasPrefix("offline") }
+    var isStructureCheck: Bool { isOffline && !isOfflineDeep }
     var isOfflineDeep: Bool { evaluationSource == "offline-deep" }
     var displayScoreText: String {
+        if isStructureCheck { return "结构体检" }
         if isOffline, let lo = scoreLow, let hi = scoreHigh {
             return "\(lo)–\(hi)"
         }

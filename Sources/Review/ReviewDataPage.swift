@@ -25,7 +25,7 @@ struct ReviewDataContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 LSKPI(label: "STRENGTH / 平均强度", value: "\(review.averageStrength)", hot: true)
                 LSKPI(label: "DUE / 今日到期", value: "\(ReviewEngine.todayDueCount(review.doc, today: today))")
                 LSKPI(label: "DONE / 今日完成", value: "\(review.todayDone)")
@@ -35,14 +35,14 @@ struct ReviewDataContent: View {
 
             LSSection(index: "01", title: "各科记忆强度", trailing: "\(review.subjectStats().count) 科")
             DSCard {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     if review.subjectStats().isEmpty {
                         Text("还没有复习目标。去知识网格选几个考点。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                     } else {
                         ForEach(review.subjectStats()) { stat in
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(stat.subject)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.subject(stat.subject))
@@ -64,12 +64,12 @@ struct ReviewDataContent: View {
             }
 
             LSSection(index: "02", title: "成绩档案", trailing: placement.canGenerateAdvice ? "可出攻略" : "\(placement.completedSubjects.count)/7")
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 if placement.hasAny {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         ForEach(KnowledgeSubject.allCases) { subject in
                             if let record = placement.latest(for: subject.rawValue) {
-                                HStack(spacing: 8) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     Text(subject.rawValue)
                                         .font(DS.Typography.body)
                                         .foregroundStyle(DS.Palette.subject(subject.rawValue))
@@ -84,11 +84,11 @@ struct ReviewDataContent: View {
                                         .lineLimit(1)
                                     if record.image != nil {
                                         Image(systemName: "photo")
-                                            .font(.system(size: 10))
+                                            .font(DS.Typography.micro)
                                             .foregroundStyle(DS.Palette.brass)
                                     }
                                 }
-                                .padding(.vertical, 5)
+                                .padding(.vertical, DS.Spacing.xs)
                                 .overlay(alignment: .bottom) {
                                     Rectangle().fill(DS.Palette.separator).frame(height: 1)
                                 }
@@ -108,7 +108,7 @@ struct ReviewDataContent: View {
             }
 
             LSSection(index: "03", title: "历史检测", trailing: "\(review.doc.logs.count)")
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     if review.doc.logs.isEmpty {
                         Text("还没有检测记录。")
@@ -128,11 +128,11 @@ struct ReviewDataContent: View {
     private func logRow(_ log: ReviewLog) -> some View {
         let target = review.doc.targets[log.key]
         let grade = ReviewGrade(rawValue: log.grade) ?? .hard
-        return HStack(alignment: .top, spacing: 8) {
+        return HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Rectangle()
                 .fill(grade.tint)
                 .frame(width: 3, height: 26)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(target?.name ?? log.key)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
@@ -146,7 +146,7 @@ struct ReviewDataContent: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text3)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -164,7 +164,7 @@ struct ReviewRetentionCard: View {
 
     var body: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "RETENTION / 未来 14 天聚合保持率",
                              tag: values.isEmpty ? "无目标" : "\(Int(average * 100))%")
                 if values.isEmpty {

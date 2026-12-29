@@ -23,13 +23,15 @@ struct EssayReportPage: View {
             LSPage(no: "15", en: "REPORT", title: "批改报告",
                    subtitle: entry.title,
                    sideTop: entry.kindLabel, sideBottom: EssayDate.label(entry.createdAt)) {
-                compactHeroHeader
+                if entry.report.isStructureCheck { checkHero } else { compactHeroHeader }
                 reportTabBar
 
                 switch activeTab {
                 case .overview:
-                    overviewSection
-                    EssayCoaching(entry:entry)
+                    if entry.report.isStructureCheck { selfCheck } else {
+                        overviewSection
+                        EssayCoaching(entry:entry)
+                    }
                 case .issues:
                     issuesSection
                 case .diff:
@@ -67,9 +69,40 @@ struct EssayReportPage: View {
 
     // MARK: - 紧凑分数头（离线显区间，扣分与个人基线直接并入头部）
 
+    private var checkHero: some View {
+        DSCard(padding: DS.Spacing.airy) {
+            VStack(alignment:.leading, spacing:DS.Layout.gutter) {
+                Label("离线结构体检",systemImage:"text.magnifyingglass").font(.headline)
+                Text("\(entry.report.count) \(entry.category.unit)").font(.largeTitle.bold()).monospacedDigit()
+                ProgressView(value:min(Double(entry.report.count)/Double(max(1,entry.report.targetCount)),1))
+                    .tint(DS.Palette.accent)
+                Text("参考篇幅 \(entry.report.targetCount) \(entry.category.unit) · 以题面为准")
+                    .font(.subheadline).foregroundStyle(DS.Palette.text3)
+            }
+        }
+    }
+
+    private var selfCheck: some View {
+        DSCard(padding:DS.Spacing.airy) {
+            VStack(alignment:.leading, spacing:DS.Layout.gutter) {
+                let found=entry.report.issues
+                Text(found.isEmpty ? "未发现明显的格式问题" : "\(found.count) 处建议核对").font(.headline)
+                Text("仅检查篇幅、分段与书写问题。要判断立意和表达质量，请回到原稿选择在线精批。")
+                    .font(.subheadline).foregroundStyle(DS.Palette.text2)
+                if entry.model == "ios-local-check-v2" {
+                    ForEach(entry.report.strategy,id:\.self) { cue in
+                        Label(cue,systemImage:"checkmark.circle").font(.body)
+                    }
+                }
+                Button(found.isEmpty ? "打开修改稿" : "对照原句检查") { activeTab = .issues }
+                    .buttonStyle(LSButtonStyle())
+            }
+        }
+    }
+
     private var compactHeroHeader: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(entry.report.displayScoreText)
                         .font(DS.Typography.numericLarge)
@@ -80,13 +113,13 @@ struct EssayReportPage: View {
                     Spacer()
                     Text(sourceBadgeTitle)
                         .font(DS.Typography.tag)
-                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                         .foregroundStyle(entry.report.isOffline ? DS.Palette.brass : DS.Palette.success)
                         .background((entry.report.isOffline ? DS.Palette.brass : DS.Palette.success).opacity(0.12))
                         .overlay(Rectangle().stroke(entry.report.isOffline ? DS.Palette.brass : DS.Palette.success, lineWidth: 1))
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Text(entry.report.overallBand).font(DS.Typography.small.weight(.semibold)).foregroundStyle(DS.Palette.brass)
                     Text("·").foregroundStyle(DS.Palette.text4)
                     Text("\(entry.report.count)/\(entry.report.targetCount) \(entry.category.unit)").font(DS.Typography.small).foregroundStyle(DS.Palette.text3)
@@ -104,7 +137,7 @@ struct EssayReportPage: View {
                     Text(note)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.success)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.success.opacity(0.08))
                 }
@@ -114,12 +147,12 @@ struct EssayReportPage: View {
 
     private var sourceBadgeTitle: String {
         if entry.report.isOfflineDeep { return "离线深评 · 本地模型" }
-        if entry.report.isOffline { return "离线快评 · 保形区间" }
+        if entry.report.isOffline { return "离线结构体检" }
         return "在线 AI 批改"
     }
 
     private var reportTabBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             ForEach(EssayReportTab.allCases, id: \.self) { tab in
                 Button {
                     activeTab = tab
@@ -128,7 +161,7 @@ struct EssayReportPage: View {
                     Text(tab.rawValue + badge)
                         .font(DS.Typography.small.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, DS.Spacing.sm)
                         .foregroundStyle(activeTab == tab ? DS.Palette.text1 : DS.Palette.text3)
                         .background(activeTab == tab ? DS.Palette.accentSoft : DS.Palette.card)
                         .overlay(Rectangle().stroke(activeTab == tab ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
@@ -143,12 +176,12 @@ struct EssayReportPage: View {
     private var overviewSection: some View {
         VStack(spacing: DS.Spacing.sm) {
             // 合并 3 维到一张紧凑维度卡（离线显示区间带）
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 12) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "DIMENSIONS · 评分维度与依据", tag: "\(entry.report.dimensions.count) 维")
                     ForEach(Array(entry.report.dimensions.enumerated()), id: \.element.id) { idx, dim in
                         if idx > 0 { Rectangle().fill(DS.Palette.separator).frame(height: 1) }
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             HStack {
                                 Text(dim.title).font(DS.Typography.bodyStrong).foregroundStyle(DS.Palette.text1)
                                 Text(dim.band).font(DS.Typography.tag).foregroundStyle(DS.Palette.brass)
@@ -189,8 +222,8 @@ struct EssayReportPage: View {
             }
 
             if let cons = entry.consistency, !cons.items.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         LSCardHeader(kicker: "L3 CONSISTENCY · 证据一致性核查", tag: "分歧 \(cons.items.count)")
                         ForEach(cons.items) { item in
                             Text("· \(item.detail)")
@@ -202,8 +235,8 @@ struct EssayReportPage: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "NEXT · 改进动作与优点", tag: "ACTION")
                     ForEach(Array(entry.report.strategy.enumerated()), id: \.offset) { idx, item in
                         Text("\(idx + 1). \(item)")
@@ -221,8 +254,8 @@ struct EssayReportPage: View {
             }
 
             if !entry.report.warnings.isEmpty {
-                DSCard(padding: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
+                DSCard(padding: DS.Spacing.control) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         ForEach(entry.report.warnings, id: \.self) { w in
                             Text("· \(w)").font(DS.Typography.small).foregroundStyle(DS.Palette.text4)
                         }
@@ -239,13 +272,13 @@ struct EssayReportPage: View {
             ForEach(Array(entry.report.issues.enumerated()), id: \.element.id) { idx, issue in
                 let isAcc = acceptedIds.contains(issue.id)
                 let isRej = rejectedIds.contains(issue.id)
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         HStack {
                             Text(String(format: "%02d", idx + 1)).font(DS.Typography.tag).foregroundStyle(DS.Palette.accent)
                             Text("第 \(issue.sentenceIndex) 句 · \(issue.typeLabel)").font(DS.Typography.label).foregroundStyle(DS.Palette.text3)
                             Spacer()
-                            Text(issue.severityLabel).font(DS.Typography.tag)
+                            Text(entry.report.isStructureCheck ? "请核对" : issue.severityLabel).font(DS.Typography.tag)
                                 .foregroundStyle(issue.severity == "high" ? DS.Palette.danger : DS.Palette.warning)
                         }
                         Text(issue.title).font(DS.Typography.bodyStrong).foregroundStyle(DS.Palette.text1)
@@ -253,18 +286,22 @@ struct EssayReportPage: View {
 
                         Text(issue.quote)
                             .font(DS.Typography.small).foregroundStyle(DS.Palette.text2)
-                            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(DS.Spacing.sm).frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.card3)
                             .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.danger.opacity(0.75)).frame(width: 2) }
 
+                        if !issue.upgraded.isEmpty {
+
                         Text(issue.upgraded)
                             .font(DS.Typography.small).foregroundStyle(DS.Palette.text1)
-                            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(DS.Spacing.sm).frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.success.opacity(0.08))
                             .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.success.opacity(0.7)).frame(width: 2) }
 
+                        }
+
                         if onSaveRevision != nil {
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Button {
                                     acceptedIds.insert(issue.id)
                                     rejectedIds.remove(issue.id)
@@ -292,17 +329,16 @@ struct EssayReportPage: View {
             }
 
             if let onSaveRevision {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "REVISION · 修改稿草稿（原文已冻结保留）", tag: "\(entry.category.count(in: draftRevision)) \(entry.category.unit)")
                         TextEditor(text: $draftRevision)
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text1)
                             .scrollContentBackground(.hidden)
                             .frame(minHeight: 140)
-                            .padding(8)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(DS.Spacing.sm)
+                            .studyPanel(DS.Palette.card3)
                         Button {
                             onSaveRevision(draftRevision, Array(acceptedIds), Array(rejectedIds))
                             activeTab = .diff
@@ -321,8 +357,8 @@ struct EssayReportPage: View {
     private var diffAndOriginalSection: some View {
         VStack(spacing: DS.Spacing.sm) {
             if let revs = entry.revisions, !revs.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "TRAJECTORY · 修改版本轨迹", tag: "\(revs.count) 版")
                         ForEach(revs) { rv in
                             HStack {
@@ -330,7 +366,7 @@ struct EssayReportPage: View {
                                 Text(EssayDate.label(rv.createdAt)).font(DS.Typography.tag).foregroundStyle(DS.Palette.text4)
                                 Spacer()
                                 if let rep = rv.localReport {
-                                    Text("\(rep.displayScoreText)/\(rep.maxScore)")
+                                    Text(rep.isStructureCheck ? "\(rep.issues.count) 处待核" : "\(rep.displayScoreText)/\(rep.maxScore)")
                                         .font(DS.Typography.numericSmall)
                                         .foregroundStyle(DS.Palette.success)
                                 }
@@ -342,8 +378,8 @@ struct EssayReportPage: View {
                 EssayRevisionChanges(entry:entry,revisions:revs)
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "ORIGINAL · 首次提交原文（永久冻结）", tag: "\(entry.report.count)\(entry.category.unit)")
                     if !entry.prompt.isEmpty {
                         Text(entry.prompt)
@@ -362,6 +398,10 @@ struct EssayReportPage: View {
     }
 
     private var shareText: String {
+        if entry.report.isStructureCheck {
+            return "离线结构体检 · \(entry.report.count)\(entry.category.unit)\n" +
+                entry.report.issues.map { "第\($0.sentenceIndex)句 · \($0.title)" }.joined(separator:"\n")
+        }
         var text = "Today OS 作文批改（\(sourceBadgeTitle)）\n\(entry.kindLabel)：\(entry.report.displayScoreText)/\(entry.report.maxScore) 分\n\n"
         text += entry.report.summary + "\n\n"
         for d in entry.report.dimensions {

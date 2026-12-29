@@ -59,7 +59,7 @@ private struct StudyTabStage: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .offset(y: allowsMotion && !active ? 4 : 0)
+            .environment(\.isStudyTabActive, active)
             .animation(active && allowsMotion ? .easeOut(duration: 0.16) : nil, value: active)
             .opacity(active ? 1 : 0)
             .allowsHitTesting(active)
@@ -73,12 +73,9 @@ private struct StudyTabStage: ViewModifier {
 struct RootTabView: View {
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
     @EnvironmentObject private var placement: PlacementStore
-    @EnvironmentObject private var store: LocalStore
-    @EnvironmentObject private var sync: SyncEngine
+    @State private var lowerInset: CGFloat = 0
     @ObservedObject private var flow = AppFlowCoordinator.shared
-    @ObservedObject private var appearance = TodayOSAppearanceStore.shared
     @ObservedObject private var navState = IndustrialNavState.shared
-    @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
     @AppStorage(AppSettingKey.tabBarAppearance) private var appearanceRaw = TabBarAppearance.glass.rawValue
     /// 懒加载保活集合：已访问过的 Tab 常驻内存不销毁，彻底根治切换导航栏卡顿
     @State private var mountedTabs: Set<Int> = [0]
@@ -117,8 +114,9 @@ struct RootTabView: View {
         }
         // 为导航预留触控空间，悬浮胶囊下方仍可透出滚动内容。
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            LSTabBar(selection: $flow.selectedTab, appearance: appearanceMode)
+            LSTabBar(selection: $flow.selectedTab, appearance: appearanceMode, bottomSafeArea: lowerInset)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { lowerInset = $0 }
         .overlay {
             GeminiPetOverlay()
         }
@@ -135,29 +133,19 @@ struct RootTabView: View {
         .tint(DS.Palette.accent)
         .sheet(item: $navState.sidebarRoute) { route in
             sidebarRouteSheet(route)
-                .environmentObject(store)
-                .environmentObject(sync)
                 .preferredColorScheme(tone.scheme)
         }
         .sheet(isPresented: $placement.showOnboarding) {
             PlacementOnboardingView()
                 .environmentObject(placement)
         }
-        .onChange(of: store.spaceID, initial: true) { old, new in
-            if old != new {
-                flow.activeSheet = nil
-                PocketAdvisor.shared.clear()
-            }
-            LocalPlannerV3Store.shared.activate(store: store)
-        }
+        .background { StudySpaceListener() }
         .sheet(item: $flow.activeSheet) { sheet in
             globalSheetView(sheet)
-                .environmentObject(store)
-                .environmentObject(sync)
                 .preferredColorScheme(tone.scheme)
         }
         .onReceive(NotificationCenter.default.publisher(for: .todayOSDeviceDidShake)) { _ in
-            guard appearance.shakeToInboxEnabled, flow.activeSheet == nil else { return }
+            guard TodayOSAppearanceStore.shared.shakeToInboxEnabled, flow.activeSheet == nil else { return }
             DSHaptics.tap()
             flow.activeSheet = .quickInbox
         }
@@ -225,6 +213,7 @@ struct LSTabBar: View {
     @Environment(\.studyUIStyle) private var uiStyle
     @Binding var selection: Int
     var appearance: TabBarAppearance = .glass
+    var bottomSafeArea: CGFloat = 0
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
     @Namespace private var tabIndicatorNS
@@ -247,11 +236,12 @@ struct LSTabBar: View {
     var body: some View {
         if uiStyle == .bento {
             floatingBar
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Layout.inset)
+                .padding(.top, DS.Spacing.xs)
+                .padding(.bottom, -min(10, max(0, bottomSafeArea - 18)))
         } else {
             buttons
-                .padding(.horizontal, 8)
+                .padding(.horizontal, DS.Spacing.sm)
                 .background {
                     TabBarBackground(appearance: appearance)
                         .ignoresSafeArea(edges: .bottom)
@@ -269,11 +259,11 @@ struct LSTabBar: View {
 
     @ViewBuilder
     private var floatingBar: some View {
-        let content = buttons.padding(5)
-        if appearance == .solid || reduceTransparency {
+        let content = buttons.padding(DS.Spacing.xs)
+        if appearance == .solid || reduceTransparency || ProcessInfo.processInfo.isLowPowerModeEnabled {
             content
                 .background(DS.Palette.card, in: Capsule())
-                .overlay(Capsule().stroke(DS.Palette.separator, lineWidth: 1))
+
         } else if #available(iOS 26.0, *) {
             content.glassEffect(.regular.interactive(), in: Capsule())
         } else {
@@ -282,14 +272,14 @@ struct LSTabBar: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DS.Spacing.xs) {
             ForEach(items.indices, id: \.self) { i in
                 let active = selection == i
                 Button {
                     DSHaptics.tap()
                     selection = i
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: DS.Spacing.xxs) {
                         ZStack {
                             if active && uiStyle == .classic {
                                 Capsule()
@@ -310,8 +300,7 @@ struct LSTabBar: View {
                             .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .padding(.top, 5)
-                    .padding(.bottom, 3)
+                    .padding(.vertical, DS.Spacing.xxs)
                     .contentShape(Rectangle())
                     .background {
                         if uiStyle == .bento && active {
@@ -322,7 +311,7 @@ struct LSTabBar: View {
                     }
                     .overlay(alignment: .top) {
                         if active && uiStyle == .classic {
-                            HStack(spacing: 2) {
+                            HStack(spacing: DS.Spacing.xxs) {
                                 Rectangle()
                                     .fill(DS.Palette.accent)
                                     .frame(width: 18, height: 2)
@@ -408,5 +397,21 @@ private struct TabBarBackground: View {
             LinearGradient(colors: [.clear, (scheme == .dark ? Color.black : DS.Palette.cold).opacity(scheme == .dark ? 0.35 : 0.06)],
                            startPoint: .top, endPoint: .bottom)
         }
+    }
+}
+
+private struct StudySpaceListener: View {
+    @EnvironmentObject private var store: LocalStore
+    var body:some View {
+        Color.clear.allowsHitTesting(false)
+            .onChange(of:store.spaceID,initial:true) { old,new in
+                if old != new {
+                    AppFlowCoordinator.shared.activeSheet=nil
+                    IndustrialNavState.shared.sidebarOpen=false
+                    IndustrialNavState.shared.sidebarRoute=nil
+                    PocketAdvisor.shared.clear()
+                }
+                LocalPlannerV3Store.shared.activate(store:store)
+            }
     }
 }

@@ -595,7 +595,7 @@ struct MistakeBookPage: View {
         let desktop = store.desktopRecallItems()
         let due = rows.filter { store.recall("ios:" + $0.id).ready }
         return DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Text("独立作答 · 变式 · 延迟复测").font(DS.Typography.bodyStrong)
                 Text("原题独立答对后做同考点变式，至少隔 24 小时再验证。手动归档不提供独立证据。")
                     .font(DS.Typography.caption).foregroundStyle(DS.Palette.text3)
@@ -608,10 +608,10 @@ struct MistakeBookPage: View {
                             Button {
                                 offlineRedo = task
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                     Text(task.subjectText + " · " + task.pointText).font(.subheadline)
                                     Text(store.recall("win:" + task.id).summary).font(.caption).foregroundStyle(DS.Palette.text3)
-                                }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 7)
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, DS.Spacing.tight)
                             }
                         }
                     }
@@ -625,13 +625,13 @@ struct MistakeBookPage: View {
         return NavigationLink {
             MistakeWeeklyPage()
         } label: {
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         LSCardHeader(kicker: "WEEKLY / 错因周报", tag: summary.isEmpty ? "本周无错题" : "\(summary.total) 次")
                         Spacer(minLength: 4)
                         Text("›")
-                            .font(.system(size: 14))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text5)
                     }
                     if summary.isEmpty {
@@ -639,7 +639,7 @@ struct MistakeBookPage: View {
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                     } else {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(summary.top) { item in
                                 Chip(text: "\(item.tag.shortTitle) \(item.count)",
                                      tint: item.tag.color)
@@ -658,7 +658,7 @@ struct MistakeBookPage: View {
 
     private var statsCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "MISTAKE MAP / 错题分布", tag: "\(rows.count)")
                 LSStatStrip(items: [
                     .init(value: "\(rows.count)", label: "错题总数", hot: true),
@@ -681,7 +681,7 @@ struct MistakeBookPage: View {
             .sorted { $0.count > $1.count }
             .prefix(5)
         let maxCount = max(1, grouped.map(\.count).max() ?? 1)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text("按考点分布")
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text5)
@@ -691,7 +691,7 @@ struct MistakeBookPage: View {
                     .foregroundStyle(DS.Palette.text5)
             } else {
                 ForEach(Array(grouped)) { item in
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(item.id)
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text3)
@@ -718,15 +718,15 @@ struct MistakeBookPage: View {
     private var trendStats: some View {
         let days = lastSevenDays()
         let maxCount = max(1, days.map(\.count).max() ?? 1)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text("最近 7 天错题趋势")
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text5)
-            HStack(alignment: .bottom, spacing: 6) {
+            HStack(alignment: .bottom, spacing: DS.Spacing.tight) {
                 ForEach(days) { day in
-                    VStack(spacing: 4) {
+                    VStack(spacing: DS.Spacing.xs) {
                         Text(day.count == 0 ? "" : "\(day.count)")
-                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.semibold))
                             .foregroundStyle(DS.Palette.text4)
                         ZStack(alignment: .bottom) {
                             Rectangle()
@@ -763,7 +763,7 @@ struct MistakeBookPage: View {
 
     private var statusChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(StatusFilter.allCases, id: \.rawValue) { item in
                     chip(item.title,
                          selected: status == item,
@@ -777,7 +777,7 @@ struct MistakeBookPage: View {
 
     private var subjectChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 chip("全部科目", selected: subject.isEmpty, tint: DS.Palette.accent) {
                     subject = ""
                     point = ""
@@ -794,7 +794,7 @@ struct MistakeBookPage: View {
 
     private var pointChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 chip("全部考点", selected: point.isEmpty, tint: DS.Palette.cold) {
                     point = ""
                 }
@@ -816,8 +816,8 @@ struct MistakeBookPage: View {
                 .font(DS.Typography.label)
                 .tracking(0.5)
                 .foregroundStyle(selected ? .white : DS.Palette.text3)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
                 .background(selected ? tint : .clear)
                 .overlay {
                     Rectangle().stroke(selected ? tint : DS.Palette.separator, lineWidth: 1)
@@ -829,9 +829,9 @@ struct MistakeBookPage: View {
     // MARK: 列表
 
     private func mistakeRow(_ record: ExamMistakeRecord) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 5) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.xs) {
                     Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
                     if record.pointText != "未归类" {
                         Chip(text: record.pointText)
@@ -854,7 +854,7 @@ struct MistakeBookPage: View {
                     .foregroundStyle(record.mastered ? DS.Palette.text4 : DS.Palette.text1)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("错因：\(record.reason.isEmpty ? "未标注" : record.reason)")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -876,7 +876,7 @@ struct MistakeBookPage: View {
 
     private var importCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "IMPORT / 补充来源", tag: "拍照")
                 Text("拍照或从相册选图，识别题干后手动补齐科目、考点与答案，直接入错题本。")
                     .font(DS.Typography.small)
@@ -919,7 +919,7 @@ struct MistakeDetailSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     metaCard
                     stemCard
                     Text(store.recall("ios:" + record.id).summary)
@@ -930,7 +930,7 @@ struct MistakeDetailSheet: View {
                         reasonCard
                     }.onChange(of: showSolution) { _, visible in if visible { sawSolution = true } }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("错题详情")
@@ -983,8 +983,8 @@ struct MistakeDetailSheet: View {
 
     private var metaCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.xs) {
                     Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
                     Chip(text: record.pointText)
                     Chip(text: record.typeText)
@@ -1013,7 +1013,7 @@ struct MistakeDetailSheet: View {
 
     private var stemCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "QUESTION / 原题")
                 Text(record.stem)
                     .font(DS.Typography.body)
@@ -1021,9 +1021,9 @@ struct MistakeDetailSheet: View {
                     .lineSpacing(4)
                     .textSelection(.enabled)
                 ForEach(record.options, id: \.k) { option in
-                    HStack(alignment: .top, spacing: 7) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Text(option.k.uppercased())
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.semibold))
                             .foregroundStyle(DS.Palette.text4)
                         Text(option.v)
                             .font(DS.Typography.small)
@@ -1036,8 +1036,8 @@ struct MistakeDetailSheet: View {
 
     private var answerCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     Text("我的答案")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -1046,7 +1046,7 @@ struct MistakeDetailSheet: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(record.given.isEmpty ? DS.Palette.text5 : DS.Palette.danger)
                 }
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     Text("正确答案")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -1056,7 +1056,7 @@ struct MistakeDetailSheet: View {
                         .foregroundStyle(record.answer.isEmpty ? DS.Palette.warning : DS.Palette.success)
                 }
                 if !record.analysis.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("解析")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text5)
@@ -1072,26 +1072,26 @@ struct MistakeDetailSheet: View {
 
     private var reasonCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "REASON / 错因")
                 Text("先选一类错因，周报会按这里汇总；自由文本只作补充。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(MistakeReasonTag.allCases) { item in
                             Button {
                                 tag = item
                             } label: {
-                                HStack(spacing: 4) {
+                                HStack(spacing: DS.Spacing.xs) {
                                     Image(systemName: item.icon)
-                                        .font(.system(size: 9, weight: .semibold))
+                                        .font(DS.Typography.micro.weight(.semibold))
                                     Text(item.title)
-                                        .font(.system(size: 10.5, weight: .medium))
+                                        .font(DS.Typography.micro.weight(.medium))
                                 }
                                 .foregroundStyle(tag == item ? DS.Palette.text1 : DS.Palette.text4)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, DS.Spacing.sm)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background {
                                     Rectangle().fill(tag == item ? item.color.opacity(0.18) : DS.Palette.card3)
                                 }
@@ -1108,10 +1108,10 @@ struct MistakeDetailSheet: View {
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(1...3)
-                    .padding(8)
+                    .padding(DS.Spacing.sm)
                     .background(DS.Palette.accent.opacity(0.03))
                     .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(["概念不清", "计算失误", "审题不清", "思路缺失"], id: \.self) { preset in
                         Button {
                             reason = preset
@@ -1134,7 +1134,7 @@ struct MistakeDetailSheet: View {
     }
 
     private var actions: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DS.Spacing.sm) {
             Button {
                 showRedo = true
             } label: {
@@ -1146,7 +1146,7 @@ struct MistakeDetailSheet: View {
             Button {
                 showVariant = true
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: "arrow.triangle.2.circlepath")
                     Text("同类变式 + 二次复盘")
                 }
@@ -1157,7 +1157,7 @@ struct MistakeDetailSheet: View {
             Button {
                 openInkAnnotation()
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: "pencil.tip.crop.circle")
                     Text("圈画这道题（Apple Pencil）")
                 }
@@ -1237,7 +1237,7 @@ struct MistakeRedoSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     Text(record.subjectText + " · " + record.pointText).font(.headline)
                     Text(progress.summary).font(.footnote).foregroundStyle(DS.Palette.brass)
                     if progress.stage >= 1 && !revealed {
@@ -1248,7 +1248,7 @@ struct MistakeRedoSheet: View {
                     if paperVariant {
                         Text("在原卷或教辅中选一道不同的题，写出关键步骤。")
                         TextField("教辅、卷号和题号", text: $reference).disabled(revealed)
-                            .padding(11).background(DS.Palette.card)
+                            .padding(DS.Spacing.control).background(DS.Palette.card)
                     } else {
                         Text(record.stem.isEmpty ? "请对照原卷作答，再写一条关键步骤。" : record.stem)
                             .font(.body).fixedSize(horizontal: false, vertical: true)
@@ -1259,7 +1259,7 @@ struct MistakeRedoSheet: View {
                     response
                     if revealed { resultCard }
                     if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(DS.Palette.brass) }
-                }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(DS.Spacing.lg).frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(DS.Palette.canvas.ignoresSafeArea())
@@ -1272,11 +1272,11 @@ struct MistakeRedoSheet: View {
     }
 
     private var response: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             if record.options.isEmpty || paperVariant {
                 TextField("写出答案或关键步骤", text: $given, axis: .vertical)
                     .lineLimit(2...7).disabled(revealed)
-                    .padding(12).background(DS.Palette.card)
+                    .padding(DS.Spacing.md).background(DS.Palette.card)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
@@ -1312,7 +1312,7 @@ struct MistakeRedoSheet: View {
 
     private var resultCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text(paperVariant || record.answer.isEmpty ? "请核对纸上的标准答案。" : "参考答案　" + record.answer)
                     .font(.headline).foregroundStyle(DS.Palette.brass)
                 if !paperVariant && !record.analysis.isEmpty { Text(record.analysis).font(.subheadline) }
@@ -1427,7 +1427,7 @@ struct MistakeImportSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     sourceCard
                     basicCard
                     contentCard
@@ -1450,7 +1450,7 @@ struct MistakeImportSheet: View {
                     .disabled(!canSave)
                     .opacity(canSave ? 1 : 0.5)
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("拍照导入错题")
@@ -1481,12 +1481,12 @@ struct MistakeImportSheet: View {
 
     private var sourceCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "PHOTO / 题目图片", tag: recognizing ? "识别中" : "可选")
                 Text("拍照或选相册图片，自动识别题干；答案和考点可以手动补。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         showCamera = true
                     } label: {
@@ -1511,10 +1511,10 @@ struct MistakeImportSheet: View {
 
     private var basicCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "META / 分类")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(subjects, id: \.self) { name in
                             Button {
                                 subject = name
@@ -1527,7 +1527,7 @@ struct MistakeImportSheet: View {
                 }
                 field("科目", "例如：数学", text: $subject)
                 field("考点", "例如：导数与单调性", text: $point)
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("题型")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -1547,13 +1547,13 @@ struct MistakeImportSheet: View {
 
     private var contentCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "CONTENT / 题目与答案")
                 field("题干", "识别后可在这里修改", text: $stem, lines: 4...12)
                 field("我的答案", "当时写的答案（可空）", text: $given)
                 field("正确答案", "必填", text: $answer)
                 field("解析", "可空", text: $analysis, lines: 2...6)
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("错因")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -1572,7 +1572,7 @@ struct MistakeImportSheet: View {
 
     private func field(_ title: String, _ placeholder: String,
                        text: Binding<String>, lines: ClosedRange<Int> = 1...3) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(title)
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text5)
@@ -1580,7 +1580,7 @@ struct MistakeImportSheet: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text1)
                 .lineLimit(lines)
-                .padding(8)
+                .padding(DS.Spacing.sm)
                 .background(DS.Palette.accent.opacity(0.03))
                 .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
         }

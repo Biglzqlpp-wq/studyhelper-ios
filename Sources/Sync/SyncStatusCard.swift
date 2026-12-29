@@ -40,7 +40,7 @@ struct SyncStatusCard: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         DSHaptics.tap()
                         showQRPair = true

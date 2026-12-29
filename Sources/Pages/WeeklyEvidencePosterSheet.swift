@@ -4,6 +4,7 @@ import UIKit
 // MARK: - #16 一键生成「本周真实学习证据周报长图」（默认隐藏具体考分，暗黑/纯白双风格）
 
 struct WeeklyEvidencePosterSheet: View {
+    var inStack = false
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: LocalStore
     @ObservedObject private var studio = StudyStudioStore.shared
@@ -36,10 +37,13 @@ struct WeeklyEvidencePosterSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if inStack { reportPage } else { NavigationStack { reportPage } }
+    }
+    private var reportPage: some View {
+        Group {
             LSPage(no: "WEEK", en: "EVIDENCE POSTER", title: "本周学习证据周报",
                    subtitle: "不晒考分不制造焦虑，用真实投入、攻克的漏洞和独立做题证据给自己正反馈。",
-                   sideTop: hideExactScores ? "隐分" : "完整", sideBottom: "PNG", back: false) {
+                   sideTop: hideExactScores ? "隐分" : "完整", sideBottom: "PNG", back: inStack) {
 
                 DSCard(padding: 12) {
                     VStack(spacing: 8) {

@@ -9,7 +9,7 @@ private enum EssayWorkspaceTab: String, CaseIterable {
 }
 
 private enum EssayGradeMode: String, CaseIterable {
-    case local = "快评·离线"
+    case local = "结构体检"
     case deep = "深评·电脑"
     case online = "在线·AI"
 }
@@ -22,7 +22,7 @@ struct EssayPage: View {
     @StateObject private var essays = EssayStore()
 
     @State private var activeTab: EssayWorkspaceTab = .write
-    @State private var gradeMode: EssayGradeMode = .local
+    @State private var gradeMode: EssayGradeMode = .online
     @State private var aiConsent = false
     @State private var promptExpanded = false
     @State private var historyFilter: EssayKind? = nil
@@ -36,7 +36,7 @@ struct EssayPage: View {
     var body: some View {
         VStack(spacing: 0) {
             LSPage(no: "14", en: "ESSAY LAB", title: "作文工坊",
-                   subtitle: "离线秒出区间快评，连电脑可跑本地深评或在线精批。",
+                   subtitle: "先按题面检查原稿，再选择如何批改。",
                    sideTop: "CN / EN", sideBottom: "TODAY OS") {
                 topSegmentBar
 
@@ -120,12 +120,12 @@ struct EssayPage: View {
     // MARK: - 顶部 3 分段
 
     private var topSegmentBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             ForEach(EssayWorkspaceTab.allCases, id: \.self) { tab in
                 Button {
                     withAnimation(.easeInOut(duration: 0.16)) { activeTab = tab }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Text(tab.rawValue)
                             .font(DS.Typography.bodyStrong)
                         if tab == .history && !essays.historyRows.isEmpty {
@@ -134,7 +134,7 @@ struct EssayPage: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, DS.Spacing.sm)
                     .foregroundStyle(activeTab == tab ? DS.Palette.text1 : DS.Palette.text3)
                     .background(activeTab == tab ? DS.Palette.accentSoft : DS.Palette.card)
                     .overlay(Rectangle().stroke(activeTab == tab ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
@@ -149,7 +149,7 @@ struct EssayPage: View {
     private var writeView: some View {
         VStack(spacing: DS.Spacing.sm) {
             // 单行题型切换
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(EssayKind.allCases) { kind in
                     Button {
                         essays.selectedKind = kind
@@ -158,7 +158,7 @@ struct EssayPage: View {
                         Text("\(kind.shortTitle) · \(kind.mark)分")
                             .font(DS.Typography.small.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
+                            .padding(.vertical, DS.Spacing.tight)
                             .foregroundStyle(essays.selectedKind == kind ? DS.Palette.brass : DS.Palette.text3)
                             .background(essays.selectedKind == kind ? DS.Palette.brass.opacity(0.10) : DS.Palette.card)
                             .overlay(Rectangle().stroke(essays.selectedKind == kind ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -174,14 +174,14 @@ struct EssayPage: View {
             }.disabled(essays.busy)
 
             // 折叠式题目/材料条
-            DSCard(padding: 10) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.control) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Button {
                         withAnimation(.easeInOut(duration: 0.18)) { promptExpanded.toggle() }
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Image(systemName: promptExpanded ? "chevron.down" : "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(DS.Typography.micro.weight(.semibold))
                                 .foregroundStyle(DS.Palette.brass)
                             Text("题目/材料")
                                 .font(DS.Typography.small.weight(.semibold))
@@ -209,17 +209,16 @@ struct EssayPage: View {
                         .foregroundStyle(DS.Palette.text1)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 76)
-                        .padding(8)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.sm)
+                        .studyPanel(DS.Palette.card3)
                     }
                 }
             }
 
             // 唯一主焦点：正文工作区（顶栏嵌拍照/相册/清空）
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text("作文正文")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -233,10 +232,9 @@ struct EssayPage: View {
                         } label: {
                             Label("拍照", systemImage: "camera")
                                 .font(DS.Typography.small)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .foregroundStyle(DS.Palette.text2)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
                         .buttonStyle(.plain)
                         .disabled(recognizing || essays.busy)
@@ -244,10 +242,9 @@ struct EssayPage: View {
                         PhotosPicker(selection: $pickerItems, maxSelectionCount: 3, matching: .images) {
                             Label("相册", systemImage: "photo")
                                 .font(DS.Typography.small)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .foregroundStyle(DS.Palette.text2)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
                         .disabled(recognizing || essays.busy)
 
@@ -257,8 +254,8 @@ struct EssayPage: View {
                                 images.removeAll()
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.system(size: 12))
-                                    .padding(5)
+                                    .font(DS.Typography.small)
+                                    .padding(DS.Spacing.xs)
                                     .foregroundStyle(DS.Palette.text4)
                             }
                             .buttonStyle(.plain)
@@ -266,7 +263,7 @@ struct EssayPage: View {
                     }
 
                     if !images.isEmpty {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(images) { item in
                                 Image(uiImage: item.image)
                                     .resizable().scaledToFill()
@@ -292,15 +289,14 @@ struct EssayPage: View {
                     .foregroundStyle(DS.Palette.text1)
                     .scrollContentBackground(.hidden)
                     .frame(minHeight: 230)
-                    .padding(10)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(DS.Spacing.control)
+                    .studyPanel(DS.Palette.card3)
                     .disabled(essays.busy)
 
                     let cnt = essays.selectedKind.count(in: essays.draft.text)
                     let target = essays.selectedKind.targetCount
                     let ratio = min(1.0, Double(cnt) / Double(max(1, target)))
-                    VStack(spacing: 4) {
+                    VStack(spacing: DS.Spacing.xs) {
                         ProgressView(value: ratio)
                             .tint(cnt >= target ? DS.Palette.success : DS.Palette.brass)
                             .scaleEffect(x: 1, y: 0.6, anchor: .center)
@@ -328,8 +324,8 @@ struct EssayPage: View {
     // MARK: - 底部固定悬浮行动栏
 
     private var stickyActionBar: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(spacing: DS.Spacing.sm) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(EssayGradeMode.allCases, id: \.self) { m in
                     Button {
                         gradeMode = m
@@ -337,7 +333,7 @@ struct EssayPage: View {
                         Text(m.rawValue)
                             .font(DS.Typography.tag)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                             .foregroundStyle(gradeMode == m ? DS.Palette.text1 : DS.Palette.text4)
                             .background(gradeMode == m ? DS.Palette.card3 : Color.clear)
                             .overlay(Rectangle().stroke(gradeMode == m ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -381,10 +377,10 @@ struct EssayPage: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(LSButtonStyle())
-            .disabled(essays.busy || recognizing)
+            .disabled(essays.busy || recognizing || (gradeMode == .online && !aiConsent))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.control)
         .background(DS.Palette.card)
         .overlay(alignment: .top) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -394,7 +390,7 @@ struct EssayPage: View {
     private var actionButtonTitle: String {
         if essays.busy { return essays.progressHint ?? "正在分析作文…" }
         switch gradeMode {
-        case .local: return "立即本地快评（<1s · 断网可用）"
+        case .local: return "检查结构与硬伤"
         case .deep: return "电脑离线深评（qwen2.5:1.5b · 0 Token）"
         case .online: return "发起在线 AI 深度批改"
         }
@@ -405,7 +401,7 @@ struct EssayPage: View {
     private var historyView: some View {
         VStack(spacing: DS.Spacing.sm) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     filterChip(title: "全部", kind: nil)
                     ForEach(EssayKind.allCases) { k in
                         filterChip(title: k.shortTitle, kind: k)
@@ -415,8 +411,8 @@ struct EssayPage: View {
 
             let rows = essays.historyRows.filter { historyFilter == nil || $0.category == historyFilter }
             if rows.isEmpty {
-                DSCard(padding: 16) {
-                    Text("暂无匹配的批改记录。完成一篇快评或在线批改后，这里会保留原文、修改稿与区间轨迹。")
+                DSCard(padding: DS.Layout.gutter) {
+                    Text("暂无匹配的批改记录。完成体检或精批后可在这里对照原文与修改稿。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                 }
@@ -431,10 +427,10 @@ struct EssayPage: View {
                             }
                         }
                     } label: {
-                        DSCard(padding: 12) {
-                            HStack(alignment: .center, spacing: 10) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
+                        DSCard(padding: DS.Spacing.md) {
+                            HStack(alignment: .center, spacing: DS.Spacing.control) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                    HStack(spacing: DS.Spacing.tight) {
                                         Text(row.kindLabel).font(DS.Typography.tag).foregroundStyle(DS.Palette.brass)
                                         Text(EssayDate.label(row.createdAt)).font(DS.Typography.tag).foregroundStyle(DS.Palette.text4)
                                         if (row.revisionCount ?? 0) > 0 {
@@ -448,11 +444,12 @@ struct EssayPage: View {
                                         .lineLimit(1)
                                 }
                                 Spacer()
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text("\(row.total)/\(row.maxScore)")
+                                VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
+                                    let check = (row.primarySource ?? "").hasPrefix("offline") && row.primarySource != "offline-deep"
+                                        Text(check ? "\(row.count)\(row.category.unit)" : "\(row.total)/\(row.maxScore)")
                                         .font(DS.Typography.numericSmall)
                                         .foregroundStyle(DS.Palette.text1)
-                                    Text(row.overallBand)
+                                    Text(check ? "结构体检" : row.overallBand)
                                         .font(DS.Typography.tag)
                                         .foregroundStyle(DS.Palette.text4)
                                 }
@@ -471,7 +468,7 @@ struct EssayPage: View {
         } label: {
             Text(title)
                 .font(DS.Typography.small)
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                 .foregroundStyle(historyFilter == kind ? DS.Palette.text1 : DS.Palette.text3)
                 .background(historyFilter == kind ? DS.Palette.accentSoft : DS.Palette.card)
                 .overlay(Rectangle().stroke(historyFilter == kind ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
@@ -483,11 +480,11 @@ struct EssayPage: View {
 
     private var growthView: some View {
         VStack(spacing: DS.Spacing.sm) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "GROWTH · 作文成长档案", tag: "\(essays.entries.count) 篇本机")
                     ForEach(EssayKind.allCases) { k in
-                        let sub = essays.entries.filter { $0.category == k }
+                        let sub = essays.entries.filter { $0.category == k && !$0.report.isStructureCheck }
                         let avg = sub.isEmpty ? 0 : sub.reduce(0) { $0 + $1.report.total } / sub.count
                         HStack {
                             Text(k.title).font(DS.Typography.bodyStrong).foregroundStyle(DS.Palette.text2)
@@ -502,8 +499,8 @@ struct EssayPage: View {
 
             let allTags = essays.entries.flatMap { $0.report.suspectedTags ?? [] }
             let freq = Dictionary(grouping: allTags, by: { $0 }).mapValues(\.count).sorted { $0.value > $1.value }
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "WEAKNESS · 高频疑似弱项", tag: "\(freq.count) 项")
                     if freq.isEmpty {
                         Text("积累 2 篇以上批改记录后，这里会自动汇总你的高频弱项与连续 3 篇修正率。")

@@ -53,7 +53,7 @@ struct ScanPage: View {
             }
 
             if let text = busyHint {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     ProgressView().tint(DS.Palette.text2)
                     Text(text)
                         .font(DS.Typography.small)
@@ -96,14 +96,14 @@ struct ScanPage: View {
 
     private var emptyCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 LSCardHeader(kicker: "SCAN / 扫描", tag: "LOCAL")
 
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: DS.Spacing.control) {
                     Image(systemName: "doc.viewfinder")
-                        .font(.system(size: 26, weight: .light))
+                        .font(DS.Typography.display.weight(.light))
                         .foregroundStyle(DS.Palette.accentBright)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("连续拍摄多页纸张")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text2)
@@ -131,7 +131,7 @@ struct ScanPage: View {
     }
 
     private var pagesCard: some View {
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
                 LSCardHeader(kicker: "PAGES / 页面", tag: "已选 \(selectedPages.count) / \(pages.count)")
                 HStack {
@@ -146,7 +146,7 @@ struct ScanPage: View {
                     .font(DS.Typography.bodyStrong)
                     .foregroundStyle(DS.Palette.accentBright)
                 }
-                    .padding(.bottom, 8)
+                    .padding(.bottom, DS.Spacing.sm)
 
                 ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
                     pageRow(index: index, page: page)
@@ -159,13 +159,13 @@ struct ScanPage: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
-                .padding(.top, 10)
+                .padding(.top, DS.Spacing.control)
             }
         }
     }
 
     private func pageRow(index: Int, page: ScannedPage) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: DS.Spacing.control) {
             Button {
                 previewPage = page
             } label: {
@@ -179,16 +179,16 @@ struct ScanPage: View {
                     Text(String(format: "%02d", index + 1))
                         .font(DS.Typography.tag)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
+                        .padding(.horizontal, DS.Spacing.xs)
+                        .padding(.vertical, DS.Spacing.xxs)
                         .background(Color.black.opacity(0.65))
                 }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("预览第 \(index + 1) 页")
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.tight) {
                     Button {
                         guard pages.indices.contains(index), pages[index].id == page.id else { return }
                         pages[index].included.toggle()
@@ -223,7 +223,7 @@ struct ScanPage: View {
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     smallButton("旋转", icon: "rotate.right") {
                         guard pages.indices.contains(index) else { return }
                         pages[index].rotate()
@@ -242,9 +242,9 @@ struct ScanPage: View {
                         pendingDelete = index
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(DS.Palette.danger)
-                            .padding(6)
+                            .padding(DS.Spacing.tight)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("删除第 \(index + 1) 页")
@@ -252,24 +252,24 @@ struct ScanPage: View {
                 }
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
     }
 
     private func filterChips(index: Int, page: ScannedPage) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: DS.Spacing.xs) {
             ForEach(ScanFilter.allCases) { filter in
                 Button {
                     guard pages.indices.contains(index) else { return }
                     pages[index].setFilter(filter)
                 } label: {
                     Text(filter.title)
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(page.filter == filter ? DS.Palette.text1 : DS.Palette.text4)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.xs)
                         .background(page.filter == filter
                                     ? DS.Palette.accentSoft
                                     : Color.white.opacity(0.02))
@@ -286,15 +286,15 @@ struct ScanPage: View {
             Button {
                 toggleHandwriting(index: index)
             } label: {
-                HStack(spacing: 3) {
+                HStack(spacing: DS.Spacing.xxs) {
                     Image(systemName: page.removeHandwriting ? "eraser.fill" : "eraser")
                         .font(.system(size: 8))
                     Text("去手写")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                 }
                 .foregroundStyle(page.removeHandwriting ? DS.Palette.text1 : DS.Palette.text4)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
+                .padding(.horizontal, DS.Spacing.tight)
+                .padding(.vertical, DS.Spacing.xs)
                 .background(page.removeHandwriting
                             ? DS.Palette.accentSoft
                             : Color.white.opacity(0.02))
@@ -315,15 +315,15 @@ struct ScanPage: View {
                              icon: String,
                              action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 3) {
+            HStack(spacing: DS.Spacing.xxs) {
                 Image(systemName: icon)
                     .font(.system(size: 8))
                 Text(title)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
             }
             .foregroundStyle(DS.Palette.text3)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
+            .padding(.horizontal, DS.Spacing.tight)
+            .padding(.vertical, DS.Spacing.xs)
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -334,7 +334,7 @@ struct ScanPage: View {
 
     private var exportCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "EXPORT / 导出", tag: "A4 · \(selectedPages.count) 页")
                 Toggle("PDF 页码", isOn: $numberPDF)
                     .font(DS.Typography.small)
@@ -348,7 +348,7 @@ struct ScanPage: View {
                 }
                 .buttonStyle(LSButtonStyle())
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     secondaryButton("导出图片", icon: "photo.on.rectangle") {
                         exportImages()
                     }
@@ -386,15 +386,15 @@ struct ScanPage: View {
                                  icon: String,
                                  action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: DS.Spacing.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 10))
+                    .font(DS.Typography.micro)
                 Text(title)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
             }
             .foregroundStyle(DS.Palette.text2)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
+            .padding(.vertical, DS.Spacing.sm)
             .background(Color.white.opacity(0.02))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
@@ -449,7 +449,7 @@ struct ScanPage: View {
     private func previewSheet(_ page: ScannedPage) -> some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 HStack {
                     Text("\(page.filter.title) · \(page.sizeText)")
                         .font(DS.Typography.label)
@@ -459,13 +459,13 @@ struct ScanPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text3)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
+                .padding(.horizontal, DS.Layout.gutter)
+                .padding(.top, DS.Spacing.md)
 
                 Image(uiImage: previewImage ?? page.thumbnail)
                     .resizable()
                     .scaledToFit()
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, DS.Spacing.md)
 
                 Spacer(minLength: 0)
             }

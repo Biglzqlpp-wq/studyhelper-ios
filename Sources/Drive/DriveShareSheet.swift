@@ -60,9 +60,9 @@ struct DriveShareCreateSheet: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "VALIDITY / 有效期")
-                    HStack(spacing: 7) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(options) { option in
                             Button {
                                 days = option.days
@@ -74,7 +74,7 @@ struct DriveShareCreateSheet: View {
                                                      ? DS.Palette.text1
                                                      : DS.Palette.text3)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 9)
+                                    .padding(.vertical, DS.Spacing.sm)
                                     .background(days == option.days
                                                 ? DS.Palette.accentSoft
                                                 : Color.white.opacity(0.02))
@@ -97,20 +97,20 @@ struct DriveShareCreateSheet: View {
 
             if let linkText {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "LINK / 分享地址",
                                      tag: expiresText.map { "EXP \($0)" })
                         Text(linkText)
-                            .font(.system(size: 10, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced())
                             .foregroundStyle(DS.Palette.text2)
                             .textSelection(.enabled)
                             .lineSpacing(3)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(Color.white.opacity(0.025))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 UIPasteboard.general.string = linkText
                                 copied = true
@@ -124,10 +124,10 @@ struct DriveShareCreateSheet: View {
                                 ShareLink(item: url) {
                                     Text("系统分享")
                                         .frame(maxWidth: .infinity)
-                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .font(DS.Typography.micro.weight(.semibold))
                                         .foregroundStyle(DS.Palette.text2)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
+                                        .padding(.horizontal, DS.Spacing.control)
+                                        .padding(.vertical, DS.Spacing.sm)
                                         .background {
                                             CutCornerShape(cut: DS.Radius.cutSmall)
                                                 .stroke(DS.Palette.hairline, lineWidth: 1)
@@ -150,12 +150,12 @@ struct DriveShareCreateSheet: View {
             Button {
                 Task { await create() }
             } label: {
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     if busy {
                         ProgressView().tint(DS.Palette.text2)
                     } else {
                         Image(systemName: "link")
-                            .font(.system(size: 11))
+                            .font(DS.Typography.micro)
                     }
                     Text(busy ? "正在生成…" : (linkText == nil ? "生成链接" : "重新生成"))
                 }
@@ -169,7 +169,7 @@ struct DriveShareCreateSheet: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, DS.Spacing.xxs)
         }
         .studyToneColorScheme()
     }
@@ -214,10 +214,10 @@ struct DriveShareRow: View {
     var onRevoke: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.tight) {
                 Image(systemName: share.isExpired ? "link.badge.plus" : "link")
-                    .font(.system(size: 10))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(share.isExpired ? DS.Palette.text5 : DS.Palette.accent)
                 Text(share.name)
                     .font(DS.Typography.bodyStrong)
@@ -233,12 +233,12 @@ struct DriveShareRow: View {
             }
 
             Text(urlText)
-                .font(.system(size: 9, design: .monospaced))
+                .font(DS.Typography.micro.monospaced())
                 .foregroundStyle(DS.Palette.text4)
                 .lineLimit(1)
                 .textSelection(.enabled)
 
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 smallButton("复制", action: onCopy)
                 smallButton("打开", action: onOpen)
                 if canRead {
@@ -247,10 +247,10 @@ struct DriveShareRow: View {
                 Spacer(minLength: 4)
                 Button(action: onRevoke) {
                     Text("撤销")
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(DS.Palette.danger)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.xs)
                         .overlay(Rectangle().stroke(DS.Palette.danger.opacity(0.40), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
@@ -260,7 +260,7 @@ struct DriveShareRow: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text5)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, DS.Spacing.control)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -269,10 +269,10 @@ struct DriveShareRow: View {
     private func smallButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 9.5, weight: .semibold))
+                .font(DS.Typography.micro.weight(.semibold))
                 .foregroundStyle(DS.Palette.text3)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.xs)
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)

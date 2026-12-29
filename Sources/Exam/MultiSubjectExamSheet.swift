@@ -48,29 +48,28 @@ struct MultiSubjectExamSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             LSCardHeader(kicker: "EXAM · 考试信息", tag: "\(parsedItems.count) 科已填")
                             TextField("考试名称（如 高二第二次月考）", text: $examName)
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text1)
-                                .padding(10)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                .padding(DS.Spacing.control)
+                                .studyPanel(DS.Palette.card3)
                             DatePicker("考试日期", selection: $examDate, displayedComponents: .date)
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text2)
                         }
                     }
 
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 10) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             LSCardHeader(kicker: "SUBJECTS · 多科一次录入",
                                          tag: totalFull > 0 ? String(format: "%.1f / %.0f", totalScore, totalFull) : "待填")
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.control) {
                                 ForEach(subjectDefs, id: \.name) { def in
-                                    VStack(alignment: .leading, spacing: 4) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                         Text("\(def.name) / \(Int(def.full))")
                                             .font(DS.Typography.small)
                                             .foregroundStyle(DS.Palette.text3)
@@ -81,9 +80,8 @@ struct MultiSubjectExamSheet: View {
                                         .keyboardType(.decimalPad)
                                         .font(DS.Typography.body)
                                         .foregroundStyle(DS.Palette.text1)
-                                        .padding(8)
-                                        .background(DS.Palette.card3)
-                                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                        .padding(DS.Spacing.sm)
+                                        .studyPanel(DS.Palette.card3)
                                     }
                                 }
                             }
@@ -93,7 +91,7 @@ struct MultiSubjectExamSheet: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("录入整次考试")

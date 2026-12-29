@@ -12,8 +12,8 @@ struct EssayDeskTools: View {
     private var kit: EssayKit { EssayKit.kit(kind) }
 
     var body: some View {
-        DSCard(padding:12) {
-            VStack(alignment:.leading,spacing:12) {
+        DSCard(padding:DS.Spacing.md) {
+            VStack(alignment:.leading,spacing:DS.Spacing.md) {
                 HStack {
                     Button("提纲与词库",systemImage:open ? "chevron.up" : "chevron.down") {
                         open.toggle()
@@ -94,8 +94,8 @@ struct EssayCoaching: View {
     let entry: EssayEntry
     private var kit: EssayKit { EssayKit.kit(entry.category) }
     var body: some View {
-        DSCard(padding:14) {
-            VStack(alignment:.leading,spacing:12) {
+        DSCard(padding:DS.Layout.gutter) {
+            VStack(alignment:.leading,spacing:DS.Spacing.md) {
                 LSCardHeader(kicker:"逐段复核",tag:"段落")
                 ForEach(kit.paragraphs(entry)) { row in
                     Text("\(row.id+1) · "+row.lead).font(.subheadline.bold())
@@ -120,15 +120,15 @@ struct EssayRevisionChanges: View {
     let revisions: [EssayRevision]
     @State private var selected = -1
     var body: some View {
-        DSCard(padding:12) {
-            VStack(alignment:.leading,spacing:8) {
+        DSCard(padding:DS.Spacing.md) {
+            VStack(alignment:.leading,spacing:DS.Spacing.sm) {
                 let index = revisions.indices.contains(selected) ? selected : revisions.count-1
                 if revisions.indices.contains(index) {
                     let result = EssayKit.comparison(entry,revisions[index].text)
                     Picker("对比一稿",selection:Binding(get:{index},set:{selected = $0})) {
                         ForEach(revisions.indices,id:\.self) { i in Text("改稿 \(i+1)").tag(i) }
                     }
-                    Text("同一离线规则估分　\(result.before) → \(result.after)").font(.headline)
+                    Text("同一规则待核项　\(result.before) → \(result.after)").font(.headline)
                     ForEach(result.edits.indices,id:\.self) { i in
                         let removed = result.edits[i].hasPrefix("−")
                         Text(result.edits[i]).font(.subheadline).strikethrough(removed)

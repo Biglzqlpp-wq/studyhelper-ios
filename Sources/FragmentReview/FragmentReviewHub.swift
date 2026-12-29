@@ -44,7 +44,7 @@ struct FragmentReviewHub: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("怎么用")
                         .font(DS.Typography.label)
                         .tracking(1.4)

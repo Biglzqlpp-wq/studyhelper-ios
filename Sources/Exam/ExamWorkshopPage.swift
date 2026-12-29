@@ -64,7 +64,7 @@ struct ExamWorkshopPage: View {
 
     private var statusCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "EXAM BANK / 题库",
                              tag: store.loadState == .loading ? "LOADING" : (store.isOfflineBank ? "LOCAL OFFLINE" : "SERVER"))
                 LSStatStrip(items: [
@@ -75,7 +75,7 @@ struct ExamWorkshopPage: View {
                 Text(store.connectionText)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Text(store.hotSyncText.isEmpty
                          ? "本机离线缓存：\(LocalExamBank.shared.allQuestions().count) 题"
                          : store.hotSyncText)
@@ -98,7 +98,7 @@ struct ExamWorkshopPage: View {
 
     private var loadingCard: some View {
         DSCard {
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 ProgressView().tint(DS.Palette.accent)
                 Text("正在连接服务端读取题库…")
                     .font(DS.Typography.small)
@@ -109,8 +109,8 @@ struct ExamWorkshopPage: View {
     }
 
     private var timedPractice: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Button {
                     let selected = store.bank.filter { store.selectedIDs.contains($0.id) }
                     let subject = store.selectedSubject.isEmpty ? "数学" : store.selectedSubject
@@ -135,16 +135,16 @@ struct ExamWorkshopPage: View {
     }
 
     private func noticeBanner(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Image(systemName: "checkmark.seal")
-                .font(.system(size: 11))
+                .font(DS.Typography.micro)
                 .foregroundStyle(DS.Palette.success)
             Text(text)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(11)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.success.opacity(0.07))
         .overlay(Rectangle().stroke(DS.Palette.success.opacity(0.30), lineWidth: 1))
     }
@@ -152,7 +152,7 @@ struct ExamWorkshopPage: View {
     // MARK: - 科目
 
     private var subjectSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "01", title: "选择科目", trailing: "\(store.subjects.count)")
             if store.subjects.isEmpty {
                 EmptyStateView(icon: "tray",
@@ -160,7 +160,7 @@ struct ExamWorkshopPage: View {
                                message: "先在电脑端「试卷工坊」导入或抓取题目，再回到这里组卷。")
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(store.subjects) { subject in
                             Button {
                                 Task { await store.selectSubject(subject.name) }
@@ -173,7 +173,7 @@ struct ExamWorkshopPage: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, DS.Spacing.xxs)
                 }
             }
         }
@@ -182,10 +182,10 @@ struct ExamWorkshopPage: View {
     // MARK: - 智能组卷
 
     private var smartSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "02", title: "智能组卷", trailing: store.smartTotalText)
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "SMART PAPER / 考点配比", tag: store.smartModeTag)
                     Text("按考点、题型、难度配比从题库选题；空考点明确标注「题目待补」，不会拿别科题硬凑。")
                         .font(DS.Typography.label)
@@ -217,7 +217,7 @@ struct ExamWorkshopPage: View {
 
     private var blueprintChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 Button {
                     store.selectedBlueprintID = ""
                 } label: {
@@ -243,7 +243,7 @@ struct ExamWorkshopPage: View {
     }
 
     private var typeCountRows: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: DS.Spacing.tight) {
             countRow("单项选择", $store.singleCount, range: 0...20)
             countRow("填空题", $store.fillCount, range: 0...10)
             countRow("解答题", $store.solveCount, range: 0...15)
@@ -253,7 +253,7 @@ struct ExamWorkshopPage: View {
     private func countRow(_ title: String,
                           _ value: Binding<Int>,
                           range: ClosedRange<Int>) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Text(title)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
@@ -262,7 +262,7 @@ struct ExamWorkshopPage: View {
                 if value.wrappedValue > range.lowerBound { value.wrappedValue -= 1 }
             } label: {
                 Image(systemName: "minus")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DS.Typography.micro.weight(.bold))
                     .foregroundStyle(DS.Palette.text3)
                     .frame(width: 26, height: 24)
                     .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
@@ -278,7 +278,7 @@ struct ExamWorkshopPage: View {
                 if value.wrappedValue < range.upperBound { value.wrappedValue += 1 }
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(DS.Typography.micro.weight(.bold))
                     .foregroundStyle(DS.Palette.text3)
                     .frame(width: 26, height: 24)
                     .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
@@ -288,7 +288,7 @@ struct ExamWorkshopPage: View {
     }
 
     private var difficultyChips: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             Text("难度")
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
@@ -306,7 +306,7 @@ struct ExamWorkshopPage: View {
     }
 
     private func blueprintSummary(_ blueprint: ExamBlueprint) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text("\(blueprint.count) 题 · \(blueprint.minutes) 分钟 · 目标 \(blueprint.totalScore) 分")
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text2)
@@ -320,8 +320,8 @@ struct ExamWorkshopPage: View {
         Button {
             Task { await store.preparePointPicker() }
         } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: DS.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("考点范围")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text2)
@@ -334,21 +334,20 @@ struct ExamWorkshopPage: View {
                     ProgressView().tint(DS.Palette.accent)
                 } else {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(DS.Palette.text5)
                 }
             }
-            .padding(10)
-            .background(DS.Palette.card3)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .padding(DS.Spacing.control)
+            .studyPanel(DS.Palette.card3)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
     private var aiRow: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text("AI 增强")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text2)
@@ -357,7 +356,7 @@ struct ExamWorkshopPage: View {
                     .foregroundStyle(DS.Palette.text5)
             }
             Spacer(minLength: 4)
-            HStack(spacing: 5) {
+            HStack(spacing: DS.Spacing.xs) {
                 Button {
                     store.aiEnabled = true
                 } label: {
@@ -392,7 +391,7 @@ struct ExamWorkshopPage: View {
 
     private func smartReportCard(_ report: ExamSmartReport) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "REPORT / 组卷报告",
                              tag: "\(report.filled)/\(report.requested)")
                 LSStatStrip(items: [
@@ -400,7 +399,7 @@ struct ExamWorkshopPage: View {
                     .init(value: "\(report.coverageCount)", label: "覆盖考点"),
                     .init(value: "\(report.emptyCount)", label: "空考点")
                 ])
-                HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.xs) {
                     Chip(text: aiTagText,
                          tint: (store.smartAI?.used ?? false) ? DS.Palette.success : DS.Palette.cold)
                     if let relaxed = report.relaxed,
@@ -444,12 +443,12 @@ struct ExamWorkshopPage: View {
     // MARK: - 题目
 
     private var bankSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "03", title: "题库选题", trailing: "已选 \(store.selectedIDs.count)")
 
             if store.bankLoading {
                 DSCard {
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         ProgressView().tint(DS.Palette.accent)
                         Text("正在读取「\(store.selectedSubject)」题目…")
                             .font(DS.Typography.small)
@@ -462,7 +461,7 @@ struct ExamWorkshopPage: View {
                 EmptyStateView(icon: "tray", title: "这个科目还没有题",
                                message: "题库里「\(store.selectedSubject)」暂时没有可用的题，换一科或在电脑端补题。")
             } else {
-                DSCard(padding: 12) {
+                DSCard(padding: DS.Spacing.md) {
                     VStack(spacing: 0) {
                         ForEach(store.bank) { question in
                             bankRow(question)
@@ -481,7 +480,7 @@ struct ExamWorkshopPage: View {
         return Button {
             store.toggle(question.id)
         } label: {
-            HStack(alignment: .top, spacing: 9) {
+            HStack(alignment: .top, spacing: DS.Spacing.sm) {
                 ZStack {
                     Rectangle()
                         .fill(selected ? DS.Palette.accent : .clear)
@@ -495,15 +494,15 @@ struct ExamWorkshopPage: View {
                     }
                 }
                 .frame(width: 14, height: 14)
-                .padding(.top, 2)
+                .padding(.top, DS.Spacing.xxs)
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text(question.stem)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text2)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
-                    HStack(spacing: 5) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Chip(text: question.typeLabel,
                              tint: question.type == "single" ? DS.Palette.cold : DS.Palette.text3)
                         if let first = question.knowledge.first {
@@ -516,7 +515,7 @@ struct ExamWorkshopPage: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 9)
+            .padding(.vertical, DS.Spacing.sm)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -557,14 +556,14 @@ struct ExamWorkshopPage: View {
     // MARK: - 历史
 
     private var historySection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "04", title: "历史试卷", trailing: "\(store.papers.count)")
 
             if store.papers.isEmpty {
                 EmptyStateView(icon: "doc.text", title: "还没有历史试卷",
                                message: "第一次组卷成功后，这里会出现可再次查看与导出的试卷。")
             } else {
-                DSCard(padding: 12) {
+                DSCard(padding: DS.Spacing.md) {
                     VStack(spacing: 0) {
                         ForEach(store.papers) { paper in
                             historyRow(paper)
@@ -579,8 +578,8 @@ struct ExamWorkshopPage: View {
         Button {
             Task { await store.openPaper(paper) }
         } label: {
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: DS.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text(paper.title)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text1)
@@ -594,7 +593,7 @@ struct ExamWorkshopPage: View {
                 if store.loadingPaperID == paper.id {
                     ProgressView().tint(DS.Palette.accent)
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xxs) {
                         Text("\(paper.totalScore)")
                             .font(DS.Typography.numericSmall)
                             .foregroundStyle(DS.Palette.success)
@@ -604,7 +603,7 @@ struct ExamWorkshopPage: View {
                     }
                 }
             }
-            .padding(.vertical, 9)
+            .padding(.vertical, DS.Spacing.sm)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -1053,8 +1052,8 @@ private struct ExamPointPickerSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(store.pointScopeText)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
@@ -1066,19 +1065,19 @@ private struct ExamPointPickerSheet: View {
                     }
 
                     if store.pointsLoading {
-                        HStack(spacing: 9) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ProgressView().tint(DS.Palette.accent)
                             Text("正在读取考点…")
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text3)
                         }
-                        .padding(.top, 20)
+                        .padding(.top, DS.Spacing.airy)
                     } else if store.points.isEmpty {
                         EmptyStateView(icon: "tray",
                                        title: "这个科目还没有考点底座",
                                        message: "可以先用全科题库组卷；补齐考点后会在这里出现。")
                     } else {
-                        DSCard(padding: 12) {
+                        DSCard(padding: DS.Spacing.md) {
                             VStack(spacing: 0) {
                                 ForEach(store.points) { point in
                                     pointRow(point)
@@ -1090,7 +1089,7 @@ private struct ExamPointPickerSheet: View {
                             .foregroundStyle(DS.Palette.text5)
                     }
                 }
-                .padding(14)
+                .padding(DS.Spacing.md)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("选择考点")
@@ -1111,7 +1110,7 @@ private struct ExamPointPickerSheet: View {
         return Button {
             store.togglePoint(point.id)
         } label: {
-            HStack(alignment: .top, spacing: 9) {
+            HStack(alignment: .top, spacing: DS.Spacing.sm) {
                 ZStack {
                     Rectangle()
                         .fill(selected ? DS.Palette.accent : .clear)
@@ -1125,9 +1124,9 @@ private struct ExamPointPickerSheet: View {
                     }
                 }
                 .frame(width: 14, height: 14)
-                .padding(.top, 2)
+                .padding(.top, DS.Spacing.xxs)
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text(point.name)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text2)
@@ -1142,7 +1141,7 @@ private struct ExamPointPickerSheet: View {
                 Chip(text: point.empty ? "题目待补" : "\(point.count) 题",
                      tint: point.empty ? DS.Palette.warning : DS.Palette.text3)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, DS.Spacing.sm)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1)

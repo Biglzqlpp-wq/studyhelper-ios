@@ -162,14 +162,14 @@ struct GeminiPetOverlay: View {
 
     private var floatingPetView: some View {
         let baseScale = pet.currentForm.displayScale
-        return VStack(spacing: 4) {
+        return VStack(spacing: DS.Spacing.xs) {
             if !pet.bubbleText.isEmpty {
                 Text(pet.bubbleText)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DS.Typography.micro.weight(.medium))
                     .foregroundStyle(DS.Palette.text1)
                     .multilineTextAlignment(.leading)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .padding(.vertical, DS.Spacing.tight)
                     .frame(maxWidth: 196, alignment: .leading)
                     .background(DS.Palette.card.opacity(0.96))
                     .overlay(Rectangle().stroke(DS.Palette.brass, lineWidth: 1))
@@ -198,7 +198,7 @@ struct GeminiPetOverlay: View {
 
                 ForEach(sparks) { sp in
                     Text(sp.symbol)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(DS.Typography.caption.weight(.bold))
                         .foregroundStyle(sp.color)
                         .offset(x: sparkExpanded ? sp.dx : 0, y: sparkExpanded ? sp.dy : 0)
                         .rotationEffect(.degrees(sparkExpanded ? sp.rot : 0))
@@ -211,7 +211,7 @@ struct GeminiPetOverlay: View {
             .onTapGesture { pet.pet(sync: sync, auth: auth) }
             .onLongPressGesture(minimumDuration: 0.35) { DSHaptics.tap(); pet.showSheet = true }
 
-            HStack(spacing: 3) {
+            HStack(spacing: DS.Spacing.xxs) {
                 miniActionButton("学习助手", tint: DS.Palette.brass) {
                     DSHaptics.tap()
                     AppFlowCoordinator.shared.activeSheet = .pocketAdvisor
@@ -220,7 +220,7 @@ struct GeminiPetOverlay: View {
                 miniActionButton("喂鱼", tint: DS.Palette.text2) { pet.feed(sync: sync, auth: auth) }
                 miniActionButton("收起", tint: DS.Palette.text3) { pet.collapsed = true }
             }
-            .padding(3)
+            .padding(DS.Spacing.xxs)
             .background(DS.Palette.card.opacity(0.95))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
@@ -228,19 +228,19 @@ struct GeminiPetOverlay: View {
 
     private func miniActionButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(tint).padding(.horizontal, 5).padding(.vertical, 3)
+            Text(title).font(DS.Typography.micro.weight(.semibold)).foregroundStyle(tint).padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
         }
         .buttonStyle(.plain)
     }
 
     private var collapsedPill: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             Image(systemName: "location.north.circle.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(DS.Typography.body.weight(.semibold))
                 .foregroundStyle(DS.Palette.brass)
-            Text("学习助手").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.Palette.text1)
+            Text("学习助手").font(DS.Typography.small.weight(.semibold)).foregroundStyle(DS.Palette.text1)
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
+        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
         .background(DS.Palette.card.opacity(0.96))
         .overlay(Rectangle().stroke(DS.Palette.brass, lineWidth: 1))
         .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
@@ -297,28 +297,28 @@ struct GeminiPetHubPage: View {
     }
 
     private var heroCard: some View {
-        DSCard(padding: 14) {
-            HStack(spacing: 14) {
+        DSCard(padding: DS.Layout.gutter) {
+            HStack(spacing: DS.Spacing.md) {
                 ZStack {
                     Rectangle().fill(Color(red: 0.08, green: 0.10, blue: 0.15))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     if let img = pet.spriteImage(for: pet.activeSpriteKey) ?? pet.spriteImage(for: "bigcat_sit") {
-                        Image(uiImage: img).resizable().scaledToFit().padding(6)
+                        Image(uiImage: img).resizable().scaledToFit().padding(DS.Spacing.tight)
                     }
                 }
                 .frame(width: 124, height: 136)
                 .onTapGesture { pet.pet(sync: sync, auth: auth) }
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         Text("LV.\(pet.state.level) · \(pet.levelTitle)")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
                         Spacer()
                         Button("改名") { draftName = pet.state.name; showRenameAlert = true }
-                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(DS.Palette.accent)
+                            .font(DS.Typography.micro.weight(.semibold)).foregroundStyle(DS.Palette.accent)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         statBox("小鱼干", "\(pet.state.fish)")
                         statBox("好感度", "\(pet.state.affection)/\(pet.nextThreshold)")
                         statBox("陪伴", "\(pet.state.totalFocusMinutes)分")
@@ -331,27 +331,27 @@ struct GeminiPetHubPage: View {
                     }
                     .frame(height: 6)
                     Text("心情 \(pet.state.mood)/100 · 摸头 \(pet.state.petCount) · 喂食 \(pet.state.feedCount) · 连签 \(pet.state.signStreak) 天")
-                        .font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
+                        .font(DS.Typography.micro).foregroundStyle(DS.Palette.text3)
                 }
             }
         }
     }
 
     private func statBox(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 9.5)).foregroundStyle(DS.Palette.text4)
-            Text(value).font(.system(size: 12.5, weight: .bold, design: .monospaced)).foregroundStyle(DS.Palette.text1)
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            Text(title).font(DS.Typography.micro).foregroundStyle(DS.Palette.text4)
+            Text(value).font(DS.Typography.small.monospaced().weight(.bold)).foregroundStyle(DS.Palette.text1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(6)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(DS.Spacing.tight)
         .background(Color.white.opacity(0.04))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
     private var actionCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "INTERACT · 伴学互动", tag: "SYNC")
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button { pet.pet(sync: sync, auth: auth) } label: { Text("摸摸头 +5").frame(maxWidth: .infinity, minHeight: 38) }
                         .buttonStyle(LSButtonStyle(kind: .primary))
                     Button { pet.feed(sync: sync, auth: auth) } label: { Text("喂小鱼干 -10").frame(maxWidth: .infinity, minHeight: 38) }
@@ -361,24 +361,24 @@ struct GeminiPetHubPage: View {
                 }
                 HStack {
                     Text(pet.statusNote.isEmpty ? "她会自己找事干（巡逻、洗脸、写笔记、逗小白猫），进度三端同步。" : pet.statusNote)
-                        .font(.system(size: 11.5)).foregroundStyle(DS.Palette.brass)
+                        .font(DS.Typography.small).foregroundStyle(DS.Palette.brass)
                     Spacer()
                     Button("立即同步") { Task { await pet.syncNow(sync: sync, auth: auth, silent: false) } }
-                        .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.Palette.accent)
+                        .font(DS.Typography.small.weight(.semibold)).foregroundStyle(DS.Palette.accent)
                 }
             }
         }
     }
 
     private var morphAndModulesCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "MORPH · 形态变身（全无损原画）", tag: pet.currentForm.label)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
                     ForEach(GeminiPetForm.allCases) { f in
                         let on = pet.currentForm == f
                         Button { pet.morph(to: f) } label: {
-                            Text(f.label).font(.system(size: 12, weight: .bold))
+                            Text(f.label).font(DS.Typography.small.weight(.bold))
                                 .foregroundStyle(on ? Color.black : DS.Palette.text1)
                                 .frame(maxWidth: .infinity, minHeight: 36)
                                 .background(on ? DS.Palette.brass : Color.white.opacity(0.05))
@@ -388,11 +388,11 @@ struct GeminiPetHubPage: View {
                     }
                 }
 
-                LSCardHeader(kicker: "BIG CAT · 星轨大猫 9 动作模组", tag: "HD").padding(.top, 4)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                LSCardHeader(kicker: "BIG CAT · 星轨大猫 9 动作模组", tag: "HD").padding(.top, DS.Spacing.xs)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
                     ForEach(bigCatActs, id: \.label) { item in
                         Button { pet.startActivity(item.act, forceForm: .bigcat) } label: {
-                            Text(item.label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.Palette.text1)
+                            Text(item.label).font(DS.Typography.small.weight(.semibold)).foregroundStyle(DS.Palette.text1)
                                 .frame(maxWidth: .infinity, minHeight: 32)
                                 .background(Color(red: 0.48, green: 0.42, blue: 0.94).opacity(0.22))
                                 .overlay(Rectangle().stroke(Color(red: 0.65, green: 0.56, blue: 1.0).opacity(0.6), lineWidth: 1))
@@ -401,11 +401,11 @@ struct GeminiPetHubPage: View {
                     }
                 }
 
-                LSCardHeader(kicker: "GIRL · 猫娘日常动作模组", tag: "HD").padding(.top, 4)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
+                LSCardHeader(kicker: "GIRL · 猫娘日常动作模组", tag: "HD").padding(.top, DS.Spacing.xs)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
                     ForEach(girlActs, id: \.label) { item in
                         Button { pet.startActivity(item.act, forceForm: .girl) } label: {
-                            Text(item.label).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(DS.Palette.text2)
+                            Text(item.label).font(DS.Typography.small.weight(.semibold)).foregroundStyle(DS.Palette.text2)
                                 .frame(maxWidth: .infinity, minHeight: 32)
                                 .background(Color.white.opacity(0.04))
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -415,18 +415,18 @@ struct GeminiPetHubPage: View {
                 }
 
                 Toggle("自主生活（她会自己找事干）", isOn: $pet.autonomousLife)
-                    .font(.system(size: 13)).tint(DS.Palette.brass).padding(.top, 4)
+                    .font(DS.Typography.caption).tint(DS.Palette.brass).padding(.top, DS.Spacing.xs)
                 Toggle("在屏幕上显示悬浮星轨猫娘", isOn: $pet.visible)
-                    .font(.system(size: 13)).tint(DS.Palette.brass)
+                    .font(DS.Typography.caption).tint(DS.Palette.brass)
             }
         }
     }
 
     private var expressionCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "EXPRESSIONS · 原画高清微表情", tag: "04")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.sm), count: 4), spacing: DS.Spacing.sm) {
                     ForEach(exprItems, id: \.key) { item in
                         Button {
                             if item.key == "expr_wink" { pet.pet(sync: sync, auth: auth) }
@@ -434,13 +434,13 @@ struct GeminiPetHubPage: View {
                             else if item.key == "expr_playful" { pet.startActivity(.play, forceForm: .girl) }
                             else { pet.startActivity(.study, forceForm: .girl) }
                         } label: {
-                            VStack(spacing: 4) {
+                            VStack(spacing: DS.Spacing.xs) {
                                 if let img = pet.spriteImage(for: item.key) {
                                     Image(uiImage: img).resizable().scaledToFill().frame(height: 62).clipped()
                                 }
-                                Text(item.label).font(.system(size: 10, weight: .medium)).foregroundStyle(DS.Palette.text2)
+                                Text(item.label).font(DS.Typography.micro.weight(.medium)).foregroundStyle(DS.Palette.text2)
                             }
-                            .padding(4).background(Color.white.opacity(0.04))
+                            .padding(DS.Spacing.xs).background(Color.white.opacity(0.04))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
@@ -451,15 +451,15 @@ struct GeminiPetHubPage: View {
     }
 
     private var linesCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "BOND LINES · 已解锁专属台词", tag: "\(pet.state.level)/\(GeminiPetStore.unlockLines.count)")
                 ForEach(Array(GeminiPetStore.unlockLines.enumerated()), id: \.offset) { idx, line in
                     let unlocked = idx < pet.state.level
                     Text(unlocked ? "★ \(line)" : "🔒 Lv.\(idx + 1) 好感度升级后解锁专属台词...")
-                        .font(.system(size: 12))
+                        .font(DS.Typography.small)
                         .foregroundStyle(unlocked ? DS.Palette.text1 : DS.Palette.text4)
-                        .padding(.vertical, 4).padding(.leading, 8)
+                        .padding(.vertical, DS.Spacing.xs).padding(.leading, DS.Spacing.sm)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .leading) { Rectangle().fill(unlocked ? DS.Palette.brass : DS.Palette.separator).frame(width: 2) }
                 }

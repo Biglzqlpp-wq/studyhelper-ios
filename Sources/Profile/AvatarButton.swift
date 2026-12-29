@@ -142,16 +142,16 @@ struct AvatarCropView: View {
             ZStack {
                 Color(hex: 0x070708).ignoresSafeArea()
 
-                VStack(spacing: 16) {
-                    VStack(spacing: 5) {
+                VStack(spacing: DS.Layout.gutter) {
+                    VStack(spacing: DS.Spacing.xs) {
                         Text("调整头像")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(DS.Typography.reading.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                         Text("拖动与双指缩放，框内区域会存成 512×512")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
                     }
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
 
                     ZStack {
                         Image(uiImage: source)
@@ -194,7 +194,7 @@ struct AvatarCropView: View {
                             .foregroundStyle(DS.Palette.danger)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             dismiss()
                         } label: {
@@ -209,11 +209,11 @@ struct AvatarCropView: View {
                         }
                         .buttonStyle(LSButtonStyle())
                     }
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
 
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, DS.Spacing.airy)
             }
         }
         .studyToneColorScheme()

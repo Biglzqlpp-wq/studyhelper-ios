@@ -35,15 +35,15 @@ struct AdminDriveView: View {
             }
 
             LSSection(index: "01", title: "清理动作", trailing: "CLEAN")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
-            VStack(spacing: 8) {
+            VStack(spacing: DS.Spacing.sm) {
                 ForEach(modes, id: \.0) { item in
                     Button {
                         confirmMode = item.0
                     } label: {
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(item.1)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text2)
@@ -54,8 +54,8 @@ struct AdminDriveView: View {
                             Spacer(minLength: 0)
                             if busy { ProgressView().controlSize(.mini) }
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 9)
+                        .padding(.horizontal, DS.Spacing.control)
+                        .padding(.vertical, DS.Spacing.sm)
                         .frame(maxWidth: .infinity)
                         .background(DS.Palette.card3.opacity(0.55))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -67,7 +67,7 @@ struct AdminDriveView: View {
 
             if let notice {
                 AdminNotice(text: notice, tint: notice.hasPrefix("已") ? DS.Palette.success : DS.Palette.danger)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
         }
         .task { await load() }
@@ -103,7 +103,7 @@ struct AdminDriveView: View {
     private func userList(_ usage: AdminDriveUsage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             LSSection(index: "00", title: "账号用量", trailing: "BY USER")
-                .padding(.top, 16)
+                .padding(.top, DS.Layout.gutter)
 
             DSCard {
                 VStack(alignment: .leading, spacing: 0) {
@@ -112,7 +112,7 @@ struct AdminDriveView: View {
                         Text("暂无云盘数据。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                     } else {
                         ForEach(Array(users.enumerated()), id: \.element.id) { index, row in
                             AdminKVRow(label: row.user,

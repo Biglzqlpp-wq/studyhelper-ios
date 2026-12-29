@@ -140,7 +140,7 @@ struct HabitSyncLine: View {
     @ObservedObject private var studio = StudyStudioStore.shared
     @State private var count = 0
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             GuideSentence(before: "近 56 天有 \(count) 条学习样本，", link: habits.busy ? "同步中" : "合并两端习惯", after: "后用于估时和排序。") {
                 Task { await habits.refresh(store: store, sync: sync, manual: true) }
             }.disabled(habits.busy)

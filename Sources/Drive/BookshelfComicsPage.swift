@@ -439,7 +439,7 @@ struct BookshelfComicsPage: View {
 
             // 电子书与漫画馆工业艺术视觉头卡
             let isDay = (colorScheme == .light)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text("LIBRARY & COMICS · 静谧阅读馆")
                     .font(DS.Typography.tag)
                     .foregroundStyle(isDay ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
@@ -447,10 +447,10 @@ struct BookshelfComicsPage: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
                 Text("支持本地/iCloud/百度阿里云盘文件、内置云盘与电脑推送")
-                    .font(.system(size: 11))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(isDay ? Color(hex: 0x3B5066) : Color.white.opacity(0.76))
             }
-            .padding(14)
+            .padding(DS.Spacing.md)
             .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
             .background {
                 Color.clear
@@ -470,9 +470,9 @@ struct BookshelfComicsPage: View {
                     }
                     .allowsHitTesting(false)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             SectionTopBar(
                 scopeKey: "bookshelf_tabs",
@@ -485,7 +485,7 @@ struct BookshelfComicsPage: View {
             )
 
             // 4 渠道导入矩阵（本地/其他云盘、内置云盘/电脑推送、直链URL、相册图集）
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Spacing.sm), GridItem(.flexible(), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
                 importActionBtn(icon: "folder.badge.plus", title: "本地 / 其他云盘", sub: "ZIP/CBZ/EPUB/PDF/TXT", primary: true) {
                     showFileImporter = true
                 }
@@ -516,7 +516,7 @@ struct BookshelfComicsPage: View {
                     action: { showFileImporter = true }
                 )
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Spacing.md), GridItem(.flexible(), spacing: DS.Spacing.md)], spacing: DS.Spacing.md) {
                     ForEach(filteredItems) { item in
                         shelfCard(item)
                     }
@@ -607,29 +607,29 @@ struct BookshelfComicsPage: View {
             DSHaptics.light()
             action()
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(DS.Typography.reading.weight(.bold))
                     .foregroundStyle(primary ? .white : DS.Palette.accent)
                     .frame(width: 30, height: 30)
                     .background(primary ? Color.white.opacity(0.18) : DS.Palette.accentSoft)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 12, weight: .bold))
+                        .font(DS.Typography.small.weight(.bold))
                         .foregroundStyle(primary ? .white : DS.Palette.text1)
                         .lineLimit(1)
                     Text(sub)
-                        .font(.system(size: 9.5))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(primary ? Color.white.opacity(0.8) : DS.Palette.text4)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(9)
+            .padding(DS.Spacing.sm)
             .background(primary ? DS.Palette.accent : DS.Palette.card)
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(primary ? DS.Palette.accentBright.opacity(0.5) : DS.Palette.separator, lineWidth: 0.9))
-            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(primary ? DS.Palette.accentBright.opacity(0.5) : DS.Palette.separator, lineWidth: 0.9))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
         }
         .buttonStyle(.plain)
     }
@@ -643,9 +643,9 @@ struct BookshelfComicsPage: View {
             case .ebook: readingBook = item
             }
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 ZStack(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: 8)
+                    RoundedRectangle(cornerRadius: DS.Layout.control)
                         .fill(LinearGradient(colors: [DS.Palette.card3, DS.Palette.raised], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(height: 112)
                     if item.kind == .comic, let fn = item.fileNames.first,
@@ -655,34 +655,34 @@ struct BookshelfComicsPage: View {
                             .scaledToFill()
                             .frame(height: 112)
                             .clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     } else {
                         Image(systemName: item.kind == .pdf ? "doc.richtext.fill" : (item.kind == .comic ? "photo.stack.fill" : "book.closed.fill"))
-                            .font(.system(size: 32))
+                            .font(DS.Typography.feature)
                             .foregroundStyle(DS.Palette.accent.opacity(0.68))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    HStack(spacing: 4) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Text(item.kind == .comic ? "\(item.fileNames.count)P" : (item.kind == .pdf ? "PDF" : "\(Int(item.progress * 100))%"))
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
                             .background(Color.black.opacity(0.68))
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                         if let tag = item.sourceTag, !tag.isEmpty {
                             Text(tag)
                                 .font(.system(size: 8.5, weight: .semibold))
                                 .foregroundStyle(DS.Palette.brass)
-                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                .padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
                                 .background(Color.black.opacity(0.68))
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                         }
                     }
-                    .padding(6)
+                    .padding(DS.Spacing.tight)
                 }
 
                 Text(item.title)
-                    .font(.system(size: 13.5, weight: .bold))
+                    .font(DS.Typography.caption.weight(.bold))
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -694,16 +694,16 @@ struct BookshelfComicsPage: View {
                     Spacer()
                     Button { shelf.delete(id: item.id) } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 11))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.danger.opacity(0.8))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(10)
+            .padding(DS.Spacing.control)
             .background(DS.Palette.card)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(DS.Palette.separator, lineWidth: 0.9))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.separator, lineWidth: 0.9))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
         }
         .buttonStyle(.plain)
     }
@@ -740,18 +740,18 @@ private struct CloudDriveBookImportSheet: View {
                     ForEach(files) { f in
                         let isPush = f.name.contains("[推送]")
                         HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 5) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                HStack(spacing: DS.Spacing.xs) {
                                     if isPush {
                                         Text("电脑推送")
-                                            .font(.system(size: 9.5, weight: .bold))
+                                            .font(DS.Typography.micro.weight(.bold))
                                             .foregroundStyle(.white)
-                                            .padding(.horizontal, 5).padding(.vertical, 1.5)
+                                            .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1.5)
                                             .background(DS.Palette.accent)
-                                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                                     }
                                     Text(f.name.replacingOccurrences(of: "[推送]", with: ""))
-                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .font(DS.Typography.caption.weight(.semibold))
                                         .lineLimit(1)
                                 }
                                 Text(ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file))
@@ -1010,7 +1010,7 @@ private struct LocalEbookReaderView: View {
 
     private func chapterContentView(proxy: ScrollViewProxy) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Color.clear.frame(height: 1).id("chapterTop")
 
                 if chapters.indices.contains(chapterIndex) {
@@ -1018,7 +1018,7 @@ private struct LocalEbookReaderView: View {
                     Text(ch.title)
                         .font(.system(size: CGFloat(fontSize) + 3, weight: .bold, design: .serif))
                         .foregroundStyle(theme.textColor)
-                        .padding(.top, 12)
+                        .padding(.top, DS.Spacing.md)
 
                     Text(ch.body)
                         .font(.system(size: CGFloat(fontSize), design: .serif))
@@ -1027,15 +1027,15 @@ private struct LocalEbookReaderView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: DS.Spacing.md) {
                         Button {
                             if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
                         } label: {
                             Text("上一章")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(DS.Typography.caption.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 42)
                                 .background(theme.textColor.opacity(0.08))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                         .disabled(chapterIndex == 0)
 
@@ -1043,16 +1043,16 @@ private struct LocalEbookReaderView: View {
                             if chapterIndex + 1 < chapters.count { switchChapter(to: chapterIndex + 1, proxy: proxy) }
                         } label: {
                             Text(chapterIndex + 1 < chapters.count ? "下一章" : "已是末章")
-                                .font(.system(size: 13, weight: .bold))
+                                .font(DS.Typography.caption.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 42)
                                 .background(DS.Palette.accent.opacity(chapterIndex + 1 < chapters.count ? 0.18 : 0.06))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                         .disabled(chapterIndex + 1 >= chapters.count)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(theme.textColor)
-                    .padding(.top, 18)
+                    .padding(.top, DS.Spacing.lg)
                     .padding(.bottom, 84)
                 } else {
                     ProgressView("正在整理章节…")
@@ -1060,64 +1060,64 @@ private struct LocalEbookReaderView: View {
                         .frame(maxWidth: .infinity, minHeight: 240)
                 }
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, DS.Layout.section)
             .padding(.top, 52)
         }
     }
 
     private var readerTopBar: some View {
         let pct = Int(round(Double(chapterIndex + 1) / Double(max(1, chapters.count)) * 100))
-        return HStack(spacing: 10) {
+        return HStack(spacing: DS.Spacing.control) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(DS.Typography.reading.weight(.bold))
                     .frame(width: 34, height: 34)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(DS.Typography.caption.weight(.bold))
                     .lineLimit(1)
                 Text(chapters.isEmpty ? "加载中" : "第 \(chapterIndex + 1) / \(chapters.count) 章 · \(pct)%")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced())
                     .opacity(0.68)
             }
             Spacer()
             Button { showTOC = true } label: {
                 Image(systemName: "list.bullet")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .frame(width: 34, height: 34)
             }
         }
         .foregroundStyle(theme.textColor)
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.sm)
         .background(theme.background.opacity(0.96))
         .overlay(alignment: .bottom) { Divider().opacity(0.25) }
     }
 
     private var readerSettingsPanel: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Text("字号 \(Int(fontSize))").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+        VStack(spacing: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.control) {
+                Text("字号 \(Int(fontSize))").font(DS.Typography.small.weight(.semibold)).frame(width: 54, alignment: .leading)
                 Slider(value: $fontSize, in: 14...28, step: 1).tint(DS.Palette.accent)
             }
-            HStack(spacing: 8) {
-                Text("行距").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+            HStack(spacing: DS.Spacing.sm) {
+                Text("行距").font(DS.Typography.small.weight(.semibold)).frame(width: 54, alignment: .leading)
                 ForEach(ReaderLineSpacingMode.allCases) { m in
                     Button(m.rawValue) { spacingRaw = m.rawValue }
                         .font(.system(size: 12, weight: spacingMode == m ? .bold : .medium))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                         .background(spacingMode == m ? DS.Palette.accent : theme.textColor.opacity(0.10))
                         .foregroundStyle(spacingMode == m ? .white : theme.textColor)
                         .clipShape(Capsule())
                 }
                 Spacer()
             }
-            HStack(spacing: 8) {
-                Text("主题").font(.system(size: 12, weight: .semibold)).frame(width: 54, alignment: .leading)
+            HStack(spacing: DS.Spacing.sm) {
+                Text("主题").font(DS.Typography.small.weight(.semibold)).frame(width: 54, alignment: .leading)
                 ForEach(DriveReaderTheme.allCases) { t in
                     Button(t.title) { themeRaw = t.rawValue }
                         .font(.system(size: 11.5, weight: theme == t ? .bold : .medium))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                         .background(t.background)
                         .foregroundStyle(t.textColor)
                         .overlay(Capsule().stroke(theme == t ? DS.Palette.accent : theme.textColor.opacity(0.25), lineWidth: theme == t ? 1.8 : 0.8))
@@ -1126,19 +1126,19 @@ private struct LocalEbookReaderView: View {
                 Spacer()
             }
         }
-        .padding(12)
+        .padding(DS.Spacing.md)
         .background(theme.background.opacity(0.98))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.textColor.opacity(0.14), lineWidth: 0.8))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: DS.Layout.inset).stroke(theme.textColor.opacity(0.14), lineWidth: 0.8))
+        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.inset))
     }
 
     private func readerBottomBar(proxy: ScrollViewProxy) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DS.Spacing.control) {
             if showSettingsPanel {
                 readerSettingsPanel
             }
             if chapters.count > 1 {
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Button {
                         if chapterIndex > 0 { switchChapter(to: chapterIndex - 1, proxy: proxy) }
                     } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
@@ -1161,23 +1161,23 @@ private struct LocalEbookReaderView: View {
                 }
             }
             HStack {
-                Button { showTOC = true } label: { Label("目录", systemImage: "list.bullet").font(.system(size: 12.5, weight: .semibold)) }
+                Button { showTOC = true } label: { Label("目录", systemImage: "list.bullet").font(DS.Typography.small.weight(.semibold)) }
                 Spacer()
                 Button { withAnimation(.easeInOut(duration: 0.18)) { showSettingsPanel.toggle() } } label: {
-                    Label("排版与护眼", systemImage: "textformat.size").font(.system(size: 12.5, weight: .semibold))
+                    Label("排版与护眼", systemImage: "textformat.size").font(DS.Typography.small.weight(.semibold))
                 }
                 Spacer()
                 Button {
                     themeRaw = (theme == .night ? DriveReaderTheme.parchment.rawValue : DriveReaderTheme.night.rawValue)
                 } label: {
                     Label(theme == .night ? "日间" : "夜间", systemImage: theme == .night ? "sun.max.fill" : "moon.fill")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(DS.Typography.small.weight(.semibold))
                 }
             }
             .buttonStyle(.plain)
         }
         .foregroundStyle(theme.textColor)
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.md)
         .background(theme.background.opacity(0.96))
         .overlay(alignment: .top) { Divider().opacity(0.25) }
     }
@@ -1475,10 +1475,10 @@ private struct LocalComicStripReaderView: View {
             // 顶部悬浮栏（单击屏幕中央可隐藏）
             VStack {
                 if showChrome {
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.left")
-                                .font(.system(size: 15, weight: .bold))
+                                .font(DS.Typography.body.weight(.bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 36, height: 36)
                                 .background(Color.black.opacity(0.68))
@@ -1486,11 +1486,11 @@ private struct LocalComicStripReaderView: View {
                         }
                         VStack(alignment: .leading, spacing: 1) {
                             Text(item.title)
-                                .font(.system(size: 13.5, weight: .bold))
+                                .font(DS.Typography.caption.weight(.bold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                             Text("\(currentPage + 1) / \(totalPages) 页 · \(direction.rawValue)")
-                                .font(.system(size: 11, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced())
                                 .foregroundStyle(Color.white.opacity(0.75))
                         }
                         Spacer()
@@ -1504,14 +1504,14 @@ private struct LocalComicStripReaderView: View {
                             }
                         } label: {
                             Label(direction.rawValue, systemImage: direction.icon)
-                                .font(.system(size: 11.5, weight: .bold))
+                                .font(DS.Typography.small.weight(.bold))
                                 .foregroundStyle(.white)
-                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                 .background(Color.black.opacity(0.68))
                                 .clipShape(Capsule())
                         }
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.control)
                     .background(LinearGradient(colors: [Color.black.opacity(0.82), .clear], startPoint: .top, endPoint: .bottom))
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -1520,11 +1520,11 @@ private struct LocalComicStripReaderView: View {
 
                 // 底部进度滑块与快捷翻页栏
                 if showChrome {
-                    VStack(spacing: 8) {
+                    VStack(spacing: DS.Spacing.sm) {
                         if totalPages > 1 {
-                            HStack(spacing: 10) {
+                            HStack(spacing: DS.Spacing.control) {
                                 Button { jumpToPage(currentPage - 1) } label: {
-                                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold)).frame(width: 30, height: 30)
+                                    Image(systemName: "chevron.left").font(DS.Typography.caption.weight(.bold)).frame(width: 30, height: 30)
                                 }
                                 .disabled(currentPage <= 0)
 
@@ -1539,23 +1539,23 @@ private struct LocalComicStripReaderView: View {
                                 .tint(DS.Palette.brass)
 
                                 Button { jumpToPage(currentPage + 1) } label: {
-                                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).frame(width: 30, height: 30)
+                                    Image(systemName: "chevron.right").font(DS.Typography.caption.weight(.bold)).frame(width: 30, height: 30)
                                 }
                                 .disabled(currentPage >= totalPages - 1)
                             }
                         }
                         HStack {
                             Text(direction == .webtoon ? "单击显隐菜单 · 竖向无接缝滚屏" : "点左右边缘翻页 · 双击放大 · 捏合缩放")
-                                .font(.system(size: 11))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(Color.white.opacity(0.72))
                             Spacer()
                             Text("\(Int(round(Double(currentPage + 1) / Double(totalPages) * 100)))%")
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.small.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.brass)
                         }
                     }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.md)
                     .background(Color.black.opacity(0.84))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }

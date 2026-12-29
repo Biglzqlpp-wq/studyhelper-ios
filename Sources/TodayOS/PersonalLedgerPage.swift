@@ -754,7 +754,7 @@ struct PersonalLedgerPage: View {
                 Text(saveErr)
                     .font(.caption)
                     .foregroundStyle(DS.Palette.warning)
-                    .padding(10)
+                    .padding(DS.Spacing.control)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(DS.Palette.card)
                     .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.45), lineWidth: 1))
@@ -857,9 +857,9 @@ struct PersonalLedgerPage: View {
 
     private var assetHeroCard: some View {
         let isLight = (colorScheme == .light)
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.md) {
             HStack {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("TOTAL BALANCE · 我的总余额")
                         .font(DS.Typography.tag)
                         .foregroundStyle(isLight ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
@@ -873,14 +873,14 @@ struct PersonalLedgerPage: View {
                 Button {
                     Task { await syncLedgerWithDesktop() }
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Image(systemName: syncingDesktop ? "arrow.triangle.2.circlepath" : "laptopcomputer.and.iphone")
                             .font(.caption2.weight(.bold))
                         Text(syncingDesktop ? "同步中" : "同步电脑")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                     }
                     .foregroundStyle(isLight ? Color(hex: 0x101926) : DS.Palette.brass)
-                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.tight)
                     .background((isLight ? Color.white : Color.black).opacity(0.45))
                     .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
                 }
@@ -890,33 +890,33 @@ struct PersonalLedgerPage: View {
                     Button("完成") { dismiss() }
                         .font(.caption.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                         .background(DS.Palette.card3)
                 }
             }
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("本月支出")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(isLight ? Color(hex: 0x4A5E74) : Color.white.opacity(0.68))
                     Text(PersonalLedgerSummaryStore.formatYuan(ledger.monthOutCents))
                         .font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
                         .foregroundStyle(DS.Palette.danger)
                 }
                 Spacer()
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("本月收入")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(isLight ? Color(hex: 0x4A5E74) : Color.white.opacity(0.68))
                     Text(PersonalLedgerSummaryStore.formatYuan(ledger.monthInCents))
                         .font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
                         .foregroundStyle(DS.Palette.success)
                 }
                 Spacer()
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("本月结余")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(DS.Typography.micro.weight(.semibold))
                         .foregroundStyle(isLight ? Color(hex: 0x4A5E74) : Color.white.opacity(0.68))
                     Text(PersonalLedgerSummaryStore.formatYuan(ledger.monthInCents - ledger.monthOutCents))
                         .font(.system(size: 14, weight: .bold, design: .monospaced).monospacedDigit())
@@ -924,7 +924,7 @@ struct PersonalLedgerPage: View {
                 }
             }
         }
-        .padding(16)
+        .padding(DS.Layout.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             Color.clear
@@ -949,9 +949,18 @@ struct PersonalLedgerPage: View {
         .overlay { CutCornerShape(cut: 12).stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1).allowsHitTesting(false) }
     }
 
+    private var spendingSlices: [StudyCashWheel.Slice] {
+        let palette = [DS.Palette.accent, DS.Palette.success, DS.Palette.brass, DS.Palette.cold,
+                       DS.Palette.rust, DS.Palette.active, DS.Palette.text3]
+        return ledger.monthCategoryBreakdown.enumerated().compactMap { index, item in
+            guard item.cents > 0 else { return nil }
+            return StudyCashWheel.Slice(category:item.category, value:item.cents, tint:palette[index % palette.count])
+        }
+    }
+
     private var budgetAndCategoryCard: some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     Label("本月预算与日均可用", systemImage: "chart.pie.fill")
                         .font(.caption.weight(.bold))
@@ -962,7 +971,7 @@ struct PersonalLedgerPage: View {
                         budgetInputText = ledger.monthlyBudgetCents > 0 ? String(format: "%.2f", Double(ledger.monthlyBudgetCents) / 100.0) : ""
                         showBudgetAlert = true
                     }
-                    .font(.system(size: 11, weight: .bold))
+                    .font(DS.Typography.micro.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
                     .buttonStyle(.plain)
                 }
@@ -970,72 +979,57 @@ struct PersonalLedgerPage: View {
                 if let daily = ledger.dailyAllowanceCents {
                     let ratio = min(1.0, Double(ledger.monthOutCents) / Double(max(1, ledger.monthlyBudgetCents)))
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("剩余日均可用")
-                                .font(.system(size: 10))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text3)
                             Text(PersonalLedgerSummaryStore.formatYuan(daily))
                                 .font(.system(size: 18, weight: .bold, design: .monospaced).monospacedDigit())
                                 .foregroundStyle(ledger.monthOutCents > ledger.monthlyBudgetCents ? DS.Palette.danger : DS.Palette.success)
                         }
                         Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
+                        VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
                             Text("预算 \(PersonalLedgerSummaryStore.formatYuan(ledger.monthlyBudgetCents))")
-                                .font(.system(size: 10, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced())
                                 .foregroundStyle(DS.Palette.text3)
                             Text(ledger.monthOutCents > ledger.monthlyBudgetCents
                                  ? "已超出 " + PersonalLedgerSummaryStore.formatYuan(ledger.monthOutCents - ledger.monthlyBudgetCents)
                                  : "已用 \(Int(ratio * 100))%")
-                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.small.monospaced().weight(.bold))
                                 .foregroundStyle(ratio > 0.85 ? DS.Palette.danger : DS.Palette.brass)
                         }
                     }
                     LSProgressBar(value: ratio, tint: ratio > 0.85 ? DS.Palette.danger : DS.Palette.brass, height: 4)
                 } else {
                     Text("设置月预算后显示每天可用金额。")
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text3)
                 }
 
-                let cats = ledger.monthCategoryBreakdown
-                if !cats.isEmpty {
-                    Divider()
-                    VStack(spacing: 5) {
-                        ForEach(cats.prefix(4), id: \.category) { c in
-                            HStack(spacing: 8) {
-                                Text(c.category)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(DS.Palette.text2)
-                                    .frame(width: 56, alignment: .leading)
-                                LSProgressBar(value: c.ratio, tint: DS.Palette.cold, height: 3.5)
-                                Text(PersonalLedgerSummaryStore.formatYuan(c.cents))
-                                    .font(.system(size: 10.5, design: .monospaced).monospacedDigit())
-                                    .foregroundStyle(DS.Palette.text2)
-                                    .frame(width: 62, alignment: .trailing)
-                            }
-                        }
-                    }
+                if !ledger.monthCategoryBreakdown.isEmpty {
+                    Text("钱花在哪").font(DS.Typography.cardTitle)
+                    StudyCashWheel(slices: spendingSlices)
                 }
 
                 // 近 7 日收支双柱迷你工业图表
                 let trend = ledger.recent7DayTrend
                 let maxVal = max(100, trend.map { max($0.inCents, $0.outCents) }.max() ?? 100)
                 Divider()
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     HStack {
                         Text("近 7 日收支节奏")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.text2)
                         Spacer()
-                        HStack(spacing: 8) {
-                            Label("收", systemImage: "circle.fill").font(.system(size: 9.5)).foregroundStyle(DS.Palette.success)
-                            Label("支", systemImage: "circle.fill").font(.system(size: 9.5)).foregroundStyle(DS.Palette.danger)
+                        HStack(spacing: DS.Spacing.sm) {
+                            Label("收", systemImage: "circle.fill").font(DS.Typography.micro).foregroundStyle(DS.Palette.success)
+                            Label("支", systemImage: "circle.fill").font(DS.Typography.micro).foregroundStyle(DS.Palette.danger)
                         }
                     }
-                    HStack(alignment: .bottom, spacing: 6) {
+                    HStack(alignment: .bottom, spacing: DS.Spacing.tight) {
                         ForEach(trend, id: \.label) { pt in
-                            VStack(spacing: 3) {
-                                HStack(alignment: .bottom, spacing: 2) {
+                            VStack(spacing: DS.Spacing.xxs) {
+                                HStack(alignment: .bottom, spacing: DS.Spacing.xxs) {
                                     RoundedRectangle(cornerRadius: 2)
                                         .fill(DS.Palette.success.opacity(pt.inCents > 0 ? 0.88 : 0.16))
                                         .frame(width: 6, height: max(4, CGFloat(pt.inCents) / CGFloat(maxVal) * 38))
@@ -1045,7 +1039,7 @@ struct PersonalLedgerPage: View {
                                 }
                                 .frame(height: 40, alignment: .bottom)
                                 Text(pt.label.suffix(2))
-                                    .font(.system(size: 9, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced())
                                     .foregroundStyle(DS.Palette.text4)
                             }
                             .frame(maxWidth: .infinity)
@@ -1059,8 +1053,8 @@ struct PersonalLedgerPage: View {
     // MARK: - 存钱目标与多阶段里程碑模块
 
     private var savingsGoalsSection: some View {
-        DSCard(padding: 13) {
-            VStack(alignment: .leading, spacing: 11) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     Label("存钱心愿与阶段里程碑", systemImage: "star.circle.fill")
                         .font(.caption.weight(.bold))
@@ -1071,9 +1065,9 @@ struct PersonalLedgerPage: View {
                         goalValidation = ""; showNewGoalSheet = true
                     } label: {
                         Label("新建目标", systemImage: "plus")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(.black)
-                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                             .background(DS.Palette.brass)
                     }
                     .buttonStyle(.plain)
@@ -1098,11 +1092,11 @@ struct PersonalLedgerPage: View {
                 }
                 if ledger.savingsGoals.isEmpty {
                     Text("新建目标后可以分阶段预留。存入和取回都不会改变总余额。")
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(3)
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         ForEach(ledger.savingsGoals) { goal in
                             savingsGoalCard(goal)
                         }
@@ -1115,39 +1109,39 @@ struct PersonalLedgerPage: View {
     private func savingsGoalCard(_ goal: SavingsGoalItem) -> some View {
         let reached = goal.currentStageReached
         let isDone = reached >= goal.stageCount
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Text(goal.title)
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                         Text("阶段 \(reached)/\(goal.stageCount)")
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(isDone ? DS.Palette.success : DS.Palette.brass)
-                            .padding(.horizontal, 5).padding(.vertical, 1.5)
+                            .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1.5)
                             .background((isDone ? DS.Palette.success : DS.Palette.brass).opacity(0.16))
                     }
                     if !goal.purpose.isEmpty {
                         Text("为了：\(goal.purpose)")
-                            .font(.system(size: 11))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.text3)
                             .lineLimit(1)
                     }
                     let eval = ledger.evaluateGoalFeasibility(goal)
-                    HStack(spacing: 5) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Text(eval.statusTag)
-                            .font(.system(size: 9.5, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(eval.isHealthy ? DS.Palette.success : DS.Palette.warning)
-                            .padding(.horizontal, 5).padding(.vertical, 1.5)
+                            .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1.5)
                             .background((eval.isHealthy ? DS.Palette.success : DS.Palette.warning).opacity(0.14))
-                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                         Text(eval.detailText)
-                            .font(.system(size: 10))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.text4)
                             .lineLimit(2)
                     }
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
                 }
                 Spacer(minLength: 4)
                 Button {
@@ -1158,9 +1152,9 @@ struct PersonalLedgerPage: View {
                     depositGoalTarget = goal
                 } label: {
                     Text(isDone ? "已存满" : ledger.depositLimit(goal) > 0 ? "+ 存入" : "余额不足")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(isDone ? DS.Palette.success : .black)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.xs)
                         .background(isDone ? DS.Palette.success.opacity(0.16) : DS.Palette.brass)
                 }
                 .buttonStyle(.plain)
@@ -1171,9 +1165,9 @@ struct PersonalLedgerPage: View {
                     removeGoal = goal
                 } label: {
                     Image(systemName: "trash")
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text4)
-                        .padding(5)
+                        .padding(DS.Spacing.xs)
                 }
                 .buttonStyle(.plain)
             }
@@ -1191,13 +1185,13 @@ struct PersonalLedgerPage: View {
                 }
             }
             // 分段短阶段里程碑星轨条
-            HStack(spacing: 5) {
+            HStack(spacing: DS.Spacing.xs) {
                 ForEach(1...max(1, goal.stageCount), id: \.self) { stage in
                     let stageStart = Double(stage - 1) / Double(goal.stageCount)
                     let stageEnd = Double(stage) / Double(goal.stageCount)
                     let localFill = min(1.0, max(0.0, (goal.progress - stageStart) / max(0.001, stageEnd - stageStart)))
                     let unlocked = (reached >= stage)
-                    VStack(spacing: 3) {
+                    VStack(spacing: DS.Spacing.xxs) {
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
                                 Rectangle().fill(DS.Palette.separator)
@@ -1207,7 +1201,7 @@ struct PersonalLedgerPage: View {
                             }
                         }
                         .frame(height: 5)
-                        HStack(spacing: 2) {
+                        HStack(spacing: DS.Spacing.xxs) {
                             FourPointStarShape()
                                 .fill(unlocked ? DS.Palette.brass : DS.Palette.text5)
                                 .frame(width: 7, height: 7)
@@ -1221,21 +1215,21 @@ struct PersonalLedgerPage: View {
 
             HStack {
                 Text("已存 \(PersonalLedgerSummaryStore.formatYuan(goal.savedCents)) / \(PersonalLedgerSummaryStore.formatYuan(goal.targetCents))")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(DS.Palette.text2)
                 Spacer()
                 if isDone {
                     Text("已达成终极心愿")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(DS.Palette.success)
                 } else {
                     Text("距第 \(reached + 1) 阶段差 \(PersonalLedgerSummaryStore.formatYuan(goal.remainToNextStageCents))")
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced())
                         .foregroundStyle(DS.Palette.cold)
                 }
             }
         }
-        .padding(11)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.card3)
         .overlay(Rectangle().stroke(isDone ? DS.Palette.success.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
     }
@@ -1243,36 +1237,34 @@ struct PersonalLedgerPage: View {
     private var newSavingsGoalSheet: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("存钱目标名称")
                             .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
                         TextField("如：降噪耳机 / 毕业旅行 / 机械键盘", text: $newGoalTitle)
                             .font(.subheadline)
-                            .padding(10).background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(DS.Spacing.control).studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("为了什么（心愿动力）")
                             .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
                         TextField("如：奖励自己模考进步 30 名", text: $newGoalPurpose)
                             .font(.subheadline)
-                            .padding(10).background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(DS.Spacing.control).studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("目标总金额（元）")
                             .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
                         TextField("如：1200", text: $newGoalTarget)
                             .keyboardType(.decimalPad)
-                            .font(.system(size: 18, weight: .bold, design: .monospaced))
-                            .padding(10).background(DS.Palette.card)
+                            .font(DS.Typography.reading.monospaced().weight(.bold))
+                            .padding(DS.Spacing.control).background(DS.Palette.card)
                             .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         HStack {
                             Text("拆分为短阶段里程碑")
                                 .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text2)
@@ -1280,7 +1272,7 @@ struct PersonalLedgerPage: View {
                             Text("\(newGoalStages) 个阶段")
                                 .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.brass)
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ForEach([2, 3, 4, 5, 6], id: \.self) { n in
                                 Button("\(n) 阶段") {
                                     DSHaptics.tap()
@@ -1326,9 +1318,9 @@ struct PersonalLedgerPage: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(LSButtonStyle())
-                    .padding(.top, 8)
+                    .padding(.top, DS.Spacing.sm)
                 }
-                .padding(20)
+                .padding(DS.Spacing.airy)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("新建存钱目标")
@@ -1343,19 +1335,18 @@ struct PersonalLedgerPage: View {
 
     private var platformStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 ForEach(ledger.platforms) { p in
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(p.name)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(DS.Palette.text2)
                         Text(PersonalLedgerSummaryStore.formatYuan(p.cents))
                             .font(.system(size: 13, weight: .bold, design: .monospaced).monospacedDigit())
                             .foregroundStyle(p.cents < 0 ? DS.Palette.danger : DS.Palette.text1)
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.sm)
+                    .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     .overlay(alignment: .topLeading) { Rectangle().fill(DS.Palette.brass).frame(width: 18, height: 2) }
                 }
 
@@ -1363,14 +1354,14 @@ struct PersonalLedgerPage: View {
                     DSHaptics.tap()
                     showAddPlatform = true
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: DS.Spacing.xxs) {
                         Image(systemName: "plus")
                             .font(.caption.weight(.bold))
                         Text("加账户")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                     }
                     .foregroundStyle(DS.Palette.brass)
-                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.sm)
                     .background(DS.Palette.card3)
                     .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.4), lineWidth: 1))
                 }
@@ -1400,10 +1391,10 @@ struct PersonalLedgerPage: View {
     }
 
     private var quickEntryCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 11) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 ScrollView(.horizontal,showsIndicators:false) {
-                    HStack(spacing:8) {
+                    HStack(spacing:DS.Spacing.sm) {
                         ForEach(["早餐","午晚餐","资料打印","教辅","交通","充值"],id:\.self) { label in
                             Button(label) { applyPreset(label) }
                                 .buttonStyle(.bordered)
@@ -1412,7 +1403,7 @@ struct PersonalLedgerPage: View {
                     }
                 }
                 // 类型分段：支出 / 收入 / 互转
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     kindButton("out", title: "支出", tint: DS.Palette.danger)
                     kindButton("in", title: "收入", tint: DS.Palette.success)
                     kindButton("move", title: "账户互转", tint: DS.Palette.cold)
@@ -1421,17 +1412,17 @@ struct PersonalLedgerPage: View {
                 DatePicker("记账日期", selection: $entryDate, in: ...Date(), displayedComponents: .date)
                     .font(.subheadline).environment(\.locale, Locale(identifier: "zh_CN"))
                 // 金额输入 + 账户选择
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
+                HStack(spacing: DS.Spacing.sm) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Text("¥")
-                            .font(.system(size: 18, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.reading.monospaced().weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
                         TextField("0.00", text: $amountText)
                             .keyboardType(.decimalPad)
-                            .font(.system(size: 20, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.headline.monospaced().weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                     }
-                    .padding(.horizontal, 10).frame(height: 42)
+                    .padding(.horizontal, DS.Spacing.control).frame(height: 42)
                     .background(DS.Palette.card3)
                     .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
 
@@ -1441,9 +1432,8 @@ struct PersonalLedgerPage: View {
                         }
                     }
                     .pickerStyle(.menu)
-                    .padding(.horizontal, 8).frame(height: 42)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(.horizontal, DS.Spacing.sm).frame(height: 42)
+                    .studyPanel(DS.Palette.card3)
                 }
 
                 if kind == "move" {
@@ -1461,7 +1451,7 @@ struct PersonalLedgerPage: View {
                     }
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(activeCategories, id: \.self) { cat in
                                 let picked = (selectedCategory == cat)
                                 Button {
@@ -1471,7 +1461,7 @@ struct PersonalLedgerPage: View {
                                     Text(cat)
                                         .font(.system(size: 11, weight: picked ? .bold : .medium))
                                         .foregroundStyle(picked ? DS.Palette.brass : DS.Palette.text2)
-                                        .padding(.horizontal, 10).padding(.vertical, 6)
+                                        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                         .background(picked ? DS.Palette.brass.opacity(0.16) : DS.Palette.card3)
                                         .overlay(Rectangle().stroke(picked ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                                 }
@@ -1481,12 +1471,11 @@ struct PersonalLedgerPage: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     TextField("备注（如 食堂午饭 / 数学练习册）", text: $noteText)
                         .font(DS.Typography.caption)
-                        .padding(.horizontal, 10).frame(height: 38)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(.horizontal, DS.Spacing.control).frame(height: 38)
+                        .studyPanel(DS.Palette.card3)
 
                     Button {
                         submitEntry()
@@ -1494,7 +1483,7 @@ struct PersonalLedgerPage: View {
                         Text("入账")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.black)
-                            .padding(.horizontal, 18).frame(height: 38)
+                            .padding(.horizontal, DS.Layout.gutter).frame(height: 38)
                             .background(DS.Palette.brass)
                     }
                     .buttonStyle(.plain)
@@ -1635,8 +1624,8 @@ struct PersonalLedgerPage: View {
     }
 
     private var historySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.tight) {
                 filterChip("all", title: "全部")
                 filterChip("out", title: "支出")
                 filterChip("in", title: "收入")
@@ -1646,8 +1635,8 @@ struct PersonalLedgerPage: View {
             TextField("查备注、分类、账户或日期", text: $searchText)
                 .textFieldStyle(.roundedBorder).onChange(of: searchText) { _, _ in rowLimit = 60 }
             if filteredRows.isEmpty {
-                DSCard(padding: 18) {
-                    VStack(spacing: 6) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(spacing: DS.Spacing.tight) {
                         Image(systemName: "tray")
                             .font(.title3)
                             .foregroundStyle(DS.Palette.text3)
@@ -1658,33 +1647,33 @@ struct PersonalLedgerPage: View {
                     .frame(maxWidth: .infinity)
                 }
             } else {
-                DSCard(padding: 10) {
+                DSCard(padding: DS.Spacing.control) {
                     VStack(spacing: 0) {
                         ForEach(Array(filteredRows.prefix(rowLimit).enumerated()), id: \.element.id) { idx, row in
-                            HStack(spacing: 10) {
+                            HStack(spacing: DS.Spacing.control) {
                                 Circle()
                                     .fill(row.kind == "in" ? DS.Palette.success : (row.kind == "move" ? DS.Palette.cold : DS.Palette.danger))
                                     .frame(width: 7, height: 7)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    HStack(spacing: DS.Spacing.tight) {
                                         Text(row.category)
                                             .font(DS.Typography.bodyStrong)
                                             .foregroundStyle(DS.Palette.text1)
                                         Text(row.kind == "move"
                                              ? "\(ledger.platformName(for: row.platform)) → \(ledger.platformName(for: row.to ?? ""))"
                                              : ledger.platformName(for: row.platform))
-                                            .font(.system(size: 10, weight: .semibold))
+                                            .font(DS.Typography.micro.weight(.semibold))
                                             .foregroundStyle(DS.Palette.text3)
-                                            .padding(.horizontal, 5).padding(.vertical, 1)
+                                            .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1)
                                             .background(DS.Palette.card3)
                                     }
-                                    HStack(spacing: 6) {
+                                    HStack(spacing: DS.Spacing.tight) {
                                         Text(row.day)
-                                            .font(.system(size: 10, design: .monospaced))
+                                            .font(DS.Typography.micro.monospaced())
                                             .foregroundStyle(DS.Palette.text4)
                                         if !row.note.isEmpty {
                                             Text("· \(row.note)")
-                                                .font(.system(size: 10.5))
+                                                .font(DS.Typography.micro)
                                                 .foregroundStyle(DS.Palette.text3)
                                                 .lineLimit(1)
                                         }
@@ -1702,7 +1691,7 @@ struct PersonalLedgerPage: View {
                                     Image(systemName: "ellipsis.circle").frame(width: 36, height: 40)
                                 }.accessibilityLabel("编辑这笔流水")
                             }
-                            .padding(.vertical, 9)
+                            .padding(.vertical, DS.Spacing.sm)
 
                             if idx < min(filteredRows.count, rowLimit) - 1 {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 0.5)
@@ -1726,7 +1715,7 @@ struct PersonalLedgerPage: View {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
-                .padding(.horizontal, 11).padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                 .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
                 .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
         }
@@ -1774,7 +1763,7 @@ private struct MilestoneCelebrationOverlay: View {
                 }
 
                 // 中央神圣星狐庆祝卡
-                VStack(spacing: 12) {
+                VStack(spacing: DS.Spacing.md) {
                     ZStack {
                         Circle()
                             .stroke((event.isFinalGoal ? DS.Palette.success : DS.Palette.brass).opacity(0.45), lineWidth: 1.5)
@@ -1793,7 +1782,7 @@ private struct MilestoneCelebrationOverlay: View {
                     Text(event.isFinalGoal
                          ? "GOAL COMPLETE · 终极心愿达成！"
                          : "STAGE \(event.reachedStage) / \(event.totalStages) · 阶段里程碑达成！")
-                        .font(.system(size: 11, weight: .black, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced().weight(.black))
                         .foregroundStyle(event.isFinalGoal ? DS.Palette.success : DS.Palette.brass)
 
                     Text(event.goalTitle)
@@ -1819,9 +1808,9 @@ private struct MilestoneCelebrationOverlay: View {
                             .background(event.isFinalGoal ? DS.Palette.success : DS.Palette.brass)
                     }
                     .buttonStyle(.plain)
-                    .padding(.top, 4)
+                    .padding(.top, DS.Spacing.xs)
                 }
-                .padding(22)
+                .padding(DS.Layout.section)
                 .frame(maxWidth: 300)
                 .background(DS.Palette.card)
                 .clipShape(CutCornerShape(cut: 14))

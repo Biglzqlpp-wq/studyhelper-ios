@@ -120,7 +120,7 @@ struct SpokenDiaryPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("提示")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -152,10 +152,10 @@ struct SpokenDiaryPage: View {
 
     private var todayCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "TODAY / 今日",
                              tag: audio.phase == .recording ? "REC \(clock(elapsed))" : "30 SEC")
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
                     Text(clock(elapsed))
                         .font(DS.Typography.numeric)
                         .foregroundStyle(audio.phase == .recording ? DS.Palette.accent : DS.Palette.text1)
@@ -175,7 +175,7 @@ struct SpokenDiaryPage: View {
                 }
                 LSProgressBar(value: Double(min(elapsed, maxSeconds)) / Double(maxSeconds))
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     if audio.phase == .recording {
                         Button {
                             finishRecording()
@@ -220,7 +220,7 @@ struct SpokenDiaryPage: View {
 
     private var transcriptCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "TEXT / 转写文字",
                              tag: today == nil ? "EMPTY" : "EDITABLE")
                 if today == nil && draftTranscript.isEmpty {
@@ -234,10 +234,10 @@ struct SpokenDiaryPage: View {
                         .foregroundStyle(DS.Palette.text1)
                         .scrollContentBackground(.hidden)
                         .frame(minHeight: 130)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3.opacity(0.35))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text("\(wordCount(draftTranscript)) words")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text5)
@@ -258,9 +258,9 @@ struct SpokenDiaryPage: View {
     }
 
     private func historyRow(_ entry: SpokenDiaryEntry) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(entry.day)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -278,7 +278,7 @@ struct SpokenDiaryPage: View {
                         diary.delete(entry)
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 10))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.text5)
                     }
                     .buttonStyle(.plain)

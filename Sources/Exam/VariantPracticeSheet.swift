@@ -21,7 +21,7 @@ struct VariantPracticeSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     headerCard
                     if session.loading {
                         loadingCard
@@ -40,7 +40,7 @@ struct VariantPracticeSheet: View {
                         errorCard("没有找到可用的变式题。")
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(LSBackground())
             .navigationTitle("变式二刷")
@@ -64,13 +64,13 @@ struct VariantPracticeSheet: View {
 
     private var headerCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 LSCardHeader(kicker: "LOOP / 错因闭环", tag: "\(min(session.round + 1, session.totalRounds))/\(session.totalRounds)")
                 Text(record.stem)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
                     .lineLimit(3)
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
                     Chip(text: record.pointText)
                     Chip(text: MistakeReasonTag.resolve(record.reasonTag).title,
@@ -86,7 +86,7 @@ struct VariantPracticeSheet: View {
 
     private var loadingCard: some View {
         DSCard {
-            HStack(spacing: 9) {
+            HStack(spacing: DS.Spacing.sm) {
                 ProgressView().tint(DS.Palette.accent)
                 Text("正在从本地题库找同考点变式题…")
                     .font(DS.Typography.small)
@@ -97,7 +97,7 @@ struct VariantPracticeSheet: View {
 
     private func errorCard(_ text: String) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Text(text)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.warning)
@@ -112,7 +112,7 @@ struct VariantPracticeSheet: View {
 
     private func questionCard(_ question: VariantQuestion) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "VARIANT / 变式题", tag: ExamMistakeRecord.typeLabel(question.type))
                 Text(question.stem)
                     .font(DS.Typography.body)
@@ -122,9 +122,9 @@ struct VariantPracticeSheet: View {
                     Button {
                         toggle(option.k, question: question)
                     } label: {
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Text(option.k.uppercased())
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced().weight(.semibold))
                                 .foregroundStyle(isSelected(option.k) ? DS.Palette.accent : DS.Palette.text4)
                                 .frame(width: 16, alignment: .leading)
                             Text(option.v)
@@ -133,7 +133,7 @@ struct VariantPracticeSheet: View {
                                 .lineSpacing(2)
                             Spacer(minLength: 0)
                         }
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(isSelected(option.k) ? DS.Palette.accentSoft : DS.Palette.card3)
                         .overlay {
                             Rectangle().stroke(isSelected(option.k) ? DS.Palette.accent.opacity(0.5) : DS.Palette.separator,
@@ -147,7 +147,7 @@ struct VariantPracticeSheet: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text1)
                         .lineLimit(2...6)
-                        .padding(9)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3)
                 }
             }
@@ -156,7 +156,7 @@ struct VariantPracticeSheet: View {
 
     private func submitCard(_ question: VariantQuestion) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Button {
                     session.submit(question.isObjective ? choice : textAnswer)
                 } label: {
@@ -173,8 +173,8 @@ struct VariantPracticeSheet: View {
 
     private func resultCard(_ result: VariantPracticeStore.StepResult) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: result.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
                         .foregroundStyle(result.correct ? DS.Palette.success : DS.Palette.danger)
                     Text(result.correct ? "这一轮做对了" : "这一轮又错了")
@@ -206,7 +206,7 @@ struct VariantPracticeSheet: View {
 
     private var finishedCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "DONE / 二次复盘完成", tag: "\(session.correctRounds)/\(session.totalRounds)")
                 Text(session.correctRounds == session.totalRounds
                      ? "两轮变式都做对，复习间隔已按规则拉长；到期后再回来做一次。"

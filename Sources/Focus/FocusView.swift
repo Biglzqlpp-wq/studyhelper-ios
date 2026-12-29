@@ -35,7 +35,7 @@ struct FocusView: View {
 
             LSSection(index: "01", title: "今日任务", trailing: "\(tasks.count) 项")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 if tasks.isEmpty {
                     EmptyStateView(icon: "lock.shield",
                                    title: "今天没有任务",
@@ -63,7 +63,7 @@ struct FocusView: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, DS.Spacing.xxs)
         }
         .onAppear {
             engine.reconcile(store: store)
@@ -89,15 +89,15 @@ struct FocusView: View {
     // MARK: - 时长
 
     private var durationSelector: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             ForEach([15, 25, 45, 60], id: \.self) { minutes in
                 let active = durationMinutes == minutes
                 Button {
                     durationMinutes = minutes
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: DS.Spacing.xxs) {
                         Text("\(minutes)")
-                            .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                            .font(DS.Typography.body.monospaced().weight(.semibold))
                             .foregroundStyle(active ? .white : DS.Palette.text3)
                         Text("MIN")
                             .font(.system(size: 6.5, weight: .semibold, design: .monospaced))
@@ -105,7 +105,7 @@ struct FocusView: View {
                             .foregroundStyle(active ? .white.opacity(0.62) : DS.Palette.text5)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, DS.Spacing.sm)
                     .background(active ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                     .overlay {
                         Rectangle().stroke(active ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1)

@@ -112,7 +112,7 @@ struct VocabDrillPage:View {
                 ProgressView(value:Double(index+(showAnswer ? 1:0)),total:Double(words.count)).tint(DS.Palette.brass)
                 Text("\(index+1) / \(words.count) · 原卷第 \(word.no) 题").foregroundStyle(DS.Palette.text3)
                 DSCard {
-                    VStack(alignment:.leading,spacing:20) {
+                    VStack(alignment:.leading,spacing:DS.Spacing.airy) {
                         Text(word.front).font(.title2.bold()).foregroundStyle(DS.Palette.text1)
                         Text(showAnswer ? word.answer : "写在纸上，再核对答案。").foregroundStyle(DS.Palette.brass)
                     }.frame(maxWidth:.infinity,alignment:.leading)
@@ -142,10 +142,10 @@ struct VocabMistakeList:View {
             .sorted { ($0["lastMissed"] as? String ?? "") > ($1["lastMissed"] as? String ?? "") }
         if !rows.isEmpty {
             DisclosureGroup("英语默写错词 · \(rows.count)",isExpanded:$expanded) {
-                LazyVStack(alignment:.leading,spacing:8) {
+                LazyVStack(alignment:.leading,spacing:DS.Spacing.sm) {
                     ForEach(rows.indices,id:\.self) { i in
                         let row=rows[i]
-                        VStack(alignment:.leading,spacing:3) {
+                        VStack(alignment:.leading,spacing:DS.Spacing.xxs) {
                             Text((row["word"] as? String ?? "")+"　"+(row["cn"] as? String ?? "")).foregroundStyle(DS.Palette.text1)
                             Text((row["reason"] as? String ?? "")+" · "+(row["nextReview"] as? String ?? "")).font(.caption).foregroundStyle(DS.Palette.text3)
                         }

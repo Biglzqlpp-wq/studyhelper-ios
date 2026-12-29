@@ -67,14 +67,14 @@ struct StudyCurvesCardView: View {
     private let scoreSubjects = ["总分", "数学", "物理", "化学", "英语", "语文", "生物"]
 
     var body: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack(alignment: .center) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         FourPointStarShape()
                             .fill(DS.Palette.brass)
                             .frame(width: 11, height: 11)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("星轨学情坐标 · \(selectedMetric.label)")
                                 .font(DS.Typography.cardTitle)
                                 .foregroundStyle(DS.Palette.text1)
@@ -91,7 +91,7 @@ struct StudyCurvesCardView: View {
                             Text("全屏对比 ›")
                                 .font(DS.Typography.small.weight(.bold))
                                 .foregroundStyle(DS.Palette.brass)
-                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(DS.Palette.brass.opacity(0.14))
                                 .clipShape(Capsule())
                         }
@@ -101,7 +101,7 @@ struct StudyCurvesCardView: View {
 
                 // 8 视图圆润星轨胶囊切换条
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(StudyCurveMetric.allCases) { m in
                             let on = selectedMetric == m
                             Button(m.label) {
@@ -112,8 +112,8 @@ struct StudyCurvesCardView: View {
                             }
                             .font(.system(size: 11.5, weight: on ? .bold : .medium))
                             .foregroundStyle(on ? Color.black : DS.Palette.text2)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, DS.Spacing.control)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background(on ? DS.Palette.brass : DS.Palette.card3)
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(on ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -124,7 +124,7 @@ struct StudyCurvesCardView: View {
                 // 成绩曲线专属单科切换 + 叠加选项
                 if selectedMetric == .score {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(scoreSubjects, id: \.self) { sub in
                                 Button(sub) {
                                     DSHaptics.tap()
@@ -132,8 +132,8 @@ struct StudyCurvesCardView: View {
                                 }
                                 .font(.system(size: 11, weight: selectedSubject == sub ? .bold : .regular))
                                 .foregroundStyle(selectedSubject == sub ? Color.white : DS.Palette.text3)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm)
+                                .padding(.vertical, DS.Spacing.xs)
                                 .background(selectedSubject == sub ? DS.Palette.accent : DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
@@ -141,10 +141,10 @@ struct StudyCurvesCardView: View {
                                 Button(overlayAccuracy ? "✓ 已叠加正确率" : "+ 叠加正确率") {
                                     overlayAccuracy.toggle()
                                 }
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(DS.Typography.micro.weight(.semibold))
                                 .foregroundStyle(overlayAccuracy ? DS.Palette.success : DS.Palette.text3)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm)
+                                .padding(.vertical, DS.Spacing.xs)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(overlayAccuracy ? DS.Palette.success : DS.Palette.separator, lineWidth: 1))
                             }
@@ -155,7 +155,7 @@ struct StudyCurvesCardView: View {
                 // 星轨坐标图主体绘制区（微妙星象同心圆弧 + 高对比冰银网格）
                 chartBody
                     .frame(height: chartHeight)
-                    .padding(12)
+                    .padding(DS.Spacing.md)
                     .background {
                         ZStack {
                             DS.Palette.canvas.opacity(0.92)
@@ -170,8 +170,8 @@ struct StudyCurvesCardView: View {
                         }
                         .clipped()
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                    .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1))
 
                 // 底部行动入口（清晰单一，不杂乱）
                 HStack {
@@ -261,34 +261,34 @@ struct StudyCurvesCardView: View {
                 }
                 .stroke(DS.Palette.cold.opacity(0.55), lineWidth: 1.1)
 
-                HStack(spacing: 4) {
+                HStack(spacing: DS.Spacing.xs) {
                     Circle().fill(DS.Palette.success).frame(width: 6, height: 6)
                     Text("黄金提分区（优先补）")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(DS.Palette.success)
                 }
                 .offset(x: padL + 6, y: 14)
 
-                HStack(spacing: 4) {
+                HStack(spacing: DS.Spacing.xs) {
                     Circle().fill(DS.Palette.brass).frame(width: 6, height: 6)
                     Text("重点攻坚区")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
                 }
                 .offset(x: padL + pw * 0.5 + 6, y: 14)
 
                 Text(isSample ? "示例（录复盘后自动替换为个人真实坐标）" : "好补 ──▶ 难补")
-                    .font(.system(size: 9))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(DS.Palette.text4)
                     .offset(x: padL + 4, y: 10 + ph + 4)
 
                 ForEach(pts) { pt in
                     let cx = padL + (pt.xDifficulty / 100.0) * pw
                     let cy = 10 + (1.0 - pt.yLossWeight / 100.0) * ph
-                    HStack(spacing: 3) {
+                    HStack(spacing: DS.Spacing.xxs) {
                         Circle().fill(pt.color).frame(width: 9, height: 9)
                         Text(pt.label)
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(DS.Palette.text1)
                             .lineLimit(1)
                     }
@@ -317,7 +317,7 @@ struct StudyCurvesCardView: View {
         }
 
         return AnyView(
-            VStack(spacing: 4) {
+            VStack(spacing: DS.Spacing.xs) {
                 GeometryReader { geo in
                     let padL: CGFloat = 32
                     let padR: CGFloat = 12
@@ -338,7 +338,7 @@ struct StudyCurvesCardView: View {
                             .stroke(DS.Palette.separator, lineWidth: 0.8)
 
                             Text("\(Int(round(val)))")
-                                .font(.system(size: 9, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced())
                                 .foregroundStyle(DS.Palette.text4)
                                 .position(x: 15, y: y)
                         }
@@ -370,19 +370,19 @@ struct StudyCurvesCardView: View {
                         ForEach(Array(first.points.enumerated()), id: \.offset) { idx, pt in
                             let x = padL + (first.points.count > 1 ? CGFloat(idx) / CGFloat(first.points.count - 1) * pw : pw * 0.5)
                             Text(String(pt.label.prefix(5)))
-                                .font(.system(size: 9))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text3)
                                 .position(x: x, y: padT + ph + 11)
                         }
                     }
                 }
 
-                HStack(spacing: 12) {
+                HStack(spacing: DS.Spacing.md) {
                     ForEach(nonEmpty) { s in
-                        HStack(spacing: 4) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Rectangle().fill(s.color).frame(width: 10, height: 2.5)
                             Text("\(s.name)\(s.points.last.map { " \(Int(round($0.value)))\(unit)" } ?? "")")
-                                .font(.system(size: 10))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text2)
                         }
                     }
@@ -399,11 +399,11 @@ struct StudyCurvesCardView: View {
         guard total > 0 else { return AnyView(emptyCurveNotice) }
         let maxV = max(1.0, points.map(\.value).max() ?? 1.0)
         return AnyView(
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: DS.Spacing.sm) {
                 ForEach(points) { pt in
-                    VStack(spacing: 4) {
+                    VStack(spacing: DS.Spacing.xs) {
                         Text("\(Int(pt.value))\(unit)")
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(DS.Palette.text2)
                         GeometryReader { g in
                             let h = max(4, CGFloat(pt.value / maxV) * g.size.height)
@@ -415,19 +415,19 @@ struct StudyCurvesCardView: View {
                             }
                         }
                         Text(String(pt.label.prefix(4)))
-                            .font(.system(size: 9.5))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.text3)
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.top, 6)
+            .padding(.top, DS.Spacing.tight)
         )
     }
 
     private var emptyCurveNotice: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: DS.Spacing.tight) {
             Spacer()
             Text("该维度暂无足够真实数据（绝不伪造曲线）")
                 .font(DS.Typography.caption.weight(.semibold))

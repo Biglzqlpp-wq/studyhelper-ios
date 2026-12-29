@@ -18,7 +18,7 @@ struct ReminderCenterPage: View {
     var body: some View {
         LSPage(no:"04", en:"NOTIFY", title:"计划提醒", sideTop:"\(scheduler.pendingCount)", sideBottom:"系统待发") {
             DSCard {
-                VStack(alignment:.leading, spacing:10) {
+                VStack(alignment:.leading, spacing:DS.Spacing.control) {
                     Toggle("计划与待办",isOn:$enabled).tint(DS.Palette.accent)
                     Text(scheduler.lastSummary).font(DS.Typography.small).foregroundStyle(DS.Palette.text3)
                     if let failure = scheduler.failure { Text(failure).foregroundStyle(DS.Palette.accent) }
@@ -55,7 +55,7 @@ struct ReminderCenterPage: View {
     }
 
     private var preview: some View {
-        VStack(alignment:.leading,spacing:9) {
+        VStack(alignment:.leading,spacing:DS.Spacing.sm) {
             LSSection(index:"01", title:"接下来", trailing:"最近 8 条")
             if scheduler.queue.isEmpty {
                 Text(scheduler.authorized ? "新建任务时开启到点提醒，或长按已有任务调整。" : "开启权限后，这里会显示系统实际接收的提醒。")
@@ -63,16 +63,16 @@ struct ReminderCenterPage: View {
             } else {
                 ForEach(Array(scheduler.queue.prefix(8))) { item in
                     NavigationLink { ReminderTasksPage(target:.init(keys:item.keys)) } label: {
-                        HStack(spacing:12) {
+                        HStack(spacing:DS.Spacing.md) {
                             Rectangle().fill(DS.Palette.brass).frame(width:2,height:30)
-                            VStack(alignment:.leading,spacing:4) {
+                            VStack(alignment:.leading,spacing:DS.Spacing.xs) {
                                 Text(item.fire.formatted(.dateTime.month().day().hour().minute()))
                                     .monospacedDigit().foregroundStyle(DS.Palette.brass)
                                 Text(item.title).foregroundStyle(DS.Palette.text1)
                             }
                             Spacer()
                             Image(systemName:"chevron.right")
-                        }.font(DS.Typography.small).padding(10).background(DS.Palette.card)
+                        }.font(DS.Typography.small).padding(DS.Spacing.control).background(DS.Palette.card)
                     }.buttonStyle(.plain)
                 }
             }
@@ -81,7 +81,7 @@ struct ReminderCenterPage: View {
 
     private var rules: some View {
         DSCard {
-            VStack(alignment:.leading,spacing:10) {
+            VStack(alignment:.leading,spacing:DS.Spacing.control) {
                 LSCardHeader(kicker:"RULES / 提醒时机")
                 Text("计划开始、分段学习和待办截止时提醒。同一时刻的任务合在一起。")
                     .font(DS.Typography.small).foregroundStyle(DS.Palette.text3)

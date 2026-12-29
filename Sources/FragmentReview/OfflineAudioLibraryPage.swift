@@ -35,7 +35,7 @@ struct OfflineAudioLibraryPage: View {
             listCard
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("怎么用")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -58,15 +58,15 @@ struct OfflineAudioLibraryPage: View {
 
     private var overviewCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "LIBRARY / 离线库",
                              tag: library.syncing ? "SYNCING" : "\(cachedTotal) 已缓存")
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     ForEach(OfflineAudioCategory.allCases) { item in
                         let count = library.counts(item)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("\(count.cached)/\(count.total)")
-                                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.caption.monospaced().weight(.bold))
                                 .foregroundStyle(item == category ? DS.Palette.accent : DS.Palette.text2)
                             Text(item.rawValue)
                                 .font(DS.Typography.label)
@@ -77,13 +77,13 @@ struct OfflineAudioLibraryPage: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         Task { @MainActor in
                             await library.cacheCategory(category)
                         }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             if library.syncing { ProgressView().scaleEffect(0.65).tint(.white) }
                             Text(library.syncing ? "缓存中…" : "缓存本类")
                         }
@@ -117,22 +117,22 @@ struct OfflineAudioLibraryPage: View {
 
     private var categoryRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(OfflineAudioCategory.allCases) { item in
                     let active = item == category
                     let count = library.counts(item)
                     Button {
                         category = item
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Image(systemName: item.icon)
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(DS.Typography.micro.weight(.semibold))
                             Text("\(item.rawValue) \(count.total)")
-                                .font(.system(size: 10.5, weight: .medium))
+                                .font(DS.Typography.micro.weight(.medium))
                         }
                         .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text4)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.tight)
                         .background {
                             Rectangle().fill(active ? DS.Palette.accentSoft : DS.Palette.card3)
                         }
@@ -152,8 +152,8 @@ struct OfflineAudioLibraryPage: View {
     private var playerCard: some View {
         DSCard {
             if let track = player.track {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Chip(text: track.category.rawValue, tint: DS.Palette.accent)
                         Spacer()
                         if let sleep = player.sleepText {
@@ -175,7 +175,7 @@ struct OfflineAudioLibraryPage: View {
                         .foregroundStyle(DS.Palette.text4)
                         .lineLimit(2)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         iconButton("backward.end.fill") { player.previous() }
                         Button {
                             if player.playing {
@@ -187,17 +187,17 @@ struct OfflineAudioLibraryPage: View {
                             }
                         } label: {
                             Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(DS.Typography.caption.weight(.bold))
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
+                                .padding(.vertical, DS.Spacing.control)
                                 .background(DS.Palette.accent)
                         }
                         .buttonStyle(.plain)
                         iconButton("forward.end.fill") { player.next() }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             player.toggleLoop()
                         } label: {
@@ -212,11 +212,11 @@ struct OfflineAudioLibraryPage: View {
                             Button("45 分钟后暂停") { player.setSleep(minutes: 45) }
                         } label: {
                             Text(player.sleepText == nil ? "睡眠定时" : "睡眠 \(player.sleepText ?? "")")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(DS.Typography.small.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text2)
                                 .frame(maxWidth: .infinity)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 11)
+                                .padding(.horizontal, DS.Layout.gutter)
+                                .padding(.vertical, DS.Spacing.control)
                                 .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(Color.clear) }
                                 .overlay {
                                     CutCornerShape(cut: DS.Radius.cutSmall)
@@ -238,11 +238,10 @@ struct OfflineAudioLibraryPage: View {
     private func iconButton(_ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(DS.Typography.caption.weight(.semibold))
                 .foregroundStyle(DS.Palette.text2)
                 .frame(width: 42, height: 38)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .studyPanel(DS.Palette.card3)
         }
         .buttonStyle(.plain)
     }
@@ -250,14 +249,14 @@ struct OfflineAudioLibraryPage: View {
     // MARK: - 列表
 
     private var listCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "02", title: "音频列表", trailing: "\(visible.count)")
             if visible.isEmpty {
                 EmptyStateView(icon: category.icon,
                                title: "这一类还没有音频",
                                message: emptyMessage)
             } else {
-                DSCard(padding: 12) {
+                DSCard(padding: DS.Spacing.md) {
                     VStack(spacing: 0) {
                         ForEach(visible.prefix(120)) { track in
                             trackRow(track)
@@ -287,15 +286,15 @@ struct OfflineAudioLibraryPage: View {
     private func trackRow(_ track: OfflineAudioTrack) -> some View {
         let active = player.track?.id == track.id
         let cached = library.isCached(track)
-        return HStack(spacing: 9) {
+        return HStack(spacing: DS.Spacing.sm) {
             Button {
                 play(track)
             } label: {
-                HStack(spacing: 9) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: active && player.playing ? "pause.circle.fill" : "play.circle")
-                        .font(.system(size: 17, weight: .regular))
+                        .font(DS.Typography.reading.weight(.regular))
                         .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text3)
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(track.title)
                             .font(DS.Typography.body)
                             .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
@@ -318,7 +317,7 @@ struct OfflineAudioLibraryPage: View {
                     }
                 } label: {
                     Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 14))
+                        .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text4)
                 }
                 .buttonStyle(.plain)
@@ -328,7 +327,7 @@ struct OfflineAudioLibraryPage: View {
                     .foregroundStyle(DS.Palette.success)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }

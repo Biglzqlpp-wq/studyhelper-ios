@@ -37,7 +37,7 @@ struct TaskSubjectMenu:View {
                 }
             }
         } label: {
-            HStack(spacing:5) {
+            HStack(spacing:DS.Spacing.xs) {
                 ForEach(Array(subjects.prefix(3)),id:\.self) { name in
                     Rectangle().fill(color(name)).frame(width:5,height:11)
                     Text(name).lineLimit(1)
@@ -45,7 +45,7 @@ struct TaskSubjectMenu:View {
                 if subjects.count>3 {Text("+\(subjects.count-3)")}
                 Image(systemName:"chevron.down").font(.caption2)
             }.font(.caption.bold()).foregroundStyle(DS.Palette.text2)
-                .padding(.horizontal,7).frame(minHeight:30).background(DS.Palette.card3)
+                .padding(.horizontal,DS.Spacing.tight).frame(minHeight:30).background(DS.Palette.card3)
                 .contentShape(Rectangle())
         }.accessibilityLabel("更改科目，当前"+subjects.joined(separator:"、"))
         .accessibilityHint("修改后同时校正关联到这项任务的用时。")
@@ -65,7 +65,7 @@ struct TaskDurationHint:View {
     @State private var estimate=0
     private var key:[String] {[store.spaceID,String(store.dataVersion),name,kind,subject,slot,day,String(longGoal)]}
     var body:some View {
-        VStack(alignment:.leading,spacing:6) {
+        VStack(alignment:.leading,spacing:DS.Spacing.tight) {
             if !hint.isEmpty {
                 Text(hint).font(DS.Typography.small).foregroundStyle(DS.Palette.text2)
                 if estimate>0 {

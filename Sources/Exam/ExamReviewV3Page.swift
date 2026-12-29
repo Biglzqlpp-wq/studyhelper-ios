@@ -135,8 +135,8 @@ struct ExamReviewV3Page: View {
 
     private var step1CaptureView: some View {
         VStack(spacing: DS.Spacing.md) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "SESSION · 考试记录", tag: subject)
                     if entries.isEmpty, !hasDraft,
                        let last = reviewStore.generatedPacks.first(where: { $0.ownerSpace == store.spaceID && $0.subject == subject }),
@@ -154,7 +154,7 @@ struct ExamReviewV3Page: View {
                         .foregroundStyle(DS.Palette.brass)
                     }
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(subjects, id: \.self) { sub in
                                 Button(sub) {
                                     DSHaptics.tap()
@@ -172,8 +172,8 @@ struct ExamReviewV3Page: View {
                                 }
                                 .font(.system(size: 12, weight: subject == sub ? .bold : .medium))
                                 .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
@@ -182,30 +182,30 @@ struct ExamReviewV3Page: View {
 
                     TextField("考试名称（如：12月数学月考）", text: $examTitle)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("日期 YYYY-MM-DD", text: $examDate)
                             .font(DS.Typography.caption)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         TextField("考分（可选，脱敏打印会隐藏）", text: $scoreText)
                             .font(DS.Typography.caption)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
                 }
             }
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "THREE ARCHIVES · 原图 + OCR + 人工修订", tag: draftOriginalImage != nil ? "已留原图" : "待拍")
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             DSHaptics.tap()
                             showDocScanner = true
@@ -221,8 +221,7 @@ struct ExamReviewV3Page: View {
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
 
                         Button {
@@ -230,11 +229,10 @@ struct ExamReviewV3Page: View {
                             AppFlowCoordinator.shared.activeSheet = .wirelessScanner
                         } label: {
                             Image(systemName: "desktopcomputer.and.arrow.down")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(DS.Typography.body.weight(.semibold))
                                 .foregroundStyle(DS.Palette.brass)
                                 .frame(width: 44, height: 44)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("无线高拍传电脑")
@@ -256,7 +254,7 @@ struct ExamReviewV3Page: View {
                         .frame(maxWidth: .infinity)
                         .background(Color.black)
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 DSHaptics.tap()
                                 showLiveTextSheet = true
@@ -286,7 +284,7 @@ struct ExamReviewV3Page: View {
                         .font(DS.Typography.body)
                         .frame(height: 82)
                         .scrollContentBackground(.hidden)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
@@ -298,26 +296,26 @@ struct ExamReviewV3Page: View {
 
     private var step2TagAndCompareView: some View {
         VStack(spacing: DS.Spacing.md) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     connectionToggle
                     LSCardHeader(kicker: "DIAGNOSIS · 失因标注", tag: "已录 \(entries.count) 题")
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("题号（如 第12题）", text: $draftQuestionNo)
                             .font(DS.Typography.body)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         TextField("薄弱考点（如 导数极值）", text: $draftKnowledge)
                             .font(DS.Typography.body)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
 
                     // 错题 / 蒙对 / 过程错
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ForEach(ReviewOutcomeKind.allCases) { kind in
                             let on = draftOutcome == kind
                             Button(kind.label) {
@@ -336,23 +334,23 @@ struct ExamReviewV3Page: View {
                     Text("多选失因（真实归因，不强行单选）")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.tight) {
                         ForEach(ReviewReasonTag.allCases) { tag in
                             let selected = draftReasons.contains(tag)
                             Button {
                                 DSHaptics.tap()
                                 if selected { draftReasons.remove(tag) } else { draftReasons.insert(tag) }
                             } label: {
-                                HStack(spacing: 5) {
+                                HStack(spacing: DS.Spacing.xs) {
                                     Image(systemName: selected ? "checkmark.square.fill" : "square")
-                                        .font(.system(size: 12))
+                                        .font(DS.Typography.small)
                                     Text(tag.rawValue)
                                         .font(DS.Typography.caption)
                                         .lineLimit(1)
                                     Spacer(minLength: 0)
                                 }
                                 .foregroundStyle(selected ? DS.Palette.brass : DS.Palette.text2)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, DS.Spacing.control)
                                 .frame(minHeight: 38)
                                 .background(selected ? DS.Palette.brass.opacity(0.14) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(selected ? DS.Palette.brass.opacity(0.6) : DS.Palette.separator, lineWidth: 1))
@@ -363,18 +361,17 @@ struct ExamReviewV3Page: View {
 
                     TextField("标准解答关键步骤（供对比镜与红膜抽背）", text: $draftSolution)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         PhotosPicker(selection: $attemptPickerItems, maxSelectionCount: 1, matching: .images) {
                             Label(draftAttemptImage == nil ? "拍我的手写过程(对比镜)" : "已传手写过程", systemImage: "rectangle.split.2x1")
                                 .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text1)
                                 .frame(maxWidth: .infinity, minHeight: 42)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
 
                         Button {
@@ -400,12 +397,12 @@ struct ExamReviewV3Page: View {
             }
 
             if !entries.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "LIST · 本场待复盘清单", tag: "\(entries.count) 题")
                         ForEach(entries) { e in
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("\(e.questionNo) · \(e.knowledgeTag)［\(e.outcome.label)］")
                                         .font(DS.Typography.bodyStrong)
                                         .foregroundStyle(DS.Palette.text1)
@@ -418,13 +415,13 @@ struct ExamReviewV3Page: View {
                                     entries.removeAll { $0.id == e.id }
                                 } label: {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 13))
+                                        .font(DS.Typography.caption)
                                         .foregroundStyle(DS.Palette.text4)
-                                        .padding(6)
+                                        .padding(DS.Spacing.tight)
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, DS.Spacing.xs)
                         }
                     }
                 }
@@ -436,15 +433,15 @@ struct ExamReviewV3Page: View {
 
     private var step3PackAndPrintView: some View {
         VStack(spacing: DS.Spacing.md) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "PRACTICE · 同科短卷", tag: subject)
                     Text("优先选择相关考点，同科题补足时长。电脑未连接时使用本机题库。")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)
 
                     Toggle(isOn: $desensitizedPrint) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("脱敏打印 / 分享模式")
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
@@ -455,7 +452,7 @@ struct ExamReviewV3Page: View {
                     }
                     .tint(DS.Palette.brass)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             generatePackNow()
                         } label: {
@@ -488,11 +485,11 @@ struct ExamReviewV3Page: View {
             }
 
             if !variantQuestions.isEmpty {
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "RETRY · 同考点练习", tag: "本机题库")
                         ForEach(variantQuestions) { q in
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 Text(q.knowledge.joined(separator: " · "))
                                     .font(DS.Typography.small.weight(.bold))
                                     .foregroundStyle(DS.Palette.brass)
@@ -510,7 +507,7 @@ struct ExamReviewV3Page: View {
                                 }
                                 .tint(DS.Palette.brass)
                             }
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.4), lineWidth: 1))
@@ -520,8 +517,8 @@ struct ExamReviewV3Page: View {
             }
 
             if let pack = currentPack {
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: pack.source == "node-core-approved" ? "电脑 · 已审核" : "本机 · 同科题库",
                                      tag: "约 \(pack.totalMinutes) 分钟")
                         Text(pack.title)
@@ -529,7 +526,7 @@ struct ExamReviewV3Page: View {
                             .foregroundStyle(DS.Palette.text1)
 
                         ForEach(Array(pack.items.enumerated()), id: \.element.id) { idx, q in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("第 \(idx + 1) 题 · \(q.typeLabel) · \(q.knowledge)（\(q.estimatedMinutes)m）")
                                     .font(DS.Typography.small.weight(.semibold))
                                     .foregroundStyle(DS.Palette.brass)
@@ -538,13 +535,13 @@ struct ExamReviewV3Page: View {
                                     .foregroundStyle(DS.Palette.text2)
                                     .lineLimit(3)
                             }
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 let doc = reviewStore.buildShortPackPrintDocument(
                                     pack: pack,
@@ -597,8 +594,8 @@ struct ExamReviewV3Page: View {
     private var step4MasteryEvidenceView: some View {
         VStack(spacing: DS.Spacing.md) {
             let activePack = currentPack
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "REVIEW · 我的作答", tag: subject)
                     Text("看过提示后做对选「已订正」。首次独立做对后，隔天再来验证。")
                         .font(DS.Typography.caption)
@@ -624,8 +621,8 @@ struct ExamReviewV3Page: View {
                     }
                 }
                 ForEach(pack.items) { item in
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 8) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             HStack {
                                 Text("\(item.knowledge) · \(item.typeLabel)")
                                     .font(DS.Typography.bodyStrong)
@@ -640,7 +637,7 @@ struct ExamReviewV3Page: View {
                                 .foregroundStyle(DS.Palette.text2)
                                 .lineLimit(2)
 
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 ForEach(MasteryEvidenceStage.allCases) { st in
                                     let on = item.mastery == st
                                     Button(st.shortBadge) {
@@ -661,7 +658,7 @@ struct ExamReviewV3Page: View {
                     }
                 }
             } else {
-                DSCard(padding: 14) {
+                DSCard(padding: DS.Layout.gutter) {
                     Text("请先在 Step 3 生成一份 18 分钟靶向短卷，做完后回到这里勾选四阶掌握证据。")
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text3)

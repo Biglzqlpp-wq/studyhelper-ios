@@ -39,15 +39,11 @@ final class IndustrialNavState: ObservableObject {
 
     func openSidebar() {
         DSHaptics.light()
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-            sidebarOpen = true
-        }
+        sidebarOpen = true
     }
 
     func closeSidebar() {
-        withAnimation(.spring(response: 0.25, dampingFraction: 0.90)) {
-            sidebarOpen = false
-        }
+        sidebarOpen = false
     }
 }
 
@@ -72,95 +68,46 @@ struct SectionTopBar: View {
         return filtered.isEmpty ? items : filtered
     }
 
+    @Environment(\.studyAllowsMotion) private var motion
+
     var body: some View {
-        HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 7) {
-                    ForEach(visibleItems) { item in
-                        let active = (selectedID == item.id)
-                        Button {
-                            DSHaptics.light()
-                            withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
-                                selectedID = item.id
-                            }
-                        } label: {
-                            HStack(spacing: nav.topBarCompact ? 0 : 5) {
-                                Image(systemName: item.icon)
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                if !nav.topBarCompact {
-                                    Text(item.title)
-                                        .font(.system(size: 12.5, weight: active ? .bold : .medium))
-                                        .lineLimit(1)
-                                    if item.isExternal {
-                                        Image(systemName: "arrow.up.right")
-                                            .font(.system(size: 9, weight: .bold))
-                                            .opacity(0.65)
-                                    }
-                                }
-                                if let b = item.badge, !b.isEmpty, !nav.topBarCompact {
-                                    Text(b)
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                        .padding(.horizontal, 4).padding(.vertical, 1)
-                                        .background(active ? Color.white.opacity(0.22) : DS.Palette.accentSoft)
-                                        .clipShape(Capsule())
-                                }
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            .foregroundStyle(active ? Color.white : DS.Palette.text2)
-                            .padding(.horizontal, nav.topBarCompact ? 11 : 12)
-                            .frame(minHeight: 34)
-                            .background(active ? DS.Palette.accent : DS.Palette.card3)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .stroke(active ? DS.Palette.accentBright.opacity(0.75) : DS.Palette.separator, lineWidth: 0.9)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .contentShape(RoundedRectangle(cornerRadius: 8))
-                        }
-                        .buttonStyle(.plain)
+        HStack(spacing: DS.Spacing.md) {
+            Menu {
+                ForEach(visibleItems) { item in
+                    Button {
+                        DSHaptics.light()
+                        withAnimation(motion ? .easeOut(duration: 0.14) : nil) { selectedID = item.id }
+                    } label: {
+                        Label(item.title + (item.badge.map { " · " + $0 } ?? ""),
+                              systemImage: item.id == selectedID ? "checkmark" : item.icon)
                     }
                 }
-                .padding(.vertical, 2)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-
-            // 简略模式切换
-            Button {
-                DSHaptics.light()
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    nav.topBarCompact.toggle()
+                Divider()
+                Button { showCustomize = true } label: {
+                    Label("编辑可见分区",systemImage:"slider.horizontal.3")
                 }
             } label: {
-                Image(systemName: nav.topBarCompact ? "rectangle.expand.vertical" : "rectangle.compress.vertical")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(nav.topBarCompact ? DS.Palette.accent : DS.Palette.text3)
-                    .frame(width: 30, height: 30)
-                    .background(DS.Palette.card3)
-                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 0.8))
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                let current = items.first(where: { $0.id == selectedID })
+                HStack(spacing: DS.Spacing.sm) {
+                    Image(systemName:current?.icon ?? "square.grid.2x2")
+                    if !nav.topBarCompact {
+                        Text(current?.title ?? "选择分区").font(.subheadline.weight(.semibold))
+                    }
+                    Image(systemName:"chevron.down").font(.caption.weight(.bold))
+                }.frame(minHeight:DS.Layout.touch)
+            }.accessibilityLabel("切换分区")
+            Spacer(minLength:0)
+            if let index = visibleItems.firstIndex(where: { $0.id == selectedID }) {
+                HStack(spacing:DS.Spacing.xs) {
+                    ForEach(visibleItems.indices, id:\.self) { i in
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(i == index ? DS.Palette.accent : DS.Palette.text4.opacity(0.25))
+                            .frame(width:i == index ? 20 : 5,height:4)
+                    }
+                }.accessibilityHidden(true)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(nav.topBarCompact ? "展开顶部导航文字" : "切换顶部导航简略模式")
-
-            // 自定义显隐选项
-            Button {
-                DSHaptics.light()
-                showCustomize = true
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(DS.Palette.text3)
-                    .frame(width: 30, height: 30)
-                    .background(DS.Palette.card3)
-                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 0.8))
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("自定义顶部导航选项")
         }
-        .zIndex(50)
+        .foregroundStyle(DS.Palette.text2)
         .sheet(isPresented: $showCustomize) {
             NavigationStack {
                 List {
@@ -202,197 +149,112 @@ struct IndustrialSidebarOverlay: View {
     @ObservedObject private var flow = AppFlowCoordinator.shared
     @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
+    @Environment(\.studyUIStyle) private var uiStyle
+    @Environment(\.studyAllowsMotion) private var animate
+    @Environment(\.dynamicTypeSize) private var size
 
-    var body: some View {
-        ZStack(alignment: .leading) {
-            if nav.sidebarOpen {
-                Color.black.opacity(0.52)
-                    .ignoresSafeArea()
-                    .onTapGesture { nav.closeSidebar() }
-                    .transition(.opacity)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    // 顶部标题栏（自动处于安全区内，不被灵动岛遮挡）
-                    HStack(alignment: .center) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("TODAY OS")
-                                .font(DS.Typography.tag)
-                                .tracking(2.0)
-                                .foregroundStyle(DS.Palette.accent)
-                            Text("快捷导航")
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundStyle(DS.Palette.text1)
-                        }
-                        Spacer()
-                        Button { nav.closeSidebar() } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(DS.Palette.text2)
-                                .frame(width: 34, height: 34)
-                                .background(DS.Palette.card3)
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 14)
-                    .padding(.bottom, 12)
-
-                    Divider().overlay(DS.Palette.separator)
-
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("主页面")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(DS.Palette.text4)
-                                    .padding(.leading, 4)
-                                sidebarTabRow(index: 0, title: "今天 · 首页", icon: "house.fill")
-                                sidebarTabRow(index: 1, title: "学习 · 计划与错题", icon: "book.closed.fill")
-                                sidebarTabRow(index: 2, title: "休息区 · B站/CS2/快讯", icon: "sparkles.tv")
-                                sidebarTabRow(index: 3, title: "成长 · 成绩与曲线", icon: "chart.xyaxis.line")
-                                sidebarTabRow(index: 4, title: "我的 · 朋友圈", icon: "person.crop.circle.fill")
-                            }
-
-                            Divider().overlay(DS.Palette.separator)
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("常用功能")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(DS.Palette.text4)
-                                    .padding(.leading, 4)
-                                sidebarRouteRow(.ledger, title: "记账本 & 存钱目标", icon: "yensign.circle.fill", tint: DS.Palette.brass)
-                                sidebarRouteRow(.bookshelf, title: "电子书与漫画馆", icon: "books.vertical.fill", tint: DS.Palette.cold)
-                                sidebarRouteRow(.doSports, title: "运动打卡（Do Sports）", icon: "figure.run", tint: DS.Palette.success)
-                                sidebarRouteRow(.weeklyReport, title: "每周学习周报", icon: "doc.text.magnifyingglass", tint: DS.Palette.accent)
-                                sidebarRouteRow(.onboarding, title: "功能使用引导", icon: "questionmark.circle.fill", tint: DS.Palette.text3)
-                                sidebarRouteRow(.settings, title: "软件设置", icon: "gearshape.fill", tint: DS.Palette.text3)
-                            }
-
-                            Divider().overlay(DS.Palette.separator)
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("一键切换主题")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(DS.Palette.text4)
-                                    .padding(.leading, 4)
-                                HStack(spacing: 6) {
-                                    quickThemePill("日间白金", active: tone == .day, hex: 0x805810) {
-                                        tone = .day
-                                    }
-                                    quickThemePill("夜间黑金", active: tone != .day && industrialTheme.nightTheme == .blackGold, hex: 0xE3BF73) {
-                                        tone = .night
-                                        industrialTheme.nightTheme = .blackGold
-                                    }
-                                    quickThemePill("夜间黑红", active: tone != .day && industrialTheme.nightTheme == .blackRed, hex: 0xD81938) {
-                                        tone = .night
-                                        industrialTheme.nightTheme = .blackRed
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                    }
-                }
-                .frame(width: 282)
-                .frame(maxHeight: .infinity)
-                .background(
-                    DS.Palette.canvas
-                        .ignoresSafeArea()
-                )
-                .overlay(alignment: .trailing) {
-                    Rectangle().fill(DS.Palette.accent.opacity(0.32)).frame(width: 1).ignoresSafeArea()
-                }
-                .shadow(color: .black.opacity(0.42), radius: 24, x: 8, y: 0)
-                .gesture(
-                    DragGesture(minimumDistance: 24)
-                        .onEnded { val in
-                            if val.translation.width < -50 {
-                                nav.closeSidebar()
-                            }
-                        }
-                )
-                .transition(.move(edge: .leading))
-            }
-        }
-        .allowsHitTesting(nav.sidebarOpen)
-        .zIndex(999)
-        .animation(.spring(response: 0.28, dampingFraction: 0.88), value: nav.sidebarOpen)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 0), spacing: DS.Layout.inset),
+              count: size.isAccessibilitySize ? 2 : 3)
     }
 
-    private func sidebarTabRow(index: Int, title: String, icon: String) -> some View {
-        let active = (flow.selectedTab == index)
-        return Button {
-            DSHaptics.light()
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if nav.sidebarOpen {
+                Color.black.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { nav.closeSidebar() }
+                    .accessibilityHidden(true)
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("快捷导航").font(.title2.bold())
+                        Spacer()
+                        Button { nav.closeSidebar() } label: {
+                            Image(systemName: "xmark").frame(width: DS.Layout.touch, height: DS.Layout.touch)
+                        }.accessibilityLabel("关闭导航")
+                    }
+                    .padding(.horizontal, DS.Layout.gutter)
+                    .padding(.top, DS.Spacing.sm)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: DS.Layout.gutter) {
+                            LazyVGrid(columns: columns, spacing: DS.Layout.inset) {
+                                route(.ledger, "记账", "wallet.pass.fill", DS.Palette.brass)
+                                route(.bookshelf, "书架", "books.vertical.fill", DS.Palette.cold)
+                                route(.doSports, "活动", "figure.run", DS.Palette.success)
+                                route(.weeklyReport, "周报", "chart.bar.xaxis", DS.Palette.accent)
+                                route(.settings, "设置", "gearshape.fill", DS.Palette.text2)
+                                route(.onboarding, "导览", "map.fill", DS.Palette.active)
+                            }
+                            HStack(spacing: 0) {
+                                tab(0,"今日","scope")
+                                tab(1,"学习","book.closed")
+                                tab(2,"课间","cup.and.saucer")
+                                tab(3,"数据","chart.bar")
+                                tab(4,"我的","person")
+                            }
+                            Menu {
+                                Button("跟随系统") { tone = .system }
+                                Button("日间") { tone = .day }
+                                ForEach(IndustrialNightTheme.allCases) { t in
+                                    Button(t.title) { tone = .night; industrialTheme.nightTheme = t }
+                                }
+                            } label: {
+                                HStack {
+                                    Label("外观",systemImage:"circle.lefthalf.filled")
+                                    Spacer()
+                                    Text(tone == .system ? "跟随系统" : tone == .day ? "日间" : industrialTheme.nightTheme.title)
+                                        .foregroundStyle(DS.Palette.text3)
+                                    Image(systemName:"chevron.up.chevron.down").font(.caption)
+                                }.frame(minHeight: DS.Layout.touch)
+                            }
+                        }.padding(DS.Layout.gutter)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .foregroundStyle(DS.Palette.text1)
+                .frame(maxWidth: 480, maxHeight: size.isAccessibilitySize ? 680 : 470)
+                .background(DS.Palette.canvas, in: StudyPanelShape(style: uiStyle, radius: 30))
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.bottom, DS.Spacing.xs)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape) { nav.closeSidebar() }
+                .transition(animate ? .move(edge: .bottom) : .identity)
+            }
+        }
+        .frame(maxWidth:.infinity, maxHeight:.infinity, alignment:.bottom)
+        .buttonStyle(.plain)
+        .allowsHitTesting(nav.sidebarOpen)
+        .animation(animate ? .easeOut(duration: 0.18) : nil, value: nav.sidebarOpen)
+    }
+
+    private func route(_ item: SidebarQuickRoute, _ title: String, _ icon: String, _ tint: Color) -> some View {
+        Button {
+            nav.closeSidebar()
+            nav.sidebarRoute = item
+        } label: {
+            VStack(spacing: DS.Spacing.sm) {
+                Image(systemName: icon).symbolRenderingMode(.hierarchical)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(uiStyle == .classic ? DS.Palette.accent : tint)
+                Text(title).font(.subheadline.weight(.medium))
+            }
+            .frame(maxWidth:.infinity, minHeight:88)
+            .background(DS.Palette.card, in: StudyPanelShape(style:uiStyle, radius:DS.Layout.tile))
+            .contentShape(Rectangle())
+        }
+    }
+
+    private func tab(_ index:Int, _ title:String, _ icon:String) -> some View {
+        Button {
             flow.selectedTab = index
             nav.closeSidebar()
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text3)
-                    .frame(width: 22)
-                Text(title)
-                    .font(.system(size: 13.5, weight: active ? .bold : .medium))
-                    .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text2)
-                Spacer()
-                if active {
-                    Circle().fill(DS.Palette.accent).frame(width: 6, height: 6)
-                }
+            VStack(spacing:DS.Spacing.xs) {
+                Image(systemName:icon).font(.body)
+                if !size.isAccessibilitySize { Text(title).font(.caption) }
             }
-            .padding(.horizontal, 10).padding(.vertical, 9)
-            .background(active ? DS.Palette.accentSoft : Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func sidebarRouteRow(_ route: SidebarQuickRoute, title: String, icon: String, tint: Color) -> some View {
-        Button {
-            DSHaptics.light()
-            nav.closeSidebar()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                nav.sidebarRoute = route
-            }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 22)
-                Text(title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(DS.Palette.text2)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(DS.Palette.text5)
-            }
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .background(DS.Palette.card3.opacity(0.6))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func quickThemePill(_ label: String, active: Bool, hex: UInt32, action: @escaping () -> Void) -> some View {
-        Button {
-            DSHaptics.light()
-            withAnimation(.easeInOut(duration: 0.2)) { action() }
-        } label: {
-            HStack(spacing: 4) {
-                Circle().fill(Color(hex: hex)).frame(width: 7, height: 7)
-                Text(label)
-                    .font(.system(size: 11, weight: active ? .bold : .medium))
-            }
-            .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text3)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .background(active ? Color(hex: hex, opacity: 0.20) : DS.Palette.card3)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(active ? Color(hex: hex) : DS.Palette.separator, lineWidth: 0.9))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-        }
-        .buttonStyle(.plain)
+            .foregroundStyle(flow.selectedTab == index ? DS.Palette.accent : DS.Palette.text2)
+            .frame(maxWidth:.infinity, minHeight:DS.Layout.touch)
+            .contentShape(Rectangle())
+        }.accessibilityLabel(title)
     }
 }

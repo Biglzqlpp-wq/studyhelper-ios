@@ -60,7 +60,7 @@ struct RecitePanel: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.top, 2)
+                .padding(.top, DS.Spacing.xxs)
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -85,7 +85,7 @@ struct RecitePanel: View {
 
     private var todayCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "TODAY / 今日背诵", tag: totalCount == 0 ? "待选择" : "\(doneCount)/\(totalCount)")
 
                 if totalCount == 0 {
@@ -113,29 +113,29 @@ struct RecitePanel: View {
                     }
 
                     LSProgressBar(value: totalCount == 0 ? 0 : Double(doneCount) / Double(totalCount))
-                        .padding(.top, 2)
+                        .padding(.top, DS.Spacing.xxs)
                 }
             }
         }
     }
 
     private func passageRow(_ passage: RecitePassage) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Button {
                 recite.toggleDone("p:\(passage.id)", today: today)
             } label: {
                 Image(systemName: recite.isDone("p:\(passage.id)", today: today) ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 16, weight: .regular))
+                    .font(DS.Typography.reading.weight(.regular))
                     .foregroundStyle(recite.isDone("p:\(passage.id)", today: today) ? DS.Palette.success : DS.Palette.text4)
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(passage.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                 Text("\(passage.subtitle) · \(passage.questions.count) 道情景默写")
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.medium))
                     .foregroundStyle(DS.Palette.text5)
             }
 
@@ -145,34 +145,34 @@ struct RecitePanel: View {
                 activeSheet = .passage(passage)
             } label: {
                 Text("背诵 / 默写")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
                     .foregroundStyle(DS.Palette.accent)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .padding(.vertical, DS.Spacing.tight)
                     .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
     }
 
     private func essayRow(_ essay: ReciteEssay) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Button {
                 recite.toggleDone("e:\(essay.id)", today: today)
             } label: {
                 Image(systemName: recite.isDone("e:\(essay.id)", today: today) ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 16, weight: .regular))
+                    .font(DS.Typography.reading.weight(.regular))
                     .foregroundStyle(recite.isDone("e:\(essay.id)", today: today) ? DS.Palette.success : DS.Palette.text4)
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(essay.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                 Text("英语范文 · \(essay.createdAt)")
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.medium))
                     .foregroundStyle(DS.Palette.text5)
             }
 
@@ -182,22 +182,22 @@ struct RecitePanel: View {
                 activeSheet = .essay(essay)
             } label: {
                 Text("查看 / 朗读")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
                     .foregroundStyle(DS.Palette.brass)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .padding(.vertical, DS.Spacing.tight)
                     .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.5), lineWidth: 1))
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
     }
 
     // MARK: - 方法卡
 
     private var methodCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 methodStep("1", "读准", "看注释和易错字，先出声读三遍；不确定的字当场查，别把错字背进去。")
                 methodStep("2", "分层", "先记每段第一句和结构线索，再往每层里填句子；长文按“段—层—句”拆。")
                 methodStep("3", "情景默写", "看情境题写对应句子，写完点对照；错一次就把那句单独抄三遍。")
@@ -207,15 +207,15 @@ struct RecitePanel: View {
     }
 
     private func methodStep(_ index: String, _ title: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Text(index)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .font(DS.Typography.micro.monospaced().weight(.bold))
                 .foregroundStyle(DS.Palette.accent)
                 .frame(width: 20, height: 20)
                 .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.45), lineWidth: 1))
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DS.Typography.small.weight(.semibold))
                     .foregroundStyle(DS.Palette.text2)
                 Text(text)
                     .font(DS.Typography.small)
@@ -230,39 +230,38 @@ struct RecitePanel: View {
 
     private var pickerCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 if recite.selected.isEmpty {
                     Text("还没有选篇目。先选 2–3 篇，系统会按天轮换。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
                 } else {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.tight) {
                         ForEach(selectedPassages) { passage in
                             Button {
                                 activeSheet = .passage(passage)
                             } label: {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(passage.title)
-                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .font(DS.Typography.small.weight(.semibold))
                                         .foregroundStyle(DS.Palette.text2)
                                         .lineLimit(1)
                                     Text(passage.author)
-                                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                        .font(DS.Typography.micro.monospaced().weight(.medium))
                                         .foregroundStyle(DS.Palette.text5)
                                         .lineLimit(1)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(9)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                .padding(DS.Spacing.sm)
+                                .studyPanel(DS.Palette.card3)
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         activeSheet = .picker
                     } label: {
@@ -293,7 +292,7 @@ struct RecitePanel: View {
                     .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                     .disabled(recite.dailyCount >= 6)
                 }
-                .padding(.top, 2)
+                .padding(.top, DS.Spacing.xxs)
             }
         }
     }
@@ -306,7 +305,7 @@ struct RecitePanel: View {
 
     private var essayCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 if recite.essays.isEmpty {
                     Text("英语范文任务：把老师要求背的范文粘进来，保存后自动进入每日背诵清单。")
                         .font(DS.Typography.small)
@@ -314,14 +313,14 @@ struct RecitePanel: View {
                         .lineSpacing(3)
                 } else {
                     ForEach(recite.essays) { essay in
-                        HStack(spacing: 9) {
-                            VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(essay.title)
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(DS.Typography.small.weight(.semibold))
                                     .foregroundStyle(DS.Palette.text2)
                                     .lineLimit(1)
                                 Text("\(essay.text.count) 字符 · 录入于 \(essay.createdAt)")
-                                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced().weight(.medium))
                                     .foregroundStyle(DS.Palette.text5)
                             }
                             Spacer(minLength: 0)
@@ -329,26 +328,24 @@ struct RecitePanel: View {
                                 SpeechPlayer.shared.speak(essay.text, style: .sentence)
                             } label: {
                                 Image(systemName: "speaker.wave.2")
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(DS.Typography.caption.weight(.medium))
                                     .foregroundStyle(DS.Palette.text3)
                                     .frame(width: 30, height: 30)
-                                    .background(DS.Palette.card3)
-                                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                    .studyPanel(DS.Palette.card3)
                             }
                             .buttonStyle(.plain)
                             Button {
                                 recite.essays.removeAll { $0.id == essay.id }
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(DS.Typography.small.weight(.medium))
                                     .foregroundStyle(DS.Palette.danger.opacity(0.85))
                                     .frame(width: 30, height: 30)
-                                    .background(DS.Palette.card3)
-                                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                    .studyPanel(DS.Palette.card3)
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(.vertical, 3)
+                        .padding(.vertical, DS.Spacing.xxs)
                     }
                 }
 
@@ -376,7 +373,7 @@ private struct RecitePickerSheet: View {
                subtitle: "按高考必背范围整理，选中的篇目会按天轮换。",
                sideTop: "\(selected.count) 篇",
                sideBottom: "\(ReciteLibrary.passages.count) 篇可选") {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     selected = Set(ReciteLibrary.passages.map(\.id))
                 } label: {
@@ -406,16 +403,16 @@ private struct RecitePickerSheet: View {
                                         selected.insert(passage.id)
                                     }
                                 } label: {
-                                    HStack(spacing: 10) {
+                                    HStack(spacing: DS.Spacing.control) {
                                         Image(systemName: selected.contains(passage.id) ? "checkmark.square.fill" : "square")
-                                            .font(.system(size: 15))
+                                            .font(DS.Typography.body)
                                             .foregroundStyle(selected.contains(passage.id) ? DS.Palette.accent : DS.Palette.text4)
-                                        VStack(alignment: .leading, spacing: 2) {
+                                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                             Text(passage.title)
-                                                .font(.system(size: 13, weight: .semibold))
+                                                .font(DS.Typography.caption.weight(.semibold))
                                                 .foregroundStyle(DS.Palette.text1)
                                             Text("\(passage.subtitle) · \(passage.questions.count) 道情景默写")
-                                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                                .font(DS.Typography.micro.monospaced().weight(.medium))
                                                 .foregroundStyle(DS.Palette.text5)
                                         }
                                         Spacer(minLength: 0)
@@ -424,7 +421,7 @@ private struct RecitePickerSheet: View {
                                             .foregroundStyle(DS.Palette.text5)
                                     }
                                     .contentShape(Rectangle())
-                                    .padding(.vertical, 8)
+                                    .padding(.vertical, DS.Spacing.sm)
                                 }
                                 .buttonStyle(.plain)
                                 if let last = list.last, passage.id != last.id {
@@ -464,7 +461,7 @@ private struct RecitePassageDetail: View {
                subtitle: passage.subtitle,
                sideTop: passage.category,
                sideBottom: "\(passage.questions.count) 题") {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     SpeechPlayer.shared.speak(passage.text, language: "zh-CN", style: .passage)
                 } label: {
@@ -482,7 +479,7 @@ private struct RecitePassageDetail: View {
 
             LSSection(index: "01", title: "怎么背", trailing: "结构线索")
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Text(passage.guide.structure)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
@@ -490,9 +487,9 @@ private struct RecitePassageDetail: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     ForEach(passage.guide.steps.indices, id: \.self) { index in
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Text("\(index + 1)")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.accent)
                                 .frame(width: 18, height: 18)
                                 .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.4), lineWidth: 1))
@@ -508,15 +505,14 @@ private struct RecitePassageDetail: View {
 
             LSSection(index: "02", title: "易错字", trailing: "默写前先看一遍")
             DSCard {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.tight) {
                     ForEach(passage.guide.errors, id: \.self) { item in
                         Text(item)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(DS.Typography.small.weight(.semibold))
                             .foregroundStyle(DS.Palette.brass)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(.vertical, DS.Spacing.tight)
+                            .studyPanel(DS.Palette.card3)
                     }
                 }
             }
@@ -524,7 +520,7 @@ private struct RecitePassageDetail: View {
             if showText {
                 LSSection(index: "03", title: "原文", trailing: "先自己背，再对照")
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         ForEach(passage.paragraphs.indices, id: \.self) { index in
                             Text(passage.paragraphs[index])
                                 .font(.system(size: 13, weight: .regular, design: .serif))
@@ -552,16 +548,16 @@ private struct RecitePassageDetail: View {
 
     private func questionCard(_ question: ReciteQuestion) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text(question.prompt)
-                    .font(.system(size: 12.5, weight: .regular))
+                    .font(DS.Typography.small.weight(.regular))
                     .foregroundStyle(DS.Palette.text2)
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if !question.hint.isEmpty {
                     Text("提示：\(question.hint)")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced().weight(.medium))
                         .foregroundStyle(DS.Palette.text5)
                 }
 
@@ -569,16 +565,15 @@ private struct RecitePassageDetail: View {
                     get: { answers[question.id] ?? "" },
                     set: { answers[question.id] = $0 }
                 ), axis: .vertical)
-                .font(.system(size: 13, weight: .regular))
+                .font(DS.Typography.caption.weight(.regular))
                 .foregroundStyle(DS.Palette.text1)
                 .lineLimit(2...4)
-                .padding(9)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.sm)
+                .studyPanel(DS.Palette.card3)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         let input = answers[question.id] ?? ""
                         let verdict = ReciteGrader.grade(input, answer: question.answer)
@@ -603,11 +598,11 @@ private struct RecitePassageDetail: View {
 
                     if verdicts[question.id] != .right {
                         Text("逐句对照，错字单独抄三遍，再回到情景题重写一次。")
-                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.medium))
                             .foregroundStyle(DS.Palette.text5)
                     } else {
                         Text("这句可以过了，继续下一题。")
-                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.medium))
                             .foregroundStyle(DS.Palette.success.opacity(0.8))
                     }
                 }
@@ -644,20 +639,18 @@ private struct EssayEditorSheet: View {
                sideTop: "EN",
                sideBottom: "\(text.count) 字符") {
             TextField("标题，如：Unit 3 范文 / 高考应用文", text: $title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(DS.Typography.caption.weight(.semibold))
                 .foregroundStyle(DS.Palette.text1)
-                .padding(10)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.control)
+                .studyPanel(DS.Palette.card3)
 
             TextEditor(text: $text)
-                .font(.system(size: 13, weight: .regular))
+                .font(DS.Typography.caption.weight(.regular))
                 .foregroundStyle(DS.Palette.text1)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 260)
-                .padding(8)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.sm)
+                .studyPanel(DS.Palette.card3)
 
             Button {
                 onSave(title.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -689,7 +682,7 @@ private struct EssayDetailSheet: View {
                subtitle: "英语范文 · 录入于 \(essay.createdAt)",
                sideTop: "EN",
                sideBottom: isDone ? "今日已完成" : "待背") {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     SpeechPlayer.shared.speak(essay.text, style: .sentence)
                 } label: {

@@ -393,9 +393,9 @@ struct BiliQRLoginSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: DS.Spacing.lg) {
                 if auth.isLoggedIn {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.system(size: 46))
                             .foregroundStyle(DS.Palette.success)
@@ -414,9 +414,9 @@ struct BiliQRLoginSheet: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(LSButtonStyle(kind: .danger))
-                        .padding(.top, 8)
+                        .padding(.top, DS.Spacing.sm)
                     }
-                    .padding(24)
+                    .padding(DS.Layout.section)
                 } else {
                     Text("B 站官方安全扫码登录")
                         .font(.headline)
@@ -428,7 +428,7 @@ struct BiliQRLoginSheet: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 210, height: 210)
-                            .padding(12)
+                            .padding(DS.Spacing.md)
                             .background(Color.white)
                             .overlay(Rectangle().stroke(DS.Palette.brass, lineWidth: 1.5))
                     } else {
@@ -443,9 +443,9 @@ struct BiliQRLoginSheet: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(DS.Palette.brass)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, DS.Spacing.airy)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Button {
                             auth.startQRLogin()
                         } label: {
@@ -464,7 +464,7 @@ struct BiliQRLoginSheet: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, DS.Spacing.airy)
                 }
                 Spacer()
             }

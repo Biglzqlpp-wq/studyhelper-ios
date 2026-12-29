@@ -36,11 +36,11 @@ struct SketchAnnotationSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 Text("手指直接在错题原图上画辅助线、圈审题陷阱；保存为独立透明批注层，绝不改动原图。")
                     .font(DS.Typography.caption)
                     .foregroundStyle(DS.Palette.text3)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DS.Layout.gutter)
 
                 GeometryReader { geo in
                     ZStack {
@@ -93,21 +93,21 @@ struct SketchAnnotationSheet: View {
                 }
                 .background(Color.black)
                 .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
-                .padding(.horizontal, 12)
+                .padding(.horizontal, DS.Spacing.md)
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     ForEach(palette, id: \.0) { name, color in
                         Button {
                             DSHaptics.tap()
                             selectedColor = color
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 Circle().fill(color).frame(width: 12, height: 12)
                                 Text(name).font(DS.Typography.small)
                             }
                             .foregroundStyle(DS.Palette.text1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.control)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background(selectedColor == color ? color.opacity(0.22) : DS.Palette.card3)
                             .overlay(Rectangle().stroke(selectedColor == color ? color : DS.Palette.separator, lineWidth: 1))
                         }
@@ -121,9 +121,9 @@ struct SketchAnnotationSheet: View {
                     .foregroundStyle(DS.Palette.brass)
                     .disabled(strokes.isEmpty)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, DS.Layout.gutter)
             }
-            .padding(.top, 10)
+            .padding(.top, DS.Spacing.control)
             .background(DS.Palette.canvas)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 StickyBottomActionBar(
@@ -188,8 +188,8 @@ struct RedFilmRecallView: View {
     @State private var revealAnswer = false
 
     var body: some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     Text("RED FILM · 红膜遮盖独立回忆")
                         .font(DS.Typography.label)
@@ -214,10 +214,10 @@ struct RedFilmRecallView: View {
                                 Text("红膜已开启：红笔订正区域视觉隐身，先独立默想解法")
                                     .font(DS.Typography.tag)
                                     .foregroundStyle(Color.white)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
+                                    .padding(.horizontal, DS.Spacing.sm)
+                                    .padding(.vertical, DS.Spacing.xs)
                                     .background(Color.black.opacity(0.68))
-                                    .padding(6)
+                                    .padding(DS.Spacing.tight)
                             }
                         }
                     }
@@ -237,7 +237,7 @@ struct RedFilmRecallView: View {
                         revealAnswer.toggle()
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         HStack {
                             Image(systemName: revealAnswer ? "eye.fill" : "eye.slash.fill")
                                 .foregroundStyle(DS.Palette.brass)
@@ -253,7 +253,7 @@ struct RedFilmRecallView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .padding(12)
+                    .padding(DS.Spacing.md)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(revealAnswer ? DS.Palette.card3 : DS.Palette.accentSoft)
                     .overlay(Rectangle().stroke(revealAnswer ? DS.Palette.hairline : DS.Palette.accent.opacity(0.55), lineWidth: 1))
@@ -273,15 +273,15 @@ struct SolutionCompareSliderView: View {
     @State private var splitRatio: CGFloat = 0.52
 
     var body: some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "COMPARE MIRROR · 手写过程 ↔ 标准步骤对比镜", tag: "\(Int(splitRatio * 100))%")
                 GeometryReader { geo in
                     let cutX = max(32, min(geo.size.width - 32, geo.size.width * splitRatio))
                     ZStack(alignment: .leading) {
                         // 右侧底层：标准步骤文字卡
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 Text("标准解答 / 得分点")
                                     .font(DS.Typography.tag)
                                     .foregroundStyle(DS.Palette.success)
@@ -289,7 +289,7 @@ struct SolutionCompareSliderView: View {
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text1)
                             }
-                            .padding(12)
+                            .padding(DS.Spacing.md)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .frame(width: geo.size.width, height: geo.size.height)
@@ -319,7 +319,7 @@ struct SolutionCompareSliderView: View {
                             .frame(width: 28, height: 28)
                             .overlay(
                                 Image(systemName: "arrow.left.and.right")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(DS.Typography.micro.weight(.bold))
                                     .foregroundStyle(Color.black)
                             )
                             .offset(x: cutX - 14)
@@ -358,19 +358,19 @@ struct LiveTextCaptureSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 Text("像在苹果相册一样，长按照片里的任意生词或单道题干复制，再用下方免弹窗粘贴按钮一键收进复盘或闪电收件箱。")
                     .font(DS.Typography.caption)
                     .foregroundStyle(DS.Palette.text3)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, DS.Layout.gutter)
 
                 LiveTextImageView(image: image)
                     .frame(maxHeight: 320)
                     .background(Color.black)
                     .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, DS.Spacing.md)
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     HStack {
                         Text("已划选片段")
                             .font(DS.Typography.label)
@@ -388,11 +388,10 @@ struct LiveTextCaptureSheet: View {
                         .font(DS.Typography.body)
                         .frame(height: 92)
                         .scrollContentBackground(.hidden)
-                        .padding(8)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.sm)
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button(scanning ? "识别中…" : "按题号智能提取全文") {
                             extractByQuestionBlocks()
                         }
@@ -411,11 +410,11 @@ struct LiveTextCaptureSheet: View {
                         .disabled(manualSelection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, DS.Layout.gutter)
 
                 Spacer(minLength: 0)
             }
-            .padding(.top, 10)
+            .padding(.top, DS.Spacing.control)
             .background(DS.Palette.canvas)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 StickyBottomActionBar(

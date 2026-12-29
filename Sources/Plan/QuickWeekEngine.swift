@@ -151,7 +151,7 @@ enum QuickWeekEngine {
         task.subjectLocked ? (task.subject ?? "其他") : subject(task.name, explicit: task.subject, kind: task.type)
     }
     static func isRest() -> Bool {
-        UserDefaults.standard.string(forKey: "todayos.ios.homeLayoutMode.v2") == "recovery"
+        AppFlowCoordinator.shared.selectedTab == 2
     }
     static func advice(_ input: [String: Any], samples: [[String: Any]]) -> StudyDurationAdvice {
         guard let context, let fn = context.objectForKeyedSubscript("SHMaterialAdvice"), !fn.isUndefined else { return .empty }
@@ -405,17 +405,23 @@ extension TodayButlerPlanner {
         let pool = !named.isEmpty ? named : pending.filter { subject == "其他" || QuickWeekEngine.subject(for: $0) == subject }
         let planner = LocalPlannerV3Store.shared
         let ranked = SmartTaskRecommender.rank(tasks: pool, store: store, budgetMinutes: budget, now: now)
+        let recent = TopicLab.read([String:TopicTrace].self, store.rawValue(forKey:TopicLab.history)) ?? [:]
+        let weak: [TopicLabItem] = recent.isEmpty ? [] : TopicLibrary.all.filter { item in
+            guard let record=recent[item.id] else { return false }
+            return record.known < 0.58 || record.right < 3
+        }
         let candidates = ranked.map { item -> Candidate in
             let task = item.task
             let timer = store.timer(for: task.id)
             let required = ["作业", "考试", "学校", "校内", "必做"].contains(task.type ?? "")
                 || task.name.range(of: "必交|必做|明天交|明早交|今晚交", options: .regularExpression) != nil
             let floor = task.floor?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let relevanceBonus = weak.contains(where: { $0.subject == QuickWeekEngine.subject(for: task) && $0.matches(task.name) }) ? 28 : 0
             return Candidate(id: task.stableId, title: task.name, subject: QuickWeekEngine.subject(for: task),
                              isLocked: planner.isLocked(task.id), isRequired: required,
                              scheduledMinute: scheduledMinute(task.time), estimate: task.plannedMinutes,
                              floor: floor.flatMap { $0.isEmpty ? nil : $0 }, elapsedMs: timer.elapsedMs(now: now),
-                             paused: timer.status == "paused", running: timer.isRunning, relevance: Int(item.score))
+                             paused: timer.status == "paused", running: timer.isRunning, relevance: Int(item.score)+relevanceBonus)
         }
         let clock = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
         let original = recommend(candidates, budget: budget, nowMinute: clock, preferredSubject: subject == "其他" ? nil : subject)

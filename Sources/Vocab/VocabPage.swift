@@ -121,9 +121,8 @@ struct VocabPage: View {
             tabButton(title: "英语单词", sub: "高考 · 短期", kind: .words)
             tabButton(title: "每日背诵", sub: "语文 · 范文", kind: .recite)
         }
-        .padding(3)
-        .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .padding(DS.Spacing.xxs)
+        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
     }
 
     private func tabButton(title: String, sub: String, kind: StudyTab) -> some View {
@@ -131,17 +130,17 @@ struct VocabPage: View {
         return Button {
             withAnimation(.easeOut(duration: 0.18)) { tab = kind }
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: DS.Spacing.xxs) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(selected ? DS.Palette.text1 : DS.Palette.text4)
                 Text(sub)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.medium))
                     .tracking(0.8)
                     .foregroundStyle(selected ? DS.Palette.accent : DS.Palette.text5)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
+            .padding(.vertical, DS.Spacing.sm)
             .background(selected ? DS.Palette.card3 : Color.clear)
             .overlay(alignment: .bottom) {
                 Rectangle()
@@ -158,19 +157,19 @@ struct VocabPage: View {
             TextbookVocabLabView()
                 .environmentObject(store)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Image(systemName: "books.vertical.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(DS.Typography.reading.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
                     .frame(width: 34, height: 34)
                     .background(DS.Palette.brass.opacity(0.14))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                VStack(alignment: .leading, spacing: 2) {
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("教材单元背词 · 心理学四阶检验")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text("选人教/外研/译林册次与单元 · 辨认 → JOL校准 → 拼写耗时 → +3重测")
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text3)
                         .lineLimit(1)
                 }
@@ -179,10 +178,10 @@ struct VocabPage: View {
                     .font(.caption.bold())
                     .foregroundStyle(DS.Palette.brass)
             }
-            .padding(12)
+            .padding(DS.Spacing.md)
             .background(DS.Palette.card)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
         }
         .buttonStyle(.plain)
 
@@ -193,7 +192,7 @@ struct VocabPage: View {
             .init(value: "\(learnedCount)", label: "已学")
         ])
 
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             poolCard(title: "高考篇目单词",
                      tint: DS.Palette.accent,
                      used: todayRow.newCount,
@@ -218,7 +217,7 @@ struct VocabPage: View {
         LSSection(index: "01", title: "复习曲线", trailing: "最近 7 天")
 
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 weeklyBars
                 Text("认识 → 间隔 3/6/12/24/45/90 天；模糊 → 次日再见；不认识 → 当天再出现一次，次日复习。")
                     .font(DS.Typography.small)
@@ -240,7 +239,7 @@ struct VocabPage: View {
             }
         }
 
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Button {
                 activeSheet = .settings
             } label: {
@@ -270,15 +269,15 @@ struct VocabPage: View {
         Button {
             activeSheet = .settings
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 Text(title)
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(tint)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xxs) {
                     Text("\(used)/\(limit)")
-                        .font(.system(size: 20, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.headline.monospaced().weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text("今日")
                         .font(.system(size: 8, weight: .medium, design: .monospaced))
@@ -289,7 +288,7 @@ struct VocabPage: View {
                     .foregroundStyle(DS.Palette.text5)
             }
             .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-            .padding(11)
+            .padding(DS.Spacing.control)
             .background(DS.Palette.card)
             .overlay(Rectangle().stroke(tint.opacity(0.32), lineWidth: 1))
         }
@@ -298,7 +297,7 @@ struct VocabPage: View {
 
     private var startCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "SESSION / 今日学习", tag: dueCount > 0 ? "先复习" : "新词")
 
                 Text(dueCount > 0 ? "有 \(dueCount) 个词到期" : "今天还没有待复习的词")
@@ -323,7 +322,7 @@ struct VocabPage: View {
 
     private var finishCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "DONE / 今日完成", tag: "STREAK \(snapshot.streak)")
                 Text("今天的词清完了")
                     .font(DS.Typography.cardTitle)
@@ -349,10 +348,10 @@ struct VocabPage: View {
 
     private func wordCard(_ word: VocabWord) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "CARD / 单词", tag: "\(min(cursor + 1, queue.count)) / \(queue.count)")
 
-                HStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .center, spacing: DS.Spacing.control) {
                     Text(word.word)
                         .font(.system(size: 30, weight: .bold, design: .serif))
                         .foregroundStyle(DS.Palette.text1)
@@ -363,16 +362,15 @@ struct VocabPage: View {
                         SpeechPlayer.shared.speak(word.word, style: .word)
                     } label: {
                         Image(systemName: "speaker.wave.2")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(DS.Typography.caption.weight(.medium))
                             .foregroundStyle(DS.Palette.text3)
                             .frame(width: 32, height: 32)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .studyPanel(DS.Palette.card3)
                     }
                     .buttonStyle(.plain)
                 }
 
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: pool(of: word) == .short ? "短期词表" : "高考篇目",
                          tint: pool(of: word) == .short ? DS.Palette.brass : DS.Palette.text3)
                     if !word.phonetic.isEmpty { Chip(text: word.phonetic) }
@@ -382,21 +380,21 @@ struct VocabPage: View {
                 }
 
                 Text(word.cn)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
 
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     if word.examples.isEmpty {
                         Text("例句整理中：这个词暂时没有例句。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
                     }
                     ForEach(word.examples.indices, id: \.self) { index in
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Text("\(index + 1)")
                                 .font(.system(size: 8, weight: .medium, design: .monospaced))
                                 .foregroundStyle(DS.Palette.text5)
-                                .padding(.top, 4)
+                                .padding(.top, DS.Spacing.xs)
 
                             highlighted(word.examples[index], word: word.word)
                                 .font(DS.Typography.caption)
@@ -409,7 +407,7 @@ struct VocabPage: View {
                                 SpeechPlayer.shared.speak(word.examples[index], style: .sentence)
                             } label: {
                                 Image(systemName: "play.circle")
-                                    .font(.system(size: 15, weight: .regular))
+                                    .font(DS.Typography.body.weight(.regular))
                                     .foregroundStyle(DS.Palette.text4)
                                     .frame(width: 28, height: 28)
                             }
@@ -418,7 +416,7 @@ struct VocabPage: View {
                         }
                     }
                 }
-                .padding(.top, 2)
+                .padding(.top, DS.Spacing.xxs)
 
                 pronunciationBlock(word)
 
@@ -430,13 +428,13 @@ struct VocabPage: View {
     // MARK: - 跟读打分
 
     private func pronunciationBlock(_ word: VocabWord) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Rectangle()
                 .fill(DS.Palette.separator)
                 .frame(height: 1)
                 .opacity(0.6)
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Text("跟读打分")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text3)
@@ -453,7 +451,7 @@ struct VocabPage: View {
                     .foregroundStyle(DS.Palette.text5)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     actionButton("开始录音", icon: "mic.fill", tint: DS.Palette.accent) {
                         coach.start()
                     }
@@ -465,7 +463,7 @@ struct VocabPage: View {
                 }
 
             case .preparing:
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     ProgressView()
                         .scaleEffect(0.7)
                         .tint(DS.Palette.text3)
@@ -475,7 +473,7 @@ struct VocabPage: View {
                 }
 
             case .recording:
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     Circle()
                         .fill(DS.Palette.danger)
                         .frame(width: 8, height: 8)
@@ -489,7 +487,7 @@ struct VocabPage: View {
                 }
 
             case .recognizing:
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     ProgressView()
                         .scaleEffect(0.7)
                         .tint(DS.Palette.text3)
@@ -499,7 +497,7 @@ struct VocabPage: View {
                 }
 
             case .done(let verdict, let spoken):
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Chip(text: verdict.rawValue, tint: verdictTint(verdict))
                     Text(spoken)
                         .font(DS.Typography.small)
@@ -511,10 +509,10 @@ struct VocabPage: View {
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
                 Text(coach.usedOnDevice ? "本次：设备端识别" : "本次：联网识别")
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.medium))
                     .foregroundStyle(DS.Palette.text5)
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     actionButton("听标准音", icon: "speaker.wave.2", tint: DS.Palette.text3) {
                         SpeechPlayer.shared.speak(word.word, style: .word)
                     }
@@ -535,7 +533,7 @@ struct VocabPage: View {
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     actionButton("再试一次", icon: "arrow.clockwise", tint: DS.Palette.accent) {
                         coach.retry()
                     }
@@ -547,21 +545,21 @@ struct VocabPage: View {
                 }
             }
         }
-        .padding(.top, 3)
+        .padding(.top, DS.Spacing.xxs)
     }
 
     private func actionButton(_ title: String, icon: String, tint: Color,
                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: DS.Spacing.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(DS.Typography.micro.weight(.medium))
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
             }
             .foregroundStyle(tint)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, DS.Spacing.control)
+            .padding(.vertical, DS.Spacing.sm)
             .frame(maxWidth: .infinity)
             .background(DS.Palette.card)
             .overlay(Rectangle().stroke(tint.opacity(0.4), lineWidth: 1))
@@ -589,7 +587,7 @@ struct VocabPage: View {
     }
 
     private func answerRow(_ word: VocabWord) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             answerButton("不认识", tint: DS.Palette.danger) { answer(word, as: .unknown) }
             answerButton("模糊", tint: DS.Palette.warning) { answer(word, as: .fuzzy) }
             answerButton("认识", tint: DS.Palette.success) { answer(word, as: .known) }
@@ -599,10 +597,10 @@ struct VocabPage: View {
     private func answerButton(_ title: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(DS.Typography.small.weight(.semibold))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
+                .padding(.vertical, DS.Spacing.control)
                 .background(DS.Palette.card)
                 .overlay(Rectangle().stroke(tint.opacity(0.42), lineWidth: 1))
         }
@@ -668,9 +666,9 @@ struct VocabPage: View {
             return WeekBar(id: key, record: snapshot.daily[key] ?? VocabDayRecord())
         }
         let peak = max(1, days.map { $0.record.doneCount }.max() ?? 1)
-        return HStack(alignment: .bottom, spacing: 6) {
+        return HStack(alignment: .bottom, spacing: DS.Spacing.tight) {
             ForEach(days) { item in
-                VStack(spacing: 5) {
+                VStack(spacing: DS.Spacing.xs) {
                     Text("\(item.record.doneCount)")
                         .font(.system(size: 7, weight: .medium, design: .monospaced))
                         .foregroundStyle(item.record.doneCount > 0 ? DS.Palette.text3 : DS.Palette.text5)
@@ -699,9 +697,9 @@ struct VocabPage: View {
     // MARK: - 设置
 
     private var dailySettingsSheet: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             Text("每日词量")
-                .font(.system(size: 17, weight: .bold))
+                .font(DS.Typography.reading.weight(.bold))
                 .foregroundStyle(DS.Palette.text1)
             Text("两条词线各自计数、互不占用；只影响之后的新词，已排进队列的不会撤回。")
                 .font(DS.Typography.small)
@@ -728,7 +726,7 @@ struct VocabPage: View {
             .buttonStyle(LSButtonStyle())
             Spacer(minLength: 0)
         }
-        .padding(20)
+        .padding(DS.Spacing.airy)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(DS.Palette.canvas)
         .presentationDetents([.height(430)])
@@ -737,17 +735,17 @@ struct VocabPage: View {
 
     private func counterBlock(title: String, note: String, value: Int, step: Int,
                               range: ClosedRange<Int>, update: @escaping (Int) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             HStack {
                 Text(title)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text3)
                 Spacer()
                 Text(note)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.medium))
                     .foregroundStyle(DS.Palette.text5)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Button { update(value - step) } label: {
                     Text("− \(step)").frame(maxWidth: .infinity)
                 }
@@ -766,9 +764,8 @@ struct VocabPage: View {
                 .disabled(value >= range.upperBound)
             }
         }
-        .padding(12)
-        .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .padding(DS.Spacing.md)
+        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
     }
 
     private func updateDailyNew(_ value: Int) {
@@ -792,7 +789,7 @@ struct VocabPage: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(tint)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             if !last {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)

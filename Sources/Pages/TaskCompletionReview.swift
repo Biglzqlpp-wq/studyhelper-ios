@@ -97,7 +97,7 @@ struct CompletionReviewPage: View {
                 ZStack {
                     Color.black.ignoresSafeArea()
                     if let img = previewImage {
-                        Image(uiImage: img).resizable().scaledToFit().padding(12)
+                        Image(uiImage: img).resizable().scaledToFit().padding(DS.Spacing.md)
                     }
                 }
                 .navigationTitle("完成凭证照片")
@@ -115,7 +115,7 @@ struct CompletionReviewPage: View {
         Button {
             if on { editDirs.remove(dir) } else { editDirs.insert(dir) }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: DS.Spacing.xs) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                     .font(.caption)
                 Text(dir)
@@ -124,9 +124,9 @@ struct CompletionReviewPage: View {
             }
             .foregroundStyle(on ? Color.black : DS.Palette.text1)
             .frame(maxWidth: .infinity, minHeight: 36)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, DS.Spacing.sm)
             .background(on ? DS.Palette.brass : DS.Palette.card3)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
         }
         .buttonStyle(.borderless)
     }
@@ -145,12 +145,12 @@ struct CompletionReviewPage: View {
                 }
                 if editUsedAI {
                     Section("AI 辅助方向（可多选，已选 \(editDirs.count) 项）") {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Spacing.sm), GridItem(.flexible(), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
                             ForEach(CompletionTags.aiDirections, id: \.self) { dir in
                                 aiDirChip(dir)
                             }
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, DS.Spacing.xs)
                     }
                 }
                 Section {
@@ -181,9 +181,9 @@ struct CompletionReviewPage: View {
 
     private func row(_ item: CompletionHistory.Entry, retry: PlanTask?) -> some View {
         DSCard {
-            VStack(alignment:.leading,spacing:9) {
+            VStack(alignment:.leading,spacing:DS.Spacing.sm) {
                 HStack(alignment:.top) {
-                    VStack(alignment:.leading,spacing:4) {
+                    VStack(alignment:.leading,spacing:DS.Spacing.xs) {
                         Text(item.title).font(DS.Typography.body).foregroundStyle(DS.Palette.text1)
                         Text(String(item.at.prefix(16))).font(.caption.monospacedDigit()).foregroundStyle(DS.Palette.text4)
                     }

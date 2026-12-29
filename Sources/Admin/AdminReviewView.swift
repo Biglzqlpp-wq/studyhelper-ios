@@ -38,20 +38,20 @@ struct AdminReviewView: View {
                 Text("刷新队列").frame(maxWidth: .infinity)
             }
             .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
-            .padding(.top, 8)
+            .padding(.top, DS.Spacing.sm)
 
             if let notice {
                 AdminNotice(text: notice)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
 
             switch phase {
             case .idle, .loading:
                 AdminLoadingCard(text: "读取审核队列…")
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
             case .failed(let message):
                 AdminErrorCard(text: message, retry: { Task { await load() } })
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
             case .ready:
                 if items.isEmpty {
                     DSCard {
@@ -60,14 +60,14 @@ struct AdminReviewView: View {
                             .foregroundStyle(DS.Palette.text4)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         ForEach(items) { item in
                             row(item)
                         }
                     }
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
                 }
             }
         }
@@ -90,8 +90,8 @@ struct AdminReviewView: View {
 
     private func row(_ item: AdminIntakeItem) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     Text(item.title ?? item.id)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -100,16 +100,16 @@ struct AdminReviewView: View {
                     AdminTag(text: statusLabel(item.status), tint: statusColor(item.status))
                 }
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     if let subject = item.subject, !subject.isEmpty { AdminTag(text: subject) }
                     if let kind = item.kind, !kind.isEmpty { AdminTag(text: kind) }
                     if let point = item.pointName, !point.isEmpty { AdminTag(text: point) }
                     Spacer(minLength: 0)
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Text(item.id)
-                        .font(.system(size: 9.5, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced())
                         .foregroundStyle(DS.Palette.text4)
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -119,7 +119,7 @@ struct AdminReviewView: View {
                 }
 
                 if (item.status ?? "pending") == "pending" {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task { await act(item, action: "approve", reason: "") }
                         } label: {

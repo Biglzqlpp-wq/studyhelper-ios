@@ -197,7 +197,7 @@ struct VerseGapPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("记录口径")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -232,8 +232,8 @@ struct VerseGapPage: View {
 
     private var passagePicker: some View {
         DSCard {
-            HStack(spacing: 9) {
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: DS.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text("篇目")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -248,12 +248,12 @@ struct VerseGapPage: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Text(passage?.title ?? "选择篇目")
                                 .font(DS.Typography.cardTitle)
                                 .foregroundStyle(DS.Palette.text1)
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(DS.Typography.micro.weight(.bold))
                                 .foregroundStyle(DS.Palette.text4)
                         }
                     }
@@ -270,11 +270,11 @@ struct VerseGapPage: View {
 
     private func lineCard(_ line: VerseLine) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "LINE \(index + 1) / \(lines.count)",
                              tag: (stalls[line.id] ?? 0) > 0 ? "卡顿 \(stalls[line.id] ?? 0)" : "本句")
                 Text(masked(line.text))
-                    .font(.system(size: 21, weight: .semibold))
+                    .font(DS.Typography.headline.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                     .lineSpacing(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -291,8 +291,8 @@ struct VerseGapPage: View {
 
     private func controlCard(_ line: VerseLine) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Button {
                         revealNext(line)
                     } label: {
@@ -318,7 +318,7 @@ struct VerseGapPage: View {
                     .disabled(line.previous == nil)
                 }
 
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     if checking && audio.phase == .recording {
                         Button {
                             finishCheck()
@@ -369,7 +369,7 @@ struct VerseGapPage: View {
         Group {
             if let verdict {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         LSCardHeader(kicker: "CHECK / 识别结果",
                                      tag: verdict.title)
                         Text(verdict.title)
@@ -398,10 +398,10 @@ struct VerseGapPage: View {
     }
 
     private var reviewCard: some View {
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
                 LSCardHeader(kicker: "REVIEW / 优先复习", tag: "\(reviewLines.count)")
-                    .padding(.bottom, 6)
+                    .padding(.bottom, DS.Spacing.tight)
                 ForEach(reviewLines) { item in
                     Button {
                         index = item.index
@@ -409,7 +409,7 @@ struct VerseGapPage: View {
                         verdict = nil
                         heard = ""
                     } label: {
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Text("\(stalls[item.id] ?? 0)")
                                 .font(DS.Typography.numericSmall)
                                 .foregroundStyle(DS.Palette.accent)
@@ -421,7 +421,7 @@ struct VerseGapPage: View {
                                 .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, DS.Spacing.tight)
                         .contentShape(Rectangle())
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)

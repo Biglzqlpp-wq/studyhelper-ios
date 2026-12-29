@@ -38,14 +38,14 @@ struct GeoMapPage: View {
                 }
             }
             .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, DS.Layout.gutter)
             .foregroundStyle(DS.Palette.text1)
             if let notice {
                 HStack {
                     Text(notice).font(.footnote).foregroundStyle(DS.Palette.text2)
                     Spacer()
                     Button("知道了") { self.notice = nil }.font(.footnote)
-                }.padding(.horizontal, 16).padding(.bottom, 8)
+                }.padding(.horizontal, DS.Layout.gutter).padding(.bottom, DS.Spacing.sm)
             }
             if failed {
                 Spacer()

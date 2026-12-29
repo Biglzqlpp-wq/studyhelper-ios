@@ -34,7 +34,7 @@ struct MistakeWeeklyPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("闭环怎么走")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -52,18 +52,18 @@ struct MistakeWeeklyPage: View {
 
     private var topCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "TOP 3 / 最常犯", tag: "\(summary.start) ~ \(summary.end)")
                 ForEach(Array(summary.top.enumerated()), id: \.element.id) { index, item in
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Text("0\(index + 1)")
                             .font(DS.Typography.numericSmall)
                             .foregroundStyle(item.tag.color)
                             .frame(width: 30, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Image(systemName: item.tag.icon)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(DS.Typography.micro.weight(.semibold))
                                     .foregroundStyle(item.tag.color)
                                 Text(item.tag.title)
                                     .font(DS.Typography.bodyStrong)
@@ -77,7 +77,7 @@ struct MistakeWeeklyPage: View {
                         LSProgressBar(value: Double(item.count) / Double(max(1, summary.top.first?.count ?? 1)))
                             .frame(width: 92)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, DS.Spacing.tight)
                     if index < summary.top.count - 1 {
                         Rectangle().fill(DS.Palette.separator).frame(height: 1)
                     }
@@ -90,10 +90,10 @@ struct MistakeWeeklyPage: View {
     private var subjectCard: some View {
         if !summary.subjectCounts.isEmpty {
             DSCard {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "SUBJECT / 科目分布", tag: "\(summary.subjectCounts.count) 科")
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(Array(summary.subjectCounts.sorted { $0.value > $1.value }.enumerated()), id: \.offset) { _, pair in
                                 Chip(text: "\(pair.key) \(pair.value)", tint: DS.Palette.subject(pair.key))
                             }
@@ -106,10 +106,10 @@ struct MistakeWeeklyPage: View {
 
     private var adviceCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "NEXT / 下周怎么改", tag: "RULE-BASED")
                 ForEach(summary.top) { item in
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(item.tag.title)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(item.tag.color)
@@ -118,22 +118,22 @@ struct MistakeWeeklyPage: View {
                             .foregroundStyle(DS.Palette.text3)
                             .lineSpacing(3)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, DS.Spacing.xs)
                 }
             }
         }
     }
 
     private var mistakesCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "01", title: "本周错题", trailing: "\(weekRecords.count)")
             ForEach(weekRecords.prefix(12)) { record in
                 Button {
                     detail = record
                 } label: {
-                    DSCard(padding: 12) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
+                    DSCard(padding: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Chip(text: record.subjectText, tint: DS.Palette.subject(record.subjectText))
                                 Chip(text: MistakeReasonTag.resolve(record.reasonTag).title,
                                      tint: MistakeReasonTag.resolve(record.reasonTag).color)

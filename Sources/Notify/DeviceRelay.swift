@@ -294,7 +294,7 @@ struct DeviceRelayPage: View {
     }
 
     private func summary(_ message:RelayMessage, state:String) -> some View {
-        VStack(alignment:.leading,spacing:6) {
+        VStack(alignment:.leading,spacing:DS.Spacing.tight) {
             Text("L\(message.level) · "+state+" · "+Date(timeIntervalSince1970:Double(message.at)/1000).formatted(date:.abbreviated,time:.shortened))
                 .font(.caption).foregroundStyle(.secondary)
             Text(message.title).font(.headline)

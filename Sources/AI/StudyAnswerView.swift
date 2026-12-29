@@ -20,7 +20,7 @@ struct StudyAnswerView: View {
 
     var body: some View {
         let blocks = AnswerContent.blocks(text)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             ForEach(blocks.indices, id: \.self) { i in
                 block(blocks[i])
             }
@@ -41,22 +41,22 @@ struct StudyAnswerView: View {
         case .text(let body):
             inline(body).fixedSize(horizontal: false, vertical: true)
         case .item(let marker, let body):
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.tight) {
                 Text(verbatim: marker).font(.callout.monospacedDigit()).foregroundStyle(DS.Palette.brass)
                 inline(body).fixedSize(horizontal: false, vertical: true)
             }
         case .quote(let body):
-            inline(body).padding(.leading, 10).foregroundStyle(DS.Palette.text3)
+            inline(body).padding(.leading, DS.Spacing.control).foregroundStyle(DS.Palette.text3)
                 .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 2) }
         case .code(let language, let code):
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 if !language.isEmpty {
                     Text(verbatim: language).font(.caption2.monospaced()).foregroundStyle(DS.Palette.brass)
                 }
                 ScrollView(.horizontal) {
                     Text(verbatim: code).font(.footnote.monospaced()).fixedSize()
                 }
-            }.padding(10).background(DS.Palette.card3)
+            }.padding(DS.Spacing.control).background(DS.Palette.card3)
         case .rule:
             Divider()
         }
@@ -181,8 +181,8 @@ struct AnswerPlayback: View {
 
     var body: some View {
         let active = reader.active == id
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            HStack(spacing: DS.Spacing.md) {
                 Button { reader.toggle(id, text: text) } label: {
                     Label(active ? (reader.paused ? "继续" : "暂停") : "朗读",
                           systemImage: active ? (reader.paused ? "play.fill" : "pause.fill") : "speaker.wave.2.fill")
@@ -205,7 +205,7 @@ struct AnswerPlayback: View {
                     }
                 } label: {
                     Text("\(reader.speed.formatted())×").monospacedDigit()
-                        .padding(.horizontal, 6).frame(minWidth: 44, minHeight: 38)
+                        .padding(.horizontal, DS.Spacing.tight).frame(minWidth: 44, minHeight: 38)
                 }.accessibilityLabel("朗读语速 \(reader.speed.formatted()) 倍")
             }
             .font(.caption.weight(.semibold))

@@ -50,7 +50,7 @@ struct HealthView: View {
                 }
                 .frame(height: 80)
                 .overlay(alignment: .leading) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("BODY TELEMETRY · 三端联动")
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.success)
@@ -59,16 +59,16 @@ struct HealthView: View {
                             .foregroundStyle(isDay ? Color(hex: 0x101926) : .white)
                             .lineLimit(2)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, DS.Layout.gutter)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.success.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
+                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous).stroke(DS.Palette.success.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
 
             LSSection(index: "00", title: "记录当前身体状况", trailing: "同步朋友圈")
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Spacing.sm), GridItem(.flexible(), spacing: DS.Spacing.sm), GridItem(.flexible(), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
                         ForEach(BodyStatusKind.allCases) { kind in
                             let active = selectedStatus == kind
                             Button {
@@ -76,9 +76,9 @@ struct HealthView: View {
                                 selectedStatus = kind
                                 energyScore = Double(kind.defaultEnergy)
                             } label: {
-                                VStack(spacing: 5) {
+                                VStack(spacing: DS.Spacing.xs) {
                                     Image(systemName: kind.icon)
-                                        .font(.system(size: 16, weight: .semibold))
+                                        .font(DS.Typography.reading.weight(.semibold))
                                         .foregroundStyle(active ? kind.accentColor : DS.Palette.text3)
                                     Text(kind.rawValue)
                                         .font(.system(size: 11, weight: active ? .bold : .medium))
@@ -86,7 +86,7 @@ struct HealthView: View {
                                         .lineLimit(1)
                                 }
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
+                                .padding(.vertical, DS.Spacing.sm)
                                 .background(active ? kind.accentColor.opacity(0.16) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(active ? kind.accentColor : DS.Palette.separator, lineWidth: 1))
                             }
@@ -94,14 +94,14 @@ struct HealthView: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         HStack {
                             Text("当前精力评分")
                                 .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text2)
                             Spacer()
                             Text("\(Int(energyScore)) / 10")
-                                .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.caption.monospaced().weight(.bold))
                                 .foregroundStyle(selectedStatus.accentColor)
                         }
                         Slider(value: $energyScore, in: 1...10, step: 1)
@@ -109,7 +109,7 @@ struct HealthView: View {
                     }
 
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(BodyConditionStore.symptomPresets, id: \.self) { tag in
                                 let picked = selectedSymptoms.contains(tag)
                                 Button {
@@ -119,7 +119,7 @@ struct HealthView: View {
                                     Text(tag)
                                         .font(.system(size: 11, weight: picked ? .bold : .regular))
                                         .foregroundStyle(picked ? DS.Palette.brass : DS.Palette.text2)
-                                        .padding(.horizontal, 9).padding(.vertical, 5)
+                                        .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                         .background(picked ? DS.Palette.brass.opacity(0.16) : DS.Palette.card3)
                                         .overlay(Rectangle().stroke(picked ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                                 }
@@ -128,19 +128,17 @@ struct HealthView: View {
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("昨晚睡眠(小时,可选)", text: $sleepHoursText)
                             .keyboardType(.decimalPad)
                             .font(DS.Typography.caption)
-                            .padding(.horizontal, 10).frame(height: 36)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(.horizontal, DS.Spacing.control).frame(height: 36)
+                            .studyPanel(DS.Palette.card3)
                             .frame(width: 148)
                         TextField("补充感受（如午休后精神不错）", text: $bodyNote)
                             .font(DS.Typography.caption)
-                            .padding(.horizontal, 10).frame(height: 36)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(.horizontal, DS.Spacing.control).frame(height: 36)
+                            .studyPanel(DS.Palette.card3)
                     }
 
                     Toggle("同步展示到「我的」朋友圈", isOn: $syncToMoments)
@@ -180,36 +178,36 @@ struct HealthView: View {
                     if !bodyStore.entries.isEmpty {
                         Divider()
                         ForEach(bodyStore.entries.prefix(5)) { item in
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: item.status.icon)
                                     .foregroundStyle(item.status.accentColor)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    HStack(spacing: DS.Spacing.tight) {
                                         Text(item.status.rawValue)
                                             .font(DS.Typography.small.weight(.bold))
                                             .foregroundStyle(DS.Palette.text1)
                                         Text("精力 \(item.energyLevel)/10")
-                                            .font(.system(size: 10, design: .monospaced))
+                                            .font(DS.Typography.micro.monospaced())
                                             .foregroundStyle(item.status.accentColor)
                                         if let sh = item.sleepHours {
                                             Text(String(format: "· 睡眠 %.1fh", sh))
-                                                .font(.system(size: 10, design: .monospaced))
+                                                .font(DS.Typography.micro.monospaced())
                                                 .foregroundStyle(DS.Palette.text3)
                                         }
                                     }
                                     if !item.note.isEmpty || !item.symptoms.isEmpty {
                                         Text(([item.symptoms.joined(separator: "、"), item.note].filter { !$0.isEmpty }).joined(separator: " · "))
-                                            .font(.system(size: 10.5))
+                                            .font(DS.Typography.micro)
                                             .foregroundStyle(DS.Palette.text3)
                                             .lineLimit(1)
                                     }
                                 }
                                 Spacer()
                                 Text(item.dayKey.suffix(5))
-                                    .font(.system(size: 10, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced())
                                     .foregroundStyle(DS.Palette.text4)
                             }
-                            .padding(.vertical, 3)
+                            .padding(.vertical, DS.Spacing.xxs)
                         }
                     }
                 }
@@ -231,17 +229,17 @@ struct HealthView: View {
                         Text(error)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.danger)
-                            .padding(.top, 8)
+                            .padding(.top, DS.Spacing.sm)
                     }
                     if let syncError = sync.lastError {
                         Text("同步失败：\(syncError)")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.danger)
                             .lineSpacing(3)
-                            .padding(.top, 8)
+                            .padding(.top, DS.Spacing.sm)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task {
                                 await health.requestAuthorization()
@@ -260,7 +258,7 @@ struct HealthView: View {
                                 await sync.syncNow(reason: "health-refresh")
                             }
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Text("重新读取")
                                 if health.isRefreshing {
                                     ProgressView().controlSize(.small)
@@ -269,19 +267,19 @@ struct HealthView: View {
                         }
                         .buttonStyle(LSButtonStyle(kind: .ghost))
                     }
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
 
                     Text("只读，不写回健康 App。iOS 只会在首次询问读权限，之后可在 设置 → 健康 → 数据访问 中修改。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
-                        .padding(.top, 10)
+                        .padding(.top, DS.Spacing.control)
                 }
             }
 
             LSSection(index: "02", title: "最近 7 天睡眠", trailing: "SLEEP")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 if health.sleepByDay.isEmpty {
                     EmptyStateView(icon: "bed.double",
                                    title: "没有数据，或未授权",
@@ -289,16 +287,16 @@ struct HealthView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(health.sleepByDay.prefix(7), id: \.date) { item in
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(item.date)
-                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced().weight(.medium))
                                     .foregroundStyle(DS.Palette.text3)
                                 Spacer()
                                 Text(String(format: "%.1f h", item.hours))
-                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .font(DS.Typography.small.monospaced().weight(.semibold))
                                     .foregroundStyle(item.hours < 6.5 ? DS.Palette.danger : DS.Palette.text1)
                             }
-                            .padding(.vertical, 9)
+                            .padding(.vertical, DS.Spacing.sm)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }
@@ -308,14 +306,14 @@ struct HealthView: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
-                        .padding(.top, 8)
+                        .padding(.top, DS.Spacing.sm)
                 }
             }
 
             LSSection(index: "03", title: "导入健康 XML", trailing: "FALLBACK")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Text("健康 App → 右上角头像 → 导出所有健康数据，会得到一个 zip。在「文件」里解压后，选里面的 export.xml。睡眠时长沿用现有同步设置。原始评分只在这里显示，不写入存档。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
@@ -331,7 +329,7 @@ struct HealthView: View {
                     .disabled(importer.isBusy)
 
                     if importer.hasPickedFile {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             kv("文件", importer.fileName)
                             kv("大小", importer.fileSizeText, last: true)
 
@@ -368,7 +366,7 @@ struct HealthView: View {
                                 .buttonStyle(LSButtonStyle())
                             }
                         }
-                        .padding(.top, 2)
+                        .padding(.top, DS.Spacing.xxs)
                     }
                 }
             }
@@ -401,7 +399,7 @@ struct HealthView: View {
             scoreRow(first)
             if importer.scores.count > 1 {
                 DisclosureGroup("其他评分 · \(importer.scores.count - 1) 条") {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: DS.Spacing.control) {
                         ForEach(importer.scores.dropFirst()) { item in
                             scoreRow(item)
                         }
@@ -450,7 +448,7 @@ struct HealthView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             if !last {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)

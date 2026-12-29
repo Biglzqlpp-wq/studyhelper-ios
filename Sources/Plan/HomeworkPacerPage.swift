@@ -229,7 +229,7 @@ struct HomeworkPacerPage: View {
                 let usedMin = cur.elapsedSeconds / 60
                 let isOver = usedMin >= cur.estimatedMinutes + 10
                 DSHeroCard(accent: isOver ? DS.Palette.warning : DS.Palette.accent) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         HStack {
                             Text("\(cur.subject) · 预估 \(cur.estimatedMinutes) 分钟")
                                 .font(DS.Typography.caption.weight(.bold))
@@ -254,7 +254,7 @@ struct HomeworkPacerPage: View {
                                 .foregroundStyle(DS.Palette.warning)
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 DSHaptics.tap()
                                 pacer.startOrToggleTimer(for: cur.id)
@@ -283,8 +283,8 @@ struct HomeworkPacerPage: View {
             }
 
             // 2. 15 秒快录今晚作业（支持拍黑板作业表拆行）
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     HStack {
                         Text("15 秒录入今晚作业")
                             .font(DS.Typography.cardTitle)
@@ -303,7 +303,7 @@ struct HomeworkPacerPage: View {
                     }
 
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(subjects, id: \.self) { sub in
                                 Button(sub) {
                                     DSHaptics.tap()
@@ -312,18 +312,18 @@ struct HomeworkPacerPage: View {
                                 }
                                 .font(.system(size: 12, weight: subject == sub ? .bold : .medium))
                                 .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("如：导数练习卷第1-6题", text: $titleText)
                             .font(DS.Typography.body)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         Stepper("\(customMin)m", value: $customMin, in: 5...120, step: 5)
@@ -344,8 +344,8 @@ struct HomeworkPacerPage: View {
 
             // 3. 今晚全部作业清单
             if !pacer.items.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         HStack {
                             Text("今晚清单（\(pacer.doneCount)/\(pacer.items.count)）")
                                 .font(DS.Typography.cardTitle)
@@ -359,18 +359,18 @@ struct HomeworkPacerPage: View {
                         }
 
                         ForEach(pacer.items) { item in
-                            HStack(spacing: 10) {
+                            HStack(spacing: DS.Spacing.control) {
                                 Button {
                                     if !item.isDone { pacer.completeItem(item.id) }
                                 } label: {
                                     Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 18))
+                                        .font(DS.Typography.reading)
                                         .foregroundStyle(item.isDone ? DS.Palette.success : DS.Palette.text3)
                                 }
                                 .buttonStyle(.plain)
 
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 5) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    HStack(spacing: DS.Spacing.xs) {
                                         Text(item.subject)
                                             .font(DS.Typography.tag)
                                             .foregroundStyle(DS.Palette.subject(item.subject))
@@ -397,7 +397,7 @@ struct HomeworkPacerPage: View {
                                     .foregroundStyle(DS.Palette.brass)
                                 }
                             }
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                         }
                     }
                 }

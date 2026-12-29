@@ -60,15 +60,15 @@ struct ExamCountdownPlannerPage: View {
                subtitle: "按考试日期反推三阶段复习表：前段清弱章错题 → 中段整卷限时 → 考前一天只看易错字与高频失因。",
                sideTop: "倒数 \(countdown.daysRemaining) 天", sideBottom: countdown.examName, back: true) {
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Text("设置目标考试")
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
 
                     TextField("考试名称（如 12月月考 / 期末考）", text: $countdown.examName)
                         .font(DS.Typography.body)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -82,7 +82,7 @@ struct ExamCountdownPlannerPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.tight) {
                         ForEach(allSubjects, id: \.self) { sub in
                             let on = selectedSubjects.contains(sub)
                             Button(sub) {
@@ -108,10 +108,10 @@ struct ExamCountdownPlannerPage: View {
 
             if !generatedPlan.isEmpty {
                 LSSection(index: "01", title: "倒推三阶段日程", trailing: "\(generatedPlan.count) 天")
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ForEach(generatedPlan) { day in
-                        DSCard(padding: 12) {
-                            VStack(alignment: .leading, spacing: 6) {
+                        DSCard(padding: DS.Spacing.md) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 HStack {
                                     Text("D-\(max(1, generatedPlan.count - day.dayOffset)) · \(day.dateKey)")
                                         .font(DS.Typography.bodyStrong)

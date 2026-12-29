@@ -184,7 +184,7 @@ struct EmotionCenterView: View {
                sideBottom: "LIFE") {
             if !isAuthorizedUser {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSCardHeader(kicker: "ACCESS / 专属限制", tag: "DENIED")
                         Text("情绪与认知成长中心仅对专属账号 fxerly 开放，当前账号不会读取或写入任何私人记录。")
                             .font(DS.Typography.small)
@@ -216,9 +216,9 @@ struct EmotionCenterView: View {
 
     private var inputCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 LSCardHeader(kicker: "CHECK-IN / 温和记录", tag: "可选")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 72))], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 72))], spacing: DS.Spacing.sm) {
                     ForEach(presets, id: \.self) { emo in
                         let on = selectedEmotions.contains(emo)
                         Button {
@@ -229,7 +229,7 @@ struct EmotionCenterView: View {
                                 .font(DS.Typography.small.weight(on ? .semibold : .regular))
                                 .foregroundStyle(on ? DS.Palette.text1 : DS.Palette.text3)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
+                                .padding(.vertical, DS.Spacing.sm)
                                 .background(on ? DS.Palette.accentSoft : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(on ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
                         }
@@ -257,9 +257,8 @@ struct EmotionCenterView: View {
                 TextField("可选备注（可留空）", text: $noteText, axis: .vertical)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
-                    .padding(10)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(DS.Spacing.control)
+                    .studyPanel(DS.Palette.card3)
 
                 Button {
                     Task {
@@ -287,15 +286,15 @@ struct EmotionCenterView: View {
     }
 
     private var historyCard: some View {
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             if store.events.isEmpty {
                 Text(store.isLoading ? "正在加载…" : "暂无情绪记录。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
             } else {
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ForEach(store.events) { ev in
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             HStack {
                                 Text(ev.emotions.joined(separator: " · "))
                                     .font(DS.Typography.bodyStrong)
@@ -316,10 +315,9 @@ struct EmotionCenterView: View {
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.text5)
                         }
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .studyPanel(DS.Palette.card3)
                     }
                 }
             }

@@ -244,8 +244,8 @@ struct ExamSprintHomeBanner: View {
         NavigationLink {
             WinterExamSprintPage()
         } label: {
-            DSCard(padding: 13) {
-                VStack(alignment: .leading, spacing: 6) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     HStack {
                         Text("2027 期末冲刺 · 距 1.20 化学期末 \(ExamSprintCatalog.daysToChemExam()) 天")
                             .font(.caption.weight(.bold))
@@ -358,10 +358,10 @@ struct WinterExamSprintPage: View {
     // MARK: Tab 0 - 今日行动 & 自主生成任务
 
     private var actionAndGenSection: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: DS.Spacing.md) {
             if let top = coreTasks.first {
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("当前最值得完成的一项任务")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
@@ -378,34 +378,34 @@ struct WinterExamSprintPage: View {
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .foregroundStyle(.white)
                                 .background(DS.Palette.accent)
-                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Text("自主生成今日任务组（3 核心 + 1 保底）")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ForEach([(30, "保底30分"), (85, "正常85分"), (195, "周末195分")], id: \.0) { pair in
                             let on = budget == pair.0
                             Button(pair.1) { budget = pair.0 }
                                 .font(.caption.weight(on ? .bold : .medium))
                                 .foregroundStyle(on ? Color.black : DS.Palette.text2)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                 .background(on ? DS.Palette.brass : DS.Palette.card3)
                                 .clipShape(Capsule())
                         }
                     }
 
                     ForEach(coreTasks) { t in
-                        HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: DS.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text("[\(t.subject)] \(t.title)").font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text1)
                                 Text("\(t.material) · \(t.mins)分").font(.caption2).foregroundStyle(DS.Palette.text3)
                             }
@@ -416,13 +416,13 @@ struct WinterExamSprintPage: View {
                             .font(.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
                         }
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
 
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: DS.Spacing.sm) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("[保底 · \(fallbackTask.subject)] \(fallbackTask.title)")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text2)
@@ -437,9 +437,9 @@ struct WinterExamSprintPage: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(DS.Palette.text2)
                     }
-                    .padding(8)
+                    .padding(DS.Spacing.sm)
                     .background(DS.Palette.card3.opacity(0.75))
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
                     Button {
                         var ok = 0
@@ -454,18 +454,18 @@ struct WinterExamSprintPage: View {
                             .frame(maxWidth: .infinity, minHeight: 38)
                             .foregroundStyle(Color.black)
                             .background(DS.Palette.brass)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 9) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Text("自定义生成单条冲刺任务")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Picker("科目", selection: $custSubj) {
                             ForEach(ExamSprintCatalog.subjects) { s in Text(s.name).tag(s.name) }
                         }
@@ -479,9 +479,9 @@ struct WinterExamSprintPage: View {
                     }
                     TextField("输入知识点或任务（如：动量守恒例题2道）", text: $custTitle)
                         .font(.subheadline)
-                        .padding(9)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     Button {
                         let t = custTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !t.isEmpty else { statusMsg = "请先输入任务名称"; return }
@@ -492,7 +492,7 @@ struct WinterExamSprintPage: View {
                             .frame(maxWidth: .infinity, minHeight: 38)
                             .foregroundStyle(.white)
                             .background(DS.Palette.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
@@ -503,9 +503,9 @@ struct WinterExamSprintPage: View {
     // MARK: Tab 1 - 上传教材 / 教辅 PDF
 
     private var pdfSection: some View {
-        VStack(spacing: 12) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Text("上传教材 / 教辅 PDF（离线持久化保存）")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
@@ -520,9 +520,9 @@ struct WinterExamSprintPage: View {
                         .pickerStyle(.menu)
                     }
                     TextField("书名/册别（留空自动取文件名）", text: $pdfTitle)
-                        .font(.caption).padding(8).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: 7))
+                        .font(.caption).padding(DS.Spacing.sm).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     TextField("页码范围备注（可选，如 P8—30）", text: $pdfPages)
-                        .font(.caption).padding(8).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: 7))
+                        .font(.caption).padding(DS.Spacing.sm).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
                     Button {
                         showPdfPicker = true
@@ -532,14 +532,14 @@ struct WinterExamSprintPage: View {
                             .frame(maxWidth: .infinity, minHeight: 42)
                             .foregroundStyle(.white)
                             .background(DS.Palette.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
             }
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Text("已导入的教材 PDF（\(pdfs.count) 份）")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
@@ -548,8 +548,8 @@ struct WinterExamSprintPage: View {
                             .font(.caption).foregroundStyle(DS.Palette.text3)
                     } else {
                         ForEach(pdfs) { item in
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("[\(item.subject)·\(item.kind)] \(item.title)")
                                         .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text1)
                                     Text("\(item.fileName) · \(max(1, item.sizeBytes / 1024)) KB · \(item.pages)")
@@ -564,9 +564,9 @@ struct WinterExamSprintPage: View {
                                     }
                                 }
                             }
-                            .padding(8)
+                            .padding(DS.Spacing.sm)
                             .background(DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                     }
                 }
@@ -577,8 +577,8 @@ struct WinterExamSprintPage: View {
     // MARK: Tab 2 - 成绩基准 433.5 与双目标
 
     private var scoresSection: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text("最新实际成绩 433.5（目标非预测）")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
@@ -591,7 +591,7 @@ struct WinterExamSprintPage: View {
                 .onChange(of: scoreScale) { _, _ in saveLocal() }
 
                 ForEach(ExamSprintCatalog.subjects) { s in
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         HStack {
                             Text("\(s.name) [\(s.priority) · \(Int(s.weight * 100))%]")
                                 .font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text1)
@@ -601,9 +601,9 @@ struct WinterExamSprintPage: View {
                         }
                         Text(s.flow).font(.caption2).foregroundStyle(DS.Palette.text3)
                     }
-                    .padding(8)
+                    .padding(DS.Spacing.sm)
                     .background(DS.Palette.card3)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
             }
         }
@@ -612,9 +612,9 @@ struct WinterExamSprintPage: View {
     // MARK: Tab 3 - 28天计划 & 错题闭环
 
     private var phasesAndMistakesSection: some View {
-        VStack(spacing: 12) {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Text("错题 7 态闭环（看过解析≠掌握）")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
@@ -629,7 +629,7 @@ struct WinterExamSprintPage: View {
                         .pickerStyle(.menu)
                     }
                     TextField("错题知识点或题号", text: $mkTopic)
-                        .font(.caption).padding(8).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: 7))
+                        .font(.caption).padding(DS.Spacing.sm).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     Button {
                         let t = mkTopic.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !t.isEmpty else { return }
@@ -640,13 +640,13 @@ struct WinterExamSprintPage: View {
                     } label: {
                         Text("加入错题闭环").font(.caption.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: 36)
-                            .foregroundStyle(.white).background(DS.Palette.accent).clipShape(RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(.white).background(DS.Palette.accent).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
 
                     ForEach($mistakes) { $m in
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text("[\(m.subject)] \(m.topic)").font(.caption.weight(.bold)).foregroundStyle(DS.Palette.text1)
                                 Text("\(m.cause) · \(m.nextReview)").font(.caption2).foregroundStyle(DS.Palette.text3)
                             }
@@ -659,21 +659,21 @@ struct WinterExamSprintPage: View {
                             .pickerStyle(.menu)
                             .onChange(of: m.state) { _, _ in saveLocal() }
                         }
-                        .padding(7).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: 7))
+                        .padding(DS.Spacing.tight).background(DS.Palette.card3).clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                 }
             }
 
             ForEach(ExamSprintCatalog.phases) { p in
-                DSCard(padding: 13) {
-                    VStack(alignment: .leading, spacing: 7) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("\(p.name)（\(p.start) ~ \(p.end)）")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(p.id == phase.id ? DS.Palette.brass : DS.Palette.text2)
                         ForEach(p.topics) { t in
                             let st = mastery[t.id] ?? "none"
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("[\(t.subject)] \(t.title)").font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.text1)
                                     Text(t.material).font(.caption2).foregroundStyle(DS.Palette.text3)
                                 }
@@ -683,7 +683,7 @@ struct WinterExamSprintPage: View {
                                     saveLocal()
                                 }
                                 .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(st == "delayed_ok" ? Color.green.opacity(0.25) : DS.Palette.card3)
                                 .foregroundStyle(st == "delayed_ok" ? Color.green : DS.Palette.brass)
                                 .clipShape(Capsule())

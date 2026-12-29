@@ -451,7 +451,7 @@ struct VocabWorksheetView: View {
         let picked=wrongNos.isEmpty ? priorWords : selectedWords
         let count=picked.count
         let fromOriginal=wrongNos.isEmpty && !priorWords.isEmpty
-        return VStack(alignment:.leading,spacing:6) {
+        return VStack(alignment:.leading,spacing:DS.Spacing.tight) {
             if invalidNumbers { Text("请核对题号，范围是 1 到 \(items.count)。").font(.caption).foregroundStyle(DS.Palette.accent) }
             Button {
                 guard owner==store.spaceID else {reviewMessage="账号已切换，请重新生成检测单。";return}
@@ -536,8 +536,8 @@ struct VocabWorksheetView: View {
     }
 
     private var configCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 11) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text("1. 抽题范围与确定性种子")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
@@ -548,29 +548,29 @@ struct VocabWorksheetView: View {
                 }
                 .pickerStyle(.segmented)
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("题量").font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.text3)
                     ForEach([15, 30, 40, 50, 60], id: \.self) { cnt in
                         let on = questionCount == cnt
                         Button("\(cnt)") { questionCount = cnt }
                             .font(.system(size: 12, weight: on ? .bold : .medium))
                             .foregroundStyle(on ? .white : DS.Palette.text2)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.xs)
                             .background(on ? DS.Palette.accent : DS.Palette.card3)
                             .clipShape(Capsule())
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Text("Seed").font(.caption.monospaced()).foregroundStyle(DS.Palette.text3)
                     TextField("随机种子", text: $seedText)
-                        .font(.system(size: 13, design: .monospaced))
-                        .padding(8)
+                        .font(DS.Typography.caption.monospaced())
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         DSHaptics.tap()
                         generateWhole(newSeed: false)
@@ -579,7 +579,7 @@ struct VocabWorksheetView: View {
                             .frame(maxWidth: .infinity, minHeight: 40)
                             .foregroundStyle(.white)
                             .background(DS.Palette.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
 
@@ -591,7 +591,7 @@ struct VocabWorksheetView: View {
                             .frame(maxWidth: .infinity, minHeight: 40)
                             .foregroundStyle(DS.Palette.text1)
                             .background(DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
@@ -604,13 +604,13 @@ struct VocabWorksheetView: View {
     }
 
     private var exportCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text("2. 导出单页 A4 Word（可直接打印 / 发微信 / WPS）")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(DS.Palette.text1)
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     if let qURL = quizFileURL {
                         ShareLink(item: qURL) {
                             Label("导出检测单 .docx", systemImage: "doc.text.fill")
@@ -618,7 +618,7 @@ struct VocabWorksheetView: View {
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .foregroundStyle(.white)
                                 .background(DS.Palette.accent)
-                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                     }
                     if let aURL = ansFileURL {
@@ -628,7 +628,7 @@ struct VocabWorksheetView: View {
                                 .frame(maxWidth: .infinity, minHeight: 40)
                                 .foregroundStyle(Color.black)
                                 .background(DS.Palette.brass)
-                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                     }
                 }
@@ -637,8 +637,8 @@ struct VocabWorksheetView: View {
     }
 
     private var previewCard: some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text("3. 题目预览（轻点题号标错题）")
                         .font(.subheadline.weight(.bold))
@@ -655,24 +655,24 @@ struct VocabWorksheetView: View {
                         if isBad { wrongNos.remove(it.no) } else { wrongNos.insert(it.no) }
                         wrongInput = wrongNos.sorted().map(String.init).joined(separator: " ")
                     } label: {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Text("#\(it.no)")
-                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.small.monospaced().weight(.bold))
                                 .frame(width: 34, alignment: .center)
                                 .foregroundStyle(isBad ? .white : DS.Palette.brass)
-                                .padding(.vertical, 3)
+                                .padding(.vertical, DS.Spacing.xxs)
                                 .background(isBad ? Color.red.opacity(0.8) : DS.Palette.card3)
-                                .clipShape(RoundedRectangle(cornerRadius: 5))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                             Text(it.blank == .en ? "________" : it.word)
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(it.blank == .en ? DS.Palette.text3 : DS.Palette.text1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text(it.blank == .cn ? "________" : it.cn)
-                                .font(.system(size: 12.5))
+                                .font(DS.Typography.small)
                                 .foregroundStyle(it.blank == .cn ? DS.Palette.text3 : DS.Palette.text2)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, DS.Spacing.xs)
                     }
                     .buttonStyle(.plain)
                 }
@@ -681,27 +681,27 @@ struct VocabWorksheetView: View {
     }
 
     private var wrongAndMemoryCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text("4. 报题号 → 四类记忆法 → 错词反挖空二刷")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     TextField("如：3 7 12 15-18", text: $wrongInput)
-                        .font(.system(size: 13))
-                        .padding(8)
+                        .font(DS.Typography.caption)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     Button("解析题号") {
                         let parsed = VocabWorksheetEngine.parseQuestionNos(wrongInput, maxNo: items.count)
                         wrongNos = Set(parsed)
                     }
                     .font(.caption.weight(.bold))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.sm)
                     .background(DS.Palette.card3)
                     .foregroundStyle(DS.Palette.text1)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
 
                 scheduleButton
@@ -718,7 +718,7 @@ struct VocabWorksheetView: View {
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)
                         .background(wrongNos.isEmpty ? Color.gray.opacity(0.45) : DS.Palette.accent)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .disabled(wrongNos.isEmpty)
                 .buttonStyle(.plain)
@@ -728,7 +728,7 @@ struct VocabWorksheetView: View {
                     ForEach(cats, id: \.self) { cat in
                         let list = memoryTips.filter { $0.category == cat }
                         if !list.isEmpty {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("【\(cat)】(\(list.count))")
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(DS.Palette.brass)
@@ -738,10 +738,10 @@ struct VocabWorksheetView: View {
                                         .foregroundStyle(DS.Palette.text2)
                                 }
                             }
-                            .padding(9)
+                            .padding(DS.Spacing.sm)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                     }
                 }

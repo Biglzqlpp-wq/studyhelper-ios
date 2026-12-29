@@ -532,7 +532,7 @@ struct FormulaCardPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("单位校验怎么工作")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -551,13 +551,13 @@ struct FormulaCardPage: View {
 
     private func formulaRow(_ card: FormulaCard) -> some View {
         DSCard {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: DS.Spacing.control) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text(card.name)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
                     Text(card.expression)
-                        .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                        .font(DS.Typography.body.monospaced().weight(.semibold))
                         .foregroundStyle(DS.Palette.brass)
                     Text(card.variables.map { "\($0.symbol) \($0.kind.title)" }.joined(separator: " · "))
                         .font(DS.Typography.label)
@@ -567,7 +567,7 @@ struct FormulaCardPage: View {
                 Text("计算 ›")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
-                    .padding(.top, 4)
+                    .padding(.top, DS.Spacing.xs)
             }
         }
     }
@@ -586,13 +586,13 @@ private struct FormulaCalculatorSheet: View {
             ZStack {
                 LSBackground()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             Text(card.name)
                                 .font(DS.Typography.pageTitle)
                                 .foregroundStyle(DS.Palette.text1)
                             Text(card.expression)
-                                .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                                .font(DS.Typography.headline.monospaced().weight(.semibold))
                                 .foregroundStyle(DS.Palette.brass)
                             Text(card.note)
                                 .font(DS.Typography.small)
@@ -601,12 +601,12 @@ private struct FormulaCalculatorSheet: View {
                         }
 
                         DSCard {
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                                 LSCardHeader(kicker: "INPUT / 输入", tag: card.subject)
                                 ForEach(card.variables) { variable in
                                     inputRow(variable)
                                 }
-                                HStack(spacing: 8) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     Text("结果单位")
                                         .font(DS.Typography.label)
                                         .foregroundStyle(DS.Palette.text4)
@@ -618,8 +618,8 @@ private struct FormulaCalculatorSheet: View {
                                         Text(resultUnit)
                                             .font(DS.Typography.bodyStrong)
                                             .foregroundStyle(DS.Palette.text1)
-                                            .padding(.horizontal, 9)
-                                            .padding(.vertical, 6)
+                                            .padding(.horizontal, DS.Spacing.sm)
+                                            .padding(.vertical, DS.Spacing.tight)
                                             .background(DS.Palette.card3)
                                     }
                                     Spacer()
@@ -641,7 +641,7 @@ private struct FormulaCalculatorSheet: View {
                         }
                         .buttonStyle(LSButtonStyle())
                     }
-                    .padding(18)
+                    .padding(DS.Spacing.lg)
                 }
             }
             .toolbar {
@@ -663,8 +663,8 @@ private struct FormulaCalculatorSheet: View {
     }
 
     private func inputRow(_ variable: FormulaVariable) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: DS.Spacing.sm) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text("\(variable.symbol) · \(variable.name)")
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
@@ -679,9 +679,9 @@ private struct FormulaCalculatorSheet: View {
                 set: { values[variable.symbol] = $0 }
             ))
             .textFieldStyle(.plain)
-            .font(.system(size: 14, weight: .semibold, design: .monospaced))
+            .font(DS.Typography.caption.monospaced().weight(.semibold))
             .keyboardType(.decimalPad)
-            .padding(8)
+            .padding(DS.Spacing.sm)
             .background(DS.Palette.card3.opacity(0.45))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -695,8 +695,8 @@ private struct FormulaCalculatorSheet: View {
                 Text(units[variable.symbol] ?? variable.defaultUnit)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text2)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 7)
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .padding(.vertical, DS.Spacing.tight)
                     .background(DS.Palette.card3.opacity(0.45))
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
@@ -709,11 +709,11 @@ private struct FormulaCalculatorSheet: View {
                                                  units: units,
                                                  resultUnit: resultUnit)
         return DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "RESULT / 结果", tag: card.resultKind.title)
                 switch outcome {
                 case .success(let output):
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
                         Text(output.valueText)
                             .font(DS.Typography.numeric)
                             .foregroundStyle(DS.Palette.success)

@@ -12,15 +12,15 @@ struct IndustrialEmptyStateView: View {
 
     var body: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: icon)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(DS.Typography.reading.weight(.bold))
                         .foregroundStyle(DS.Palette.accent)
                         .frame(width: 34, height: 34)
                         .background(DS.Palette.accentSoft)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    VStack(alignment: .leading, spacing: 2) {
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(code)
                             .font(DS.Typography.tag)
                             .tracking(1.6)
@@ -42,19 +42,19 @@ struct IndustrialEmptyStateView: View {
                         DSHaptics.light()
                         action()
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Image(systemName: "arrow.right.circle.fill")
-                                .font(.system(size: 13))
+                                .font(DS.Typography.caption)
                             Text(actionTitle)
-                                .font(.system(size: 13, weight: .bold))
+                                .font(DS.Typography.caption.weight(.bold))
                         }
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.sm)
                         .background(DS.Palette.accent)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
                 }
             }
         }
@@ -103,7 +103,7 @@ struct OnboardingFlowView: View {
     var body: some View {
         ZStack {
             DS.Palette.void.ignoresSafeArea()
-            VStack(spacing: 20) {
+            VStack(spacing: DS.Spacing.airy) {
                 HStack {
                     Text("TODAY OS · ONBOARDING")
                         .font(DS.Typography.label)
@@ -114,31 +114,31 @@ struct OnboardingFlowView: View {
                         onboardingDone = true
                         dismiss()
                     }
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.text3)
                 }
-                .padding(.horizontal, 22)
-                .padding(.top, 18)
+                .padding(.horizontal, DS.Layout.section)
+                .padding(.top, DS.Spacing.lg)
 
                 TabView(selection: $step) {
                     ForEach(Array(slides.enumerated()), id: \.offset) { idx, s in
-                        VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.lg) {
                             Spacer(minLength: 10)
                             Image(systemName: s.icon)
                                 .font(.system(size: 40, weight: .bold))
                                 .foregroundStyle(DS.Palette.accent)
                                 .frame(width: 78, height: 78)
                                 .background(DS.Palette.accentSoft)
-                                .overlay(RoundedRectangle(cornerRadius: 16).stroke(DS.Palette.accent.opacity(0.45), lineWidth: 1.2))
-                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                .overlay(RoundedRectangle(cornerRadius: DS.Layout.tile).stroke(DS.Palette.accent.opacity(0.45), lineWidth: 1.2))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.tile))
 
-                            VStack(alignment: .leading, spacing: 8) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 Text(s.code)
                                     .font(DS.Typography.label)
                                     .tracking(1.8)
                                     .foregroundStyle(DS.Palette.brass)
                                 Text(s.title)
-                                    .font(.system(size: 26, weight: .bold))
+                                    .font(DS.Typography.display.weight(.bold))
                                     .foregroundStyle(DS.Palette.text1)
                                 Text(s.desc)
                                     .font(DS.Typography.reading)
@@ -146,36 +146,35 @@ struct OnboardingFlowView: View {
                                     .lineSpacing(5)
                             }
 
-                            VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                                 ForEach(s.highlights, id: \.self) { h in
-                                    HStack(alignment: .top, spacing: 8) {
+                                    HStack(alignment: .top, spacing: DS.Spacing.sm) {
                                         FourPointStarShape()
                                             .fill(DS.Palette.accent)
                                             .frame(width: 8, height: 8)
-                                            .padding(.top, 5)
+                                            .padding(.top, DS.Spacing.xs)
                                         Text(h)
                                             .font(DS.Typography.body)
                                             .foregroundStyle(DS.Palette.text2)
                                     }
                                 }
                             }
-                            .padding(14)
+                            .padding(DS.Spacing.md)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(DS.Palette.card)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(DS.Palette.separator, lineWidth: 1))
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .studyPanel(DS.Palette.card,radius:DS.Layout.control)
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
                             Spacer()
                         }
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, DS.Layout.section)
                         .tag(idx)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
 
                 // 底部进度与按钮
-                VStack(spacing: 14) {
-                    HStack(spacing: 6) {
+                VStack(spacing: DS.Spacing.md) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(0..<slides.count, id: \.self) { i in
                             Capsule()
                                 .fill(i == step ? DS.Palette.accent : DS.Palette.separator)
@@ -194,16 +193,16 @@ struct OnboardingFlowView: View {
                         }
                     } label: {
                         Text(step < slides.count - 1 ? "下一步" : "进入 Today OS")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(DS.Typography.body.weight(.bold))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, DS.Spacing.md)
                             .background(DS.Palette.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, DS.Layout.section)
                 .padding(.bottom, 26)
             }
         }

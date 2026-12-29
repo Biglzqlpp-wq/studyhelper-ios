@@ -14,7 +14,7 @@ struct ExamScoreGoalsPage: View {
                sideTop: "TARGET", sideBottom: "\(activeCount)") {
 
             DSCard {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "TARGET / 目标分", tag: "\(activeCount) 科")
                     Text("例如英语先定 135。留空表示暂时不显示目标线；分数不能超过该科满分。")
                         .font(DS.Typography.small)
@@ -22,8 +22,8 @@ struct ExamScoreGoalsPage: View {
                         .lineSpacing(3)
 
                     ForEach(ExamScoreGoals.subjectOrder, id: \.self) { subject in
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: DS.Spacing.control) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(subject)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text1)
@@ -34,11 +34,11 @@ struct ExamScoreGoalsPage: View {
                             .frame(width: 70, alignment: .leading)
 
                             TextField("目标分", text: binding(for: subject))
-                                .font(.system(size: 15, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.body.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.accent)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
-                                .padding(9)
+                                .padding(DS.Spacing.sm)
                                 .background(DS.Palette.card3.opacity(0.5))
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                                 .frame(width: 88)

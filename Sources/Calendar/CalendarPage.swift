@@ -43,7 +43,7 @@ struct CalendarPage: View {
     private var nextDay: Date { calendar.date(byAdding:.day,value:1,to:selectedDay) ?? selectedDay }
 
     private var diaryPanel: some View {
-        VStack(spacing:12) {
+        VStack(spacing:DS.Spacing.md) {
             HStack {
                 Button(mask ? "取消自动遮罩" : "自动遮罩") {
                     mask.toggle()
@@ -58,7 +58,7 @@ struct CalendarPage: View {
                              snapshot:info.snapshot,select:selectDay)
                     .id(store.spaceID)
                 if let reflection {
-                    DSCard(padding:14) { Text(reflection).font(.subheadline) }
+                    DSCard(padding:DS.Layout.gutter) { Text(reflection).font(.subheadline) }
                 }
             }
         }
@@ -184,10 +184,10 @@ struct CalendarPage: View {
 
     private var systemCalendarCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: "calendar.badge.clock")
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text3)
                     Text("系统日历")
                         .font(DS.Typography.bodyStrong)
@@ -202,7 +202,7 @@ struct CalendarPage: View {
                     .lineSpacing(3)
 
                 if systemCalendar.access == .granted && systemCalendar.connectedTitle != nil {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task { await runSync() }
                         } label: {
@@ -359,7 +359,7 @@ struct CalendarPage: View {
     }
 
     private var metrics: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             metric("本月专注", study.minutes.map { "\(Int($0.rounded())) 分" } ?? "—",
                    "本月已记录专注")
             metric("本月完成", study.total > 0 ? "\(study.done) / \(study.total)" : "—",
@@ -369,8 +369,8 @@ struct CalendarPage: View {
     }
 
     private func metric(_ title: String, _ value: String, _ label: String) -> some View {
-        DSCard(padding: 10) {
-            VStack(alignment: .leading, spacing: 7) {
+        DSCard(padding: DS.Spacing.control) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 Text(title).font(.caption).foregroundStyle(DS.Palette.text3)
                 Text(value)
                     .font(.title3.weight(.bold).monospacedDigit())
@@ -386,9 +386,9 @@ struct CalendarPage: View {
     }
 
     private var monthCard: some View {
-        DSCard(padding: 12) {
-            VStack(spacing: 10) {
-                HStack(spacing: 6) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.tight) {
                     moveButton(-1)
                     Text(monthTitle)
                         .contentTransition(allowsMotion ? .numericText() : .identity)
@@ -405,7 +405,7 @@ struct CalendarPage: View {
                 } else {
                     calendarGrid
                 }
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Label("专注", systemImage: "circle.fill").foregroundStyle(DS.Palette.active)
                     Label("考试", systemImage: "flag.fill").foregroundStyle(CalendarKind.exam.color)
                     Label("心情", systemImage: "heart.fill").foregroundStyle(DS.Palette.rust)
@@ -442,7 +442,7 @@ struct CalendarPage: View {
 
     private var calendarGrid: some View {
         let cells = gridDates
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.xxs), count: 7), spacing: DS.Spacing.xs) {
             ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { day in
                 Text(day).font(.caption).foregroundStyle(DS.Palette.text3)
             }
@@ -465,11 +465,11 @@ struct CalendarPage: View {
         return Button {
             selectDay(day)
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: DS.Spacing.xs) {
                 Text("\(calendar.component(.day, from: day))")
                     .font(.subheadline.monospacedDigit().weight(selected ? .bold : .medium))
                     .foregroundStyle(ink)
-                HStack(spacing: 2) {
+                HStack(spacing: DS.Spacing.xxs) {
                     if data.minutes != nil {
                         Circle().fill(selected ? ink : DS.Palette.active).frame(width: 5, height: 5)
                     }
@@ -512,13 +512,13 @@ struct CalendarPage: View {
         }
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     ForEach(dates, id: \.self) { date in
                         let key = EventDate.dayKey(date)
                         let data = study.days[key] ?? CalendarDayInfo()
                         let selected = selectedKey == key
                         Button { selectDay(date) } label: {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 Text(String(key.suffix(5))).font(.headline.monospacedDigit())
                                 Text(data.exams.first ?? data.events.first?.title ?? data.tasks.first?.name ??
                                      (book.entries[key]?.written == true ? "日记" : "学习记录"))
@@ -526,10 +526,10 @@ struct CalendarPage: View {
                                 Text(data.snapshot).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                             }
                             .foregroundStyle(selected ? DS.Palette.onAccent : DS.Palette.text2)
-                            .padding(12)
+                            .padding(DS.Spacing.md)
                             .frame(width: 174, alignment: .leading)
                             .background(selected ? DS.Palette.accent : DS.Palette.raised,
-                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        in: RoundedRectangle(cornerRadius: DS.Layout.tile, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .id(key)
@@ -541,8 +541,8 @@ struct CalendarPage: View {
     }
 
     private var agendaCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text(calendar.isDateInToday(selectedDay) ? "今天" : String(selectedKey.suffix(5)))
                         .font(.headline.monospacedDigit())
@@ -576,20 +576,20 @@ struct CalendarPage: View {
     }
 
     private func agendaRow(_ kind: String, _ title: String, color: Color, subtitle: String, done: Bool = false) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Text(kind)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(color)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
+                .padding(.horizontal, DS.Spacing.tight)
+                .padding(.vertical, DS.Spacing.xs)
                 .background(color.opacity(0.12), in: Capsule())
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(title).font(.subheadline.weight(.medium)).strikethrough(done).lineLimit(2)
                 if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(DS.Palette.text3) }
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: uiStyle == .bento ? 14 : 2))
         .contentShape(Rectangle())
@@ -597,7 +597,7 @@ struct CalendarPage: View {
 
     private func eventRow(_ event: CalendarEvent) -> some View {
         let kind = CalendarKind.of(event.kind)
-        return HStack(spacing: 4) {
+        return HStack(spacing: DS.Spacing.xs) {
             Button { actionOwner = store.spaceID; editingEvent = event } label: {
                 agendaRow(kind.title, event.title, color: kind.color,
                           subtitle: [event.timeText, event.subject].filter { !$0.isEmpty }.joined(separator: " · "),
@@ -689,13 +689,13 @@ struct EventEditorSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     field("标题") {
                         TextField("例如：数学错题重做", text: $title)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 14))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text1)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.card3)
                     }
 
@@ -725,7 +725,7 @@ struct EventEditorSheet: View {
                     }
 
                     Toggle("全天", isOn: $allDay)
-                        .font(.system(size: 13))
+                        .font(DS.Typography.caption)
                         .tint(DS.Palette.accent)
 
                     if !allDay {
@@ -750,9 +750,9 @@ struct EventEditorSheet: View {
                         TextField("补充说明", text: $note, axis: .vertical)
                             .lineLimit(2...4)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text2)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(DS.Palette.card3)
                     }
 
@@ -764,9 +764,9 @@ struct EventEditorSheet: View {
                     .buttonStyle(LSButtonStyle())
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .opacity(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
-                    .padding(.top, 4)
+                    .padding(.top, DS.Spacing.xs)
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .background(DS.Palette.canvas)
             .scrollIndicators(.hidden)
@@ -783,7 +783,7 @@ struct EventEditorSheet: View {
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text(label)
                 .font(DS.Typography.label)
                 .tracking(1.2)

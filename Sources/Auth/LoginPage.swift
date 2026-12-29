@@ -23,7 +23,7 @@ struct LoginPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("说明")
                         .font(DS.Typography.label)
                         .tracking(1.1)
@@ -40,12 +40,12 @@ struct LoginPage: View {
 
     private var signedInCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.control) {
                     AvatarButton(size: 44)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text(auth.accountName)
-                            .font(.system(size: 15, weight: .bold))
+                            .font(DS.Typography.body.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                         Text("已登录 · 头像同步到云端")
                             .font(DS.Typography.small)
@@ -80,7 +80,7 @@ struct LoginPage: View {
 
     private var formCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Picker("模式", selection: $mode) {
                     ForEach(Mode.allCases) { item in
                         Text(item.pickerTitle).tag(item)
@@ -103,7 +103,7 @@ struct LoginPage: View {
                 }
 
                 if let error = auth.lastError {
-                    HStack(alignment: .top, spacing: 7) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Rectangle().fill(DS.Palette.danger).frame(width: 2)
                         Text(error)
                             .font(DS.Typography.small)
@@ -111,14 +111,14 @@ struct LoginPage: View {
                             .lineSpacing(2)
                         Spacer(minLength: 0)
                     }
-                    .padding(8)
+                    .padding(DS.Spacing.sm)
                     .background(DS.Palette.card3.opacity(0.4))
                 }
 
                 Button {
                     submit()
                 } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Text(mode.actionTitle)
                         if auth.busy { ProgressView().controlSize(.mini) }
                     }
@@ -187,7 +187,7 @@ struct LoginPage: View {
 
     private func field(_ label: String, text: Binding<String>,
                        placeholder: String, secure: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(label)
                 .font(DS.Typography.label)
                 .tracking(1.1)
@@ -199,18 +199,18 @@ struct LoginPage: View {
                     TextField(placeholder, text: text)
                 }
             }
-            .font(.system(size: 12, design: .monospaced))
+            .font(DS.Typography.small.monospaced())
             .foregroundStyle(DS.Palette.text1)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .padding(10)
+            .padding(DS.Spacing.control)
             .background(DS.Palette.card3.opacity(0.5))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
     }
 
     private func bullet(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .top, spacing: DS.Spacing.tight) {
             Text("·")
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.accent)

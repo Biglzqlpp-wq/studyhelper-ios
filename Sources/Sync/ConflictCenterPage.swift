@@ -14,7 +14,7 @@ struct ConflictCenterPage: View {
             LSSection(index: "00", title: "账号优先级", trailing: "PRIORITY")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Picker("账号优先级", selection: Binding(
                         get: { syncV2.priority },
                         set: { syncV2.setPriority($0) }
@@ -51,7 +51,7 @@ struct ConflictCenterPage: View {
 
             LSSection(index: "02", title: "最近审计", trailing: "AUDIT")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 if syncV2.auditEntries.isEmpty {
                     Text("还没有审计记录。")
                         .font(DS.Typography.small)
@@ -85,14 +85,14 @@ struct ConflictCenterPage: View {
 
     private func conflictCard(_ conflict: SyncConflict) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Text(conflict.key)
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced())
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("检测于 \(conflict.detectedAt ?? "-")")
                     if let source = conflict.source, !source.isEmpty {
                         Text("· 来源 \(source)")
@@ -115,7 +115,7 @@ struct ConflictCenterPage: View {
                         .lineSpacing(2)
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         manualConflict = conflict
                     } label: {
@@ -130,8 +130,8 @@ struct ConflictCenterPage: View {
     }
 
     private func sideBlock(label: String, stamp: String?, tint: Color, value: SyncJSONValue?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+            HStack(spacing: DS.Spacing.xs) {
                 Rectangle()
                     .fill(tint)
                     .frame(width: 3, height: 3)
@@ -146,12 +146,12 @@ struct ConflictCenterPage: View {
                     .foregroundStyle(DS.Palette.text4)
             }
             Text(digest(value))
-                .font(.system(size: 9.5, design: .monospaced))
+                .font(DS.Typography.micro.monospaced())
                 .foregroundStyle(DS.Palette.text3)
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(8)
+        .padding(DS.Spacing.sm)
         .background(DS.Palette.card3.opacity(0.5))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
@@ -164,8 +164,8 @@ struct ConflictCenterPage: View {
     // MARK: - 审计
 
     private func auditRow(_ entry: SyncAuditEntry) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            HStack(spacing: DS.Spacing.tight) {
                 Text(entry.ts)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
@@ -178,7 +178,7 @@ struct ConflictCenterPage: View {
                     .foregroundStyle(entry.winner == "local" ? DS.Palette.warning : DS.Palette.cold)
             }
             Text(entry.key)
-                .font(.system(size: 9, design: .monospaced))
+                .font(DS.Typography.micro.monospaced())
                 .foregroundStyle(DS.Palette.text3)
                 .lineLimit(1)
             if let note = entry.note, !note.isEmpty {
@@ -188,7 +188,7 @@ struct ConflictCenterPage: View {
                     .lineSpacing(2)
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)
         }

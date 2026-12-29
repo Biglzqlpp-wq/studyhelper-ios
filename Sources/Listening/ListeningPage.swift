@@ -181,7 +181,7 @@ private struct ListeningPageContent: View {
     }
 
     private var bookPicker: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             HStack {
                 Text("教材")
                     .font(DS.Typography.label)
@@ -202,10 +202,9 @@ private struct ListeningPageContent: View {
             }
             .pickerStyle(.menu)
             .tint(DS.Palette.text1)
-            .padding(.horizontal, 11)
+            .padding(.horizontal, DS.Spacing.control)
             .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-            .background(DS.Palette.card)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
             .onChange(of: bookID) { _, book in
                 materialIndex = 0
                 Task { await listening.load(book: book) }
@@ -215,9 +214,9 @@ private struct ListeningPageContent: View {
 
     private var dailyCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("今日精听")
                             .font(DS.Typography.cardTitle)
                             .foregroundStyle(DS.Palette.text1)
@@ -249,8 +248,8 @@ private struct ListeningPageContent: View {
 
     private func materialCard(_ item: ListeningMaterial) -> some View {
         DSCard {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .top, spacing: DS.Spacing.control) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text(item.unit.uppercased())
                         .font(DS.Typography.label)
                         .tracking(1.1)
@@ -277,13 +276,13 @@ private struct ListeningPageContent: View {
         let packed = offline.isPacked(bookID)
         let total = ByteCountFormatter.string(fromByteCount: Int64(offline.totalBytes()), countStyle: .file)
         return DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "OFFLINE / 离线精听", tag: packed ? offline.sizeText(bookID) : "未下载")
                 Text("把当前教材的句子、释义、题目与答案存到本机；朗读由系统英语语音本机合成，飞行模式也能逐句播放。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
                     .lineSpacing(2)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button(packed ? "更新离线包" : "下载当前教材") {
                         offline.download(book: bookID, materials: listening.materials)
                     }
@@ -311,8 +310,8 @@ private struct ListeningPageContent: View {
     }
 
     private func playbackCard(_ item: ListeningMaterial) -> some View {
-        DSCard(padding: 16) {
-            VStack(spacing: 13) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(spacing: DS.Spacing.md) {
                 HStack {
                     Text(player.paused ? "已暂停" : (player.playing ? "正在播放" : "整段连播"))
                         .font(DS.Typography.label)
@@ -323,7 +322,7 @@ private struct ListeningPageContent: View {
                         .foregroundStyle(DS.Palette.text4)
                 }
                 LSProgressBar(value: player.progress)
-                HStack(spacing: 22) {
+                HStack(spacing: DS.Layout.section) {
                     controlButton(title: "上一句", icon: "backward.end") { moveSentence(-1) }
                     Button {
                         coach.cancel()
@@ -331,7 +330,7 @@ private struct ListeningPageContent: View {
                                       index: selectedSentence, continuous: true, slow: slow)
                     } label: {
                         Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                            .font(.system(size: 24, weight: .semibold))
+                            .font(DS.Typography.display.weight(.semibold))
                             .foregroundStyle(DS.Palette.canvas)
                             .frame(width: 66, height: 66)
                             .background(Circle().fill(english))
@@ -341,7 +340,7 @@ private struct ListeningPageContent: View {
                     controlButton(title: "下一句", icon: "forward.end") { moveSentence(1) }
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                     Menu {
                         ForEach([0.75, 1.0, 1.25, 1.5], id: \.self) { value in
                             Button(String(format: "%.2g×", value)) {
@@ -352,8 +351,8 @@ private struct ListeningPageContent: View {
                         Label("倍速 \(player.speedText)", systemImage: "gauge.with.dots.needle.50percent")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .padding(.vertical, DS.Spacing.tight)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
@@ -373,8 +372,8 @@ private struct ListeningPageContent: View {
                               systemImage: "repeat")
                             .font(DS.Typography.small)
                             .foregroundStyle(repeatAnchor != nil ? english : DS.Palette.text3)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .padding(.vertical, DS.Spacing.tight)
                             .overlay(Rectangle().stroke(repeatAnchor != nil ? english.opacity(0.45) : DS.Palette.separator,
                                                        lineWidth: 1))
                     }
@@ -402,8 +401,8 @@ private struct ListeningPageContent: View {
                         Label(player.sleepText ?? "睡眠", systemImage: "moon.zzz")
                             .font(DS.Typography.small)
                             .foregroundStyle(player.sleepText == nil ? DS.Palette.text3 : english)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .padding(.vertical, DS.Spacing.tight)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
@@ -438,7 +437,7 @@ private struct ListeningPageContent: View {
     }
 
     private func transcriptCard(_ item: ListeningMaterial) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             HStack {
                 Text("句子轨道")
                     .font(DS.Typography.sectionTitle)
@@ -469,7 +468,7 @@ private struct ListeningPageContent: View {
 
     private func translationCard(_ item: ListeningMaterial) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text("中文释义")
                         .font(DS.Typography.sectionTitle)
@@ -502,7 +501,7 @@ private struct ListeningPageContent: View {
 
     private func followCard(_ item: ListeningMaterial) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     Text("跟读当前句")
                         .font(DS.Typography.sectionTitle)
@@ -530,7 +529,7 @@ private struct ListeningPageContent: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text4)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     player.stop()
                     coach.start()
@@ -548,14 +547,14 @@ private struct ListeningPageContent: View {
                 }
             }
         case .preparing:
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 ProgressView().scaleEffect(0.7).tint(english)
                 Text("正在准备麦克风与语音识别…")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
             }
         case .recording:
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Circle().fill(DS.Palette.danger).frame(width: 8, height: 8)
                 Text("正在录音，读完后停止")
                     .font(DS.Typography.small)
@@ -566,14 +565,14 @@ private struct ListeningPageContent: View {
             }
             .buttonStyle(LSButtonStyle(kind: .danger))
         case .recognizing:
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 ProgressView().scaleEffect(0.7).tint(english)
                 Text("正在识别你读的句子…")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
             }
         case .done(let verdict, let spoken):
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Chip(text: verdict.rawValue, tint: verdictColor(verdict))
                 Text(spoken)
                     .font(DS.Typography.small)
@@ -583,7 +582,7 @@ private struct ListeningPageContent: View {
             Text(coach.usedOnDevice ? "本次使用设备端识别" : "本次使用联网识别")
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text4)
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     player.stop()
                     player.speak(sentences: sentences.map(\.text), startingAt: selectedSentence,
@@ -608,7 +607,7 @@ private struct ListeningPageContent: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.warning)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button { coach.retry() } label: {
                     Label("再试一次", systemImage: "arrow.clockwise")
                 }
@@ -625,7 +624,7 @@ private struct ListeningPageContent: View {
 
     private func quizCard(_ item: ListeningMaterial) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     Text("听后检测")
                         .font(DS.Typography.sectionTitle)
@@ -649,7 +648,7 @@ private struct ListeningPageContent: View {
                             if quizResult?.correct == true { showTranslation = true }
                         }
                     } label: {
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Text(String(UnicodeScalar(65 + index)!))
                                 .font(DS.Typography.label)
                                 .foregroundStyle(optionColor(index, item))
@@ -660,7 +659,7 @@ private struct ListeningPageContent: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(optionBackground(index, item))
                         .overlay(Rectangle().stroke(optionBorder(index, item), lineWidth: 1))
@@ -672,7 +671,7 @@ private struct ListeningPageContent: View {
                     let correctness = quizResult?.correct ?? item.lastCorrect
                     let answer = item.ans ?? quizResult?.ans
                     if let correctness {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Image(systemName: correctness ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .foregroundStyle(correctness ? DS.Palette.success : DS.Palette.danger)
                             if correctness {
@@ -724,8 +723,8 @@ private struct ListeningPageContent: View {
 
     private func controlButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 16, weight: .medium))
+            VStack(spacing: DS.Spacing.xs) {
+                Image(systemName: icon).font(DS.Typography.reading.weight(.medium))
                 Text(title).font(DS.Typography.small)
             }
             .foregroundStyle(DS.Palette.text3)
@@ -820,7 +819,7 @@ private struct ListeningSentenceRow: View {
     let onPlay: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: DS.Spacing.control) {
             Button(action: onPlay) {
                 Text(String(format: "%02d", index + 1))
                     .font(DS.Typography.label)
@@ -904,14 +903,14 @@ private struct ListeningWordSheet: View {
         LSPage(no: "W", en: "WORD", title: selection.token.word,
                subtitle: "来自当前精听句子", sideTop: "EN", sideBottom: "SHORT LIST") {
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     if let known {
                         if !known.phonetic.isEmpty {
                             Text(known.phonetic)
                                 .font(.system(size: 17, design: .serif))
                                 .foregroundStyle(DS.Palette.brass)
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             if !known.pos.isEmpty { Chip(text: known.pos, tint: DS.Palette.cold) }
                             Text(known.cn)
                                 .font(DS.Typography.body)
@@ -940,7 +939,7 @@ private struct ListeningWordSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button(action: onSpeak) {
                     Label("听发音", systemImage: "speaker.wave.2")
                 }

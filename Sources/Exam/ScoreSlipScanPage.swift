@@ -109,8 +109,8 @@ struct ScoreSlipScanPage: View {
             // 1. 隐性滑坡温和预警
             let slides = slipStore.hiddenSlideSubjects()
             if !slides.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("隐性滑坡温和提醒")
                             .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.warning)
@@ -124,9 +124,9 @@ struct ScoreSlipScanPage: View {
             }
 
             // 2. 拍成绩条 / 导入截图
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             DSHaptics.tap()
                             showScanner = true
@@ -142,13 +142,12 @@ struct ScoreSlipScanPage: View {
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
                     }
 
                     if scanning {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ProgressView().controlSize(.small)
                             Text("正在从图片抽取各科分数与年级位次…")
                                 .font(DS.Typography.caption)
@@ -156,16 +155,16 @@ struct ScoreSlipScanPage: View {
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("考试名称（如 12月月考）", text: $examName)
                             .font(DS.Typography.body)
-                            .padding(9)
+                            .padding(DS.Spacing.sm)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                         TextField("年级位次（可选）", text: $rankText)
                             .keyboardType(.numberPad)
                             .font(DS.Typography.body)
-                            .padding(9)
+                            .padding(DS.Spacing.sm)
                             .frame(width: 120)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -175,9 +174,9 @@ struct ScoreSlipScanPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
 
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.sm) {
                         ForEach(subjectList, id: \.self) { sub in
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Text(sub)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.subject(sub))
@@ -188,7 +187,7 @@ struct ScoreSlipScanPage: View {
                                 ))
                                 .keyboardType(.decimalPad)
                                 .font(DS.Typography.body)
-                                .padding(8)
+                                .padding(DS.Spacing.sm)
                                 .background(DS.Palette.canvas)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
@@ -199,14 +198,14 @@ struct ScoreSlipScanPage: View {
 
             // 3. 历史档案
             if !slipStore.records.isEmpty {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("已存档历次考试（\(slipStore.records.count) 次）")
                             .font(DS.Typography.cardTitle)
                             .foregroundStyle(DS.Palette.text1)
                         ForEach(slipStore.records.reversed()) { rec in
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("\(rec.examName) · \(rec.examDate)")
                                         .font(DS.Typography.bodyStrong)
                                         .foregroundStyle(DS.Palette.text1)
@@ -220,12 +219,12 @@ struct ScoreSlipScanPage: View {
                                     slipStore.delete(rec.id)
                                 } label: {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 13))
+                                        .font(DS.Typography.caption)
                                         .foregroundStyle(DS.Palette.text4)
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, DS.Spacing.xs)
                         }
                     }
                 }

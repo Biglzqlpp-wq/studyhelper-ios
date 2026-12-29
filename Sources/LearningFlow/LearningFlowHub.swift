@@ -88,7 +88,7 @@ struct LearningFlowHub: View {
             }
 
             DSCard {
-                HStack(alignment: .top, spacing: 9) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     LSTag(text: "LOCAL FIRST", tone: .ghost)
                     Text("录音、图片与公式计算都在本机完成；知识覆盖与考点抽题读已有的知识网格缓存，不新增服务端接口。")
                         .font(DS.Typography.small)

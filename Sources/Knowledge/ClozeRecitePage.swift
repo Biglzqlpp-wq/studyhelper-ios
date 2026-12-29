@@ -30,9 +30,9 @@ struct ClozeRecitePage: View {
                sideTop: blankCount > 0 ? "\(revealedCount)/\(blankCount)" : "READY", sideBottom: "OFFLINE", back: true) {
 
             // 1. 拍页或粘贴原料
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             DSHaptics.tap()
                             showScanner = true
@@ -48,8 +48,7 @@ struct ClozeRecitePage: View {
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                                .studyPanel(DS.Palette.card3)
                         }
 
                         PasteButton(payloadType: String.self) { items in
@@ -63,7 +62,7 @@ struct ClozeRecitePage: View {
                     }
 
                     if scanning {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ProgressView().controlSize(.small)
                             Text("端侧识别文字并智能挑关键词挖空中…")
                                 .font(DS.Typography.caption)
@@ -76,7 +75,7 @@ struct ClozeRecitePage: View {
                             .font(DS.Typography.body)
                             .frame(height: 110)
                             .scrollContentBackground(.hidden)
-                            .padding(8)
+                            .padding(DS.Spacing.sm)
                             .background(DS.Palette.canvas)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -93,8 +92,8 @@ struct ClozeRecitePage: View {
 
             // 2. 屏幕遮罩背诵区
             if !tokens.isEmpty {
-                DSCard(padding: 14) {
-                    VStack(alignment: .leading, spacing: 12) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         HStack {
                             Text(editingBlanks ? "调整空位：点击任意词设为/取消挖空" : "点深色遮罩块掀开核对（已揭 \(revealedCount)/\(blankCount)）")
                                 .font(DS.Typography.caption.weight(.semibold))
@@ -106,10 +105,9 @@ struct ClozeRecitePage: View {
                             }
                             .font(DS.Typography.small.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                            .padding(.horizontal, DS.Spacing.control)
+                            .padding(.vertical, DS.Spacing.xs)
+                            .studyPanel(DS.Palette.card3)
                         }
 
                         ClozeFlowLayout(spacing: 6) {
@@ -128,8 +126,8 @@ struct ClozeRecitePage: View {
                                         Text(String(repeating: "＿", count: max(2, min(8, tk.text.count))))
                                             .font(DS.Typography.reading.weight(.semibold))
                                             .foregroundStyle(DS.Palette.brass)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
+                                            .padding(.horizontal, DS.Spacing.sm)
+                                            .padding(.vertical, DS.Spacing.xs)
                                             .background(DS.Palette.accentSoft)
                                             .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.6), lineWidth: 1))
                                     } else {
@@ -137,7 +135,7 @@ struct ClozeRecitePage: View {
                                             .font(DS.Typography.reading.weight(tk.isBlank ? .semibold : .regular))
                                             .foregroundStyle(tk.isBlank ? DS.Palette.success : DS.Palette.text1)
                                             .padding(.horizontal, tk.isBlank || editingBlanks ? 6 : 1)
-                                            .padding(.vertical, 4)
+                                            .padding(.vertical, DS.Spacing.xs)
                                             .background(tk.isBlank ? DS.Palette.success.opacity(0.14) : Color.clear)
                                             .overlay(
                                                 Rectangle().stroke(
@@ -151,7 +149,7 @@ struct ClozeRecitePage: View {
                             }
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button("全部重新盖住") {
                                 DSHaptics.tap()
                                 for i in tokens.indices { tokens[i].revealed = false }

@@ -230,23 +230,23 @@ struct OCRImportPage: View {
 
     private var modeCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "MODE / 导入方式",
                              tag: importMode == .original ? "ORIGINAL" : "OCR")
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(ImportMode.allCases) { mode in
                         Button {
                             withAnimation(.easeOut(duration: 0.18)) { importMode = mode }
                         } label: {
-                            VStack(spacing: 4) {
+                            VStack(spacing: DS.Spacing.xs) {
                                 Image(systemName: mode.icon)
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(DS.Typography.caption.weight(.medium))
                                 Text(mode.title)
                                     .font(DS.Typography.label)
                             }
                             .foregroundStyle(importMode == mode ? .white : DS.Palette.text3)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, DS.Spacing.control)
                             .background(importMode == mode ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                             .overlay {
                                 Rectangle().stroke(importMode == mode ? DS.Palette.accent : DS.Palette.separator,
@@ -268,10 +268,10 @@ struct OCRImportPage: View {
 
     private var recognitionCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "OCR / 识别方式",
                              tag: recognitionMode == .cleaned ? "SERVER / NO AI" : "ON DEVICE")
-                HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.xs) {
                     ForEach(RecognitionMode.allCases) { mode in
                         Button {
                             withAnimation(.easeOut(duration: 0.18)) { recognitionMode = mode }
@@ -282,7 +282,7 @@ struct OCRImportPage: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
+                                .padding(.vertical, DS.Spacing.sm)
                                 .foregroundStyle(recognitionMode == mode ? .white : DS.Palette.text3)
                                 .background(recognitionMode == mode ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                                 .overlay(Rectangle().stroke(recognitionMode == mode ? DS.Palette.accent : DS.Palette.separator,
@@ -316,11 +316,11 @@ struct OCRImportPage: View {
 
     private var sourceCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "SOURCE / 取图",
                              tag: busy ? "WORKING" : (importMode == .original ? "ORIGINAL" : "LOCAL"))
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         showScanner = true
                     } label: {
@@ -343,7 +343,7 @@ struct OCRImportPage: View {
                                  matching: .images) {
                         Label("相册", systemImage: "photo.on.rectangle")
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, DS.Spacing.control)
                             .foregroundStyle(DS.Palette.text1)
                             .background(Color.white.opacity(0.02))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -352,7 +352,7 @@ struct OCRImportPage: View {
 
                 if !picked.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(picked) { item in
                                 ZStack(alignment: .topTrailing) {
                                     Button {
@@ -374,7 +374,7 @@ struct OCRImportPage: View {
                                         Image(systemName: "xmark")
                                             .font(.system(size: 7, weight: .bold))
                                             .foregroundStyle(.white)
-                                            .padding(3)
+                                            .padding(DS.Spacing.xxs)
                                             .background(Color.black.opacity(0.75))
                                     }
                                     .buttonStyle(.plain)
@@ -392,7 +392,7 @@ struct OCRImportPage: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     if importMode == .ocr {
                         Button {
                             Task { await runOCR() }
@@ -435,7 +435,7 @@ struct OCRImportPage: View {
 
     private var resultCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     LSCardHeader(kicker: "RESULT / 识别结果")
                     Spacer()
@@ -449,21 +449,21 @@ struct OCRImportPage: View {
                         Text("识别出的文字会出现在这里，可以直接改；也可以手动输入。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 12)
+                            .padding(.horizontal, DS.Spacing.md)
+                            .padding(.vertical, DS.Spacing.md)
                     }
                     TextEditor(text: $text)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text2)
                         .scrollContentBackground(.hidden)
                         .frame(height: 170)
-                        .padding(6)
+                        .padding(DS.Spacing.tight)
                 }
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
                 if !scanWarnings.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         ForEach(scanWarnings, id: \.self) { warning in
                             Text("· \(warning)")
                                 .font(DS.Typography.small)
@@ -472,7 +472,7 @@ struct OCRImportPage: View {
                     }
                 }
                 if recognitionMode == .cleaned, let result = latestScanResult {
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         if let recall = result.protectedTokenRecall {
                             Text("印刷保护 \(percentText(recall))")
                                 .font(DS.Typography.small)
@@ -511,22 +511,22 @@ struct OCRImportPage: View {
 
     private var destinationCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "SAVE TO / 去向")
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(availableDestinations) { item in
                         Button {
                             withAnimation(.easeOut(duration: 0.18)) { destination = item }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 Image(systemName: item.icon)
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(DS.Typography.micro.weight(.medium))
                                 Text(item.title)
                                     .font(DS.Typography.label)
                             }
                             .foregroundStyle(destination == item ? .white : DS.Palette.text3)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, DS.Spacing.sm)
                             .background(destination == item ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                             .overlay {
                                 Rectangle().stroke(destination == item ? DS.Palette.accent : DS.Palette.separator,
@@ -544,7 +544,7 @@ struct OCRImportPage: View {
 
     private var examCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "EXAM / 题库补题",
                              tag: pointsLoading ? "LOADING" : "\(emptyPoints.count) 空考点")
                 Text("只收当前空考点。提交后进入待核队列（来源：用户导入 · 待核），在网页端 review.html 人工通过后才进题库。")
@@ -553,15 +553,15 @@ struct OCRImportPage: View {
                     .lineSpacing(3)
 
                 if pointsLoading && emptyPoints.isEmpty {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ProgressView().tint(DS.Palette.accent)
                         Text("正在拉取空考点…")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text3)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, DS.Spacing.tight)
                 } else if emptyPoints.isEmpty {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(pointsLoaded ? "暂无空考点，题库已补齐。" : "还没有拿到空考点清单。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text4)
@@ -612,7 +612,7 @@ struct OCRImportPage: View {
 
     private var subjectChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 chip("全部", selected: selectedSubject.isEmpty) {
                     selectedSubject = ""
                 }
@@ -630,8 +630,8 @@ struct OCRImportPage: View {
         Button(action: action) {
             Text(title)
                 .font(DS.Typography.label)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.tight)
                 .foregroundStyle(selected ? .white : DS.Palette.text3)
                 .background(selected ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                 .overlay {
@@ -642,7 +642,7 @@ struct OCRImportPage: View {
     }
 
     private var pointMenu: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             fieldLabel("考点", note: "空考点 \(filteredPoints.count) 个")
             Menu {
                 if filteredPoints.isEmpty {
@@ -657,18 +657,18 @@ struct OCRImportPage: View {
                     }
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Text(selectedPoint?.display ?? "选择空考点…")
                         .font(DS.Typography.body)
                         .foregroundStyle(selectedPoint == nil ? DS.Palette.text5 : DS.Palette.text2)
                         .lineLimit(1)
                     Spacer()
                     Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(DS.Palette.text4)
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 11)
+                .padding(.horizontal, DS.Spacing.control)
+                .padding(.vertical, DS.Spacing.control)
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             }
@@ -682,9 +682,9 @@ struct OCRImportPage: View {
     }
 
     private var typeSelector: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             fieldLabel("题型", note: nil)
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(Self.examTypes.indices, id: \.self) { index in
                     typeButton(Self.examTypes[index].0, Self.examTypes[index].1)
                 }
@@ -699,7 +699,7 @@ struct OCRImportPage: View {
             Text(label)
                 .font(DS.Typography.label)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .padding(.vertical, DS.Spacing.sm)
                 .foregroundStyle(examType == code ? .white : DS.Palette.text3)
                 .background(examType == code ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                 .overlay {
@@ -711,7 +711,7 @@ struct OCRImportPage: View {
     }
 
     private func fieldLabel(_ title: String, note: String?) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             Text(title)
                 .font(DS.Typography.label)
                 .tracking(1)
@@ -727,22 +727,22 @@ struct OCRImportPage: View {
 
     private func examEditor(_ title: String, _ placeholder: String,
                             text: Binding<String>, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             fieldLabel(title, note: nil)
             ZStack(alignment: .topLeading) {
                 if text.wrappedValue.isEmpty {
                     Text(placeholder)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 9)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.sm)
                 }
                 TextEditor(text: text)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
                     .scrollContentBackground(.hidden)
                     .frame(height: height)
-                    .padding(2)
+                    .padding(DS.Spacing.xxs)
             }
             .background(DS.Palette.card3.opacity(0.5))
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -750,14 +750,14 @@ struct OCRImportPage: View {
     }
 
     private func examField(_ title: String, _ placeholder: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             fieldLabel(title, note: "必填")
             TextField(placeholder, text: text)
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.text2)
                 .textFieldStyle(.plain)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 11)
+                .padding(.horizontal, DS.Spacing.control)
+                .padding(.vertical, DS.Spacing.control)
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         }
@@ -1398,8 +1398,8 @@ private struct ScanPreviewSheet: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text("扫描预览")
                     .font(DS.Typography.sectionTitle)
                     .foregroundStyle(DS.Palette.text1)
@@ -1412,14 +1412,14 @@ private struct ScanPreviewSheet: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(DS.Typography.caption.weight(.bold))
                     .foregroundStyle(.white)
-                    .padding(12)
+                    .padding(DS.Spacing.md)
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.top, DS.Spacing.control)
     }
 
     private var availableKinds: [ScanPreviewKind] {
@@ -1431,7 +1431,7 @@ private struct ScanPreviewSheet: View {
 
     private var kindBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(availableKinds) { candidate in
                     Button {
                         kind = candidate
@@ -1442,8 +1442,8 @@ private struct ScanPreviewSheet: View {
                         Text(candidate.title)
                             .font(DS.Typography.label)
                             .foregroundStyle(kind == candidate ? .white : DS.Palette.text3)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.control)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background(kind == candidate ? DS.Palette.accentSoft : Color.white.opacity(0.02))
                             .overlay {
                                 Rectangle().stroke(kind == candidate ? DS.Palette.accent : DS.Palette.separator,
@@ -1456,11 +1456,11 @@ private struct ScanPreviewSheet: View {
                     Text("\(eraseRects.count) 框")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, DS.Spacing.xs)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, DS.Layout.gutter)
+            .padding(.vertical, DS.Spacing.sm)
         }
     }
 
@@ -1470,7 +1470,7 @@ private struct ScanPreviewSheet: View {
                 ProgressView()
                     .tint(.white)
             } else if let loadError {
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     Text(loadError)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.brass)
@@ -1480,21 +1480,21 @@ private struct ScanPreviewSheet: View {
                     }
                     .buttonStyle(LSButtonStyle(compact: true))
                 }
-                .padding(20)
+                .padding(DS.Spacing.airy)
             } else {
                 EraseCanvas(image: displayImage,
                             rects: $eraseRects,
                             marking: marking && (kind == .rectified || kind == .cleaned),
                             showRects: allowsErase && (kind == .rectified || kind == .cleaned))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.vertical, DS.Spacing.sm)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var eraseBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             if marking {
                 Text("在矫正图上拖出矩形。框内内容会被修复填充，被遮住的印刷字无法还原；只框答案，不要框题干。")
                     .font(DS.Typography.small)
@@ -1506,7 +1506,7 @@ private struct ScanPreviewSheet: View {
                     .foregroundStyle(DS.Palette.text4)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     if marking {
                         marking = false
@@ -1545,9 +1545,9 @@ private struct ScanPreviewSheet: View {
                 .disabled(busy)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 14)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.top, DS.Spacing.sm)
+        .padding(.bottom, DS.Spacing.md)
         .background(Color.black.opacity(0.92))
     }
 
@@ -1663,10 +1663,10 @@ private struct EraseCanvas: View {
                     Text("拖动框住黑笔答案区")
                         .font(DS.Typography.label)
                         .foregroundStyle(.black)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, DS.Spacing.sm)
+                        .padding(.vertical, DS.Spacing.xs)
                         .background(Color.yellow)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .allowsHitTesting(false)
                 }
             }

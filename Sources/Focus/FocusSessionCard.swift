@@ -12,7 +12,7 @@ struct FocusSessionCard: View {
     var body: some View {
         if let snap = engine.snapshot {
             DSCard {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: snap.isPaused ? "本轮暂停" : "本轮专注",
                                  tag: "\(snap.totalMinutes) MIN")
 
@@ -21,7 +21,7 @@ struct FocusSessionCard: View {
                         .foregroundStyle(DS.Palette.text1)
                         .lineLimit(2)
 
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
                         Text(timeText(snap.remaining(at: now)))
                             .font(DS.Typography.numericLarge)
                             .foregroundStyle(snap.isPaused ? DS.Palette.warning : DS.Palette.accent)
@@ -31,13 +31,13 @@ struct FocusSessionCard: View {
                             .foregroundStyle(DS.Palette.text4)
                     }
 
-                    VStack(spacing: 6) {
+                    VStack(spacing: DS.Spacing.tight) {
                         LSProgressBar(value: progress(snap))
                         LSProgressMeta(left: snap.isPaused ? "已暂停，继续后顺延" : "剩余时间",
                                        right: "\(Int(progress(snap) * 100))%")
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         if snap.isPaused {
                             Button {
                                 engine.resume(store: store)

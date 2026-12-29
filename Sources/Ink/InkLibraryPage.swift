@@ -31,7 +31,7 @@ struct InkLibraryPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("怎么用")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -97,9 +97,9 @@ struct InkLibraryPage: View {
 
     private var importCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "IMPORT / 新建批注", tag: importing ? "处理中" : "PDF / 图片")
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     PhotosPicker(selection: $photoItems, maxSelectionCount: 20, matching: .images) {
                         Label("从相册", systemImage: "photo.on.rectangle")
                             .frame(maxWidth: .infinity)
@@ -116,7 +116,7 @@ struct InkLibraryPage: View {
                     .disabled(importing)
                 }
                 if importing {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ProgressView().scaleEffect(0.7).tint(DS.Palette.accent)
                         Text("正在栅格化页面…")
                             .font(DS.Typography.small)
@@ -131,14 +131,14 @@ struct InkLibraryPage: View {
     }
 
     private func documentCard(_ meta: InkDocumentMeta) -> some View {
-        DSCard(padding: 12) {
-            HStack(spacing: 10) {
+        DSCard(padding: DS.Spacing.md) {
+            HStack(spacing: DS.Spacing.control) {
                 Button {
                     editing = meta
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         LSIconBadge(systemName: "pencil.and.outline", size: 32)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text(meta.title)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
@@ -163,7 +163,7 @@ struct InkLibraryPage: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(DS.Typography.caption.weight(.semibold))
                         .foregroundStyle(DS.Palette.text3)
                         .frame(width: 30, height: 30)
                 }
@@ -237,10 +237,10 @@ private struct RenameInkSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 14) {
+            VStack(spacing: DS.Spacing.md) {
                 TextField("批注名称", text: $text)
                     .font(DS.Typography.body)
-                    .padding(12)
+                    .padding(DS.Spacing.md)
                     .background(DS.Palette.card3)
                 Button("保存") {
                     onSave(text)
@@ -249,7 +249,7 @@ private struct RenameInkSheet: View {
                 .buttonStyle(LSButtonStyle())
                 Spacer()
             }
-            .padding(18)
+            .padding(DS.Spacing.lg)
             .background(LSBackground())
             .navigationTitle("重命名")
             .toolbar {

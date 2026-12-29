@@ -93,7 +93,7 @@ final class PocketAdvisor {
         return Reply(summary: String(plain), action: "plan", task: 0)
     }
 
-    private let questionOnlyInstruction = #"只针对用户本次输入提供简体中文的学习建议或解释。你看不到任何真实任务、账本、健康、进度或其他系统状态，不能声称看到了，也不能声称已执行任何操作。只输出一行 JSON，例如 {"summary":"先自己尝试，再对照验证。","action":"plan","task":0}。summary 不超过 360 字。"#
+    private let questionOnlyInstruction = #"你是帮高二走读生安排当下学习的管家。只使用用户核对的消息，可能含有限的时间和专题摘要。先给一个具体动作、材料、分钟与收尾标准，再简述一条依据和时间缩短时的保底动作。不得编造用户状态或声称已落库。学科提问则先给解题突破口。输出 JSON，格式 {"summary":"简短分段建议","action":"plan","task":0}。summary 最多 360 字。"#
 
     func ask(_ prompt: String, model: Model, sync: SyncEngine, store: LocalStore,
              space: String, version: Int, signature: String, confirmed: Bool, directQuestionOnly: Bool = false) async throws -> Result {

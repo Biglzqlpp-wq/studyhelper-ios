@@ -79,7 +79,7 @@ struct ExamScorePage: View {
                subtitle: "模拟卷、多科填报与卷面识别，统一时间线并支持云端同步。",
                sideTop: selectedSubject,
                sideBottom: "\(subjectRecords.count) 次") {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     showMultiEntry = true
                 } label: {
@@ -204,8 +204,8 @@ struct ExamScorePage: View {
                         Text(subject)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(subject == selectedSubject ? .white : DS.Palette.text3)
-                            .padding(.horizontal, 15)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, DS.Layout.gutter)
+                            .padding(.vertical, DS.Spacing.sm)
                             .background {
                                 CutCornerShape(cut: 7).fill(
                                     subject == selectedSubject ? DS.Palette.accent : DS.Palette.card
@@ -235,7 +235,7 @@ struct ExamScorePage: View {
 
                 if let latest {
                     HStack(alignment: .top, spacing: DS.Spacing.md) {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text(ExamScoreFormat.number(latest.score))
                                 .font(DS.Typography.numericLarge)
                                 .foregroundStyle(DS.Palette.text1)
@@ -252,7 +252,7 @@ struct ExamScorePage: View {
                             .fill(DS.Palette.accent)
                             .frame(width: 2, height: 48)
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             Text(latest.name.isEmpty ? "未命名考试" : latest.name)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text2)
@@ -278,7 +278,7 @@ struct ExamScorePage: View {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
 
                 HStack(spacing: DS.Spacing.sm) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("目标分")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text2)
@@ -294,9 +294,8 @@ struct ExamScorePage: View {
                         .submitLabel(.done)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 68)
-                        .padding(7)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.tight)
+                        .studyPanel(DS.Palette.card3)
                         .accessibilityLabel("\(selectedSubject)目标分")
                         .onSubmit(saveGoal)
                     Button("保存", action: saveGoal)
@@ -335,13 +334,13 @@ struct ExamScorePage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
-                        .padding(.vertical, 16)
+                        .padding(.vertical, DS.Layout.gutter)
                 } else {
                     if needsNormalization {
                         Text("按科目满分折算")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.vertical, 2)
+                            .padding(.vertical, DS.Spacing.xxs)
                     }
                     ScoreTrendChart(records: chartRecords, subjectFull: subjectFull,
                                     goal: subjectGoal.map(Double.init))
@@ -361,13 +360,13 @@ struct ExamScorePage: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             LSSection(index: "01", title: "成绩记录", trailing: "\(subjectRecords.count) 次")
-            DSCard(padding: 10) {
+            DSCard(padding: DS.Spacing.control) {
                 if subjectRecords.isEmpty {
                     Text("模拟卷交卷后自动归档；手动填分和导入的卷面成绩也会合并到这里。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
-                        .padding(6)
+                        .padding(DS.Spacing.tight)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(subjectRecords.prefix(20)) { record in
@@ -420,7 +419,7 @@ struct ExamScorePage: View {
             Rectangle()
                 .fill(record.source == .mock ? DS.Palette.accent : DS.Palette.cold)
                 .frame(width: 2, height: 30)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(record.name.isEmpty ? "未命名考试" : record.name)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text2)
@@ -436,7 +435,7 @@ struct ExamScorePage: View {
                 .font(DS.Typography.numericSmall)
                 .foregroundStyle(record.source == .mock ? DS.Palette.text1 : DS.Palette.text2)
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -451,7 +450,7 @@ struct ExamScorePage: View {
                 .font(DS.Typography.bodyStrong)
                 .foregroundStyle(DS.Palette.text2)
             ForEach(rows) { row in
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     HStack(spacing: DS.Spacing.sm) {
                         Text(row.label)
                             .font(DS.Typography.small)
@@ -476,7 +475,7 @@ struct ExamScorePage: View {
     }
 
     private func trendLegend(color: Color, text: String) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: DS.Spacing.xs) {
             Rectangle().fill(color).frame(width: 12, height: 2)
             Text(text)
         }
@@ -538,8 +537,8 @@ private struct ScoreTrendChart: View {
     let goal: Double?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+            HStack(alignment: .top, spacing: DS.Spacing.tight) {
                 VStack(spacing: 0) {
                     Text(ExamScoreFormat.number(subjectFull))
                     Spacer()
@@ -548,7 +547,7 @@ private struct ScoreTrendChart: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text4)
                 .frame(width: 28)
-                .padding(.vertical, 8)
+                .padding(.vertical, DS.Spacing.sm)
 
                 Canvas { context, size in
                     let left: CGFloat = 8

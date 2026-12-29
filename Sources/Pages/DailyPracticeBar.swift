@@ -14,11 +14,11 @@ struct DailyPracticeBar: View {
     private var inPlan: Bool { StudyDayRules.hasPractice(store.todayTasks(on: now).map(\.name)) }
 
     var body: some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { summary; Spacer(minLength: 4); actions }
-                    VStack(alignment: .leading, spacing: 8) { summary; actions }
+                    HStack(spacing: DS.Spacing.control) { summary; Spacer(minLength: 4); actions }
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) { summary; actions }
                 }
                 if failed {
                     Text("计划未写入，请刷新后重试。").font(.caption).foregroundStyle(DS.Palette.warning)
@@ -32,10 +32,10 @@ struct DailyPracticeBar: View {
 
     private var summary: some View {
         let streak = StudyDayRules.streak(marked, today: now) { TaskDate.dayKey(for: $0) }
-        return HStack(spacing: 9) {
+        return HStack(spacing: DS.Spacing.sm) {
             Image(systemName: done ? "checkmark.seal.fill" : "flame.fill")
                 .foregroundStyle(done ? DS.Palette.success : DS.Palette.brass)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text("每日多邻国").font(.subheadline.bold()).foregroundStyle(DS.Palette.text1)
                 Text("15 分钟 · 连续 \(streak) 天").font(.caption.monospacedDigit()).foregroundStyle(DS.Palette.text3)
             }
@@ -43,7 +43,7 @@ struct DailyPracticeBar: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Button {
                 guard store.spaceID == space else { return }
                 refresh()

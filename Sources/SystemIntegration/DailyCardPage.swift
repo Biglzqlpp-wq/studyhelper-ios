@@ -13,10 +13,10 @@ struct DailyCardPage: View {
 
             if let card {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Image(systemName: card.kind.icon)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(DS.Typography.small.weight(.semibold))
                                 .foregroundStyle(DS.Palette.accent)
                             Text(card.kind.title.uppercased())
                                 .font(DS.Typography.label)
@@ -44,7 +44,7 @@ struct DailyCardPage: View {
                             .foregroundStyle(DS.Palette.text3)
                             .lineSpacing(4)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .background(Color.white.opacity(0.025))
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -59,7 +59,7 @@ struct DailyCardPage: View {
                                message: "回到首页刷新一次；内容会从错题、笔记和到期单词里挑。")
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     refresh()
                 } label: {
@@ -77,14 +77,14 @@ struct DailyCardPage: View {
 
             if history.count > 1 {
                 LSSection(index: "01", title: "最近卡片", trailing: "\(history.count) 天")
-                VStack(spacing: 7) {
+                VStack(spacing: DS.Spacing.tight) {
                     ForEach(history.dropFirst()) { row in
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Image(systemName: row.kind.icon)
-                                .font(.system(size: 10))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text4)
                                 .frame(width: 16)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(row.title)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text2)
@@ -95,7 +95,7 @@ struct DailyCardPage: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 8)
+                        .padding(.vertical, DS.Spacing.sm)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }
@@ -107,7 +107,7 @@ struct DailyCardPage: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, DS.Spacing.xxs)
         }
         .onAppear { load() }
         .onChange(of: store.dataVersion) { _, _ in load() }

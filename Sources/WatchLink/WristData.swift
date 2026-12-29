@@ -33,11 +33,17 @@ enum WristData {
         }
         let relay=DeviceRelay.shared
         let inbox=relay.ownsInbox(for:store.spaceID) ? relay.data : RelayInbox()
-        let messages:[[String:Any]]=inbox.inbox.prefix(14).map { m in
+        var messages:[[String:Any]]=inbox.inbox.prefix(14).map { m in
             ["id":m.id,"level":m.level,"title":m.title,"text":String(m.body.prefix(180)),"read":inbox.box.seen[m.id] != nil,"at":m.at]
         }
+        if let card = store.rawValue(forKey: TopicLab.wristKey) as? [String:Any],
+           let title = card["title"] as? String,let text = card["text"] as? String,
+           let at = card["at"] as? Int,let id = card["id"] as? String,id.hasPrefix("topic."),
+           (0..<86_400_000).contains(Int(now.timeIntervalSince1970 * 1000) - at) {
+            messages.insert(["id":id,"level":1,"title":String(title.prefix(45)),"text":String(text.prefix(175)),"read":false,"at":at], at:0)
+        }
         var output:[String:Any] = ["v":1,"day":day,"tasks":Array(focus.prefix(4)),"retry":retry,
-            "messages":messages,"schedule":Array(schedule.prefix(16)),
+            "messages":Array(messages.prefix(14)),"schedule":Array(schedule.prefix(16)),
             "events":events.filter{$0.allDay || $0.kind != "course"}.prefix(12).map{String($0.title.prefix(60))}]
         if let exam=ExamSprintCatalog.defaultExamDates.filter({$0.value>=day}).min(by:{$0.value<$1.value}) {
             output["exam"]=["name":exam.key,"day":exam.value]

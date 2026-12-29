@@ -76,7 +76,7 @@ extension EnvironmentValues {
 }
 
 /// 夜间工业艺术配色方案（黑金 / 黑红 / 钛银）
-enum IndustrialNightTheme: String, CaseIterable, Identifiable {
+enum IndustrialNightTheme: String, CaseIterable, Identifiable, Sendable {
     case blackGold = "black_gold"
     case blackRed  = "black_red"
     case titanium  = "titanium"
@@ -126,6 +126,22 @@ final class IndustrialThemeStore: ObservableObject {
     }
 }
 
+private struct NightPaletteTrait: UITraitDefinition {
+    static let defaultValue = IndustrialNightTheme.blackGold
+    static let affectsColorAppearance = true
+}
+private struct NightPaletteKey: UITraitBridgedEnvironmentKey {
+    static let defaultValue = IndustrialNightTheme.blackGold
+    static func read(from traits: UITraitCollection) -> IndustrialNightTheme { traits[NightPaletteTrait.self] }
+    static func write(to traits:inout UIMutableTraits,value:IndustrialNightTheme) { traits[NightPaletteTrait.self]=value }
+}
+extension EnvironmentValues {
+    var studyNightPalette: IndustrialNightTheme {
+        get {self[NightPaletteKey.self]}
+        set {self[NightPaletteKey.self]=newValue}
+    }
+}
+
 enum DS {
     enum Palette {
         private static func dynamic(_ nightGold: UInt32, _ nightRed: UInt32, _ nightTi: UInt32, _ day: UInt32,
@@ -140,7 +156,7 @@ enum DS {
                 } else if isLight {
                     hex = day
                 } else {
-                    switch IndustrialNightTheme.current {
+                    switch trait[NightPaletteTrait.self] {
                     case .blackGold: hex = nightGold
                     case .blackRed:  hex = nightRed
                     case .titanium:  hex = nightTi
@@ -208,7 +224,10 @@ enum DS {
         static let md: CGFloat = 12
         static let lg: CGFloat = 16
         static let xl: CGFloat = 24
-        static let page: CGFloat = 20
+        static let page: CGFloat = 16
+        static let tight: CGFloat = 6
+        static let control: CGFloat = 10
+        static let airy: CGFloat = 20
     }
 
     enum Radius {
@@ -220,20 +239,25 @@ enum DS {
     }
 
     enum Typography {
-        static let pageTitle = Font.system(size: 26, weight: .bold)
-        static let cardTitle = Font.system(size: 15.5, weight: .bold)
-        static let heroTitle = Font.system(size: 17.5, weight: .bold)
-        static let sectionTitle = Font.system(size: 13, weight: .bold)
+        static let micro: Font = .caption2
+        static let title: Font = .title2
+        static let headline: Font = .title3
+        static let display: Font = .title
+        static let feature: Font = .largeTitle
+        static let pageTitle = Font.title.bold()
+        static let cardTitle: Font = .headline
+        static let heroTitle: Font = .title3.bold()
+        static let sectionTitle = Font.footnote.bold()
         /// 题干、解析、古诗文等长阅读正文（15.5pt 舒展清晰）
-        static let reading = Font.system(size: 15.5, weight: .regular)
+        static let reading: Font = .body
         /// 卡片摘要与常规正文（14pt）
-        static let body = Font.system(size: 14, weight: .regular)
-        static let bodyStrong = Font.system(size: 14, weight: .semibold)
+        static let body: Font = .subheadline
+        static let bodyStrong: Font = .subheadline.weight(.semibold)
         /// 次要元信息（12.5pt）
-        static let caption = Font.system(size: 12.5, weight: .regular)
-        static let small = Font.system(size: 11.5, weight: .regular)
-        static let label = Font.system(size: 10, weight: .semibold, design: .monospaced)
-        static let tag = Font.system(size: 9, weight: .bold, design: .monospaced)
+        static let caption: Font = .footnote
+        static let small: Font = .caption
+        static let label: Font = .caption.monospaced().weight(.medium)
+        static let tag: Font = .caption2.weight(.semibold)
         static let numeric = Font.system(size: 26, weight: .semibold, design: .monospaced).monospacedDigit()
         static let numericLarge = Font.system(size: 36, weight: .bold, design: .monospaced).monospacedDigit()
         static let numericSmall = Font.system(size: 16.5, weight: .semibold, design: .monospaced).monospacedDigit()
@@ -415,6 +439,43 @@ struct LSBackground: View {
 
 // MARK: - 页面骨架
 
+private struct IsStudyTabActiveKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var isStudyTabActive: Bool {
+        get { self[IsStudyTabActiveKey.self] }
+        set { self[IsStudyTabActiveKey.self] = newValue }
+    }
+}
+
+extension DS {
+    enum Layout {
+        static let marker: CGFloat = 4
+        static let control: CGFloat = 10
+        static let section: CGFloat = 24
+        static let gutter: CGFloat = 16
+        static let inset: CGFloat = 12
+        static let card: CGFloat = 22
+        static let tile: CGFloat = 16
+        static let touch: CGFloat = 44
+        static let column: CGFloat = 740
+    }
+}
+
+struct StudyPanelShape: Shape {
+    let style: StudyUIStyle
+    var radius: CGFloat = DS.Layout.card
+
+    func path(in rect: CGRect) -> Path {
+        if style == .bento {
+            return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect)
+        }
+        return CutCornerShape(cut: min(radius / 2, 9)).path(in: rect)
+    }
+}
+
 struct LSPageHeader: View {
     @Environment(\.studyUIStyle) private var uiStyle
     let no: String
@@ -425,79 +486,48 @@ struct LSPageHeader: View {
     var sideBottom: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Button {
-                    IndustrialNavState.shared.openSidebar()
-                } label: {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(DS.Palette.text2)
-                        .frame(width: 28, height: 26)
-                        .background(DS.Palette.card3)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(DS.Palette.separator, lineWidth: 0.8))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("打开侧边栏")
-
-                FourPointStarShape()
-                    .fill(DS.Palette.accent)
-                    .frame(width: 9, height: 9)
-                Text("\(en) / \(no)")
-                    .font(DS.Typography.label)
-                    .tracking(2.4)
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            if uiStyle == .classic {
+                Text(no + "   /   " + en)
+                    .font(DS.Typography.label).tracking(1.2)
                     .foregroundStyle(DS.Palette.accent)
             }
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(title)
-                        .font(DS.Typography.pageTitle)
+            HStack(spacing: DS.Spacing.md) {
+                Text(title)
+                    .font(DS.Typography.pageTitle)
+                    .foregroundStyle(DS.Palette.text1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                if let sideTop, !sideTop.isEmpty {
+                    ViewThatFits(in: .horizontal) {
+                        VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
+                            Text(sideTop).font(.caption.weight(.semibold)).monospacedDigit()
+                            if let sideBottom, uiStyle == .classic {
+                                Text(sideBottom).font(DS.Typography.label)
+                            }
+                        }.fixedSize()
+                        EmptyView()
+                    }.foregroundStyle(DS.Palette.text3)
+                }
+                Button { IndustrialNavState.shared.openSidebar() } label: {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(DS.Palette.text1)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.82)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(DS.Typography.caption)
-                            .foregroundStyle(DS.Palette.text3)
-                            .lineSpacing(3)
-                    }
+                        .frame(width: DS.Layout.touch, height: DS.Layout.touch)
+                        .background(DS.Palette.card, in: StudyPanelShape(style: uiStyle, radius: DS.Layout.tile))
                 }
-                Spacer(minLength: 10)
-                if let sideTop {
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text(sideTop)
-                            .font(DS.Typography.label)
-                            .tracking(1.2)
-                            .foregroundStyle(DS.Palette.cold)
-                        if let sideBottom {
-                            Text(sideBottom)
-                                .font(DS.Typography.label)
-                                .foregroundStyle(DS.Palette.brass)
-                        }
-                    }
-                    .padding(.bottom, 2)
-                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("快捷导航")
             }
-            .padding(.top, 6)
-            if uiStyle == .classic {
-                HStack(spacing: 0) {
-                    Rectangle()
-                        .fill(DS.Palette.accent)
-                        .frame(width: 32, height: 2)
-                    Rectangle()
-                        .fill(LinearGradient(colors: [DS.Palette.cold.opacity(0.60), DS.Palette.separator, .clear],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(height: 1)
-                }
-                .padding(.top, 10)
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle).font(.subheadline).foregroundStyle(DS.Palette.text3)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        }
-        .padding(.bottom, 10)
+        }.padding(.bottom, DS.Layout.gutter)
     }
 }
 
-/// 通用页面容器：背景 + 自定义标题 + 返回 + 内容。
 struct LSPage<Content: View>: View {
     var no: String
     var en: String
@@ -506,6 +536,7 @@ struct LSPage<Content: View>: View {
     var sideTop: String? = nil
     var sideBottom: String? = nil
     var back: Bool = true
+    var showsHeader: Bool = true
     @ViewBuilder var content: Content
 
     @Environment(\.dismiss) private var dismiss
@@ -526,29 +557,32 @@ struct LSPage<Content: View>: View {
                                     .tracking(1.6)
                             }
                             .foregroundStyle(DS.Palette.text3)
-                            .padding(.vertical, 6)
-                            .padding(.trailing, 8)
+                            .frame(minHeight: DS.Layout.touch)
+                            .padding(.trailing, DS.Spacing.sm)
                         }
                         .buttonStyle(.plain)
                         Spacer()
                     }
                     .padding(.top, 6)
                 }
-                LSPageHeader(no: no, en: en, title: title, subtitle: subtitle,
-                             sideTop: sideTop, sideBottom: sideBottom)
-                VStack(alignment: .leading, spacing: 14) {
+                if showsHeader {
+                    LSPageHeader(no: no, en: en, title: title, subtitle: subtitle,
+                                 sideTop: sideTop, sideBottom: sideBottom)
+                }
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     content
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: DS.Layout.column, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, DS.Spacing.page)
-            .padding(.top, back ? 2 : 14)
-            .padding(.bottom, 30)
+            .padding(.top, back ? 2 : DS.Spacing.sm)
+            .padding(.bottom, DS.Layout.section)
         }
         .scrollIndicators(.hidden)
         // 底部导航是浮层。即使某些系统版本没把它的高度算进滚动安全区，
         // 也留出这段余量，保证最后一屏内容（如主页快捷入口）不会被挡住、点不到。
-        .contentMargins(.bottom, 32, for: .scrollContent)
+        .contentMargins(.bottom, 0, for: .scrollContent)
         .background {
             LSBackground()
                 .ignoresSafeArea()
@@ -574,50 +608,17 @@ struct LSWrapped<Content: View>: View {
 
 struct DSCard<Content: View>: View {
     @Environment(\.studyUIStyle) private var uiStyle
-    @Environment(\.colorScheme) private var scheme
-    @ObservedObject private var industrialTheme = IndustrialThemeStore.shared
-    var padding: CGFloat = 15
+    var padding: CGFloat = DS.Layout.gutter
     var cut: CGFloat = DS.Radius.cut
     @ViewBuilder var content: Content
 
     var body: some View {
-        let isDay = (scheme == .light)
-        let effectiveCut: CGFloat = isDay ? min(cut, 9) : cut
-        let bento = uiStyle == .bento
-        let shape = bento
-            ? AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            : AnyShape(CutCornerShape(cut: effectiveCut))
+        // Draw the surface alone. Masking and shadowing every child is expensive in scrolling lists.
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                DS.Palette.card
-                if !bento {
-                    LinearGradient(colors: [DS.Palette.brass.opacity(isDay ? 0.035 : 0.065), .clear],
-                                   startPoint: .topLeading, endPoint: .center)
-                }
-            }
-            .overlay {
-                if bento {
-                    shape.stroke(DS.Palette.separator.opacity(0.6), lineWidth: 1)
-                } else {
-                    shape.stroke(
-                        LinearGradient(colors: [DS.Palette.accent.opacity(0.38), DS.Palette.separator,
-                                                 DS.Palette.brass.opacity(0.2)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                if !bento { CornerTick().accessibilityHidden(true) }
-            }
-            .clipShape(shape)
-            .shadow(
-                color: bento ? Color.black.opacity(isDay ? 0.045 : 0)
-                             : (isDay ? Color(hex: 0x46350A, opacity: 0.052) : Color.black.opacity(0.50)),
-                radius: bento ? 9 : (isDay ? 5 : 9),
-                x: 0,
-                y: bento ? 3 : (isDay ? 3 : 5)
-            )
+            .background(DS.Palette.card, in: StudyPanelShape(style: uiStyle,
+                radius: uiStyle == .bento ? DS.Layout.card : min(18, 2 * cut)))
     }
 }
 
@@ -815,26 +816,15 @@ struct LSButtonStyle: ButtonStyle {
 
         var body: some View {
             let bento = uiStyle == .bento
-            let shape = bento ? AnyShape(Capsule()) : AnyShape(CutCornerShape(cut: DS.Radius.cutSmall))
+            let shape = bento ? AnyShape(RoundedRectangle(cornerRadius: compact ? DS.Layout.control : DS.Layout.tile, style: .continuous)) : AnyShape(CutCornerShape(cut: DS.Radius.cutSmall))
             configuration.label
-                .font(.system(size: bento ? (compact ? 12 : 14) : (compact ? 10.5 : 12), weight: .semibold))
+                .font(compact ? .footnote.weight(.medium) : .subheadline.weight(.semibold))
                 .foregroundStyle(kind.foreground)
-                .padding(.horizontal, compact ? 10 : 14)
-                .padding(.vertical, bento ? 6 : (compact ? 8 : 11))
-                .frame(minHeight: bento ? 38 : nil)
-                .background {
-                    ZStack {
-                        shape.fill(bento && kind == .ghost ? DS.Palette.raised : kind.background)
-                        shape.fill(
-                            LinearGradient(colors: [Color.white.opacity(configuration.isPressed ? 0.14 : 0.06), .clear],
-                                           startPoint: .top, endPoint: .bottom)
-                        )
-                    }
-                }
-                .overlay {
-                    shape.stroke(bento ? .clear : kind.border, lineWidth: 1)
-                }
-                .clipShape(shape)
+                .padding(.horizontal, compact ? DS.Spacing.sm : DS.Layout.gutter)
+                .padding(.vertical, DS.Spacing.xs)
+                .frame(minHeight: compact ? 34 : DS.Layout.touch)
+                .background(shape.fill(kind == .ghost ? DS.Palette.raised : kind.background))
+                .contentShape(shape)
                 .scaleEffect(allowsMotion && configuration.isPressed ? 0.98 : 1.0)
                 .opacity(configuration.isPressed ? 0.86 : 1)
                 .animation(allowsMotion ? .easeOut(duration: 0.115) : nil, value: configuration.isPressed)
@@ -854,13 +844,13 @@ struct LSDisabledButtonStyle: ButtonStyle {
 
         var body: some View {
             let bento = uiStyle == .bento
-            let shape = bento ? AnyShape(Capsule()) : AnyShape(CutCornerShape(cut: DS.Radius.cutSmall))
+            let shape = bento ? AnyShape(RoundedRectangle(cornerRadius: DS.Layout.tile, style: .continuous)) : AnyShape(CutCornerShape(cut: DS.Radius.cutSmall))
             configuration.label
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(DS.Palette.text5)
                 .padding(.horizontal, 14)
                 .padding(.vertical, bento ? 6 : 11)
-                .frame(minHeight: bento ? 38 : nil)
+                .frame(minHeight: DS.Layout.touch)
                 .background { shape.fill(DS.Palette.card3) }
                 .overlay {
                     shape.stroke(DS.Palette.separator, lineWidth: 1)
@@ -1582,7 +1572,7 @@ struct DSHeroCard<Content: View>: View {
         }
         .clipShape(shape)
         .overlay {
-            shape.stroke(bento ? DS.Palette.separator : DS.Palette.hairline, lineWidth: 1)
+            shape.stroke(bento ? Color.clear : DS.Palette.separator, lineWidth: 0.5)
         }
     }
 }
@@ -1622,5 +1612,20 @@ struct GuideSentence: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityHint(link)
+    }
+}
+
+private struct InsetPanel: ViewModifier {
+    @Environment(\.studyUIStyle) private var style
+    let color:Color
+    let radius:CGFloat
+    func body(content:Content)->some View {
+        content.background(color,in:StudyPanelShape(style:style,radius:radius))
+    }
+}
+
+extension View {
+    func studyPanel(_ color:Color, radius:CGFloat = DS.Layout.inset) -> some View {
+        modifier(InsetPanel(color:color,radius:radius))
     }
 }

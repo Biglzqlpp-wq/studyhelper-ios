@@ -86,9 +86,9 @@ struct StudyUnifiedSearchSheet: View {
                    sideTop: searchSourceTag, sideBottom: e2eeUnlockedForSearch ? "E2EE ON" : "LOCKED", back: false) {
 
                 // 搜索框 + 免弹窗 PasteButton
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Image(systemName: "magnifyingglass")
                                 .foregroundStyle(DS.Palette.brass)
                             TextField("输入公式、考点、错因，如「柯西」「导数」「受力」", text: $query)
@@ -104,11 +104,11 @@ struct StudyUnifiedSearchSheet: View {
                             .labelStyle(.iconOnly)
                             .tint(DS.Palette.brass)
                         }
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button(searching ? "检索中…" : "立即双源秒搜") {
                                 performSearch()
                             }
@@ -122,7 +122,7 @@ struct StudyUnifiedSearchSheet: View {
                                 Label(e2eeUnlockedForSearch ? "私密库已解锁" : "Face ID 搜私密", systemImage: e2eeUnlockedForSearch ? "lock.open.fill" : "faceid")
                                     .font(DS.Typography.caption.weight(.semibold))
                                     .frame(minHeight: 42)
-                                    .padding(.horizontal, 10)
+                                    .padding(.horizontal, DS.Spacing.control)
                             }
                             .buttonStyle(LSButtonStyle(kind: .ghost))
                         }
@@ -132,13 +132,13 @@ struct StudyUnifiedSearchSheet: View {
                 // 分组 1：非密文学习库
                 LSSection(index: "01", title: "学习库结果（非密文 · approved 门禁）", trailing: "\(publicHits.count)")
                 if publicHits.isEmpty {
-                    DSCard(padding: 12) {
+                    DSCard(padding: DS.Spacing.md) {
                         Text(query.isEmpty ? "试试输入「柯西」「导数」「动能定理」或「定义域」。主屏下拉 Spotlight 也能直接搜！" : "暂无匹配学习库条目，换个关键词试试。")
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text3)
                     }
                 } else {
-                    VStack(spacing: 8) {
+                    VStack(spacing: DS.Spacing.sm) {
                         ForEach(publicHits) { hit in
                             hitCard(hit)
                         }
@@ -148,7 +148,7 @@ struct StudyUnifiedSearchSheet: View {
                 // 分组 2：端侧 E2EE 私密本地库（严禁上传服务端）
                 LSSection(index: "02", title: "端侧私密本地库（Face ID 内存检索，明文不离机）", trailing: e2eeUnlockedForSearch ? "\(privateHits.count)" : "LOCKED")
                 if !e2eeUnlockedForSearch {
-                    DSCard(padding: 12) {
+                    DSCard(padding: DS.Spacing.md) {
                         HStack {
                             Image(systemName: "lock.shield")
                                 .foregroundStyle(DS.Palette.brass)
@@ -158,13 +158,13 @@ struct StudyUnifiedSearchSheet: View {
                         }
                     }
                 } else if privateHits.isEmpty {
-                    DSCard(padding: 12) {
+                    DSCard(padding: DS.Spacing.md) {
                         Text("本机私密库中暂无与「\(query)」匹配的内容。")
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text3)
                     }
                 } else {
-                    VStack(spacing: 8) {
+                    VStack(spacing: DS.Spacing.sm) {
                         ForEach(privateHits) { hit in
                             hitCard(hit)
                         }
@@ -188,8 +188,8 @@ struct StudyUnifiedSearchSheet: View {
     }
 
     private func hitCard(_ hit: UnifiedSearchHit) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 5) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 HStack {
                     Text(hit.sourceLabel)
                         .font(DS.Typography.tag)

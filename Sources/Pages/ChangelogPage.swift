@@ -146,12 +146,12 @@ struct ChangelogPage: View {
 
             if let error = store.errorText {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text(error)
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.warning)
                             .lineSpacing(3)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 Task { await store.refresh(using: sync) }
                             } label: {
@@ -166,7 +166,7 @@ struct ChangelogPage: View {
             if store.entries.isEmpty {
                 if store.phase == .loading {
                     DSCard {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ProgressView().controlSize(.mini)
                             Text("正在获取更新日志…")
                                 .font(DS.Typography.body)
@@ -182,7 +182,7 @@ struct ChangelogPage: View {
                 }
             } else {
                 if let fetched = store.fetchedText {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Text(fetched)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
@@ -190,7 +190,7 @@ struct ChangelogPage: View {
                         Button {
                             Task { await store.refresh(using: sync) }
                         } label: {
-                            HStack(spacing: 5) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 Text("刷新")
                                 if store.phase == .loading {
                                     ProgressView().controlSize(.mini)
@@ -212,8 +212,8 @@ struct ChangelogPage: View {
 
     private func entryCard(_ entry: ChangelogEntry) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
                     Text("v\(entry.version)")
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
@@ -229,7 +229,7 @@ struct ChangelogPage: View {
                 }
 
                 ForEach(Array(entry.itemList.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .top, spacing: 7) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Text("—")
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.brass)

@@ -14,42 +14,42 @@ struct DailyQuoteCard: View {
     var body: some View {
         Group {
             if compact {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: DS.Spacing.control) {
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(DS.Palette.brass)
                         .frame(width: 2.5)
-                        .padding(.vertical, 2)
-                    VStack(alignment: .leading, spacing: 5) {
+                        .padding(.vertical, DS.Spacing.xxs)
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("“\(quote.text)”")
                             .font(.system(size: 14.5, weight: .medium, design: .serif))
                             .foregroundStyle(DS.Palette.text1)
                             .lineSpacing(3.5)
                             .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Text(quote.sourceLine.isEmpty ? "每日名句" : "—— \(quote.sourceLine)")
-                                .font(.system(size: 11))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text3)
                                 .lineLimit(1)
                             Spacer(minLength: 4)
                             Text(copied ? "已复制" : "轻点看出处 · 长按复制")
-                                .font(.system(size: 11))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(copied ? DS.Palette.success : DS.Palette.text4)
                                 .lineLimit(1)
                         }
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+                .padding(.horizontal, DS.Spacing.md)
+                .padding(.vertical, DS.Spacing.control)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(DS.Palette.card.opacity(0.92))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous)
                         .stroke(DS.Palette.brass.opacity(0.28), lineWidth: 0.9)
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control, style: .continuous))
             } else {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "QUOTE / 每日名句",
                                      tag: quote.fromServer ? "在线更新" : "内置")
 
@@ -59,7 +59,7 @@ struct DailyQuoteCard: View {
                             .lineSpacing(5)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        HStack(alignment: .bottom, spacing: 8) {
+                        HStack(alignment: .bottom, spacing: DS.Spacing.sm) {
                             Text("—— \(quote.sourceLine)")
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text4)
@@ -122,9 +122,9 @@ struct QuoteDetailSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     Text("每日名句")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(DS.Typography.reading.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
 
                     Text("“\(quote.text)”")
@@ -133,14 +133,14 @@ struct QuoteDetailSheet: View {
                         .lineSpacing(6)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("出处")
                             .font(DS.Typography.label)
                             .tracking(1.2)
                             .foregroundStyle(DS.Palette.text4)
 
                         Text(quote.sourceLine.isEmpty ? "出处未收录" : quote.sourceLine)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                             .foregroundStyle(DS.Palette.text2)
 
                         if !quote.detail.isEmpty {
@@ -152,7 +152,7 @@ struct QuoteDetailSheet: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                    .padding(DS.Spacing.md)
                     .background(DS.Palette.card3)
 
                     Button {
@@ -174,7 +174,7 @@ struct QuoteDetailSheet: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .background(DS.Palette.canvas)
             .scrollIndicators(.hidden)

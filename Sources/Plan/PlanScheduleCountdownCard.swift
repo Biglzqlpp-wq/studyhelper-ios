@@ -14,13 +14,13 @@ struct PlanScheduleCountdownCard: View {
             let phase = PlanScheduleTimeline.phase(for: task, status: status, now: now)
             let moment = PlanScheduleTimeline.moment(for: task, now: now)
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     HStack {
                         LSCardHeader(kicker: "SCHEDULE / 日程倒计时", tag: "已选定")
                         Spacer(minLength: 4)
                         Button(action: onClose) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(DS.Typography.small.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text4)
                                 .frame(width: 28, height: 28)
                                 .contentShape(Rectangle())
@@ -33,7 +33,7 @@ struct PlanScheduleCountdownCard: View {
                         .foregroundStyle(DS.Palette.text1)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(displayText(phase: phase, moment: moment, now: now))
-                        .font(.system(size: 27, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.display.monospaced().weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(color(phase: phase, moment: moment, now: now))
                         .lineLimit(1)

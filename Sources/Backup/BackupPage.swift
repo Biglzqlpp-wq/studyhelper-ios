@@ -38,7 +38,7 @@ struct BackupPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("关于「重装恢复」")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -104,12 +104,12 @@ struct BackupPage: View {
 
     private var createCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "SNAPSHOT / 立即留档", tag: "\(backup.entries.count)/40")
                 TextField("备注（可留空，例如：期中考试前 / 改计划前）", text: $note)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
-                    .padding(10)
+                    .padding(DS.Spacing.control)
                     .background(DS.Palette.card3)
                 Button {
                     if backup.capture(store: store, note: note, kind: .manual) != nil {
@@ -136,9 +136,9 @@ struct BackupPage: View {
     private var latestCard: some View {
         if let latest = backup.entries.first {
             DSCard {
-                HStack(spacing: 12) {
+                HStack(spacing: DS.Spacing.md) {
                     LSIconBadge(systemName: latest.kind.icon, size: 34)
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("最近一份 · \(latest.dateText)")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -154,13 +154,13 @@ struct BackupPage: View {
     }
 
     private func entryCard(_ entry: LocalBackupMeta) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 9) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: entry.kind.icon)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DS.Typography.caption.weight(.semibold))
                         .foregroundStyle(DS.Palette.text3)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(entry.dateText)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -179,7 +179,7 @@ struct BackupPage: View {
                         .foregroundStyle(DS.Palette.text3)
                         .lineSpacing(2)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button("恢复") { pendingRestore = entry }
                         .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                     Button("导出") {
@@ -202,9 +202,9 @@ struct BackupPage: View {
     }
 
     private func legacyCard(_ file: LegacyBackupFile) -> some View {
-        DSCard(padding: 12) {
-            HStack(spacing: 9) {
-                VStack(alignment: .leading, spacing: 3) {
+        DSCard(padding: DS.Spacing.md) {
+            HStack(spacing: DS.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text(file.name)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)

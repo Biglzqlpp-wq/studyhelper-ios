@@ -67,7 +67,7 @@ struct ObservationLogPage: View {
             .buttonStyle(LSButtonStyle())
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("存哪里")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -109,7 +109,7 @@ struct ObservationLogPage: View {
 
     private var statCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "LOG / 观察", tag: "\(subjects.count) 科")
                 LSStatStrip(items: [
                     .init(value: "\(entries.count)", label: "总条数", hot: entries.count > 0),
@@ -136,9 +136,9 @@ struct ObservationLogPage: View {
             chapters[chapter, default: []].append(entry)
         }
         let ordered = chapters.keys.sorted()
-        return DSCard(padding: 12) {
+        return DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Rectangle()
                         .fill(DS.Palette.subject(subject))
                         .frame(width: 3, height: 16)
@@ -150,11 +150,11 @@ struct ObservationLogPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, DS.Spacing.tight)
 
                 ForEach(ordered, id: \.self) { chapter in
                     let list = chapters[chapter] ?? []
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(chapter)
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text2)
@@ -169,7 +169,7 @@ struct ObservationLogPage: View {
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.text5)
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, DS.Spacing.sm)
                     .overlay(alignment: .bottom) {
                         Rectangle().fill(DS.Palette.separator).frame(height: 1)
                     }
@@ -182,11 +182,11 @@ struct ObservationLogPage: View {
         Button {
             previewEntry = entry
         } label: {
-            DSCard(padding: 10) {
-                HStack(alignment: .top, spacing: 10) {
+            DSCard(padding: DS.Spacing.control) {
+                HStack(alignment: .top, spacing: DS.Spacing.control) {
                     thumbnail(entry)
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(spacing: 5) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Text(entry.subject)
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.subject(entry.subject))
@@ -212,7 +212,7 @@ struct ObservationLogPage: View {
                         delete(entry)
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 10))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.text5)
                             .frame(width: 26, height: 26)
                     }
@@ -233,7 +233,7 @@ struct ObservationLogPage: View {
                 ZStack {
                     DS.Palette.card3
                     Image(systemName: "photo")
-                        .font(.system(size: 14))
+                        .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text5)
                 }
             }
@@ -290,12 +290,12 @@ private struct ObservationEditorSheet: View {
             ZStack {
                 LSBackground()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         Text("新增观察 · \(LFDate.dayKey())")
                             .font(DS.Typography.cardTitle)
                             .foregroundStyle(DS.Palette.text1)
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Text("科目")
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.text4)
@@ -307,8 +307,8 @@ private struct ObservationEditorSheet: View {
                                 Text(subject)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text1)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 7)
+                                    .padding(.horizontal, DS.Spacing.control)
+                                    .padding(.vertical, DS.Spacing.tight)
                                     .background(DS.Palette.card3)
                             }
                             Spacer()
@@ -317,13 +317,12 @@ private struct ObservationEditorSheet: View {
                         TextField("章节 / 单元，例如：必修二 第三章", text: $chapter)
                             .textFieldStyle(.plain)
                             .font(DS.Typography.small)
-                            .padding(9)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(DS.Spacing.sm)
+                            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                         if let chapters = existingChapters[subject], !chapters.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 5) {
+                                HStack(spacing: DS.Spacing.xs) {
                                     ForEach(chapters, id: \.self) { name in
                                         Button {
                                             chapter = name
@@ -340,13 +339,12 @@ private struct ObservationEditorSheet: View {
                             .textFieldStyle(.plain)
                             .font(DS.Typography.small)
                             .lineLimit(2...5)
-                            .padding(9)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(DS.Spacing.sm)
+                            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                         photoBox
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             PhotosPicker(selection: $pickerItem, matching: .images) {
                                 Text("从相册选图")
                                     .frame(maxWidth: .infinity)
@@ -377,7 +375,7 @@ private struct ObservationEditorSheet: View {
                         }
                         .buttonStyle(LSButtonStyle())
                     }
-                    .padding(18)
+                    .padding(DS.Spacing.lg)
                 }
             }
             .toolbar {
@@ -426,9 +424,9 @@ private struct ObservationEditorSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: 220)
                     .clipped()
             } else {
-                VStack(spacing: 6) {
+                VStack(spacing: DS.Spacing.tight) {
                     Image(systemName: "camera.viewfinder")
-                        .font(.system(size: 22))
+                        .font(DS.Typography.title)
                         .foregroundStyle(DS.Palette.text5)
                     Text("拍照或选图后显示在这里")
                         .font(DS.Typography.label)
@@ -467,7 +465,7 @@ private struct ObservationPreviewSheet: View {
             ZStack {
                 LSBackground()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         if let image = LFImageStore.load(entry.imageFile) {
                             Image(uiImage: image)
                                 .resizable()
@@ -478,7 +476,7 @@ private struct ObservationPreviewSheet: View {
                             EmptyStateView(icon: "photo", title: "原图不在这台设备上",
                                            message: "条目同步过来了，但图片只存在拍摄设备。")
                         }
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Chip(text: entry.subject, tint: DS.Palette.subject(entry.subject))
                             Chip(text: entry.chapter.isEmpty ? "未分章节" : entry.chapter)
                             Chip(text: entry.day)
@@ -490,7 +488,7 @@ private struct ObservationPreviewSheet: View {
                                 .lineSpacing(4)
                         }
                     }
-                    .padding(18)
+                    .padding(DS.Spacing.lg)
                 }
             }
             .toolbar {

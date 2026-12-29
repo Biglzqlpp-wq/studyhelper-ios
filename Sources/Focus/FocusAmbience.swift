@@ -182,7 +182,7 @@ struct FocusAmbienceCard: View {
 
     var body: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     LSCardHeader(kicker: "AMBIENCE / 离线白噪音",
                                  tag: player.playing == nil ? "OFF" : "ON")
@@ -197,23 +197,23 @@ struct FocusAmbienceCard: View {
                     }
                 }
 
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(FocusAmbienceKind.allCases) { kind in
                         Button {
                             player.toggle(kind)
                         } label: {
-                            VStack(spacing: 5) {
+                            VStack(spacing: DS.Spacing.xs) {
                                 Image(systemName: kind.icon)
-                                    .font(.system(size: 16, weight: .light))
+                                    .font(DS.Typography.reading.weight(.light))
                                 Text(kind.title)
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(DS.Typography.micro.weight(.semibold))
                                 Text(kind.subtitle)
                                     .font(.system(size: 7))
                                     .foregroundStyle(DS.Palette.text5)
                                     .lineLimit(1)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, DS.Spacing.sm)
                             .foregroundStyle(player.playing == kind ? DS.Palette.accent : DS.Palette.text3)
                             .background(player.playing == kind ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                             .overlay {
@@ -225,9 +225,9 @@ struct FocusAmbienceCard: View {
                     }
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: "speaker.wave.2")
-                        .font(.system(size: 10))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text4)
                     Slider(value: $player.volume, in: 0...0.8)
                         .tint(DS.Palette.accent)
@@ -329,19 +329,19 @@ struct FocusBreakSheet: View {
                sideTop: "REST", sideBottom: "\(info.minutes) MIN", back: false) {
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "DONE / 完成", tag: info.subject.isEmpty ? "FOCUS" : info.subject)
                     Text("\(info.minutes) 分钟专注已结算。")
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
 
                     ForEach(info.suggestions) { item in
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Image(systemName: item.icon)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(DS.Typography.small.weight(.medium))
                                 .foregroundStyle(DS.Palette.accent)
                                 .frame(width: 18)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(item.title)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.text2)
@@ -354,7 +354,7 @@ struct FocusBreakSheet: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     ambience.stop()
                     onClose()
@@ -375,7 +375,7 @@ struct FocusBreakSheet: View {
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
                 .lineSpacing(3)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, DS.Spacing.xxs)
         }
     }
 }
@@ -389,11 +389,11 @@ struct FocusBreakOverlay: View {
         ZStack {
             Color.black.opacity(0.72).ignoresSafeArea()
             FocusBreakSheet(info: info, onClose: onClose)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, DS.Layout.gutter)
                 .padding(.vertical, 40)
                 .background(DS.Palette.canvas)
                 .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
-                .padding(18)
+                .padding(DS.Spacing.lg)
         }
     }
 }

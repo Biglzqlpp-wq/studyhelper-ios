@@ -66,7 +66,10 @@ final class LocalStore: ObservableObject {
     /// 睡眠文件不在主存档里，单独发一次变更通知，数据页/健康页才能立即刷新。
     @Published private(set) var sleepUpdatedAt: Date?
 
-    private var root: [String: Any] = [:]
+    private var parsedTasks: [PlanTask]?
+    private var root: [String: Any] = [:] {
+        didSet { parsedTasks = nil }
+    }
     private var context: ModelContext?
     private let fileManager = FileManager.default
     /// 是否已经装载过某个空间。冷启动时 AuthStore 先切空间、后 bootstrap，
@@ -361,9 +364,12 @@ final class LocalStore: ObservableObject {
     // MARK: - 计划任务
 
     func allTasks() -> [PlanTask] {
+        if let parsedTasks { return parsedTasks }
         guard let plan = root["计划"] as? [String: Any],
               let raw = plan["任务"] as? [[String: Any]] else { return [] }
-        return raw.compactMap(Self.parseTask)
+        let values = raw.compactMap(Self.parseTask)
+        parsedTasks = values
+        return values
     }
 
     func tasks(onTaskDate date: String) -> [PlanTask] {

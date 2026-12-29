@@ -14,20 +14,20 @@ struct CoachMarkBanner: View {
 
     var body: some View {
         if !dismissed && !UserDefaults.standard.bool(forKey: storageKey) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: DS.Spacing.control) {
                 Image(systemName: icon)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .foregroundStyle(tint)
                     .frame(width: 28, height: 28)
                     .background(tint.opacity(0.14))
                     .overlay(Rectangle().stroke(tint.opacity(0.35), lineWidth: 1))
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text(title)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text(message)
-                        .font(.system(size: 11.5))
+                        .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text2)
                         .lineSpacing(3)
                 }
@@ -39,13 +39,13 @@ struct CoachMarkBanner: View {
                         dismissed = true
                     }
                 }
-                .font(.system(size: 11, weight: .bold))
+                .font(DS.Typography.micro.weight(.bold))
                 .foregroundStyle(tint)
-                .padding(.horizontal, 8).padding(.vertical, 5)
+                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                 .background(tint.opacity(0.12))
                 .buttonStyle(.plain)
             }
-            .padding(11)
+            .padding(DS.Spacing.control)
             .background(DS.Palette.card)
             .overlay(Rectangle().stroke(tint.opacity(0.32), lineWidth: 1))
             .overlay(alignment: .leading) {

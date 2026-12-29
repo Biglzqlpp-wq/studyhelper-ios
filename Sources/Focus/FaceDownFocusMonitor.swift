@@ -119,8 +119,8 @@ struct FaceDownFocusSheet: View {
                    subtitle: "把手机屏幕朝下扣在课桌上自动开始纸笔计时、桌宠静音；不强锁屏、不扣分。",
                    sideTop: "\(targetMinutes)M", sideBottom: sensor.isFaceDown ? "ACTIVE" : "READY", back: false) {
 
-                DSCard(padding: 18) {
-                    VStack(spacing: 14) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(spacing: DS.Spacing.md) {
                         Image(systemName: sensor.isFaceDown || sensor.allowStandMode ? "moon.stars.fill" : "iphone.gen3.radiowaves.left.and.right")
                             .font(.system(size: 38))
                             .foregroundStyle(sensor.isFaceDown || sensor.allowStandMode ? DS.Palette.success : DS.Palette.brass)
@@ -150,10 +150,10 @@ struct FaceDownFocusSheet: View {
                 }
 
                 if !sensor.isMonitoring {
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 10) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             LSCardHeader(kicker: "SETUP · 选择时长与科目", tag: "\(targetMinutes) MIN")
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 ForEach(presets, id: \.self) { m in
                                     Button("\(m) 分钟") {
                                         DSHaptics.tap()
@@ -167,7 +167,7 @@ struct FaceDownFocusSheet: View {
                                 }
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 6) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     ForEach(subjects, id: \.self) { s in
                                         Button(s) {
                                             DSHaptics.tap()
@@ -175,8 +175,8 @@ struct FaceDownFocusSheet: View {
                                         }
                                         .font(DS.Typography.caption.weight(subject == s ? .bold : .medium))
                                         .foregroundStyle(subject == s ? Color.white : DS.Palette.text2)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
+                                        .padding(.horizontal, DS.Spacing.md)
+                                        .padding(.vertical, DS.Spacing.tight)
                                         .background(subject == s ? DS.Palette.accent : DS.Palette.card3)
                                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                                     }
@@ -187,7 +187,7 @@ struct FaceDownFocusSheet: View {
                 }
 
                 Toggle(isOn: $sensor.allowStandMode) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("桌面支架模式（不扣桌也正常计时）")
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -197,9 +197,8 @@ struct FaceDownFocusSheet: View {
                     }
                 }
                 .tint(DS.Palette.success)
-                .padding(12)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.md)
+                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 StickyBottomActionBar(

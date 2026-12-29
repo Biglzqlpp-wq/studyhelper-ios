@@ -102,21 +102,21 @@ struct PRTSLaunchView: View {
             // 底部实时同步状态条
             VStack {
                 Spacer()
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     if let count = bootstrap.localCount {
                         Text(count == 0 ? "今天还没有安排" : "今天有 \(count) 项安排")
                             .font(.headline).foregroundStyle(isDay ? PRTS.dayInk : PRTS.bone)
                         Text("轻触进入总览 · 其余内容在后台载入")
                             .font(.footnote).foregroundStyle(isDay ? PRTS.dayGold : PRTS.bone)
-                            .padding(.bottom,14)
+                            .padding(.bottom,DS.Spacing.md)
                     }
                     HStack {
                         Text(bootstrap.statusText)
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.semibold))
                             .foregroundStyle((isDay ? PRTS.dayInk : PRTS.bone).opacity(0.82))
                         Spacer()
                         Text("\(Int(bootstrap.progress * 100))%")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(isDay ? PRTS.dayGold : DS.Palette.accent)
                     }
                     GeometryReader { g in

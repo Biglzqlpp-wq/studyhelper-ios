@@ -61,7 +61,7 @@ struct SocraticTutorPage: View {
                    : "拍下你的手写演算步骤，5 秒精准揪出你到底在哪一行算错或漏讨论条件。",
                sideTop: subject, sideBottom: "NO SPOILER", back: true) {
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 ForEach(Mode.allCases) { m in
                     let on = mode == m
                     Button(m.rawValue) {
@@ -77,10 +77,10 @@ struct SocraticTutorPage: View {
             }
 
             // 科目与输入区
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(subjects, id: \.self) { sub in
                                 Button(sub) {
                                     DSHaptics.tap()
@@ -88,8 +88,8 @@ struct SocraticTutorPage: View {
                                 }
                                 .font(DS.Typography.caption.weight(subject == sub ? .bold : .medium))
                                 .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, DS.Spacing.md)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             }
@@ -119,7 +119,7 @@ struct SocraticTutorPage: View {
                         .font(DS.Typography.body)
                         .frame(height: 82)
                         .scrollContentBackground(.hidden)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -140,7 +140,7 @@ struct SocraticTutorPage: View {
                         .font(DS.Typography.body)
                         .frame(height: mode == .checkDraft ? 116 : 68)
                         .scrollContentBackground(.hidden)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.canvas)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
@@ -148,9 +148,9 @@ struct SocraticTutorPage: View {
 
             // 结果展示：3 阶分步解锁
             if mode == .stepHint, let pkt = hintPacket {
-                VStack(spacing: 10) {
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 8) {
+                VStack(spacing: DS.Spacing.control) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             HStack {
                                 Text("第 1 阶 · 思路与模型方向")
                                     .font(DS.Typography.cardTitle)
@@ -167,8 +167,8 @@ struct SocraticTutorPage: View {
                         }
                     }
 
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 8) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             HStack {
                                 Text("第 2 阶 · 卡壳一步拆解")
                                     .font(DS.Typography.cardTitle)
@@ -196,8 +196,8 @@ struct SocraticTutorPage: View {
                         }
                     }
 
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 8) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             HStack {
                                 Text("第 3 阶 · 高考阅卷采分点规范步骤")
                                     .font(DS.Typography.cardTitle)
@@ -214,7 +214,7 @@ struct SocraticTutorPage: View {
                             }
                             if unlockTier3 {
                                 ForEach(pkt.tier3) { st in
-                                    VStack(alignment: .leading, spacing: 4) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                         HStack {
                                             Text(st.step)
                                                 .font(DS.Typography.bodyStrong)
@@ -223,15 +223,15 @@ struct SocraticTutorPage: View {
                                             Text(st.points)
                                                 .font(DS.Typography.tag)
                                                 .foregroundStyle(Color.black)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
+                                                .padding(.horizontal, DS.Spacing.tight)
+                                                .padding(.vertical, DS.Spacing.xxs)
                                                 .background(DS.Palette.brass)
                                         }
                                         Text("扣分避坑：\(st.trapWarning)")
                                             .font(DS.Typography.small)
                                             .foregroundStyle(DS.Palette.warning)
                                     }
-                                    .padding(9)
+                                    .padding(DS.Spacing.sm)
                                     .background(DS.Palette.canvas)
                                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                                 }
@@ -248,7 +248,7 @@ struct SocraticTutorPage: View {
             // 结果展示：草稿 5 秒查第一处算错行
             if mode == .checkDraft, let res = draftResult {
                 DSHeroCard(accent: DS.Palette.danger) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         HStack {
                             Text("定位第 \(res.firstErrorLine) 行 · \(res.errorType)")
                                 .font(DS.Typography.heroTitle)
@@ -265,7 +265,7 @@ struct SocraticTutorPage: View {
                         Text("修正指引：\(res.fixHint)")
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.canvas)
                     }

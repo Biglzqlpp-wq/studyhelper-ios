@@ -574,7 +574,7 @@ private struct DirectVideoBox: View {
                         Label("播放正文视频", systemImage: "play.circle.fill")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 16).padding(.vertical, 10)
+                            .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.control)
                             .background(DS.Palette.card)
                     }
                 }
@@ -614,13 +614,13 @@ struct NewsArticleReaderView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 15) {
+                VStack(alignment: .leading, spacing: DS.Spacing.lg) {
                     // 来源、时间与一键翻译按钮
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(article.source.publisher)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xxs)
                             .background(DS.Palette.brass.opacity(0.14))
                         Text(article.published.formatted(.dateTime.month().day().hour().minute()))
                             .font(.caption)
@@ -629,7 +629,7 @@ struct NewsArticleReaderView: View {
                         Button {
                             Task { await toggleTranslation() }
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 if translating {
                                     ProgressView().controlSize(.mini)
                                 } else {
@@ -639,7 +639,7 @@ struct NewsArticleReaderView: View {
                                 Text(translating ? "翻译中…" : (showTranslated ? "查看原文" : "翻译全文"))
                                     .font(.caption.weight(.bold))
                             }
-                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.xs)
                             .background(showTranslated ? DS.Palette.accent.opacity(0.16) : DS.Palette.cold.opacity(0.16))
                             .foregroundStyle(showTranslated ? DS.Palette.accentBright : DS.Palette.cold)
                             .overlay(Rectangle().stroke(showTranslated ? DS.Palette.accent : DS.Palette.cold.opacity(0.5), lineWidth: 1))
@@ -663,7 +663,7 @@ struct NewsArticleReaderView: View {
                             blockView(block)
                         }
                     } else if loading {
-                        VStack(spacing: 10) {
+                        VStack(spacing: DS.Spacing.control) {
                             ProgressView("正在纯净提取原文排版与媒体…")
                                 .font(.subheadline)
                                 .foregroundStyle(DS.Palette.text2)
@@ -674,37 +674,35 @@ struct NewsArticleReaderView: View {
                         Text("该站点暂未开放静态正文提取，可点下方查看原网页。")
                             .font(.subheadline)
                             .foregroundStyle(DS.Palette.text2)
-                            .padding(14)
+                            .padding(DS.Spacing.md)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     }
 
-                    Divider().padding(.top, 8)
+                    Divider().padding(.top, DS.Spacing.sm)
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: DS.Spacing.md) {
                         Button { showOriginalWeb = true } label: {
                             Label("查看原网页", systemImage: "safari")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(DS.Palette.text2)
                                 .frame(maxWidth: .infinity, minHeight: 42)
-                                .background(DS.Palette.card)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                         }.buttonStyle(.plain)
 
                         Button { Task { await loadArticle() } } label: {
                             Label("重新提取", systemImage: "arrow.clockwise")
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(DS.Palette.brass)
-                                .padding(.horizontal, 14).frame(minHeight: 42)
+                                .padding(.horizontal, DS.Layout.gutter).frame(minHeight: 42)
                                 .background(DS.Palette.card)
                                 .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
                         }.buttonStyle(.plain)
                     }
                     .padding(.bottom, 26)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
+                .padding(.horizontal, DS.Spacing.airy)
+                .padding(.top, DS.Spacing.md)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle(article.source.title)
@@ -739,7 +737,7 @@ struct NewsArticleReaderView: View {
                     }
                 }
                 Button { previewImageURL = nil } label: {
-                    Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white).padding(18)
+                    Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white).padding(DS.Spacing.lg)
                 }
             }
         }
@@ -801,16 +799,16 @@ struct NewsArticleReaderView: View {
                 .font(.system(size: 16.5 * fontScale, weight: .semibold))
                 .foregroundStyle(DS.Palette.text1)
                 .lineSpacing(6)
-                .padding(.vertical, 4)
+                .padding(.vertical, DS.Spacing.xs)
 
         case .heading(let id, let text):
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Rectangle().fill(DS.Palette.accent).frame(width: 3, height: 16)
                 Text(displayText(for: id, original: text))
                     .font(.system(size: 17 * fontScale, weight: .bold))
                     .foregroundStyle(DS.Palette.text1)
             }
-            .padding(.top, 8)
+            .padding(.top, DS.Spacing.sm)
 
         case .paragraph(let id, let text):
             Text(displayText(for: id, original: text))
@@ -824,13 +822,13 @@ struct NewsArticleReaderView: View {
                 .font(.system(size: 14.5 * fontScale))
                 .foregroundStyle(DS.Palette.text2)
                 .lineSpacing(5.5)
-                .padding(12)
+                .padding(DS.Spacing.md)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(DS.Palette.card)
                 .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.brass).frame(width: 3) }
 
         case .image(let id, let url, let caption):
-            VStack(alignment: .center, spacing: 6) {
+            VStack(alignment: .center, spacing: DS.Spacing.tight) {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
@@ -853,7 +851,7 @@ struct NewsArticleReaderView: View {
             .frame(maxWidth: .infinity)
 
         case .video(_, let url, let direct):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 if direct {
                     DirectVideoBox(url: url)
                 } else {

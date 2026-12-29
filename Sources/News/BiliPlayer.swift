@@ -63,7 +63,7 @@ struct BiliPlayer: View {
                             Text(problem).font(.footnote)
                             Spacer()
                             Button("重试") { browser.refresh() }
-                        }.padding(12).background(DS.Palette.card)
+                        }.padding(DS.Spacing.md).background(DS.Palette.card)
                     }
                 }
                 Divider()
@@ -118,7 +118,7 @@ struct BiliPlayer: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark").frame(width: 44, height: 44)
             }.accessibilityLabel("关闭 B 站")
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 Image(systemName: "magnifyingglass").foregroundStyle(DS.Palette.text3)
                 TextField("搜 B 站 / 粘贴 BV", text: $query)
                     .font(.subheadline).focused($editing)
@@ -128,9 +128,9 @@ struct BiliPlayer: View {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .accessibilityLabel("清空搜索")
                 }
-            }.padding(.horizontal, 10).frame(minHeight: 36).background(DS.Palette.card)
+            }.padding(.horizontal, DS.Spacing.control).frame(minHeight: 36).background(DS.Palette.card)
             if editing {
-                Button("取消") { editing = false; query = "" }.padding(.horizontal, 8)
+                Button("取消") { editing = false; query = "" }.padding(.horizontal, DS.Spacing.sm)
             } else {
                 if !loading, let clip {
                     Button { browser.open(isPlayer ? clip.url : clip.player) } label: {
@@ -164,7 +164,7 @@ struct BiliPlayer: View {
                 }.accessibilityLabel("登录与更多操作")
             }
         }
-        .font(.body.weight(.medium)).buttonStyle(.plain).padding(.vertical, 3)
+        .font(.body.weight(.medium)).buttonStyle(.plain).padding(.vertical, DS.Spacing.xxs)
     }
 
     private func submit() {
@@ -196,12 +196,12 @@ struct BiliPlayer: View {
             if browser.isTemporary {
                 Text("访客模式 · 关闭后清除登录和片单").font(.caption2).foregroundStyle(DS.Palette.text3)
             }
-        }.padding(.bottom, 4)
+        }.padding(.bottom, DS.Spacing.xs)
     }
 
     private func tab(_ title: String, _ icon: String, active: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 3) {
+            VStack(spacing: DS.Spacing.xxs) {
                 Image(systemName: icon).font(.body)
                 Text(title).font(.caption2.weight(.medium))
             }
@@ -219,9 +219,9 @@ struct BiliPlayer: View {
                         showList = false
                         browser.open(video.player)
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: DS.Spacing.md) {
                             Image(systemName: "play.rectangle.fill").foregroundStyle(DS.Palette.brass)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(video.title).lineLimit(2).foregroundStyle(DS.Palette.text1)
                                 Text("\(video.bv) · P\(video.page)").font(.caption).foregroundStyle(DS.Palette.text3)
                             }

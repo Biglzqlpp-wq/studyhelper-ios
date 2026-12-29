@@ -90,7 +90,7 @@ struct ReviewPage: View {
     private var schedulerEntry: some View {
         DSCard {
             HStack(alignment: .center, spacing: DS.Spacing.md) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "SYNC / 双端同步", tag: "服务器")
                     Text("智能复习调度")
                         .font(DS.Typography.bodyStrong)
@@ -105,8 +105,8 @@ struct ReviewPage: View {
                 } label: {
                     Text("打开")
                         .font(DS.Typography.small)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, DS.Layout.gutter)
+                        .padding(.vertical, DS.Spacing.sm)
                 }
                 .buttonStyle(.bordered)
                 .tint(DS.Palette.accent)
@@ -120,7 +120,7 @@ struct ReviewPage: View {
                 Button {
                     tab = item
                 } label: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: DS.Spacing.tight) {
                         Text(item.rawValue)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(tab == item ? DS.Palette.text1 : DS.Palette.text4)
@@ -128,7 +128,7 @@ struct ReviewPage: View {
                             .fill(tab == item ? DS.Palette.accent : Color.clear)
                             .frame(height: 2)
                     }
-                    .padding(.vertical, 7)
+                    .padding(.vertical, DS.Spacing.tight)
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.plain)
@@ -143,14 +143,14 @@ struct ReviewPage: View {
 
     private var todayTab: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 LSKPI(label: "DUE / 今日到期", value: "\(allDue.count)", unit: "项", hot: !allDue.isEmpty)
                 LSKPI(label: "OVERDUE / 逾期", value: "\(ReviewEngine.overdueCount(review.doc, today: today))", unit: "项")
                 LSKPI(label: "STRENGTH / 强度", value: "\(review.averageStrength)")
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "TODAY / 今日检测",
                                  tag: due.isEmpty ? "已清空" : "限额 \(review.doc.settings.dailyLimit)")
 
@@ -199,16 +199,16 @@ struct ReviewPage: View {
     }
 
     private func dueRow(_ target: ReviewTarget) -> some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Rectangle()
                 .fill(DS.Palette.subject(target.subject))
                 .frame(width: 3, height: 28)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(target.name)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(1)
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: target.subject, tint: DS.Palette.subject(target.subject))
                     if !target.chapter.isEmpty {
                         Text(target.chapter)
@@ -219,7 +219,7 @@ struct ReviewPage: View {
                 }
             }
             Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: DS.Spacing.xs) {
                 Text("\(target.strength)")
                     .font(DS.Typography.numericSmall)
                     .foregroundStyle(DS.Palette.text2)
@@ -228,7 +228,7 @@ struct ReviewPage: View {
                     .foregroundStyle(overdueText(target) == "今天" ? DS.Palette.text4 : DS.Palette.danger)
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -242,7 +242,7 @@ struct ReviewPage: View {
 
     private var emptyCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 LSCardHeader(kicker: "REVIEW / 还没有复习目标", tag: "0")
                 Text("从知识网格选几个考点，第一次复习会后自动按遗忘曲线排后续。")
                     .font(DS.Typography.body)
@@ -270,9 +270,9 @@ struct ReviewPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     ForEach(review.schedulePreview(days: 7)) { day in
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Text(ReviewDate.label(day.date))
                                 .font(DS.Typography.label)
                                 .foregroundStyle(DS.Palette.text4)
@@ -293,8 +293,8 @@ struct ReviewPage: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 9) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "MANUAL / 只写一次日程", tag: "不排后续")
                     DatePicker("日期", selection: $manualDate, displayedComponents: .date)
                         .font(DS.Typography.body)
@@ -323,7 +323,7 @@ struct ReviewPage: View {
                     .foregroundStyle(DS.Palette.accent)
             }
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     ForEach(review.allTargets) { target in
                         targetRow(target)
@@ -335,11 +335,11 @@ struct ReviewPage: View {
     }
 
     private func targetRow(_ target: ReviewTarget) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: DS.Spacing.sm) {
             Rectangle()
                 .fill(DS.Palette.subject(target.subject))
                 .frame(width: 3, height: 24)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(target.name)
                     .font(DS.Typography.body)
                     .foregroundStyle(target.active ? DS.Palette.text1 : DS.Palette.text4)
@@ -366,12 +366,12 @@ struct ReviewPage: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 12))
+                    .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text4)
                     .frame(width: 28, height: 28)
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -412,10 +412,10 @@ struct ReviewPickerPage: View {
 
             subjectBar
 
-            DSCard(padding: 10) {
-                HStack(spacing: 8) {
+            DSCard(padding: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 12))
+                        .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
                     TextField("搜索考点或单元", text: $search)
                         .font(DS.Typography.body)
@@ -424,7 +424,7 @@ struct ReviewPickerPage: View {
                 }
             }
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 if points.isEmpty {
                     EmptyStateView(icon: "point.3.connected.trianglepath.dotted",
                                    title: knowledge.refreshing ? "正在拉取考点" : "这个科目还没有考点缓存",
@@ -439,11 +439,11 @@ struct ReviewPickerPage: View {
                                     selected.insert(point.id)
                                 }
                             } label: {
-                                HStack(spacing: 9) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: selected.contains(point.id) ? "checkmark.square.fill" : "square")
-                                        .font(.system(size: 14))
+                                        .font(DS.Typography.caption)
                                         .foregroundStyle(selected.contains(point.id) ? DS.Palette.accent : DS.Palette.text5)
-                                    VStack(alignment: .leading, spacing: 3) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                         Text(point.name)
                                             .font(DS.Typography.body)
                                             .foregroundStyle(DS.Palette.text1)
@@ -458,7 +458,7 @@ struct ReviewPickerPage: View {
                                         .font(DS.Typography.label)
                                         .foregroundStyle(DS.Palette.text4)
                                 }
-                                .padding(.vertical, 8)
+                                .padding(.vertical, DS.Spacing.sm)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -491,14 +491,14 @@ struct ReviewPickerPage: View {
 
     private var subjectBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(KnowledgeSubject.allCases) { item in
                     let count = knowledge.points(for: item.rawValue).count
                     Button {
                         subject = item.rawValue
                         selected.removeAll()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Text(item.rawValue)
                                 .font(DS.Typography.bodyStrong)
                             Text("\(count)")
@@ -506,8 +506,8 @@ struct ReviewPickerPage: View {
                                 .foregroundStyle(subject == item.rawValue ? .white.opacity(0.72) : DS.Palette.text5)
                         }
                         .foregroundStyle(subject == item.rawValue ? .white : DS.Palette.text2)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, DS.Spacing.control)
+                        .padding(.vertical, DS.Spacing.tight)
                         .background(subject == item.rawValue ? DS.Palette.subject(item.rawValue) : DS.Palette.card)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
@@ -562,8 +562,8 @@ struct ReviewSessionPage: View {
                sideBottom: "SM-2") {
             if let target = current {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Chip(text: target.subject, tint: DS.Palette.subject(target.subject))
                             if !target.chapter.isEmpty {
                                 Text(target.chapter)
@@ -576,7 +576,7 @@ struct ReviewSessionPage: View {
                                 .foregroundStyle(DS.Palette.text4)
                         }
                         Text(target.name)
-                            .font(.system(size: 20, weight: .bold))
+                            .font(DS.Typography.headline.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                             .lineSpacing(3)
                         Text("上次间隔 \(target.intervalDays) 天 · 已复习 \(target.reviewCount) 次 · 忘记 \(target.lapses) 次")
@@ -586,11 +586,11 @@ struct ReviewSessionPage: View {
                 }
 
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         LSCardHeader(kicker: "QUESTIONS / 本考点题目",
                                      tag: loadingQuestions ? "取题中" : "\(questions.count) 题")
                         if loadingQuestions {
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 ProgressView()
                                 Text("正在从题库取题…")
                                     .font(DS.Typography.small)
@@ -623,7 +623,7 @@ struct ReviewSessionPage: View {
                 }
 
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         Toggle("填写答对率（可选）", isOn: $accuracyOn)
                             .font(DS.Typography.body)
                             .tint(DS.Palette.accent)
@@ -645,7 +645,7 @@ struct ReviewSessionPage: View {
 
                 if let feedback {
                     DSCard {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             Text("已记录 · 强度 \(feedback.beforeStrength) → \(feedback.afterStrength)")
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.success)
@@ -659,12 +659,12 @@ struct ReviewSessionPage: View {
                         }
                     }
                 } else {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ForEach(ReviewGrade.allCases) { grade in
                             Button {
                                 submit(grade)
                             } label: {
-                                VStack(spacing: 4) {
+                                VStack(spacing: DS.Spacing.xs) {
                                     Text(grade.title)
                                         .font(DS.Typography.bodyStrong)
                                     Text(grade.hint)
@@ -672,7 +672,7 @@ struct ReviewSessionPage: View {
                                         .opacity(0.72)
                                 }
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
+                                .padding(.vertical, DS.Spacing.sm)
                                 .foregroundStyle(grade.tint)
                                 .background(grade.tint.opacity(0.08))
                                 .overlay(Rectangle().stroke(grade.tint.opacity(0.42), lineWidth: 1))
@@ -742,8 +742,8 @@ struct ReviewSessionPage: View {
     }
 
     private func questionBlock(offset: Int, question: ExamQuestion) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.tight) {
                 Text("第 \(offset + 1) 题")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
@@ -755,7 +755,7 @@ struct ReviewSessionPage: View {
                 .foregroundStyle(DS.Palette.text1)
                 .lineSpacing(4)
             ForEach(Array(question.options.enumerated()), id: \.offset) { optionIndex, option in
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .top, spacing: DS.Spacing.tight) {
                     Text(option.k.isEmpty ? Self.optionLetter(optionIndex) : option.k)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text4)
@@ -772,7 +772,7 @@ struct ReviewSessionPage: View {
                     .foregroundStyle(DS.Palette.success)
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, DS.Spacing.xs)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -826,7 +826,7 @@ struct ReviewSettingsPage: View {
                sideTop: "DAILY \(limit)",
                sideBottom: "SM-2") {
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "MODE / 模式", tag: mode == "auto" ? "自动" : "只写一次")
                     Picker("模式", selection: $mode) {
                         Text("自动规划").tag("auto")
@@ -843,7 +843,7 @@ struct ReviewSettingsPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "PLAN / 排程")
                     row("每日上限", value: "\(limit) 项") {
                         Stepper("", value: $limit, in: 5...100).labelsHidden()
@@ -882,7 +882,7 @@ struct ReviewSettingsPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "ALGORITHM / 遗忘曲线", tag: "可解释")
                     row("EF 初始值", value: String(format: "%.2f", efStart)) {
                         Stepper("", value: $efStart, in: 1.3...2.8, step: 0.05).labelsHidden()

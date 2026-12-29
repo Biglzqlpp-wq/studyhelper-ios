@@ -90,7 +90,7 @@ struct EssayKit {
             }
         } else { edits = ["− " + entry.text,"+ " + revised] }
         func value(_ s: String) -> Int {
-            LocalEssayEvaluator.evaluate(kind:entry.category,prompt:entry.prompt,text:s).report.total
+            LocalEssayEvaluator.evaluate(kind:entry.category,prompt:entry.prompt,text:s).report.issues.count
         }
         return (value(entry.text),value(revised),edits)
     }

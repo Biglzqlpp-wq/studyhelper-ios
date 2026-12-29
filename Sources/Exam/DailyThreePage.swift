@@ -44,8 +44,8 @@ struct DailyThreePage: View {
 
     private var loadingCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.sm) {
                     ProgressView().tint(DS.Palette.accent)
                     Text("正在按薄弱点抽题")
                         .font(DS.Typography.bodyStrong)
@@ -61,7 +61,7 @@ struct DailyThreePage: View {
 
     private var startCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "TODAY / 最小练习", tag: "3 QUESTIONS")
                 Text("每天只做三道，先把最薄弱的地方补起来。")
                     .font(DS.Typography.cardTitle)
@@ -82,7 +82,7 @@ struct DailyThreePage: View {
 
     private func errorCard(_ message: String) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "OFFLINE / 离线", tag: "RETRY")
                 Text("暂时没能凑齐三题")
                     .font(DS.Typography.cardTitle)
@@ -102,8 +102,8 @@ struct DailyThreePage: View {
     }
 
     private func progressCard(_ state: DailyThreeState) -> some View {
-        DSCard(padding: 12) {
-            VStack(spacing: 9) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(spacing: DS.Spacing.sm) {
                 HStack {
                     Text("\(state.subject) · 今日薄弱点")
                         .font(DS.Typography.bodyStrong)
@@ -113,7 +113,7 @@ struct DailyThreePage: View {
                         .font(DS.Typography.numericSmall)
                         .foregroundStyle(DS.Palette.accent)
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.xs) {
                     ForEach(state.questions.indices, id: \.self) { index in
                         let done = state.results[state.questions[index].id] != nil
                         Rectangle()
@@ -131,8 +131,8 @@ struct DailyThreePage: View {
     private func questionCard(_ question: DailyThreeQuestion, state: DailyThreeState) -> some View {
         let result = state.results[question.id]
         return DSCard {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: "第 \(state.index + 1) 题", tint: DS.Palette.accent)
                     Chip(text: question.typeLabel)
                     Spacer(minLength: 0)
@@ -150,7 +150,7 @@ struct DailyThreePage: View {
                 }
 
                 Text(question.stem)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(DS.Typography.body.weight(.medium))
                     .foregroundStyle(DS.Palette.text1)
                     .lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
@@ -167,12 +167,12 @@ struct DailyThreePage: View {
     @ViewBuilder
     private func answerEditor(_ question: DailyThreeQuestion) -> some View {
         if question.type == "judge" {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 optionButton(DailyThreeOption(k: "对", v: "对"), question: question)
                 optionButton(DailyThreeOption(k: "错", v: "错"), question: question)
             }
         } else if !question.options.isEmpty {
-            VStack(spacing: 7) {
+            VStack(spacing: DS.Spacing.tight) {
                 ForEach(question.options) { option in
                     optionButton(option, question: question)
                 }
@@ -187,9 +187,8 @@ struct DailyThreePage: View {
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.text1)
                 .lineLimit(1...4)
-                .padding(10)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                .padding(DS.Spacing.control)
+                .studyPanel(DS.Palette.card3)
                 .disabled(session.state?.results[question.id] != nil)
         }
     }
@@ -201,9 +200,9 @@ struct DailyThreePage: View {
         return Button {
             session.selectOption(option, question: question)
         } label: {
-            HStack(alignment: .top, spacing: 9) {
+            HStack(alignment: .top, spacing: DS.Spacing.sm) {
                 Text(label)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(selected ? .white : DS.Palette.text3)
                     .frame(width: 21, height: 21)
                     .background(selected ? DS.Palette.accent : .clear)
@@ -215,8 +214,8 @@ struct DailyThreePage: View {
                     .lineSpacing(2)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 9)
+            .padding(.vertical, DS.Spacing.sm)
+            .padding(.horizontal, DS.Spacing.sm)
             .background(selected ? DS.Palette.accentSoft : .clear)
             .overlay(Rectangle().stroke(selected ? DS.Palette.accent.opacity(0.45) : DS.Palette.separator, lineWidth: 1))
             .contentShape(Rectangle())
@@ -227,9 +226,9 @@ struct DailyThreePage: View {
     }
 
     private func resultCard(_ question: DailyThreeQuestion, result: DailyThreeResult) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
-            HStack(spacing: 7) {
+            HStack(spacing: DS.Spacing.tight) {
                 Image(systemName: result.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundStyle(result.correct ? DS.Palette.success : DS.Palette.danger)
                 Text(result.correct ? "答对了" : "这题需要补一下")
@@ -262,13 +261,13 @@ struct DailyThreePage: View {
                     .lineSpacing(3)
             }
         }
-        .padding(.top, 2)
+        .padding(.top, DS.Spacing.xxs)
     }
 
     private func actionCard(_ question: DailyThreeQuestion, state: DailyThreeState) -> some View {
         let judged = state.results[question.id] != nil
         let answered = !(state.answers[question.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return DSCard(padding: 12) {
+        return DSCard(padding: DS.Spacing.md) {
             if let error = session.errorText {
                 Text(error)
                     .font(DS.Typography.small)
@@ -302,9 +301,9 @@ struct DailyThreePage: View {
 
     private func summaryCard(_ state: DailyThreeState) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 LSCardHeader(kicker: "COMPLETE / 今日完成", tag: state.subject)
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.tight) {
                     Text("\(state.correctCount)")
                         .font(DS.Typography.numericLarge)
                         .foregroundStyle(DS.Palette.accent)
@@ -320,12 +319,12 @@ struct DailyThreePage: View {
                 ForEach(state.questions.indices, id: \.self) { index in
                     let question = state.questions[index]
                     let result = state.results[question.id]
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: DS.Spacing.sm) {
                         Image(systemName: result?.correct == true ? "checkmark" : "xmark")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(result?.correct == true ? DS.Palette.success : DS.Palette.danger)
                             .frame(width: 16)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("\(index + 1). \(question.pointLabel)")
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.text2)
@@ -336,20 +335,20 @@ struct DailyThreePage: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, DS.Spacing.xs)
                 }
             }
         }
     }
 
     private func subjectPicker(title: String) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Text(title)
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text4)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(DailyThreeSupport.subjectOrder, id: \.self) { subject in
                             let selected = (session.state?.subject ?? DailyThreeSupport.preferredSubject(store: store)) == subject
                             Button {
@@ -358,8 +357,8 @@ struct DailyThreePage: View {
                                 Text(subject)
                                     .font(DS.Typography.small)
                                     .foregroundStyle(selected ? .white : DS.Palette.text3)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 7)
+                                    .padding(.horizontal, DS.Spacing.control)
+                                    .padding(.vertical, DS.Spacing.tight)
                                     .background(selected ? DS.Palette.accent : DS.Palette.card3)
                                     .overlay(Rectangle().stroke(selected ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
                             }

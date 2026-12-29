@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 struct PocketStudySheet: View {
-    enum Route: Hashable { case plan, focus, timer, weekPeek, mistakes, review, lesson, geography, desk, drive, week, ask, ledger, shelf }
+    enum Route: Hashable { case plan, focus, timer, weekPeek, mistakes, review, lesson, geography, desk, drive, week, ask, ledger, shelf, quiz(TopicFocus), drill(TopicFocus) }
     enum Mode { case advice, send, settings }
     struct Choice {
         var tag: String
@@ -67,7 +67,12 @@ struct PocketStudySheet: View {
     }
     private var light: Bool { matches("累|疲|压力|低负荷|轻量|没精神|卡住|不会写|写不下去|写不完") }
     private func matches(_ pattern: String) -> Bool { query.range(of: pattern, options: .regularExpression) != nil }
-    private var budget: Int { TodayButlerPlanner.budget(query, base: planner.budgetMinutes) }
+    private var budget: Int {
+        let now=Calendar.current.dateComponents([.hour,.minute],from:Date())
+        let minute=(now.hour ?? 0)*60+(now.minute ?? 0)
+        let base=(1320..<1440).contains(minute) ? min(planner.budgetMinutes,max(0,1440-minute)) : planner.budgetMinutes
+        return TodayButlerPlanner.budget(query,base:base)
+    }
 
     private func adjustStudy(_ minutes: Int, light: Bool) {
         let subject = QuickWeekEngine.subject(query)
@@ -87,17 +92,135 @@ struct PocketStudySheet: View {
     }
     private var advisor: PocketAdvisor { PocketAdvisor.shared }
 
+    @State private var studies = [TopicFocus]()
+    @State private var shareStudy = false
+    @State private var lastAction = ""
+    @State private var lastReceipt = ""
+    @State private var memoCount = 0
+    @State private var showWhy = false
+    @State private var confirmSpend = false
+    @State private var spend: ButlerExpense?
+
+    private var safePrompt:String {
+        guard shareStudy else { return prompt }
+        let subjects=studies.prefix(3).map { $0.card.subject+" "+$0.card.title+" "+$0.state }.joined(separator:"、")
+        return prompt+"\n已核对摘要：\(budget) 分钟，未完 \(tasks.count) 项。复习候选："+subjects
+    }
+    private var focusItem: TopicFocus? {
+        studies.first { $0.card.matches(query) } ??
+        studies.first { query.contains($0.card.subject) } ?? studies.first
+    }
+    private func refreshStudyContext(cards:[TopicLabItem]) {
+        studies=TopicLab.prepare(store,cards:cards)
+        let memos=MemoStore.shared
+        memos.activate(store)
+        memoCount=memos.book.list.filter { !$0.done && !$0.archived }.count
+    }
+    private func receipt(_ text:String) {
+        lastReceipt=text
+    }
+    private func topicChoice() -> Choice? {
+        let value=query.trimmingCharacters(in:.whitespacesAndNewlines)
+        if let note=ButlerExpense.note(value) {
+            return Choice(tag:"备忘 · 仅本机",title:note,note:"保存到学习灵感",button:"记下",route:nil,exec:{
+                let m=MemoStore.shared
+                m.activate(store)
+                guard !m.book.list.contains(where:{!$0.archived && !$0.done && $0.text==note}) else {
+                    receipt("这条已经记过");return
+                }
+                var n=StudyMemo();n.text=note
+                receipt(m.save(n,in:store)==nil ? "未保存，请检查备忘录" : "已记入备忘录")
+            })
+        }
+        if let amount=ButlerExpense.parse(value) {
+            let ledger=PersonalLedgerSummaryStore.shared
+            ledger.reload(spaceID:store.spaceID)
+            if ledger.platforms.contains(where:{$0.name==amount.platform}) {
+                return Choice(tag:"支出 · "+amount.platform,title:amount.label,note:"点击后核对收支平台和金额",button:"核对记账",route:nil,exec:{
+                    spend=amount;confirmSpend=true
+                })
+            }
+            return Choice(tag:"账本",title:"先选收支平台",note:"账本没有这个平台，金额还未写入。",button:"打开账本",route:.ledger)
+        }
+        guard let focus=focusItem else { return nil }
+        let item=focus.card
+        let info=item.subject+" · "+item.title
+        let key=focus.id+"-"+store.spaceID
+        if matches("书包|出门清单|明天带|明早带") {
+            let label=value.replacingOccurrences(of:#"^.*?(?:书包清单|加入书包|出门清单|明天带|明早带|书包)[：:，、 ]*"#,with:"",options:.regularExpression)
+            let text=label.isEmpty ? item.subject+"复习纸" : label
+            return Choice(tag:"06:35 出门",title:text,note:TopicLab.schoolDate(),button:"放入清单",route:nil,exec:{
+                receipt(TopicLab.queue(text,key:TopicLab.bagKey,in:store))
+            })
+        }
+        if matches("A4|a4|返校单|返校纸") {
+            return Choice(tag:"返校 A4",title:info,note:item.principle,button:"写入返校单",route:nil,exec:{
+                receipt(TopicLab.queue(info+" · "+item.principle,key:TopicLab.paperKey,in:store))
+            })
+        }
+        if matches("发.*手表|手表速记") {
+            return Choice(tag:"速记卡",title:info,note:item.principle,button:"发到手表",route:nil,exec:{
+                let account=store.spaceID
+                Task { let text=await TopicLab.send(item,in:store);if account==store.spaceID { receipt(text) } }
+            })
+        }
+        if matches("组卷|同类错题|错题组|针对.*错题") {
+            return Choice(tag:"同考点复练",title:info,note:"只提取你已有的同考点文字题",button:"生成练习",route:nil,exec:{ show(.drill(focus)) })
+        }
+        if matches("加到|加入|排进|排入|添加|安排到") && matches("薄弱|专题|考点|复习") {
+            let day=matches("明天|明晚|明日")
+            return Choice(tag:"计划 · 12 分钟",title:info,note:focus.reason,button:day ? "排入明天" : "排入今天",route:nil,exec:{
+                receipt(TopicLab.plan(item,in:store,tomorrow:day))
+            })
+        }
+        if matches("专注锁|开始专注|锁定专注") {
+            let minutes=max(1,min(budget,90))
+            if FocusSessionEngine.shared.snapshot != nil || tasks.contains(where:{store.timer(for:$0.id).isRunning}) {
+                return Choice(tag:"专注",title:"继续正在进行的一轮",note:"保留当前计时",button:"回到专注",route:.focus)
+            }
+            guard budget>0, !QuickWeekEngine.isRest() else { return nil }
+            return Choice(tag:"专注 · \(minutes) 分钟",title:info,note:item.principle,button:"开始专注",route:nil,exec:{
+                guard FocusSessionEngine.shared.snapshot == nil else { show(.focus);return }
+                FocusSessionEngine.shared.start(title:info,subject:item.subject,minutes:minutes,taskID:nil)
+                show(.focus)
+            })
+        }
+        let noPlan=tasks.isEmpty && !QuickWeekEngine.isRest() && budget>=3 && (value.isEmpty || matches("先做什么|帮我安排"))
+        if noPlan || matches("薄弱|速测|三题|专题|学什么|没掌握|连错|补什么") {
+            return Choice(tag:"先做三题 · "+focus.state,title:info,note:focus.reason+"。"+item.trap,
+                          button:"开始速测",route:nil,exec:{show(.quiz(focus));lastAction=key})
+        }
+        return nil
+    }
+
+    private func addExpense() {
+        guard let spend, owner==store.spaceID,stamp==signature,ButlerExpense.parse(query)==spend else {
+            receipt("内容已变化，请重新核对");return
+        }
+        let ledger=PersonalLedgerSummaryStore.shared
+        ledger.reload(spaceID:owner)
+        let options=ledger.platforms.filter { $0.name==spend.platform }
+        guard let wallet=options.first,options.count==1 else { receipt("平台不唯一，请到记账本核对");return }
+        let key=owner+"|"+query
+        guard lastAction != key else { receipt("本次已记，请勿重复提交");return }
+        let old=ledger.rows.count
+        ledger.addTransaction(spaceID:owner,kind:"out",amountCents:spend.cents,platformID:wallet.id,category:spend.category,note:"管家记账")
+        if ledger.rows.count==old+1 && ledger.lastSaveError==nil {
+            lastAction=key;receipt("已记录 "+spend.label)
+        } else { receipt("未确认保存，请先核对账本流水") }
+    }
+
     var body: some View {
         NavigationStack(path: $paths) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     header
                     if mode == .settings { settings }
                     else {
                         input
                         if mode == .send {
                             if let suggestion = choice {
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                     Text("本机建议").font(.caption).foregroundStyle(DS.Palette.brass)
                                     Text(suggestion.title).font(.headline)
                                 }
@@ -106,7 +229,21 @@ struct PocketStudySheet: View {
                         }
                         else {
                             advice
-                            evidenceSection
+                            DisclosureGroup("查看依据与其他选择", isExpanded:$showWhy) {
+                            VStack(alignment:.leading,spacing:DS.Layout.inset) {
+                                Text("未完备忘 \(memoCount) 条 · 当前精力 \(planner.energy.rawValue)")
+                                    .font(.footnote).foregroundStyle(DS.Palette.text2)
+                                ForEach(Array(studies.prefix(3))) { candidate in
+                                    Button { show(.quiz(candidate)) } label: {
+                                        VStack(alignment:.leading,spacing:DS.Spacing.xs) {
+                                            Text(candidate.card.title).font(.headline)
+                                            Text(candidate.reason).font(.footnote)
+                                        }.frame(maxWidth:.infinity,alignment:.leading)
+                                    }
+                                }
+                                evidenceSection
+                            }
+                        }
                         }
                     }
                     if !message.isEmpty {
@@ -114,7 +251,7 @@ struct PocketStudySheet: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20).padding(.vertical, 18)
+                .padding(.horizontal, DS.Spacing.airy).padding(.vertical, DS.Spacing.lg)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(DS.Palette.canvas.ignoresSafeArea())
@@ -134,6 +271,8 @@ struct PocketStudySheet: View {
                 case .shelf: BookshelfComicsPage()
                 case .ask: AskAIPage(initialQuestion:query)
                 case .week: PocketWeekView(minutes: budget, light: light)
+                case .quiz(let topic): TopicStudyDetail(focus:topic,quick:true)
+                case .drill(let topic): TopicReviewPaper(focus:topic)
                 }
             }
         }
@@ -147,17 +286,34 @@ struct PocketStudySheet: View {
             limit = advisor.limit(owner)
             analyse()
         }
+        .task(id:"\(store.spaceID):\(store.dataVersion):\(paths.isEmpty)") {
+            guard paths.isEmpty else {return}
+            let account=store.spaceID
+            let version=store.dataVersion
+            if !studies.isEmpty {
+                do {try await Task.sleep(for:.milliseconds(150))} catch {return}
+            }
+            let cards=await Task.detached(priority:.userInitiated) {TopicLibrary.all}.value
+            guard !Task.isCancelled,account==store.spaceID,version==store.dataVersion else {return}
+            refreshStudyContext(cards:cards)
+            if !typing && mode == .advice && pending == nil { analyse() }
+        }
+        .confirmationDialog(spend?.label ?? "确认支出", isPresented:$confirmSpend,titleVisibility:.visible) {
+            Button("确认记为支出") { addExpense() }
+            Button("取消",role:.cancel) { spend=nil }
+        }
         .fullScreenCover(isPresented:$lessonOpen) { OfflineStudyView() }
         .sheet(isPresented:$addOpen, onDismiss:{ analyse() }) { AddTaskSheet(defaultDate:TaskDate.taskKey(for:Date())) }
         .sheet(isPresented: $schoolOpen, onDismiss: { analyse() }) { SchoolCheckInView() }
         .onDisappear { cancel() }
         .onChange(of: store.spaceID) { _, _ in cancel(); advisor.clear(); dismiss() }
         .onChange(of: store.dataVersion) { _, _ in
-            if paths.isEmpty { cancel(); mode = .advice; analyse(); message = "计划已更新，已重新核对任务。" }
+            if paths.isEmpty && owner == store.spaceID { cancel(); mode = .advice; choice=nil; cloudReply="" }
         }
         .onChange(of: paths) { _, value in if value.isEmpty { analyse() } }
         .onChange(of: query) { _, value in
             skipped.removeAll()
+            lastReceipt="";spend=nil;shareStudy=false
             if value.count > 180 { query = String(value.prefix(180)) }
             cancel(); mode = .advice; message = ""; choice = nil; cloudReply = ""
             if quickSelection == value { quickSelection = nil; analyse() }
@@ -168,170 +324,67 @@ struct PocketStudySheet: View {
     }
 
     private var header: some View {
-        let isLight = (colorScheme == .light)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image("StarWolfFoxAvatar")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 42, height: 42)
-                    .clipShape(Circle())
-                    .overlay(Circle().stroke(DS.Palette.brass.opacity(0.7), lineWidth: 1.2))
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 5) {
-                        FourPointStarShape()
-                            .fill(DS.Palette.accent)
-                            .frame(width: 8, height: 8)
-                        Text("PRTS · TACTICAL ADVISOR")
-                            .font(DS.Typography.tag)
-                            .foregroundStyle(isLight ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
-                    }
-                    Text("Today OS 学习管家")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
-                    Text(mode == .send ? "核对发送至 DeepSeek" : mode == .settings ? "直连密钥与月度限额" : "用本机记录解释下一步，并直达对应工具")
-                        .font(.system(size: 11))
-                        .foregroundStyle(isLight ? Color(hex: 0x3B5066) : Color.white.opacity(0.75))
-                }
-                Spacer(minLength: 4)
-                Button {
-                    typing = false
-                    mode = mode == .settings ? .advice : .settings
-                    message = ""
-                } label: {
-                    Image(systemName: mode == .settings ? "arrow.uturn.backward" : "slider.horizontal.3")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
-                        .frame(width: 34, height: 34)
-                        .background((isLight ? Color.white : Color.black).opacity(0.55))
-                        .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .disabled(pending != nil)
-                .accessibilityLabel(mode == .settings ? "返回建议" : "设置与费用")
-
-                Button { cancel(); dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isLight ? Color(hex: 0x101926) : .white)
-                        .frame(width: 34, height: 34)
-                        .background((isLight ? Color.white : Color.black).opacity(0.55))
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("关闭助手")
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                Color.clear
-                    .overlay {
-                        Image(isLight ? "StarWolfAssistantBannerDay" : "StarWolfAssistantBanner")
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .clipped()
-                    .overlay {
-                        LinearGradient(
-                            colors: isLight
-                                ? [Color.white.opacity(0.94), Color.white.opacity(0.68)]
-                                : [Color(hex: 0x0B111C, opacity: 0.90), Color(hex: 0x0B111C, opacity: 0.42)],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    }
-                    .allowsHitTesting(false)
-            }
-            .clipShape(CutCornerShape(cut: 10))
-            .contentShape(CutCornerShape(cut: 10))
-            .overlay { CutCornerShape(cut: 10).stroke(DS.Palette.brass.opacity(0.35), lineWidth: 1).allowsHitTesting(false) }
-
-            // 智能快捷指令胶囊条
-            if mode == .advice {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        assistantQuickChip("今晚先做什么", prompt: "帮我安排今晚最合理的学习任务")
-                        assistantQuickChip("先做 5 分钟", prompt: "我有点累，给我一个 5 分钟轻量启动")
-                        assistantQuickChip("卡住了", prompt: "作业卡住了，下一步做什么")
-                        assistantQuickChip("复做错题", prompt: "我想复习错题")
-                    }
-                }
-            }
+        HStack(spacing:DS.Layout.inset) {
+            Text(mode == .settings ? "费用与模型" : mode == .send ? "核对发送内容" : "学习管家")
+                .font(.title2.bold()).layoutPriority(1)
+            Spacer(minLength:0)
+            Button { mode = mode == .advice ? .settings : .advice } label: {
+                Image(systemName:mode == .advice ? "slider.horizontal.3" : "arrow.uturn.backward")
+                    .frame(width:44,height:44)
+            }.disabled(pending != nil).accessibilityLabel(mode == .advice ? "设置与费用" : "返回建议")
+            Button { cancel();dismiss() } label: {
+                Image(systemName:"xmark").frame(width:44,height:44)
+            }.accessibilityLabel("关闭")
         }
-    }
-
-    private func assistantQuickChip(_ title: String, prompt text: String) -> some View {
-        Button {
-            DSHaptics.tap()
-            if query == text { analyse() }
-            else { quickSelection = text; query = text }
-        } label: {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(DS.Palette.brass)
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.38), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 
     private var input: some View {
         HStack {
-            TextField("只剩 30 分钟，先做什么？", text: $query)
+            TextField("还剩 30 分钟，先补哪一科？", text: $query)
                 .textFieldStyle(.plain).focused($typing).submitLabel(.go)
                 .onSubmit { analyse() }.disabled(pending != nil)
             Button { analyse() } label: { Image(systemName: "arrow.right").frame(width: 40, height: 44) }
                 .disabled(pending != nil).accessibilityLabel("本机分析")
         }
-        .padding(.leading, 12).background(DS.Palette.card)
-        .overlay(Rectangle().stroke(typing ? DS.Palette.brass : DS.Palette.separator))
+        .padding(.leading, DS.Spacing.md).background(DS.Palette.card)
+        .clipShape(RoundedRectangle(cornerRadius:DS.Layout.tile,style:.continuous))
     }
 
     private var advice: some View {
         Group {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 19) {
-                    if choice?.task != nil && budget >= 15 {
-                        Button("少 10 分钟") { adjustStudy(budget - 10, light: light) }.disabled(pending != nil)
-                    }
-                    if choice?.task != nil && !light && budget >= 5 {
-                        Button("轻量 5 分钟") { adjustStudy(5, light: true) }.disabled(pending != nil)
-                    }
-                    ForEach(["继续上次","在校补录","七天预览","收工"], id: \.self) { item in
-                        Button(item) {
-                            if query == item { analyse() }
-                            else { quickSelection = item; query = item }
-                        }.font(.subheadline).foregroundStyle(DS.Palette.text2).frame(minHeight: 38)
-                    }
-                }
-            }
-            Divider()
+            if !lastReceipt.isEmpty { Text(lastReceipt).font(.callout).foregroundStyle(DS.Palette.success) }
             if let suggestion = choice {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text(suggestion.tag).font(.caption).foregroundStyle(DS.Palette.brass)
                     Text(suggestion.title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     Text(suggestion.note).font(.subheadline).foregroundStyle(DS.Palette.text2)
                 }
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) { actions(suggestion) }
-                    VStack(alignment: .leading, spacing: 8) { actions(suggestion) }
+                    HStack(spacing: DS.Layout.gutter) { actions(suggestion) }
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) { actions(suggestion) }
                 }
             } else {
                 Button("本机分析") { analyse() }.buttonStyle(PocketActionStyle())
             }
             if !cloudReply.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text("DeepSeek 补充思路").font(.caption).foregroundStyle(DS.Palette.brass)
-                    Text(cloudReply).font(.subheadline).textSelection(.enabled)
+                    Text(LocalizedStringKey(cloudReply)).font(.body).lineSpacing(5).textSelection(.enabled)
                 }
             }
-            DisclosureGroup("更多学习工具") {
+            DisclosureGroup("其他指令") {
+                Text("可说「排入今晚薄弱专题」「记账 微信 午饭 12元」「书包 英语试卷」「发到手表」。")
+                    .font(.footnote).foregroundStyle(DS.Palette.text3)
+                ForEach(["继续上次","在校补录","七天预览","收工"],id:\.self) { label in
+                    Button(label) { if query == label { analyse() } else { quickSelection=label;query=label } }
+                        .frame(maxWidth:.infinity,minHeight:40,alignment:.leading)
+                }
                 Button { lessonOpen = true } label: {
                     Label("离线微课与公式推导", systemImage: "function").frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Button("学科问答") { show(.ask) }.frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    typing = false; preview = prompt; stamp = signature
+                    typing = false; preview = safePrompt; stamp = signature
                     mode = .send; message = ""; height = .large
                 } label: {
                     Label("核对后再发给 DeepSeek", systemImage: "network")
@@ -354,13 +407,13 @@ struct PocketStudySheet: View {
                 }
             }.font(.subheadline)
         }
-        if suggestion.route != .plan {
+        if suggestion.route != .plan && suggestion.exec == nil {
             Button("查看计划") { show(.plan) }.font(.subheadline)
         }
     }
 
     private var settings: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             DeepSeekKeySettings(space: store.spaceID).id(store.spaceID)
             Divider()
             Text("本机本账号 · 每月额度").font(.headline)
@@ -375,19 +428,22 @@ struct PocketStudySheet: View {
     }
 
     private var cloud: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             Picker("选择分析模型", selection: $model) {
                 Text("Flash · 日常").tag(PocketAdvisor.Model.flash)
                 Text("Pro · 深度").tag(PocketAdvisor.Model.pro)
             }.pickerStyle(.segmented).disabled(pending != nil)
-            Text("仅发送下方文字，不附计划、成绩、健康、记账、书单或历史记录。").font(.footnote).foregroundStyle(DS.Palette.text2)
+            Toggle("附上时间和三个专题摘要",isOn:$shareStudy)
+                .disabled(pending != nil)
+                .onChange(of:shareStudy) { _,_ in preview=safePrompt;stamp=signature }
+            Text("只发送下方预览内容。不会自动附加备忘、账目、日记或具体任务。").font(.footnote).foregroundStyle(DS.Palette.text2)
             let direct = (try? DeepSeekKeychain.key(for: store.spaceID)) != nil
             Text(direct
                  ? "将由本机直接发送至 DeepSeek 官方接口（无需连接电脑）。请先检查隐私信息。"
                  : "未配置本机 DeepSeek Key，仍可使用完整的本机建议。要补充问答，可以在右上角设置。")
                 .font(.footnote).foregroundStyle(DS.Palette.text2)
             Text(verbatim: preview).font(.subheadline).textSelection(.enabled)
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(DS.Palette.card)
+                .padding(DS.Spacing.md).frame(maxWidth: .infinity, alignment: .leading).background(DS.Palette.card)
             if pending != nil {
                 ProgressView("正在分析，停止等待仍可能计费")
                 Button("停止等待") { cancel(); mode = .advice; analyse(); message = "已停止等待，可能已产生费用。" }
@@ -397,7 +453,7 @@ struct PocketStudySheet: View {
                         limit == 0 ? "本机云端已关闭" : needKey ? "未配置本机 DeepSeek Key" :
                         "\(model.label) · 预扣不超过 \(model == .flash ? "¥0.02" : "¥0.08")")
                     .font(.footnote).foregroundStyle(DS.Palette.brass)
-                HStack(spacing: 16) {
+                HStack(spacing: DS.Layout.gutter) {
                     Button("确认发送") { send() }.buttonStyle(PocketActionStyle())
                         .disabled(preview.isEmpty || limit == 0 || needKey || PocketAdvisor.blocked(preview))
                     Button("返回本机") { mode = .advice; analyse() }
@@ -432,6 +488,7 @@ struct PocketStudySheet: View {
     }
 
     private func localChoice() -> Choice {
+        if let direct=topicChoice() { return direct }
         let list = tasks
         let active = list.first { store.timer(for: $0.id).isRunning }
         let hint = list.filter { query.contains($0.name) }
@@ -510,6 +567,7 @@ struct PocketStudySheet: View {
         }
         if matches("记账|账本|存钱|攒钱|储蓄|剩多少钱|零花钱|生活费|查余额|预算还剩|转账|还能花|还能存") {
             let account = PersonalLedgerSummaryStore.shared
+            account.reload(spaceID:store.spaceID)
             if matches("还能花|还能存|存多少|剩多少钱|查余额|余额多少|预算还剩"), account.hasLedgerFile {
                 let amount = account.availableSavings
                 let daily = account.dailyAllowanceCents.map { "日均可用 " + PersonalLedgerSummaryStore.formatYuan($0) } ?? "尚未设置预算"
@@ -688,8 +746,8 @@ struct PocketStudySheet: View {
     }
     private func send() {
         guard pending == nil, owner == store.spaceID, !preview.isEmpty else { return }
-        guard preview == prompt, stamp == signature else {
-            preview = prompt; stamp = signature; message = "计划已更新，请重新核对发送内容。"; return
+        guard preview == safePrompt, stamp == signature else {
+            preview = safePrompt; stamp = signature; message = "计划已更新，请重新核对发送内容。"; return
         }
         let ticket = UUID()
         requestID = ticket
@@ -719,7 +777,7 @@ struct PocketStudySheet: View {
         let snapshot = decision
         let total = store.todayTasks().count
         let done = total - snapshot.pending
-        return VStack(alignment: .leading, spacing: 9) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("判断依据").font(.headline)
             Text("来源：本机今日计划 · 核对 \(Date().formatted(date: .abbreviated, time: .shortened))")
                 .font(.caption).foregroundStyle(DS.Palette.text3)
@@ -748,7 +806,7 @@ struct PocketStudySheet: View {
             Text(dueCount.map { "本机考点复习 · 今日到期 \($0) 项" } ?? "本机考点复习 · 无可读档案")
                 .font(.subheadline)
         }
-        .padding(12)
+        .padding(DS.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(DS.Palette.card)
     }
@@ -757,63 +815,63 @@ struct PocketStudySheet: View {
 
     private var detailedBlueprintSection: some View {
         let bp = LocalDetailedBlueprintEngine.generate(store: store, budgetMinutes: budget, light: light)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.control) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text("COMMANDER BLUEPRINT · 详细分时段作战安排")
                         .font(DS.Typography.tag)
                         .tracking(1.4)
                         .foregroundStyle(DS.Palette.accent)
                     Text(bp.diagnosis)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(DS.Typography.small.weight(.medium))
                         .foregroundStyle(DS.Palette.text3)
                 }
                 Spacer()
             }
 
             ForEach(bp.blocks) { blk in
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 7) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         HStack {
                             Text(blk.timeRange)
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.brass)
                             Text(blk.badge)
-                                .font(.system(size: 9.5, weight: .bold))
+                                .font(DS.Typography.micro.weight(.bold))
                                 .foregroundStyle(.white)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
                                 .background(DS.Palette.accent)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                             Spacer()
                             Button {
                                 DSHaptics.tap()
                                 executeBlueprintAction(blk.actionKind)
                             } label: {
                                 Text(blk.actionLabel)
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(DS.Typography.micro.weight(.bold))
                                     .foregroundStyle(DS.Palette.accent)
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                     .background(DS.Palette.accentSoft)
-                                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                             }
                             .buttonStyle(.plain)
                         }
 
                         Text(blk.title)
-                            .font(.system(size: 14, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             ForEach(blk.steps, id: \.self) { st in
                                 Text("• \(st)")
-                                    .font(.system(size: 12))
+                                    .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text2)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
 
                         Text("✓ 验收标准：\(blk.verifyRule)")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(DS.Palette.success)
                     }
                 }
@@ -854,7 +912,7 @@ struct PocketActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.subheadline.weight(.semibold)).foregroundStyle(Color.black)
-            .padding(.horizontal, 20).frame(minHeight: 44)
+            .padding(.horizontal, DS.Spacing.airy).frame(minHeight: 44)
             .background(DS.Palette.brass, in: CutCornerShape(cut: 7))
             .opacity(!enabled ? 0.38 : configuration.isPressed ? 0.72 : 1)
     }

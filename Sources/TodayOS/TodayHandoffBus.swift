@@ -175,7 +175,7 @@ struct HandoffContinuityStrip: View {
     @State private var noticeText: String = ""
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: DS.Spacing.tight) {
             // 1. 来自 Windows 电脑的实时进度接力棒
             if relay.data.active && relay.data.unread > 0 {
                 Button("来自电脑 · " + String(relay.data.unread),systemImage:"tray.full") { relay.presented = true }
@@ -186,29 +186,29 @@ struct HandoffContinuityStrip: View {
                     DSHaptics.tap()
                     handleHandoffTap(h)
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Image(systemName: "laptopcomputer.and.iphone")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(DS.Typography.small.weight(.bold))
                             .foregroundStyle(DS.Palette.success)
                         Text("从电脑继续")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(.black)
-                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
                             .background(DS.Palette.success)
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                         Text(h.title)
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(DS.Typography.small.weight(.semibold))
                             .foregroundStyle(DS.Palette.text1)
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text("继续 ›")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.success)
                     }
-                    .padding(.horizontal, 11).padding(.vertical, 8)
+                    .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.sm)
                     .background(DS.Palette.success.opacity(0.12))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.success.opacity(0.38), lineWidth: 0.9))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.success.opacity(0.38), lineWidth: 0.9))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .buttonStyle(.plain)
             }
@@ -216,12 +216,12 @@ struct HandoffContinuityStrip: View {
             // 2. 来自 Windows 电脑的加密万能剪贴板（自动识别 BV 号 / 链接 / 文本）
             if let clip = handoff.incomingClip {
                 let bv = TodayHandoffManager.extractBvid(from: clip.payload)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: bv != nil ? "play.rectangle.fill" : "doc.on.clipboard.fill")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(DS.Typography.small.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
                     Text(bv != nil ? "电脑发来 B 站视频 \(bv!)" : "电脑剪贴板：\(clip.title)")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(DS.Typography.small.weight(.medium))
                         .foregroundStyle(DS.Palette.text1)
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -235,31 +235,31 @@ struct HandoffContinuityStrip: View {
                         }
                     } label: {
                         Text(bv != nil ? "直接播放" : "复制")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                             .background(DS.Palette.accent)
-                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.marker))
                     }
                     .buttonStyle(.plain)
                     Button {
                         handoff.dismissIncomingClip()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.text4)
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 11).padding(.vertical, 8)
+                .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.sm)
                 .background(DS.Palette.card)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(DS.Palette.brass.opacity(0.42), lineWidth: 0.9))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.brass.opacity(0.42), lineWidth: 0.9))
+                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
             }
 
             if !noticeText.isEmpty {
                 Text(noticeText)
-                    .font(.system(size: 10.5))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(DS.Palette.success)
             }
         }

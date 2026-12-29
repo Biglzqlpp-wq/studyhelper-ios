@@ -83,9 +83,9 @@ private struct Headline: View {
         return article.published.formatted(.dateTime.month().day().hour().minute())
     }
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+        HStack(alignment: .top, spacing: DS.Spacing.control) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(compact ? article.source.title : article.source.publisher)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(article.source == .hltv ? DS.Palette.brass : DS.Palette.text2)
@@ -131,9 +131,9 @@ struct NewsShelf: View {
     @State private var biliStartURL: URL = BiliLink.home
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DS.Spacing.sm) {
             // 顶部并排：快讯 | CS2 赛程 | B 站 + 展开全屏
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 shelfTabButton(.news, icon: "newspaper")
                 shelfTabButton(.cs2, icon: "trophy.fill")
                 shelfTabButton(.bilibili, icon: "play.rectangle.fill")
@@ -154,7 +154,7 @@ struct NewsShelf: View {
                 }
                 .accessibilityLabel("展开快讯、CS2 赛程与 B 站全屏")
             }
-            .padding(.top, 6)
+            .padding(.top, DS.Spacing.tight)
 
             if previewTab == .news {
                 newsPreviewBody
@@ -163,7 +163,7 @@ struct NewsShelf: View {
             }
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 12)
+        .padding(.horizontal, DS.Layout.gutter).padding(.top, DS.Spacing.xxs).padding(.bottom, DS.Spacing.md)
         .background(DS.Palette.card)
         .overlay(Rectangle().stroke(DS.Palette.cold.opacity(0.24), lineWidth: 1))
         .overlay(alignment: .leading) {
@@ -215,11 +215,11 @@ struct NewsShelf: View {
                 if tab == .cs2 { Task { await cs2.refresh() } }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: DS.Spacing.xs) {
                 Image(systemName: icon).font(.caption)
                 Text(tab.rawValue).font(.subheadline.weight(.bold))
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
+            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
             .background(active || tab == .bilibili ? DS.Palette.brass.opacity(active ? 0.20 : 0.12) : DS.Palette.card3)
             .foregroundStyle(active || tab == .bilibili ? DS.Palette.brass : DS.Palette.text2)
             .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -265,7 +265,7 @@ struct NewsShelf: View {
                 .font(.subheadline).foregroundStyle(DS.Palette.text2)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             } else {
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     if let updated = cs2.lastUpdated {
                         Text("赛况快照 · \(updated.formatted(date: .abbreviated, time: .shortened))")
                             .font(.caption2).foregroundStyle(DS.Palette.text3).frame(maxWidth:.infinity,alignment:.leading)
@@ -275,11 +275,11 @@ struct NewsShelf: View {
                             hubTab = .cs2
                             hubOpen = true
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(m.status(at: now) == .live ? "LIVE" : m.format)
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced().weight(.bold))
                                     .foregroundStyle(m.status(at: now) == .live ? .white : DS.Palette.brass)
-                                    .padding(.horizontal, 5).padding(.vertical, 2)
+                                    .padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
                                     .background(m.status(at: now) == .live ? DS.Palette.accent : DS.Palette.brass.opacity(0.14))
                                 Text("\(m.left.shortName) vs \(m.right.shortName)")
                                     .font(.subheadline.weight(.semibold))
@@ -329,7 +329,7 @@ struct NewsHubSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             // 顶部并排 3 Tab 栏（快讯 · CS2 赛程 · B 站）
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(NewsHubTab.allCases) { item in
                     Button {
                         DSHaptics.tap()
@@ -351,14 +351,13 @@ struct NewsHubSheet: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                         .frame(width: 38, height: 38)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .studyPanel(DS.Palette.card3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("关闭资讯中心")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, DS.Spacing.md)
+            .padding(.vertical, DS.Spacing.sm)
             .background(DS.Palette.card)
             .overlay(alignment: .bottom) { Rectangle().fill(DS.Palette.separator).frame(height: 1) }
 
@@ -417,20 +416,20 @@ private struct NewsListContent: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     tabChip(nil)
                     tabChip(.hltv)
                     tabChip(nil, ai: true)
                     ForEach(NewsSource.allCases.filter { $0 != .hltv }) { source in tabChip(source) }
-                }.padding(.horizontal, 16)
+                }.padding(.horizontal, DS.Layout.gutter)
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, DS.Spacing.tight)
 
             TimelineView(.periodic(from: .now, by: 60)) { tick in
                 let rows = articles(at: tick.date)
                 let errors = sources.filter { news.failed.contains($0) }
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: DS.Spacing.md) {
                         if channel == .hltv {
                             Button {
                                 onOpenCS2()
@@ -442,7 +441,7 @@ private struct NewsListContent: View {
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(DS.Palette.brass)
                                 }
-                                .padding(12)
+                                .padding(DS.Spacing.md)
                                 .background(DS.Palette.card)
                                 .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
                             }
@@ -468,9 +467,9 @@ private struct NewsListContent: View {
                         if rows.isEmpty {
                             Text(news.loading.isEmpty ? "最近 7 天暂无可展示条目。" : "正在读取快讯…")
                                 .font(.subheadline).foregroundStyle(DS.Palette.text2)
-                                .padding(.vertical, 24)
+                                .padding(.vertical, DS.Layout.section)
                         }
-                    }.padding(16)
+                    }.padding(DS.Layout.gutter)
                 }
                 .refreshable { await news.refresh(sources, manual: true) }
             }
@@ -495,7 +494,7 @@ private struct NewsListContent: View {
             Text(title)
                 .font(.subheadline.weight(active ? .semibold : .regular))
                 .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
-                .padding(.horizontal, 10).frame(minHeight: 38)
+                .padding(.horizontal, DS.Spacing.control).frame(minHeight: 38)
                 .overlay(alignment: .bottom) {
                     if active { Rectangle().fill(DS.Palette.brass).frame(height: 2) }
                 }

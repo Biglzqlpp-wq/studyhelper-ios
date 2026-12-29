@@ -48,10 +48,10 @@ struct StudioWeekGraph: View {
 
     var body: some View {
         let peak = max(60_000, week.days.map(\.ms).max() ?? 0)
-        HStack(alignment: .bottom, spacing: 5) {
+        HStack(alignment: .bottom, spacing: DS.Spacing.xs) {
             ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                 let today = day.date == week.today
-                VStack(spacing: 6) {
+                VStack(spacing: DS.Spacing.tight) {
                     Text(day.future ? " " : day.ms == 0 ? "—" : day.ms < 60_000 ? "<1" : "\(day.ms / 60_000)")
                         .font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
                     ZStack(alignment: .bottom) {
@@ -77,8 +77,8 @@ struct StudioDashboard: View {
     let open: () -> Void
 
     var body: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 14) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 HStack {
                     Text("本周进度").font(.headline)
                     Spacer()
@@ -104,7 +104,7 @@ struct StudioDashboard: View {
 
     private func refresh() { week = try? StudySchedule.week(store) }
     private func stat(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(value).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
             Text(title).font(.caption2).foregroundStyle(DS.Palette.text3)
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -122,9 +122,9 @@ struct StudyWeekPeek: View {
     @State private var reviewCompletions = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: DS.Spacing.md) {
             HStack {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text("WEEKLY · " + WeeklyDigestTracker.currentWeekKey)
                         .font(.caption2.monospaced().weight(.bold)).foregroundStyle(DS.Palette.brass)
                     Text("本周速览").font(.title2.bold())
@@ -144,7 +144,7 @@ struct StudyWeekPeek: View {
                 }.buttonStyle(LSButtonStyle())
             }
         }
-        .padding(20)
+        .padding(DS.Spacing.airy)
         .foregroundStyle(DS.Palette.text1)
         .background(DS.Palette.card)
         .presentationDetents([.height(540), .large])
@@ -162,7 +162,7 @@ struct StudyWeekPeek: View {
     private func load() { week = try? StudySchedule.week(store) }
 
     private func content(_ week: StudioWeek) -> some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             HStack {
                 Text(StudioSession.shortTime(week.total)).font(.title.monospacedDigit().bold())
                 Spacer()
@@ -198,7 +198,7 @@ struct StudyWeekPeek: View {
             if week.total == 0 { Text("本周暂无计时记录").font(.footnote) }
             if week.total > 0 {
                 DisclosureGroup("下周建议", isExpanded: $showStrategy) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         ForEach(TodayDeepIntelligenceEngine.shared.weeklyInsights.prefix(2)) { insight in
                             Text(insight.headline).font(.footnote.weight(.medium))
                             Text(insight.detail).font(.caption).foregroundStyle(DS.Palette.text3)
@@ -209,7 +209,7 @@ struct StudyWeekPeek: View {
                             TodayDeepIntelligenceEngine.shared.applyWeeklyOptimizationStrategy()
                             applied = true
                         }.buttonStyle(LSButtonStyle(kind:.ghost, compact:true)).disabled(applied)
-                    }.padding(.top, 8)
+                    }.padding(.top, DS.Spacing.sm)
                 }
                 .tint(DS.Palette.brass).font(.subheadline)
             }

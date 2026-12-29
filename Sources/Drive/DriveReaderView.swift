@@ -297,18 +297,18 @@ struct DriveReaderView: View {
     // MARK: - 顶栏
 
     private var topBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: DS.Spacing.md) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .frame(width: 30, height: 30)
             }
             .accessibilityLabel("返回")
 
             Text(target.title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(DS.Typography.caption.weight(.semibold))
                 .lineLimit(1)
 
             Spacer(minLength: 6)
@@ -317,7 +317,7 @@ struct DriveReaderView: View {
                 showTOC = true
             } label: {
                 Image(systemName: "list.bullet")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(DS.Typography.body.weight(.medium))
                     .frame(width: 30, height: 30)
             }
             .accessibilityLabel("目录")
@@ -326,14 +326,14 @@ struct DriveReaderView: View {
                 showSettings = true
             } label: {
                 Image(systemName: "textformat.size")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(DS.Typography.body.weight(.medium))
                     .frame(width: 30, height: 30)
             }
             .accessibilityLabel("阅读设置")
         }
         .foregroundStyle(theme.textColor)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(theme.textColor.opacity(0.12))
@@ -346,17 +346,17 @@ struct DriveReaderView: View {
     @ViewBuilder
     private var content: some View {
         if loading {
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 ProgressView().tint(theme.secondaryColor)
                 Text("正在读取正文…")
-                    .font(.system(size: 12))
+                    .font(DS.Typography.small)
                     .foregroundStyle(theme.secondaryColor)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let errorText {
-            VStack(spacing: 14) {
+            VStack(spacing: DS.Spacing.md) {
                 Text(errorText)
-                    .font(.system(size: 12))
+                    .font(DS.Typography.small)
                     .foregroundStyle(theme.textColor)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
@@ -364,30 +364,30 @@ struct DriveReaderView: View {
                     Task { await load() }
                 } label: {
                     Text("重试")
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 9)
+                        .font(DS.Typography.small.weight(.semibold))
+                        .padding(.horizontal, DS.Layout.gutter)
+                        .padding(.vertical, DS.Spacing.sm)
                         .overlay(Rectangle().stroke(theme.textColor.opacity(0.35), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(theme.textColor)
             }
-            .padding(24)
+            .padding(DS.Layout.section)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Text("这个文件没有可读的文本内容。")
-                .font(.system(size: 12))
+                .font(DS.Typography.small)
                 .foregroundStyle(theme.secondaryColor)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
                 if truncated {
                     Text("正文过长，服务端只返回了前一部分内容。")
-                        .font(.system(size: 10.5))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(theme.secondaryColor)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 6)
+                        .padding(.horizontal, DS.Layout.section)
+                        .padding(.vertical, DS.Spacing.tight)
                 }
                 if mode == .paging {
                     pagingContent
@@ -409,8 +409,8 @@ struct DriveReaderView: View {
                                           fontSize: fontSize,
                                           lineSpacing: lineSpacing,
                                           color: theme.uiTextColor)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, DS.Layout.section)
+                            .padding(.vertical, DS.Spacing.sm)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -435,12 +435,12 @@ struct DriveReaderView: View {
     }
 
     private var pageFooter: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Spacing.md) {
             Button {
                 turnPage(-1)
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 34, height: 30)
             }
             .disabled(pageIndex <= 0)
@@ -449,7 +449,7 @@ struct DriveReaderView: View {
             Spacer()
 
             Text(footerText)
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(DS.Typography.micro.monospaced())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
@@ -459,15 +459,15 @@ struct DriveReaderView: View {
                 turnPage(1)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 34, height: 30)
             }
             .disabled(pages.isEmpty || pageIndex >= pages.count - 1)
             .opacity(pages.isEmpty || pageIndex >= pages.count - 1 ? 0.3 : 1)
         }
         .foregroundStyle(theme.secondaryColor)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DS.Spacing.airy)
+        .padding(.vertical, DS.Spacing.sm)
     }
 
     private var footerText: String {
@@ -494,7 +494,7 @@ struct DriveReaderView: View {
                             }
                     } else {
                         ForEach(chapters) { chapter in
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                                 Text(chapter.title)
                                     .font(.system(size: fontSize + 3, weight: .bold, design: .serif))
                                     .foregroundStyle(theme.textColor)
@@ -515,8 +515,8 @@ struct DriveReaderView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 18)
+                .padding(.horizontal, DS.Layout.section)
+                .padding(.vertical, DS.Spacing.lg)
             }
             .onAppear {
                 guard !didRestoreScroll else { return }
@@ -659,14 +659,14 @@ private struct DriveTOCSheet: View {
                     EmptyStateView(icon: "list.bullet.indent",
                                    title: "没有识别到章节",
                                    message: "正文里没有「第一章 / Chapter 1 / 序章」这类标题，可直接在阅读页上下滚动。")
-                        .padding(18)
+                        .padding(DS.Spacing.lg)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(chapters) { chapter in
                             Button {
                                 onSelect(chapter)
                             } label: {
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     Text(String(format: "%02d", chapter.index + 1))
                                         .font(DS.Typography.label)
                                         .foregroundStyle(isCurrent(chapter)
@@ -682,8 +682,8 @@ private struct DriveTOCSheet: View {
                                         .multilineTextAlignment(.leading)
                                     Spacer(minLength: 4)
                                 }
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 12)
+                                .padding(.horizontal, DS.Layout.gutter)
+                                .padding(.vertical, DS.Spacing.md)
                                 .contentShape(Rectangle())
                                 .overlay(alignment: .bottom) {
                                     Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -733,7 +733,7 @@ private struct DriveReaderSettingsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: DS.Spacing.airy) {
                     settingBlock(title: "字号", value: "\(Int(fontSize))") {
                         Slider(value: $fontSize, in: 14...32, step: 1)
                             .tint(textAccent)
@@ -744,26 +744,26 @@ private struct DriveReaderSettingsSheet: View {
                             .tint(textAccent)
                     }
 
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("背景主题")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(DS.Typography.small.weight(.semibold))
                             .foregroundStyle(theme.textColor)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ForEach(DriveReaderTheme.allCases) { item in
                                 Button {
                                     themeRaw = item.rawValue
                                 } label: {
-                                    VStack(spacing: 5) {
-                                        RoundedRectangle(cornerRadius: 3)
+                                    VStack(spacing: DS.Spacing.xs) {
+                                        RoundedRectangle(cornerRadius: DS.Layout.marker)
                                             .fill(item.background)
                                             .frame(height: 32)
                                             .overlay {
-                                                RoundedRectangle(cornerRadius: 3)
+                                                RoundedRectangle(cornerRadius: DS.Layout.marker)
                                                     .stroke(theme.textColor.opacity(item == theme ? 0.9 : 0.18),
                                                             lineWidth: item == theme ? 2 : 1)
                                             }
                                         Text(item.title)
-                                            .font(.system(size: 9))
+                                            .font(DS.Typography.micro)
                                             .foregroundStyle(theme.secondaryColor)
                                     }
                                 }
@@ -772,20 +772,20 @@ private struct DriveReaderSettingsSheet: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("翻页方式")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(DS.Typography.small.weight(.semibold))
                             .foregroundStyle(theme.textColor)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ForEach(DriveReaderMode.allCases) { item in
                                 Button {
                                     modeRaw = item.rawValue
                                 } label: {
                                     Text(item.title)
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(DS.Typography.small.weight(.medium))
                                         .foregroundStyle(item == mode ? theme.background : theme.textColor)
                                         .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 10)
+                                        .padding(.vertical, DS.Spacing.control)
                                         .background(item == mode ? theme.textColor : theme.textColor.opacity(0.06))
                                         .overlay {
                                             Rectangle().stroke(theme.textColor.opacity(0.22), lineWidth: 1)
@@ -797,7 +797,7 @@ private struct DriveReaderSettingsSheet: View {
                     }
 
                     Text("字号、行距、主题与翻页方式会记住，下次打开直接生效；阅读进度按文件单独保存。")
-                        .font(.system(size: 10))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(theme.secondaryColor)
                         .lineSpacing(3)
 
@@ -805,15 +805,15 @@ private struct DriveReaderSettingsSheet: View {
                         dismiss()
                     } label: {
                         Text("完成")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                             .foregroundStyle(theme.background)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, DS.Spacing.md)
                             .background(theme.textColor)
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(18)
+                .padding(DS.Spacing.lg)
             }
             .background(theme.background.ignoresSafeArea())
             .navigationTitle("阅读设置")
@@ -835,14 +835,14 @@ private struct DriveReaderSettingsSheet: View {
     private func settingBlock<Content: View>(title: String,
                                              value: String,
                                              @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             HStack {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DS.Typography.small.weight(.semibold))
                     .foregroundStyle(theme.textColor)
                 Spacer()
                 Text(value)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced())
                     .foregroundStyle(theme.secondaryColor)
             }
             content()

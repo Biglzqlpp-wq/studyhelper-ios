@@ -60,7 +60,7 @@ struct LiveKnowledgeStatusPage: View {
 
             // 科目切换
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(subjects, id: \.self) { sub in
                         Button(sub) {
                             DSHaptics.tap()
@@ -69,8 +69,8 @@ struct LiveKnowledgeStatusPage: View {
                         }
                         .font(.system(size: 12.5, weight: subject == sub ? .bold : .medium))
                         .foregroundStyle(subject == sub ? Color.white : DS.Palette.text2)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                        .padding(.horizontal, DS.Spacing.md)
+                        .padding(.vertical, DS.Spacing.tight)
                         .background(subject == sub ? DS.Palette.subject(sub) : DS.Palette.card3)
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     }
@@ -78,7 +78,7 @@ struct LiveKnowledgeStatusPage: View {
             }
 
             // 四态筛选统计胶囊
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DS.Spacing.sm) {
                 ForEach(LiveKnowledgeState.allCases, id: \.self) { st in
                     let count = nodes.filter { $0.state == st }.count
                     let active = filterState == st
@@ -96,7 +96,7 @@ struct LiveKnowledgeStatusPage: View {
                                 .font(DS.Typography.numericSmall)
                                 .foregroundStyle(st.tint)
                         }
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, DS.Spacing.md)
                         .frame(minHeight: 42)
                         .background(active ? st.tint.opacity(0.18) : DS.Palette.card)
                         .overlay(Rectangle().stroke(active ? st.tint : DS.Palette.separator, lineWidth: 1))
@@ -108,13 +108,13 @@ struct LiveKnowledgeStatusPage: View {
             if loading {
                 ProgressView("正在计算真实证据四态…")
                     .frame(maxWidth: .infinity)
-                    .padding(20)
+                    .padding(DS.Spacing.airy)
             } else {
                 let shown = filterState == nil ? nodes : nodes.filter { $0.state == filterState }
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ForEach(shown) { node in
-                        DSCard(padding: 12) {
-                            VStack(alignment: .leading, spacing: 8) {
+                        DSCard(padding: DS.Spacing.md) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 HStack {
                                     Text(node.name)
                                         .font(DS.Typography.bodyStrong)
@@ -123,8 +123,8 @@ struct LiveKnowledgeStatusPage: View {
                                     Text(node.state.label)
                                         .font(DS.Typography.tag)
                                         .foregroundStyle(node.state == .insufficient ? DS.Palette.text2 : Color.black)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
+                                        .padding(.horizontal, DS.Spacing.sm)
+                                        .padding(.vertical, DS.Spacing.xxs)
                                         .background(node.state == .insufficient ? DS.Palette.card3 : node.state.tint)
                                 }
 
@@ -144,8 +144,8 @@ struct LiveKnowledgeStatusPage: View {
                                         Label("2-3 题前置诊断", systemImage: "stethoscope")
                                             .font(DS.Typography.caption.weight(.semibold))
                                             .foregroundStyle(DS.Palette.brass)
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 6)
+                                            .padding(.horizontal, DS.Spacing.control)
+                                            .padding(.vertical, DS.Spacing.tight)
                                             .background(DS.Palette.brass.opacity(0.14))
                                             .overlay(Rectangle().stroke(DS.Palette.brass.opacity(0.45), lineWidth: 1))
                                     }
@@ -272,8 +272,8 @@ struct LiveKnowledgeStatusPage: View {
                    subtitle: "只用已审（approved）题，独立完成再核对，直接刷新四态证据。",
                    sideTop: "\(min(diagIndex + 1, diagQuestions.count))/\(diagQuestions.count)", sideBottom: "REAL", back: false) {
                 if let q {
-                    DSCard(padding: 14) {
-                        VStack(alignment: .leading, spacing: 10) {
+                    DSCard(padding: DS.Layout.gutter) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             Text("[\(q.typeLabel)] 第 \(diagIndex + 1) 题")
                                 .font(DS.Typography.tag)
                                 .foregroundStyle(DS.Palette.brass)
@@ -289,8 +289,8 @@ struct LiveKnowledgeStatusPage: View {
                     }
 
                     if diagShowAnswer {
-                        DSCard(padding: 14) {
-                            VStack(alignment: .leading, spacing: 8) {
+                        DSCard(padding: DS.Layout.gutter) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 Text("参考答案：\(q.answer ?? "略")")
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(DS.Palette.success)
@@ -301,7 +301,7 @@ struct LiveKnowledgeStatusPage: View {
                                 }
                             }
                         }
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button("独立做错了") {
                                 recordDiagnosticAnswer(q: q, node: node, correct: false)
                             }

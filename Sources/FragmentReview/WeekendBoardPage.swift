@@ -236,7 +236,7 @@ struct WeekendBoardPage: View {
 
     private var printCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     LSCardHeader(kicker: "PRINT / 今日打印",
                                  tag: model.printSheets.isEmpty ? "无" : "\(model.pendingPrintCount) 张待打")
@@ -252,18 +252,18 @@ struct WeekendBoardPage: View {
                         .lineSpacing(3)
                 } else {
                     ForEach(model.printSheets) { sheet in
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Button {
                                 WeekendBoardMarksStore.togglePrinted(sheet.id, store: store)
                                 reload()
                             } label: {
                                 Image(systemName: sheet.done ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 15))
+                                    .font(DS.Typography.body)
                                     .foregroundStyle(sheet.done ? DS.Palette.success : DS.Palette.text4)
                             }
                             .buttonStyle(.plain)
 
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(sheet.title)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(sheet.done ? DS.Palette.text5 : DS.Palette.text2)
@@ -275,7 +275,7 @@ struct WeekendBoardPage: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }
@@ -287,7 +287,7 @@ struct WeekendBoardPage: View {
 
     private var weakCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "WEAK / 薄弱专题",
                              tag: model.weakTopics.isEmpty ? "无" : "\(model.pendingWeakCount) 个未完成")
                 if model.weakTopics.isEmpty {
@@ -297,24 +297,24 @@ struct WeekendBoardPage: View {
                         .lineSpacing(3)
                 } else {
                     ForEach(model.weakTopics) { topic in
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Button {
                                 WeekendBoardMarksStore.toggleWeak(topic.id, store: store)
                                 reload()
                             } label: {
                                 Image(systemName: topic.done ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 15))
+                                    .font(DS.Typography.body)
                                     .foregroundStyle(topic.done ? DS.Palette.success : DS.Palette.text4)
                             }
                             .buttonStyle(.plain)
 
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text("\(topic.subject) · \(topic.name)")
                                     .font(DS.Typography.body)
                                     .foregroundStyle(topic.done ? DS.Palette.text5 : DS.Palette.text2)
                                     .strikethrough(topic.done)
                                     .lineLimit(2)
-                                HStack(spacing: 6) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     Text(topic.chapter)
                                     Text(topic.source)
                                         .foregroundStyle(topic.level == 0 ? DS.Palette.warning : DS.Palette.accent)
@@ -324,7 +324,7 @@ struct WeekendBoardPage: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }
@@ -336,7 +336,7 @@ struct WeekendBoardPage: View {
 
     private var scheduleCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "WEEKEND / 周末日程",
                              tag: "\(model.weekendDoneCount)/\(model.weekendTasks.count)")
                 if model.weekendTasks.isEmpty {
@@ -346,17 +346,17 @@ struct WeekendBoardPage: View {
                         .lineSpacing(3)
                 } else {
                     ForEach(model.weekendTasks) { row in
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             Button {
                                 toggleTask(row)
                             } label: {
                                 Image(systemName: row.done ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 15))
+                                    .font(DS.Typography.body)
                                     .foregroundStyle(row.done ? DS.Palette.success : DS.Palette.text4)
                             }
                             .buttonStyle(.plain)
 
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(row.name)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(row.done ? DS.Palette.text5 : DS.Palette.text2)
@@ -368,7 +368,7 @@ struct WeekendBoardPage: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }

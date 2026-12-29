@@ -19,7 +19,7 @@ struct PocketWeekView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                 controls
                 if !status.isEmpty { Text(status).font(.callout).foregroundStyle(DS.Palette.brass) }
                 if let value = preview {
@@ -31,7 +31,7 @@ struct PocketWeekView: View {
                         Text("恢复模式中，今天留给休息。").foregroundStyle(DS.Palette.success)
                     }
                     ForEach(week.days, id: \.date) { day in
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             HStack {
                                 Text(day.date).font(.subheadline.weight(.semibold))
                                 Spacer()
@@ -45,7 +45,7 @@ struct PocketWeekView: View {
                                 HStack(alignment: .firstTextBaseline) {
                                     Text("\(QuickWeekEngine.clock(block.start))–\(QuickWeekEngine.clock(block.end))")
                                         .font(.caption.monospacedDigit())
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                         Text(block.name).font(.subheadline)
                                         if let hint = block.estimateHint {
                                             Text("估时 \(block.minutes) 分 · " + hint)
@@ -60,7 +60,7 @@ struct PocketWeekView: View {
                                 }
                             }
                             if day.plan.isEmpty && (day.held ?? []).isEmpty { Text("留白").font(.caption).foregroundStyle(DS.Palette.text3) }
-                        }.padding(13).background(DS.Palette.card)
+                        }.padding(DS.Spacing.md).background(DS.Palette.card)
                     }
                     ForEach(week.unplaced, id: \.id) { item in
                         Text("\(item.name) · \(reason(item.reason))").font(.footnote)
@@ -81,7 +81,7 @@ struct PocketWeekView: View {
                         } catch { status = error.localizedDescription }
                     }.disabled(receipt.version != store.dataVersion || receipt.owner != store.spaceID)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(DS.Spacing.lg)
         }
         .navigationTitle("七天排程")
         .navigationBarTitleDisplayMode(.inline)
@@ -97,16 +97,16 @@ struct PocketWeekView: View {
     }
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             Stepper("今天可用 \(budget) 分钟", value: $budget, in: 0...600, step: 5)
-            HStack(spacing: 18) {
+            HStack(spacing: DS.Spacing.lg) {
                 Button("少 15 分钟") { budget = max(0, budget - 15) }
                 Button("今天收工") { budget = 0 }
                 Button("重新预览") { reload() }
             }.font(.subheadline)
             Toggle("低负荷", isOn: $light)
             DisclosureGroup("作息和预留时间") {
-                VStack(spacing: 12) {
+                VStack(spacing: DS.Spacing.md) {
                     Toggle("区分上学日与周末", isOn: $options.separateSchool)
                     time(options.separateSchool ? "周末开始" : "每天开始", $options.start)
                     time(options.separateSchool ? "周末收工" : "最晚收工", $options.end)
@@ -142,14 +142,14 @@ struct PocketWeekView: View {
                         planner.budgetMinutes = budget
                         status = "已保存，不会自动更改任务。"
                     }.disabled(!options.valid)
-                }.padding(.top, 10)
+                }.padding(.top, DS.Spacing.control)
             }
         }
         .font(.subheadline)
     }
 
     private func slotField(_ label: String, _ value: Binding<String?>, _ hint: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(label).font(.caption)
             TextField(hint, text: Binding(get: { value.wrappedValue ?? "" }, set: {
                 value.wrappedValue = $0.isEmpty ? nil : $0

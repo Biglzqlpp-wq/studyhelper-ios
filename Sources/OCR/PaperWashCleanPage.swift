@@ -45,7 +45,7 @@ struct PaperWashCleanPage: View {
                sideTop: "\(pages.count) 页", sideBottom: "OFFLINE", back: true) {
 
             // 模式切换
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 ForEach(WashMode.allCases) { m in
                     let on = mode == m
                     Button(m.rawValue) {
@@ -62,8 +62,8 @@ struct PaperWashCleanPage: View {
             }
 
             // 采图入口
-            DSCard(padding: 12) {
-                HStack(spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         DSHaptics.tap()
                         showScanner = true
@@ -79,8 +79,7 @@ struct PaperWashCleanPage: View {
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
                             .frame(maxWidth: .infinity, minHeight: 46)
-                            .background(DS.Palette.card3)
-                            .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
+                            .studyPanel(DS.Palette.card3)
                     }
                 }
             }
@@ -91,13 +90,13 @@ struct PaperWashCleanPage: View {
                 // 多页缩略图切换
                 if pages.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             ForEach(Array(pages.enumerated()), id: \.element.id) { idx, pg in
                                 Button {
                                     DSHaptics.tap()
                                     selectedIndex = idx
                                 } label: {
-                                    VStack(spacing: 3) {
+                                    VStack(spacing: DS.Spacing.xxs) {
                                         Image(uiImage: pg.cleaned)
                                             .resizable()
                                             .scaledToFill()
@@ -116,8 +115,8 @@ struct PaperWashCleanPage: View {
                 }
 
                 // 预览与指尖白橡皮擦（专门用于抹掉黑笔手写解答）
-                DSCard(padding: 10) {
-                    VStack(alignment: .leading, spacing: 10) {
+                DSCard(padding: DS.Spacing.control) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         HStack {
                             Text(eraserEnabled ? "白橡皮已开启：手指涂抹即可抹掉黑笔答案" : "洗白效果预览（第 \(selectedIndex + 1)/\(pages.count) 页）")
                                 .font(DS.Typography.caption.weight(.semibold))
@@ -168,7 +167,7 @@ struct PaperWashCleanPage: View {
                         .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
 
                         // 参数调节与橡皮擦
-                        VStack(spacing: 8) {
+                        VStack(spacing: DS.Spacing.sm) {
                             if mode == .removeInk {
                                 HStack {
                                     Text("去红/蓝彩笔强度")
@@ -188,7 +187,7 @@ struct PaperWashCleanPage: View {
                                     .onChange(of: whitePaperThreshold) { _, _ in reprocessCurrentIfNeeded() }
                             }
 
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Button {
                                     DSHaptics.tap()
                                     eraserEnabled.toggle()
@@ -222,8 +221,8 @@ struct PaperWashCleanPage: View {
                     }
                 }
             } else {
-                DSCard(padding: 18) {
-                    VStack(alignment: .leading, spacing: 8) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text(mode == .removeInk ? "旧卷变空白新卷 · 3 步即得" : "黑板/PPT 变白纸黑字 · 3 步即得")
                             .font(DS.Typography.cardTitle)
                             .foregroundStyle(DS.Palette.text1)

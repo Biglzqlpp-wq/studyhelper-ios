@@ -11,446 +11,149 @@ import SwiftUI
 // MARK: - 学习 Tab（Today OS 学习中枢：今日态势 + 学科直通 + 高频直达 + 完整资料工作台）
 
 struct LearningHub: View {
-    @EnvironmentObject private var store: LocalStore
-    @EnvironmentObject private var sync: SyncEngine
-    @EnvironmentObject private var auth: AuthStore
-    @State private var activeBand: String = "all"
+    var body:some View { TopicStudyHome() }
+}
 
-    private var todayList: [PlanTask] { store.todayTasks() }
-    private var doneCount: Int {
-        todayList.filter { store.status(for: $0.id) == "done" }.count
-    }
-    private var progress: Double {
-        todayList.isEmpty ? 0 : Double(doneCount) / Double(todayList.count)
-    }
-
-    var body: some View {
-        LSPage(no: "02", en: "STUDY", title: "学习",
-
-               sideTop: todayList.isEmpty ? "READY" : "\(doneCount)/\(todayList.count)",
-               sideBottom: "STUDY", back: false) {
-
-            SectionTopBar(
-                scopeKey: "learning_hub",
-                items: [
-                    SectionTopBarItem(id: "all", title: "全部", icon: "square.grid.2x2.fill"),
-                    SectionTopBarItem(id: "drill", title: "刷题错题", icon: "exclamationmark.bubble.fill"),
-                    SectionTopBarItem(id: "knowledge", title: "知识专题", icon: "book.closed.fill"),
-                    SectionTopBarItem(id: "language", title: "语言学习", icon: "character.book.closed.fill"),
-                    SectionTopBarItem(id: "materials", title: "资料工具", icon: "folder.fill")
-                ],
-                selectedID: $activeBand
-            )
-
-            todayHeroCard
-            subjectQuickRail
-
-            if activeBand == "all" || activeBand == "drill" {
-                LSSection(index: "00", title: "专项刷题与错题闭环", trailing: "DRILL")
-                HStack(spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺") {
-                        ExamAndSprintWorkbench()
+struct StudySectionLibrary: View {
+    var body:some View {
+        VStack(alignment:.leading,spacing:DS.Layout.gutter) {
+            DSCard {
+                VStack(spacing:0) {
+                    NavigationLink { KnowledgeLibrary() } label: {
+                        Label("查找 253 条知识与例题",systemImage:"books.vertical")
+                            .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
                     }
-                    LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习") {
-                        MistakeAndReviewWorkbench()
+                    NavigationLink { PracticeHub() } label: {
+                        Label("错题、刷题与作文",systemImage:"pencil.and.outline")
+                            .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
                     }
-                }
-            }
-
-            if activeBand == "all" || activeBand == "knowledge" {
-                LSSection(index: "01", title: "知识与专题", trailing: "05")
-                knowledgeSection
-            }
-
-            if activeBand == "all" || activeBand == "language" {
-                LSSection(index: "02", title: "语言学习", trailing: "02")
-                languageSection
-            }
-
-            if activeBand == "all" || activeBand == "materials" {
-                LSSection(index: "03", title: "资料与工具", trailing: "ALL")
-                materialsSection
+                    NavigationLink { GeoMapPage() } label: {
+                        Label("地理与城市模型",systemImage:"globe.asia.australia")
+                            .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
+                    }
+                    DisclosureGroup {
+                        NavigationLink { LiveKnowledgeStatusPage() } label: { Label("三态诊断",systemImage:"waveform.path.ecg") }
+                        NavigationLink { KnowledgeWorkbench() } label: { Label("网格与公式",systemImage:"function") }
+                        NavigationLink { KnowledgeLibrary(group:"数学专题") } label: { Label("数学专题",systemImage:"sum") }
+                        NavigationLink { BoostAndUnitWorkbench() } label: { Label("提高与单元讲评",systemImage:"book.pages") }
+                        NavigationLink { LessonDirectory() } label: { Label("课程目录",systemImage:"play.rectangle") }
+                        NavigationLink { LearningFlowHub() } label: { Label("学习流程",systemImage:"arrow.triangle.branch") }
+                    } label: {
+                        Label("学科工具",systemImage:"graduationcap").frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
+                    }
+                    DisclosureGroup {
+                        NavigationLink { EnglishInputWorkbench() } label: { Label("词汇与听力",systemImage:"headphones") }
+                        NavigationLink { RealExamVocabPage() } label: { Label("真题生词",systemImage:"character.book.closed") }
+                        NavigationLink { PoetryTrapDrillPage() } label: { Label("易错字",systemImage:"text.quote") }
+                        NavigationLink { ClozeRecitePage() } label: { Label("拍书挖空",systemImage:"camera.viewfinder") }
+                        NavigationLink { PaperWashCleanPage() } label: { Label("清理旧卷",systemImage:"eraser") }
+                        NavigationLink { StudyMaterialsWorkbench() } label: { Label("资料与采集",systemImage:"folder") }
+                    } label: {
+                        Label("语言与资料",systemImage:"doc.text").frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
+                    }
+                }.font(.body).foregroundStyle(DS.Palette.text1)
             }
         }
-    }
-
-    private var todayHeroCard: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("今日学习")
-                            .font(DS.Typography.tag)
-                            .foregroundStyle(DS.Palette.brass)
-                        Text(todayList.isEmpty ? "选一科开始" : "已完成 \(doneCount) / \(todayList.count) 项")
-                            .font(DS.Typography.cardTitle)
-                            .foregroundStyle(DS.Palette.text1)
-                    }
-                    Spacer()
-                    if !todayList.isEmpty {
-                        Text("\(Int(progress * 100))%")
-                            .font(.system(size: 13, weight: .bold, design: .monospaced))
-                            .foregroundStyle(DS.Palette.brass)
-                    }
-                }
-
-                if !todayList.isEmpty {
-                    LSProgressBar(value: progress, tint: DS.Palette.brass, height: 4)
-                }
-
-                HStack(spacing: 8) {
-                    quickPill(icon: "play.rectangle.on.rectangle.fill", title: "微课与公式", tint: DS.Palette.accent) {
-                        LessonDirectory()
-                    }
-                    quickPill(icon: "sparkles.rectangle.stack", title: "旧卷洗白/黑板", tint: DS.Palette.brass) {
-                        PaperWashCleanPage()
-                    }
-                    quickPill(icon: "rectangle.and.pencil.and.ellipsis", title: "拍书挖空", tint: DS.Palette.success) {
-                        ClozeRecitePage()
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    quickPill(icon: "character.book.closed", title: "真题生词", tint: DS.Palette.success) {
-                        RealExamVocabPage()
-                    }
-                    quickPill(icon: "text.quote", title: "古诗易错字", tint: DS.Palette.warning) {
-                        PoetryTrapDrillPage()
-                    }
-                    quickPill(icon: "waveform.path.ecg", title: "薄弱知识点", tint: DS.Palette.cold) {
-                        LiveKnowledgeStatusPage()
-                    }
-                }
-            }
-        }
-    }
-
-    private var subjectQuickRail: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                subjectChip(code: "语", name: "语文提高", color: Color(hex: 0xE0A33E)) { KnowledgeLibrary(group:"提高专区",subject:"语文") }
-                subjectChip(code: "数", name: "数学专题", color: Color(hex: 0x5BA4E6)) {
-                    KnowledgeLibrary(group:"数学专题")
-                }
-                subjectChip(code: "英", name: "英语精听", color: Color(hex: 0x62C88B)) { ListeningPage() }
-                subjectChip(code: "物", name: "物理公式", color: Color(hex: 0xC878E8)) { FormulaCardPage() }
-                subjectChip(code: "化", name: "化学热力", color: Color(hex: 0xE67E5B)) { CoverageHeatmapPage() }
-                subjectChip(code: "地", name: "地理 3D", color: Color(hex: 0x4ECDC4)) { GeoMapPage() }
-            }
-            .padding(.vertical, 2)
-        }
-    }
-
-    private var knowledgeSection: some View {
-        VStack(spacing: DS.Spacing.sm) {
-            HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                LSEntryTile(icon: "point.3.connected.trianglepath.dotted", title: "知识与专题") {
-                    KnowledgeLibrary()
-                }
-                LSEntryTile(icon: "books.vertical", title: "提高与讲评") {
-                    BoostAndUnitWorkbench()
-                }
-            }
-
-            DSCard(padding: 12) {
-                VStack(spacing: 0) {
-                    LSNavRow(icon: "function", title: "掌握记录、公式与单位") {
-                        KnowledgeWorkbench()
-                    }
-                    LSNavRow(icon: "globe.asia.australia", title: "地理 3D 地图") {
-                        GeoMapPage()
-                    }
-                    LSNavRow(icon: "arrow.triangle.branch", title: "学习流程合集") {
-                        LearningFlowHub()
-                    }
-                }
-            }
-        }
-    }
-
-    private var languageSection: some View {
-        HStack(alignment: .top, spacing: DS.Spacing.sm) {
-            LSEntryTile(icon: "character.book.closed", title: "词汇与背诵") {
-                VocabPage()
-            }
-            LSEntryTile(icon: "headphones", title: "英语精听") {
-                ListeningPage()
-            }
-        }
-    }
-
-    private var materialsSection: some View {
-        VStack(spacing: DS.Spacing.sm) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Spacing.sm), GridItem(.flexible(), spacing: DS.Spacing.sm)], spacing: DS.Spacing.sm) {
-                compactToolCell(icon: "doc.text.viewfinder", title: "识图 OCR", sub: "拍照入错题/笔记") { OCRImportPage() }
-                compactToolCell(icon: "doc.viewfinder", title: "扫描多页", sub: "找边校正导 PDF") { ScanPage() }
-                compactToolCell(icon: "mic", title: "语音速记", sub: "开口转文字入箱") { VoiceNotePage() }
-                compactToolCell(icon: "note.text", title: "本地笔记", sub: "原件与文本分离") { PrivacyGate { NotesPage() } }
-            }
-
-            DSCard(padding: 12) {
-                LSNavRow(icon: "folder.badge.plus", title: "资料、云盘与打印") {
-                    StudyMaterialsWorkbench()
-                }
-            }
-        }
-    }
-
-    private func quickPill<Dest: View>(icon: String, title: String, tint: Color, @ViewBuilder dest: () -> Dest) -> some View {
-        NavigationLink(destination: dest()) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(DS.Typography.small.weight(.medium))
-                    .foregroundStyle(DS.Palette.text1)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background(DS.Palette.card3)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func subjectChip<Dest: View>(code: String, name: String, color: Color, @ViewBuilder dest: () -> Dest) -> some View {
-        NavigationLink(destination: dest()) {
-            HStack(spacing: 7) {
-                Text(code)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(color)
-                    .frame(width: 22, height: 22)
-                    .background(color.opacity(0.14))
-                    .overlay(Rectangle().stroke(color.opacity(0.45), lineWidth: 1))
-                Text(name)
-                    .font(DS.Typography.small.weight(.medium))
-                    .foregroundStyle(DS.Palette.text1)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(DS.Palette.card)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func compactToolCell<Dest: View>(icon: String, title: String, sub: String, @ViewBuilder dest: () -> Dest) -> some View {
-        NavigationLink(destination: dest()) {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(DS.Palette.brass)
-                    .frame(width: 30, height: 30)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(DS.Typography.bodyStrong)
-                        .foregroundStyle(DS.Palette.text1)
-                        .lineLimit(1)
-                    Text(sub)
-                        .font(DS.Typography.tag)
-                        .foregroundStyle(DS.Palette.text4)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(10)
-            .background(DS.Palette.card)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
     }
 }
 
-// MARK: - 训练 Tab（扁平化重构：快启卡 + 4 核心训练 + 复盘直达）
-
 struct PracticeHub: View {
-    var body: some View {
-        LSPage(no: "03", en: "DRILL", title: "训练",
+    @EnvironmentObject private var store: LocalStore
+    @State private var errors=[ExamMistakeRecord]()
+    @State private var visibleAnswer=false
+    @State private var more=false
 
-               sideTop: "DRILL", sideBottom: "LOOP", back: false) {
-
-            drillHeroCard
-
-            LSSection(index: "01", title: "专项训练", trailing: "04")
-
-            VStack(spacing: DS.Spacing.sm) {
-                HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "doc.text.magnifyingglass", title: "试卷与冲刺") {
-                        ExamAndSprintWorkbench()
-                    }
-                    LSEntryTile(icon: "exclamationmark.bubble", title: "错题与复习") {
-                        MistakeAndReviewWorkbench()
-                    }
-                }
-                HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "pencil.and.outline", title: "作文工坊") {
-                        EssayPage()
-                    }
-                    LSEntryTile(icon: "square.stack.3d.up.fill", title: "默写与记忆") {
-                        DictationAndFragmentWorkbench()
-                    }
-                }
-            }
-
-            LSSection(index: "02", title: "复习工具", trailing: "03")
-
-            DSCard(padding: 12) {
-                VStack(spacing: 0) {
-                    LSNavRow(icon: "chart.bar.doc.horizontal", title: "错因周报") {
-                        MistakeWeeklyPage()
-                    }
-                    LSNavRow(icon: "sparkles.rectangle.stack", title: "碎片复习大厅") {
-                        FragmentReviewHub()
-                    }
-                    LSNavRow(icon: "person.wave.2", title: "三分钟小老师") {
-                        MiniTeacherPage()
-                    }
-                }
-            }
-        }
+    private var queue:[ExamMistakeRecord] {
+        errors.filter { !$0.mastered }.sorted { $0.nextReview < $1.nextReview }
     }
 
-    private var drillHeroCard: some View {
-        VStack(spacing: DS.Spacing.sm) {
-            // Today OS 实用提分四大核心闭环（全人话、一步直达）
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
-                    LSCardHeader(kicker: "常用训练", tag: "04")
-                    NavigationLink {
-                        SocraticTutorPage()
-                    } label: {
-                        flowBannerRow(
-                            icon: "lightbulb.fill",
-                            title: "分步提示",
-                            subtitle: "看思路或检查草稿",
-                            tint: DS.Palette.brass
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    NavigationLink {
-                        QuickAnswerSheetGraderPage()
-                    } label: {
-                        flowBannerRow(
-                            icon: "checkmark.square.fill",
-                            title: "对答案",
-                            subtitle: "涂卡判分，复盘错题",
-                            tint: DS.Palette.success
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    NavigationLink {
-                        ExamReviewV3Page()
-                    } label: {
-                        flowBannerRow(
-                            icon: "doc.text.magnifyingglass",
-                            title: "考后复盘",
-                            subtitle: "拍卷生成 18 分钟巩固练习",
-                            tint: DS.Palette.accent
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    NavigationLink {
-                        EssayUpgradeSheet()
-                    } label: {
-                        flowBannerRow(
-                            icon: "wand.and.stars",
-                            title: "作文修改",
-                            subtitle: "对照改句，积累事例",
-                            tint: Color(hex: 0x5BA4E6)
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    HStack(spacing: 8) {
-                        NavigationLink {
-                            PaperExamSimPage()
-                        } label: {
-                            Label("纸笔限时考场", systemImage: "stopwatch")
-                                .font(DS.Typography.caption.weight(.semibold))
-                                .foregroundStyle(DS.Palette.text1)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+    var body:some View {
+        LSPage(no:"02",en:"DRILL",title:"练习与错题",subtitle:"先独立想一遍，再打开答案检查卡住的那一步。") {
+            DSCard {
+                let remaining=queue
+                let done=errors.count-remaining.count
+                VStack(alignment:.leading,spacing:DS.Layout.gutter) {
+                    HStack(spacing:DS.Layout.gutter) {
+                        ZStack {
+                            Circle().stroke(DS.Palette.card3,lineWidth:9)
+                            Circle().trim(from:0,to:CGFloat(done)/CGFloat(max(1,errors.count)))
+                                .stroke(DS.Palette.success,style:StrokeStyle(lineWidth:9,lineCap:.round))
+                                .rotationEffect(.degrees(-90))
+                            Text("\(remaining.count)").font(.title.bold()).monospacedDigit().minimumScaleFactor(0.65)
+                        }.frame(width:82,height:82)
+                        VStack(alignment:.leading,spacing:DS.Spacing.xs) {
+                            Text(remaining.isEmpty ? "当前没有待订正题" : "待巩固").font(.title3.bold())
+                            Text(errors.isEmpty ? "可以先从一张试卷开始" : "\(done) 题已掌握 · 共 \(errors.count) 题")
+                                .font(.subheadline).foregroundStyle(DS.Palette.text3)
                         }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            DSHaptics.tap()
+                    }
+                    if let row=remaining.first(where:{ !$0.stem.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }) {
+                        Text(row.subject + (row.point.isEmpty ? "" : " · "+row.point)).font(.headline)
+                        Text(row.stem).font(.body).fixedSize(horizontal:false,vertical:true)
+                        if !row.options.isEmpty {
+                            ForEach(row.options.indices,id:\.self) { i in
+                                Text(row.options[i].k+"   "+row.options[i].v).font(.callout)
+                            }
+                        }
+                        if !row.answer.isEmpty || !row.analysis.isEmpty {
+                            DisclosureGroup("核对答案",isExpanded:$visibleAnswer) {
+                                VStack(alignment:.leading,spacing:DS.Spacing.sm) {
+                                    Text(row.answer).font(.headline)
+                                    Text(row.analysis).font(.body)
+                                }.frame(maxWidth:.infinity,alignment:.leading)
+                            }
+                        }
+                    }
+                    if remaining.isEmpty {
+                        NavigationLink { ExamAndSprintWorkbench() } label: {
+                            Label("试卷与冲刺",systemImage:"doc.text.magnifyingglass").frame(maxWidth:.infinity)
+                        }.buttonStyle(LSButtonStyle())
+                    } else {
+                        NavigationLink { MistakeBookPage() } label: {
+                            Label("进入错题本订正",systemImage:"pencil.and.list.clipboard").frame(maxWidth:.infinity)
+                        }.buttonStyle(LSButtonStyle())
+                    }
+                }
+            }
+            DSCard {
+                VStack(spacing:0) {
+                    LSNavRow(icon:"pencil.and.outline",title:"作文工坊") { EssayPage() }
+                    LSNavRow(icon:"character.book.closed",title:"默写与记忆") { DictationAndFragmentWorkbench() }
+                }
+            }
+            DisclosureGroup("试卷与分步讲解") {
+                DSCard {
+                    VStack(spacing:0) {
+                        LSNavRow(icon:"doc.text",title:"试卷与冲刺") { ExamAndSprintWorkbench() }
+                        LSNavRow(icon:"checkmark.square",title:"涂卡对答案") { QuickAnswerSheetGraderPage() }
+                        LSNavRow(icon:"doc.text.magnifyingglass",title:"考后复盘") { ExamReviewV3Page() }
+                        LSNavRow(icon:"lightbulb",title:"分步提示") { SocraticTutorPage() }
+                        LSNavRow(icon:"stopwatch",title:"纸笔限时考场") { PaperExamSimPage() }
+                        Button("考前 10 分钟急救") {
                             AppFlowCoordinator.shared.activeSheet = .examEmergency
-                        } label: {
-                            Label("考前 10 分钟急救", systemImage: "cross.case.fill")
-                                .font(DS.Typography.caption.weight(.semibold))
-                                .foregroundStyle(DS.Palette.warning)
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.warning.opacity(0.45), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
+                        }.frame(maxWidth:.infinity,minHeight:DS.Layout.touch,alignment:.leading)
                     }
                 }
             }
-
-            DSCard(padding: 12) {
-                HStack(spacing: 8) {
-                    drillPill(icon: "exclamationmark.bubble", title: "错题重做", tint: DS.Palette.accent) { MistakeBookPage() }
-                    drillPill(icon: "arrow.triangle.2.circlepath", title: "考点 SM-2", tint: DS.Palette.brass) { ReviewPage() }
-                    drillPill(icon: "character.book.closed", title: "英语默写", tint: DS.Palette.text1) { DictationPage() }
+            DisclosureGroup("复习与巩固",isExpanded:$more) {
+                DSCard {
+                    VStack(spacing:0) {
+                        LSNavRow(icon:"exclamationmark.bubble",title:"错题与复习") { MistakeAndReviewWorkbench() }
+                        LSNavRow(icon:"arrow.triangle.2.circlepath",title:"间隔复习") { ReviewPage() }
+                        LSNavRow(icon:"chart.bar.doc.horizontal",title:"错因周报") { MistakeWeeklyPage() }
+                        LSNavRow(icon:"square.stack.3d.up",title:"碎片复习") { FragmentReviewHub() }
+                        LSNavRow(icon:"character.book.closed",title:"英语默写") { DictationPage() }
+                        LSNavRow(icon:"person.wave.2",title:"三分钟小老师") { MiniTeacherPage() }
+                        LSNavRow(icon:"wand.and.stars",title:"作文改句") { EssayUpgradeSheet() }
+                    }
                 }
             }
         }
-    }
-
-    private func flowBannerRow(icon: String, title: String, subtitle: String, tint: Color) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background(tint.opacity(0.14))
-                .overlay(Rectangle().stroke(tint.opacity(0.45), lineWidth: 1))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(DS.Typography.bodyStrong)
-                    .foregroundStyle(DS.Palette.text1)
-                Text(subtitle)
-                    .font(DS.Typography.small)
-                    .foregroundStyle(DS.Palette.text3)
-                    .lineLimit(2)
-            }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(DS.Palette.text4)
+        .task(id:store.spaceID+"|"+String(store.dataVersion)) {
+            errors=ExamMistakeStore.records(from:store)
+            visibleAnswer=false
         }
-        .padding(10)
-        .background(DS.Palette.canvas)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-    }
-
-    private func drillPill<Dest: View>(icon: String, title: String, tint: Color, @ViewBuilder dest: () -> Dest) -> some View {
-        NavigationLink(destination: dest()) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(DS.Typography.small.weight(.medium))
-                    .foregroundStyle(DS.Palette.text1)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background(DS.Palette.card3)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
+        .onChange(of:store.spaceID) { _,_ in errors=[]; visibleAnswer=false }
     }
 }
 
@@ -458,146 +161,32 @@ struct PracticeHub: View {
 
 struct GrowthHub: View {
     @State private var showWeeklyPoster = false
-    @State private var growthBand: String = "all"
-
-    var body: some View {
-        LSPage(no: "04", en: "GROW", title: "数据与成长",
-
-               sideTop: "8 CHARTS", sideBottom: "GROW", back: false) {
-
-            SectionTopBar(
-                scopeKey: "growth_hub",
-                items: [
-                    SectionTopBarItem(id: "all", title: "全景坐标", icon: "chart.xyaxis.line"),
-                    SectionTopBarItem(id: "exam", title: "成绩备考", icon: "camera.viewfinder"),
-                    SectionTopBarItem(id: "sports", title: "运动", icon: "figure.run", isExternal: true),
-                    SectionTopBarItem(id: "report", title: "每周周报", icon: "doc.text.magnifyingglass", isExternal: true)
-                ],
-                selectedID: Binding(
-                    get: { growthBand },
-                    set: { val in
-                        if val == "sports" {
-                            IndustrialNavState.shared.sidebarRoute = .doSports
-                        } else if val == "report" {
-                            showWeeklyPoster = true
-                        } else {
-                            growthBand = val
-                        }
-                    }
-                )
-            )
-
-            if growthBand == "all" {
-                StudyCurvesCardView(allowFullScreenLink: true, chartHeight: 220)
-            }
-
-            LSSection(index: "01", title: "成绩与备考", trailing: "03")
-
-            VStack(spacing: DS.Spacing.sm) {
-                HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "camera.viewfinder", title: "拍成绩条建档") {
-                        ScoreSlipScanPage()
-                    }
-                    LSEntryTile(icon: "calendar.badge.clock", title: "考前倒推排期") {
-                        ExamCountdownPlannerPage()
-                    }
-                }
-                Button {
-                    DSHaptics.tap()
-                    showWeeklyPoster = true
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "photo.badge.arrow.down")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(DS.Palette.success)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("生成本周学习报告")
-                                .font(DS.Typography.bodyStrong)
-                                .foregroundStyle(DS.Palette.text1)
-                            Text("保存长图，默认隐藏分数")
-                                .font(DS.Typography.small)
-                                .foregroundStyle(DS.Palette.text3)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(DS.Palette.text4)
-                    }
-                    .padding(12)
-                    .background(DS.Palette.card)
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(DS.Palette.separator, lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-
-            LSSection(index: "02", title: "档案与日常记录", trailing: "04")
-
-            VStack(spacing: DS.Spacing.sm) {
-                HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "chart.bar.doc.horizontal", title: "成绩与诊断") {
-                        ScoreAndDataWorkbench()
-                    }
-                    LSEntryTile(icon: "bubble.left.and.bubble.right", title: "学习助手") {
-                        UnifiedAIWorkbench()
-                    }
-                }
-                HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    LSEntryTile(icon: "calendar", title: "计划与日历") {
-                        PlanAndCalendarWorkbench()
-                    }
-                    LSEntryTile(icon: "heart.text.square.fill", title: "身体状况与健康") {
-                        HealthView()
+    @State private var tools = false
+    var body:some View {
+        LSPage(no:"04",en:"TRENDS",title:"数据",subtitle:"点选曲线看变化，挑一处失分回到学习页复练。",back:false) {
+            StudyCurvesCardView(allowFullScreenLink:true,chartHeight:244)
+            Button { showWeeklyPoster=true } label: {
+                Label("生成本周报告",systemImage:"chart.bar.doc.horizontal").frame(maxWidth:.infinity)
+            }.buttonStyle(LSButtonStyle())
+            DisclosureGroup("成绩与记录",isExpanded:$tools) {
+                DSCard {
+                    VStack(spacing:0) {
+                        LSNavRow(icon:"camera.viewfinder",title:"拍成绩条建档") { ScoreSlipScanPage() }
+                        LSNavRow(icon:"chart.xyaxis.line",title:"成绩与诊断") { ScoreAndDataWorkbench() }
+                        LSNavRow(icon:"calendar",title:"考试倒推") { ExamCountdownPlannerPage() }
+                        LSNavRow(icon:"heart",title:"身体与健康") { HealthView() }
                     }
                 }
             }
         }
-        .sheet(isPresented: $showWeeklyPoster) {
-            WeeklyEvidencePosterSheet()
-        }
+        .navigationDestination(isPresented:$showWeeklyPoster) { WeeklyEvidencePosterSheet(inStack:true) }
     }
 }
-
-/// 兼容旧引用别名
-typealias BoostHub = GrowthHub
-
-// MARK: - 我的 Tab（直接呈现朋友圈样式；设备/同步/护眼/桌宠/设置收纳进右上角设置工作台）
 
 struct MePage: View {
-    @State private var meTab: String = "moments"
-    var body: some View {
-        MomentsFeedPage(embeddedInMeTab: true)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                SectionTopBar(
-                    scopeKey: "me_hub",
-                    items: [
-                        SectionTopBarItem(id: "moments", title: "朋友圈", icon: "person.2.fill"),
-                        SectionTopBarItem(id: "ledger", title: "记账本", icon: "yensign.circle.fill", isExternal: true),
-                        SectionTopBarItem(id: "sports", title: "运动", icon: "figure.run", isExternal: true),
-                        SectionTopBarItem(id: "bookshelf", title: "电子书/漫画", icon: "books.vertical.fill", isExternal: true),
-                        SectionTopBarItem(id: "settings", title: "设置", icon: "gearshape.fill", isExternal: true)
-                    ],
-                    selectedID: Binding(
-                        get: { meTab },
-                        set: { val in
-                            switch val {
-                            case "ledger": IndustrialNavState.shared.sidebarRoute = .ledger
-                            case "sports": IndustrialNavState.shared.sidebarRoute = .doSports
-                            case "bookshelf": IndustrialNavState.shared.sidebarRoute = .bookshelf
-                            case "settings": IndustrialNavState.shared.sidebarRoute = .settings
-                            default: meTab = "moments"
-                            }
-                        }
-                    )
-                )
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .background(DS.Palette.canvas.opacity(0.96))
-            }
-    }
+    var body: some View { MomentsFeedPage(embeddedInMeTab: true) }
 }
 
-/// 我的设置与设备工作台（保留全部原有同步、护眼、桌宠、外观与系统配置，零功能丢失）
 struct MeSettingsAndDevicePage: View {
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var sync: SyncEngine
@@ -612,7 +201,7 @@ struct MeSettingsAndDevicePage: View {
 
             identityCard
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing:0) {
                     LSRouteRow(title:"备忘录",icon:"note.text") { MemoPage() }
                     LSRouteRow(title:"我的记账本",icon:"wallet.pass.fill") { PersonalLedgerPage() }
@@ -620,15 +209,15 @@ struct MeSettingsAndDevicePage: View {
             }
 
             // 明确可验证的离线能力与双机互联卡片
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "设备与同步", tag: core.status.badgeText)
                     kv("当前通道", sync.channelText)
                     kv("本机存档版本", "rev \(store.rev)")
 
                     kv("待同步变更", store.isDirty ? "有未同步改动" : "已对齐",
                        tint: store.isDirty ? DS.Palette.warning : DS.Palette.success, last: true)
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             DSHaptics.tap()
                             AppFlowCoordinator.shared.activeSheet = .qrPair
@@ -650,7 +239,7 @@ struct MeSettingsAndDevicePage: View {
                         .buttonStyle(LSButtonStyle(kind: .ghost))
                         .disabled(core.isDiscoveringLan)
                     }
-                    .padding(.top, 4)
+                    .padding(.top, DS.Spacing.xs)
 
                     Button {
                         DSHaptics.tap()
@@ -667,8 +256,8 @@ struct MeSettingsAndDevicePage: View {
             }
 
             // Today OS 3.0 单手护眼与桌宠温和护栏总控
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 10) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "IOS 3.0 · 护眼与单手操作", tag: appearance.isOLEDNightActive ? "OLED" : "STD")
                     Toggle("深夜 OLED 纯黑低蓝光（22:00 自动）", isOn: $appearance.oledAutoNight)
                         .font(DS.Typography.caption)
@@ -690,7 +279,7 @@ struct MeSettingsAndDevicePage: View {
 
             LSSection(index: "01", title: "我的工作台", trailing: "05")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSRouteRow(title: "伴学桌宠",
                                value: "PET", icon: "sparkles") {
@@ -718,10 +307,10 @@ struct MeSettingsAndDevicePage: View {
     }
 
     private var identityCard: some View {
-        DSCard(padding: 14) {
-            HStack(spacing: 12) {
+        DSCard(padding: DS.Layout.gutter) {
+            HStack(spacing: DS.Spacing.md) {
                 AvatarButton(size: 50)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                     Text(auth.accountName.isEmpty ? "本机离线用户" : auth.accountName)
                         .font(DS.Typography.cardTitle)
                         .foregroundStyle(DS.Palette.text1)
@@ -746,7 +335,7 @@ struct MeSettingsAndDevicePage: View {
             Spacer()
             Text(v).font(DS.Typography.caption.weight(.medium)).foregroundStyle(tint).multilineTextAlignment(.trailing)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, DS.Spacing.xs)
         .overlay(alignment: .bottom) {
             if !last { Rectangle().fill(DS.Palette.separator).frame(height: 1) }
         }
@@ -760,7 +349,7 @@ struct MeSettingsAndDevicePage: View {
 private struct KnowledgeWorkbench: View {
     var body: some View {
         LSPage(no: "02A", en: "KNOWLEDGE", title: "知识图谱台", subtitle: "节点星图、覆盖热力与数理化公式卡。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "point.3.connected.trianglepath.dotted", title: "掌握记录", subtitle: "查看已同步的科目与考点", trailing: "GRID") { KnowledgeGridPage() }
                     LSNavRow(icon: "square.grid.3x3", title: "知识覆盖率热力图", subtitle: "学过 / 练过 / 掌握，突出未覆盖章节", trailing: "HEAT") { CoverageHeatmapPage() }
@@ -774,7 +363,7 @@ private struct KnowledgeWorkbench: View {
 private struct BoostAndUnitWorkbench: View {
     var body: some View {
         LSPage(no: "02B", en: "BOOST & UNIT", title: "提高与讲评", subtitle: "六科提高模组、单元讲评与学习讲义。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "books.vertical", title: "六科提高专区", subtitle: "查例题、解析和相关考点", trailing: "6 SUBJ") { KnowledgeLibrary(group:"提高专区") }
                     LSNavRow(icon: "text.book.closed", title: "单元讲评", subtitle: "按教材单元生成讲解与重点", trailing: "UNIT") { UnitReviewPage() }
@@ -788,7 +377,7 @@ private struct BoostAndUnitWorkbench: View {
 private struct EnglishInputWorkbench: View {
     var body: some View {
         LSPage(no: "02C", en: "ENGLISH", title: "英语输入与背诵", subtitle: "词汇积累、精听跟读与范文背诵。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "character.book.closed", title: "每日词汇与背诵", subtitle: "3500 词 · 古诗文 · 范文", trailing: "DAILY") { VocabPage() }
                     LSNavRow(icon: "headphones", title: "英语精听", subtitle: "逐句播放 · 点词入库 · 断网可用", trailing: "70") { ListeningPage() }
@@ -801,7 +390,7 @@ private struct EnglishInputWorkbench: View {
 private struct StudyMaterialsWorkbench: View {
     var body: some View {
         LSPage(no: "02D", en: "MATERIALS", title: "统一资料工作台", subtitle: "采集、扫描、笔记、批注、云盘与打印。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSCardGroupLabel(text: "采集与速记")
                     LSNavRow(icon: "doc.text.viewfinder", title: "识图导入", subtitle: "原版直传 / 本机 OCR，四个去向", trailing: "OCR") { OCRImportPage() }
@@ -822,7 +411,7 @@ private struct StudyMaterialsWorkbench: View {
 private struct ExamAndSprintWorkbench: View {
     var body: some View {
         LSPage(no: "03A", en: "EXAM", title: "试卷与冲刺", subtitle: "在线/离线组卷作答、判分与考前冲刺。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "doc.text.magnifyingglass", title: "试卷工坊", subtitle: "组卷、答题与自动判分", trailing: "EXAM") { ExamWorkshopPage() }
                     LSNavRow(icon: "wifi.slash", title: "考前离线包", subtitle: "整卷 / 科目 / 单元 · 断网作答", trailing: "OFFLINE") { OfflineExamPackPage() }
@@ -836,7 +425,7 @@ private struct ExamAndSprintWorkbench: View {
 private struct MistakeAndReviewWorkbench: View {
     var body: some View {
         LSPage(no: "03B", en: "MISTAKE & SM-2", title: "错题与复习闭环", subtitle: "错题独立重做、遗忘曲线复习与错因周报。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "exclamationmark.bubble", title: "错题本", subtitle: "按学科/错因筛选与重做", trailing: "BOOK") { MistakeBookPage() }
                     LSNavRow(icon: "arrow.triangle.2.circlepath", title: "考点复习", subtitle: "三档自测 · SM-2 遗忘曲线", trailing: "SM-2") { ReviewPage() }
@@ -850,7 +439,7 @@ private struct MistakeAndReviewWorkbench: View {
 private struct DictationAndFragmentWorkbench: View {
     var body: some View {
         LSPage(no: "03C", en: "MEMORY DRILL", title: "默写与碎片记忆", subtitle: "英语默写、碎片快闪与三分钟小老师。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "character.book.closed", title: "英语默写", subtitle: "教材词表、听写与错词排期", trailing: "DICT") { DictationPage() }
                     LSNavRow(icon: "square.stack.3d.up.fill", title: "碎片复习大厅", subtitle: "快闪 · 离线音频 · 周末看板", trailing: "FR") { FragmentReviewHub() }
@@ -864,7 +453,7 @@ private struct DictationAndFragmentWorkbench: View {
 private struct ScoreAndDataWorkbench: View {
     var body: some View {
         LSPage(no: "04A", en: "EVIDENCE", title: "成绩与考试诊断", subtitle: "真实成绩档案、学习时长与考后策略分析。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "chart.bar.doc.horizontal", title: "成绩档案与目标", subtitle: "多科分数 / 校次 / 攻略", trailing: "SCORE") { PlacementPage() }
                     LSNavRow(icon: "chart.bar.xaxis", title: "学习时长与分布", subtitle: "专注时长与六科投入证据", trailing: "DATA") { DataPage() }
@@ -875,10 +464,10 @@ private struct ScoreAndDataWorkbench: View {
     }
 }
 
-private struct UnifiedAIWorkbench: View {
+struct UnifiedAIWorkbench: View {
     var body: some View {
         LSPage(no: "04B", en: "UNIFIED AI", title: "统一 AI 助手", subtitle: "问答、交接包与本机 DeepSeek 直连参数。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     Button { AppFlowCoordinator.shared.activeSheet = .pocketAdvisor } label: {
                         Label("安排学习",systemImage:"sparkles").frame(minHeight:44)
@@ -892,10 +481,10 @@ private struct UnifiedAIWorkbench: View {
     }
 }
 
-private struct PlanAndCalendarWorkbench: View {
+struct PlanAndCalendarWorkbench: View {
     var body: some View {
         LSPage(no: "04C", en: "SCHEDULE", title: "计划与日历", subtitle: "统一管理日历、任务清单与通知提醒。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "calendar", title: "日历视图", subtitle: "任务与专注叠层", trailing: "MONTH") { CalendarPage() }
                     LSNavRow(icon:"note.text",title:"备忘录",subtitle:"灵感、错题与作文素材",trailing:"MEMO") { MemoPage() }
@@ -919,7 +508,7 @@ private struct FocusAndHealthWorkbench: View {
 
     var body: some View {
         LSPage(no: "05A", en: "FOCUS & HEALTH", title: "专注与健康", subtitle: "灵动岛专注锁、任务计时与客观健康/每日自评。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSCardGroupLabel(text: "专注与计时")
                     LSNavRow(icon: "lock.shield", title: "专注锁 + 灵动岛", subtitle: "专注计时 + 锁屏实时活动", trailing: "LIVE") { FocusView() }
@@ -946,7 +535,7 @@ private struct FocusAndHealthWorkbench: View {
 private struct SettingsAndSystemWorkbench: View {
     var body: some View {
         LSPage(no: "05B", en: "SETTINGS & SYS", title: "设置与系统", subtitle: "服务端连接、本地快照备份与 iOS 系统集成。") {
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     LSNavRow(icon: "gearshape", title: "连接与同步设置", subtitle: "服务端地址、账号与同步策略", trailing: "SYNC") { SettingsPage() }
                     LSNavRow(icon: "clock.arrow.circlepath", title: "本地版本备份", subtitle: "每日自动快照 · 误删或考前回退", trailing: "BACKUP") { BackupPage() }

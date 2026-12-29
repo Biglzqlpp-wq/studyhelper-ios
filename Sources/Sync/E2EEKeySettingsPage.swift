@@ -18,10 +18,10 @@ struct E2EEKeySettingsPage: View {
         LSPage(no: "KEY", en: "E2EE VAULT", title: "端到端同步密钥",
                subtitle: "同一账号在 iPhone 与 Windows 端输入同一密钥，内容先加密再上传，服务端永远不可读。",
                sideTop: "AES-256", sideBottom: "GCM") {
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "PASSPHRASE · 账号专属密钥", tag: auth.effectiveUser)
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Group {
                             if showPlain {
                                 TextField("输入或生成同步密钥", text: $passphrase)
@@ -34,23 +34,21 @@ struct E2EEKeySettingsPage: View {
                     .privacySensitive()
                     .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text1)
-                        .padding(10)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.control)
+                        .studyPanel(DS.Palette.card3)
 
                         Button {
                             showPlain.toggle()
                         } label: {
                             Image(systemName: showPlain ? "eye.slash" : "eye")
                                 .foregroundStyle(DS.Palette.text2)
-                                .padding(10)
-                                .background(DS.Palette.card3)
-                                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                .padding(DS.Spacing.control)
+                                .studyPanel(DS.Palette.card3)
                         }
                         .buttonStyle(.plain)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             passphrase = E2EEKeychain.generateRecoveryPassphrase()
                             showPlain = true
@@ -88,8 +86,8 @@ struct E2EEKeySettingsPage: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("安全边界").font(DS.Typography.label).foregroundStyle(DS.Palette.brass)
                     Text("账本等数据在设备上加密。验证成功后才会替换本机密钥，不会重置云端。")
                         .font(DS.Typography.small)

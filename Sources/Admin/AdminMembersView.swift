@@ -15,7 +15,7 @@ struct AdminMembersView: View {
         LSPage(no: "03", en: "MEMBERS", title: "成员管理",
                subtitle: "移除只删账号记录，数据文件保留。",
                sideTop: "USERS", sideBottom: "\(members.count)") {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     Task { await cleanTemp() }
                 } label: {
@@ -35,23 +35,23 @@ struct AdminMembersView: View {
 
             if let notice {
                 AdminNotice(text: notice, tint: notice.hasPrefix("已") ? DS.Palette.success : DS.Palette.danger)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
             }
 
             switch phase {
             case .idle, .loading:
                 AdminLoadingCard(text: "读取账号列表…")
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
             case .failed(let message):
                 AdminErrorCard(text: message, retry: { Task { await load() } })
-                    .padding(.top, 12)
+                    .padding(.top, DS.Spacing.md)
             case .ready:
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     ForEach(members) { member in
                         row(member)
                     }
                 }
-                .padding(.top, 12)
+                .padding(.top, DS.Spacing.md)
             }
         }
         .task { await load() }
@@ -73,10 +73,10 @@ struct AdminMembersView: View {
 
     private func row(_ member: AdminMember) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.sm) {
                     Text(member.user)
-                        .font(.system(size: 13.5, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.caption.monospaced().weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     if member.isAdmin == true {
                         AdminTag(text: "ADMIN", tint: DS.Palette.accent)
@@ -87,7 +87,7 @@ struct AdminMembersView: View {
                     Spacer(minLength: 0)
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Text("创建 " + AdminFormat.time(member.createdAt))
                         .font(DS.Typography.caption)
                         .foregroundStyle(DS.Palette.text4)

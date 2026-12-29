@@ -53,19 +53,19 @@ struct DrivePreviewView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Spacing.md) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel("返回")
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(target.file.name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .lineLimit(1)
                 Text("\(target.file.kind.label) · \(target.file.sizeText)")
                     .font(DS.Typography.label)
@@ -76,8 +76,8 @@ struct DrivePreviewView: View {
             Chip(text: target.file.kind.label, tint: DS.Palette.text3)
         }
         .foregroundStyle(DS.Palette.text1)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.sm)
         .background(Color(hex: 0x0A0B0E))
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -114,7 +114,7 @@ struct DrivePreviewView: View {
             } else if imageLoading {
                 ProgressView().tint(DS.Palette.accent)
             } else if let imageError {
-                VStack(spacing: 12) {
+                VStack(spacing: DS.Spacing.md) {
                     Text(imageError)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
@@ -127,7 +127,7 @@ struct DrivePreviewView: View {
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
-                .padding(24)
+                .padding(DS.Layout.section)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -156,7 +156,7 @@ struct DrivePreviewView: View {
             } else if pdfLoading {
                 ProgressView().tint(DS.Palette.accent)
             } else if let pdfError {
-                VStack(spacing: 12) {
+                VStack(spacing: DS.Spacing.md) {
                     Text(pdfError)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
@@ -168,7 +168,7 @@ struct DrivePreviewView: View {
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                 }
-                .padding(24)
+                .padding(DS.Layout.section)
             } else {
                 hintContent(icon: "doc.richtext",
                             title: "PDF 地址无效",
@@ -181,7 +181,7 @@ struct DrivePreviewView: View {
     // MARK: - 音频
 
     private var audioContent: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: DS.Layout.section) {
             ZStack {
                 Circle()
                     .fill(DS.Palette.accentSoft)
@@ -192,18 +192,18 @@ struct DrivePreviewView: View {
             }
 
             Text(target.file.name)
-                .font(.system(size: 15, weight: .semibold))
+                .font(DS.Typography.body.weight(.semibold))
                 .foregroundStyle(DS.Palette.text1)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, DS.Layout.section)
 
             Button {
                 toggleAudio()
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 13))
+                        .font(DS.Typography.caption)
                     Text(isPlaying ? "暂停" : "播放")
                 }
                 .frame(width: 150)
@@ -218,9 +218,9 @@ struct DrivePreviewView: View {
     }
 
     private func hintContent(icon: String, title: String, message: String) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: DS.Spacing.md) {
             Image(systemName: icon)
-                .font(.system(size: 34, weight: .light))
+                .font(DS.Typography.feature.weight(.light))
                 .foregroundStyle(DS.Palette.text4)
             Text(title)
                 .font(DS.Typography.bodyStrong)
@@ -238,7 +238,7 @@ struct DrivePreviewView: View {
     // MARK: - 底栏
 
     private var bottomBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Text("\(target.file.sizeText) · \(target.file.timeText)")
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text4)
@@ -249,12 +249,12 @@ struct DrivePreviewView: View {
             Button {
                 Task { await download() }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     if downloading {
                         ProgressView().tint(DS.Palette.text2)
                     } else {
                         Image(systemName: "square.and.arrow.down")
-                            .font(.system(size: 12))
+                            .font(DS.Typography.small)
                     }
                     Text(downloading ? "下载中…" : "下载并分享")
                 }
@@ -262,7 +262,7 @@ struct DrivePreviewView: View {
             .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
             .disabled(downloading)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DS.Layout.gutter)
         .frame(height: 58)
         .background(Color(hex: 0x0A0B0E))
         .overlay(alignment: .top) {
@@ -271,16 +271,16 @@ struct DrivePreviewView: View {
     }
 
     private func errorBanner(_ message: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
+                .font(DS.Typography.micro)
                 .foregroundStyle(DS.Palette.danger)
             Text(message)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.danger.opacity(0.10))
     }
 

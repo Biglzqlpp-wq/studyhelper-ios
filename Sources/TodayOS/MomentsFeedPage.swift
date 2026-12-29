@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import ImageIO
 
 extension MomentPost: E2EESyncable {}
 
@@ -24,6 +25,10 @@ struct MomentsFeedPage: View {
     @State private var generation = UUID()
     @State private var deleting: String?
     @State private var showKeySheet = false
+    @State private var hasLocalKey = false
+    @State private var showingWallet = false
+    @State private var showingHealth = false
+    @Environment(\.isStudyTabActive) private var front
     @State private var coverPickerItem: PhotosPickerItem?
     @State private var syncing = false
     @State private var statusBanner: String?
@@ -35,17 +40,13 @@ struct MomentsFeedPage: View {
                subtitle: "学习日常、身体状态与成长朋友圈 · 端到端加密同步。",
                sideTop: embeddedInMeTab ? "v\(appVersion)" : "E2EE",
                sideBottom: "\(posts.count) 条",
-               back: !embeddedInMeTab) {
+               back: !embeddedInMeTab, showsHeader: !embeddedInMeTab) {
             coverHeader
-
-            if embeddedInMeTab {
-                meQuickToolsStrip
-            }
 
             actionStrip
 
             if let statusBanner = moments.loadError ?? statusBanner {
-                DSCard(padding: 10) {
+                DSCard(padding: DS.Spacing.control) {
                     Text(statusBanner)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.brass)
@@ -53,10 +54,10 @@ struct MomentsFeedPage: View {
             }
 
             if posts.isEmpty {
-                DSCard(padding: 18) {
-                    VStack(spacing: 8) {
+                DSCard(padding: DS.Layout.gutter) {
+                    VStack(spacing: DS.Spacing.sm) {
                         Image(systemName: "sparkles.rectangle.stack")
-                            .font(.system(size: 26))
+                            .font(DS.Typography.display)
                             .foregroundStyle(DS.Palette.brass)
                         Text("还没有动态，发一条今天的学习打卡或记录身体状态吧")
                             .font(DS.Typography.bodyStrong)
@@ -69,7 +70,7 @@ struct MomentsFeedPage: View {
                     .frame(maxWidth: .infinity)
                 }
             } else {
-                VStack(spacing: DS.Spacing.sm) {
+                LazyVStack(spacing: DS.Layout.gutter) {
                     ForEach(posts) { post in
                         momentCard(post)
                     }
@@ -77,6 +78,9 @@ struct MomentsFeedPage: View {
             }
         }
         .onChange(of: store.spaceID, initial: true) { _, space in
+            hasLocalKey=false
+            showingWallet=false
+            showingHealth=false
             generation = UUID()
             syncing = false
             syncQueued = false
@@ -118,6 +122,13 @@ struct MomentsFeedPage: View {
         } message: { _ in
             Text("云端已有的动态会在下次同步时重新出现。")
         }
+        .navigationDestination(isPresented:$showingWallet) { PersonalLedgerPage() }
+        .navigationDestination(isPresented:$showingHealth) { HealthView() }
+        .task(id: front && !showKeySheet ? store.spaceID+"|"+auth.effectiveUser : "") {
+            guard front && !showKeySheet else {return}
+            let user=auth.effectiveUser
+            hasLocalKey=store.matchesAccount(user) && !E2EEKeychain.load(user:user).isEmpty
+        }
         .sheet(isPresented: $showKeySheet) {
             NavigationStack { E2EEKeySettingsPage() }
         }
@@ -127,61 +138,6 @@ struct MomentsFeedPage: View {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2.0"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "116"
         return "\(v) (\(b))"
-    }
-
-    private var meQuickToolsStrip: some View {
-        HStack(spacing: 8) {
-            NavigationLink {
-                HealthView()
-            } label: {
-                quickTile(icon: "heart.text.square.fill", title: "身体状况",
-                          sub: bodyStore.latestEntry?.status.rawValue ?? "点击记录",
-                          tint: DS.Palette.success)
-            }
-            .buttonStyle(.plain)
-
-            NavigationLink {
-                PersonalLedgerPage()
-            } label: {
-                quickTile(icon: "wallet.pass.fill", title: "独立记账本",
-                          sub: "资产与流水",
-                          tint: DS.Palette.brass)
-            }
-            .buttonStyle(.plain)
-
-            NavigationLink {
-                MeSettingsAndDevicePage()
-            } label: {
-                quickTile(icon: "gearshape.fill", title: "设置与设备",
-                          sub: "同步/外观/桌宠",
-                          tint: DS.Palette.cold)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func quickTile(icon: String, title: String, sub: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 30, height: 30)
-                .background(tint.opacity(0.14))
-                .clipShape(RoundedRectangle(cornerRadius: 7))
-            Text(title)
-                .font(DS.Typography.small.weight(.bold))
-                .foregroundStyle(DS.Palette.text1)
-                .lineLimit(1)
-            Text(sub)
-                .font(.system(size: 10))
-                .foregroundStyle(DS.Palette.text3)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(11)
-        .background(DS.Palette.card)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(tint.opacity(0.28), lineWidth: 1))
     }
 
     private var displayName: String {
@@ -213,7 +169,7 @@ struct MomentsFeedPage: View {
                 }
                 .frame(height: 158)
                 .overlay(alignment: .topLeading) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("TODAY OS · 学习圈")
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.brass)
@@ -222,7 +178,7 @@ struct MomentsFeedPage: View {
                             .foregroundStyle(.white)
                     }
                     .padding(.trailing, 100)
-                    .padding(14)
+                    .padding(DS.Spacing.md)
                     .allowsHitTesting(false)
                 }
                 .overlay(alignment: .topTrailing) {
@@ -230,37 +186,38 @@ struct MomentsFeedPage: View {
                         Label("换封面", systemImage: "photo")
                             .font(DS.Typography.tag)
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .padding(.vertical, DS.Spacing.sm)
                             .background(Color.black.opacity(0.58), in: Capsule())
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .padding(10)
+                    .padding(DS.Spacing.control)
                 }
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-            HStack(spacing: 10) {
-                VStack(alignment: .trailing, spacing: 2) {
+
+            HStack(spacing: DS.Spacing.control) {
+                VStack(alignment: .trailing, spacing: DS.Spacing.xxs) {
                     Text(displayName)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(.white)
-                    Text(E2EEKeychain.load(user: auth.effectiveUser).isEmpty ? "本机私密朋友圈" : "AES-256-GCM 已保护")
+                    Text(!hasLocalKey ? "本机私密朋友圈" : "AES-256-GCM 已保护")
                         .font(DS.Typography.tag)
                         .foregroundStyle(DS.Palette.brass)
                 }
                 AvatarButton(size: 52)
             }
-            .padding(12)
+            .padding(DS.Spacing.md)
         }
         .clipShape(RoundedRectangle(cornerRadius: uiStyle == .bento ? 22 : 0, style: .continuous))
         .onChange(of: coverPickerItem) { _, item in
             guard let item else { return }
             let owner = generation
+            let account=store.spaceFileToken
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self),
                    let ui = UIImage(data: data) {
-                    guard owner == generation, coverPickerItem == item else { return }
+                    guard owner == generation, account == store.spaceFileToken, account == wp.space, coverPickerItem == item else { return }
                     wp.setCover(ui)
                     statusBanner = "封面背景图已更新"
                     await syncNow(silent: true)
@@ -271,47 +228,47 @@ struct MomentsFeedPage: View {
     }
 
     private var actionStrip: some View {
-        HStack(spacing: 8) {
-            Button {
-                showComposer = true
-            } label: {
+        HStack(spacing: DS.Spacing.md) {
+            Button { showComposer = true } label: {
                 Label(moments.draft.isEmpty ? "发动态" : "继续草稿", systemImage: "square.and.pencil")
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth:.infinity)
             }
             .buttonStyle(LSButtonStyle())
             .disabled(moments.loadError != nil)
-
-            Button {
-                Task { await syncNow(silent: false) }
-            } label: {
-                Label(syncing ? "同步中…" : "加密同步", systemImage: "lock.rotation")
-                    .frame(maxWidth: .infinity)
+            if embeddedInMeTab {
+                NavigationLink { MeSettingsAndDevicePage() } label: {
+                    Image(systemName:"gearshape").font(.title3).frame(width:44,height:44)
+                }.accessibilityLabel("设置、外观与切换账号")
             }
-            .buttonStyle(LSButtonStyle(kind: .ghost))
-            .disabled(syncing || moments.loadError != nil)
-
-            Button {
-                showKeySheet = true
+            Menu {
+                Button { Task { await syncNow(silent: false) } } label: {
+                    Label(syncing ? "同步中…" : "加密同步", systemImage:"lock.rotation")
+                }.disabled(syncing || moments.loadError != nil)
+                Button { showKeySheet = true } label: { Label("密钥设置",systemImage:"key.fill") }
+                if embeddedInMeTab {
+                    Divider()
+                    Button { showingWallet=true } label: { Label("记账本",systemImage:"wallet.pass") }
+                    Button { showingHealth=true } label: { Label("身体状况",systemImage:"heart.text.square") }
+                    Button { IndustrialNavState.shared.openSidebar() } label: { Label("快捷导航",systemImage:"square.grid.2x2") }
+                }
             } label: {
-                Image(systemName: "key.fill")
-                    .foregroundStyle(DS.Palette.accent)
-                    .frame(width: 40, height: 40)
-                    .background(DS.Palette.raised, in: Circle())
-            }
-            .accessibilityLabel("同步密钥设置")
-            .buttonStyle(.plain)
+                Image(systemName: syncing ? "arrow.triangle.2.circlepath" : "ellipsis")
+                    .font(.title3.weight(.bold)).foregroundStyle(DS.Palette.text1)
+                    .frame(width:DS.Layout.touch,height:DS.Layout.touch)
+                    .background(DS.Palette.card,in:Circle())
+            }.accessibilityLabel("同步与个人工具")
         }
     }
 
     private func momentCard(_ post: MomentPost) -> some View {
         let isHealth = post.tag == "身体状态"
-        return DSCard(padding: 12) {
-            HStack(alignment: .top, spacing: 10) {
+        return DSCard(padding: DS.Spacing.md) {
+            HStack(alignment: .top, spacing: DS.Spacing.control) {
                 if isHealth {
                     ZStack {
                         DS.Palette.success.opacity(0.16)
                         Image(systemName: "waveform.path.ecg")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(DS.Typography.reading.weight(.bold))
                             .foregroundStyle(DS.Palette.success)
                     }
                     .frame(width: 38, height: 38)
@@ -319,7 +276,7 @@ struct MomentsFeedPage: View {
                 } else {
                     AvatarButton(size: 38)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     HStack {
                         Text(post.author)
                             .font(DS.Typography.bodyStrong)
@@ -344,16 +301,9 @@ struct MomentsFeedPage: View {
                     }
 
                     if !post.images.isEmpty {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: DS.Spacing.tight)], spacing: DS.Spacing.tight) {
                             ForEach(Array(post.images.enumerated()), id: \.offset) { _, dataUrl in
-                                if let img = decodeDataUrl(dataUrl) {
-                                    Image(uiImage: img)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(height: 86)
-                                        .clipped()
-                                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                                }
+                                MomentThumbnail(value:dataUrl)
                             }
                         }
                     }
@@ -364,12 +314,6 @@ struct MomentsFeedPage: View {
         }
     }
 
-    private func decodeDataUrl(_ s: String) -> UIImage? {
-        let b64 = s.components(separatedBy: ",").last ?? s
-        guard let data = Data(base64Encoded: b64) else { return nil }
-        return UIImage(data: data)
-    }
-
     private func replies(for post: MomentPost) -> some View {
         let comments = post.comments ?? []
         let expanded = openReplies.contains(post.id)
@@ -377,8 +321,8 @@ struct MomentsFeedPage: View {
             get: { commentDrafts[post.id] ?? "" },
             set: { commentDrafts[post.id] = $0 }
         )
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack(spacing: DS.Spacing.tight) {
                 Button {
                     moments.toggleStar(id: post.id)
                     Task { await syncNow(silent: true) }
@@ -404,7 +348,7 @@ struct MomentsFeedPage: View {
             .lineLimit(1)
             .minimumScaleFactor(0.85)
             if !comments.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     ForEach(comments.indices.suffix(expanded ? comments.count : 2), id: \.self) { i in
                         Text(comments[i])
                             .font(.subheadline)
@@ -413,16 +357,16 @@ struct MomentsFeedPage: View {
                             .textSelection(.enabled)
                     }
                 }
-                .padding(10)
+                .padding(DS.Spacing.control)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: DS.Layout.inset, style: .continuous))
             }
             if expanded {
-                HStack(alignment: .bottom, spacing: 8) {
+                HStack(alignment: .bottom, spacing: DS.Spacing.sm) {
                     TextField("写评论", text: text, axis: .vertical)
                         .lineLimit(1...5)
-                        .padding(10)
-                        .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(DS.Spacing.control)
+                        .background(DS.Palette.raised, in: RoundedRectangle(cornerRadius: DS.Layout.inset))
                     Button("发送") {
                         guard moments.appendComment(text.wrappedValue, id: post.id) else { return }
                         commentDrafts[post.id] = nil
@@ -433,7 +377,7 @@ struct MomentsFeedPage: View {
                 }
             }
         }
-        .padding(.top, 2)
+        .padding(.top, DS.Spacing.xxs)
     }
 
     @MainActor
@@ -448,7 +392,7 @@ struct MomentsFeedPage: View {
             return
         }
         let current: @MainActor () -> Bool = {
-            request == generation && owner == store.spaceID && owner == moments.activeSpace &&
+            request == generation && owner == store.spaceID && wp.space == store.spaceFileToken && owner == moments.activeSpace &&
             store.matchesAccount(user) && user.caseInsensitiveCompare(auth.effectiveUser) == .orderedSame &&
             moments.loadError == nil && E2EEKeychain.load(user: user) == pass
         }
@@ -526,7 +470,7 @@ private struct MomentComposerSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     tagSelector
                     editorBox
                     photoPickerButton
@@ -534,7 +478,7 @@ private struct MomentComposerSheet: View {
                         selectedImagesGrid
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("发布动态")
@@ -579,7 +523,7 @@ private struct MomentComposerSheet: View {
 
     private var tagSelector: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(tags, id: \.self) { t in
                     let isSelected = (tag == t)
                     Button {
@@ -587,8 +531,8 @@ private struct MomentComposerSheet: View {
                     } label: {
                         Text("#\(t)")
                             .font(DS.Typography.small)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, DS.Spacing.control)
+                            .padding(.vertical, DS.Spacing.tight)
                             .foregroundStyle(isSelected ? DS.Palette.text1 : DS.Palette.text3)
                             .background(isSelected ? DS.Palette.accentSoft : DS.Palette.card3)
                             .overlay(Rectangle().stroke(isSelected ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
@@ -605,24 +549,22 @@ private struct MomentComposerSheet: View {
             .foregroundStyle(DS.Palette.text1)
             .scrollContentBackground(.hidden)
             .frame(minHeight: 130)
-            .padding(10)
-            .background(DS.Palette.card3)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .padding(DS.Spacing.control)
+            .studyPanel(DS.Palette.card3)
     }
 
     private var photoPickerButton: some View {
         PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
             Label("添加配图（最多 6 张，自动压缩加密）", systemImage: "photo.on.rectangle.angled")
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
+                .padding(.vertical, DS.Spacing.control)
                 .foregroundStyle(DS.Palette.text2)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .studyPanel(DS.Palette.card3)
         }
     }
 
     private var selectedImagesGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6)], spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: DS.Spacing.tight)], spacing: DS.Spacing.tight) {
             ForEach(Array(images.enumerated()), id: \.offset) { idx, ui in
                 Image(uiImage: ui)
                     .resizable().scaledToFill()
@@ -632,9 +574,9 @@ private struct MomentComposerSheet: View {
                             images.remove(at: idx)
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(DS.Typography.micro.weight(.bold))
                                 .foregroundStyle(.white)
-                                .padding(4).background(Color.black.opacity(0.7))
+                                .padding(DS.Spacing.xs).background(Color.black.opacity(0.7))
                         }
                         .buttonStyle(.plain)
                     }
@@ -650,5 +592,58 @@ private struct MomentComposerSheet: View {
         let resized = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: newSize)) }
         guard let jpeg = resized.jpegData(compressionQuality: 0.72) else { return nil }
         return "data:image/jpeg;base64," + jpeg.base64EncodedString()
+    }
+}
+
+// Serial downsampling limits peak memory when several photos enter the viewport at once.
+private actor TimelineThumbnails {
+    static let shared = TimelineThumbnails()
+    private let cache = NSCache<NSString,UIImage>()
+
+    init() {
+        cache.totalCostLimit = 12 * 1_024 * 1_024
+        cache.countLimit = 48
+    }
+
+    func thumbnail(_ url:String) -> UIImage? {
+        guard !Task.isCancelled, !url.isEmpty, url.utf8.count < 12_000_000 else { return nil }
+        if let cached = cache.object(forKey:url as NSString) { return cached }
+        let text = url.split(separator:",", maxSplits:1).last ?? ""
+        guard let bytes = Data(base64Encoded:String(text)),
+              let source = CGImageSourceCreateWithData(bytes as CFData,nil) else {return nil}
+        let settings:[CFString:Any] = [
+            kCGImageSourceThumbnailMaxPixelSize:360, kCGImageSourceCreateThumbnailFromImageAlways:true,
+            kCGImageSourceCreateThumbnailWithTransform:true, kCGImageSourceShouldCacheImmediately:true
+        ]
+        guard !Task.isCancelled,
+              let cg = CGImageSourceCreateThumbnailAtIndex(source,0,settings as CFDictionary) else {return nil}
+        let image = UIImage(cgImage:cg)
+        cache.setObject(image,forKey:url as NSString,cost:cg.bytesPerRow*cg.height + url.utf8.count)
+        return image
+    }
+}
+
+private struct MomentThumbnail: View {
+    let value: String
+    @State private var image:UIImage?
+    @State private var failed=false
+    var body:some View {
+        DS.Palette.card3.frame(height:86)
+            .overlay {
+                if let image {
+                    Image(uiImage:image).resizable().scaledToFill()
+                } else if failed {
+                    Image(systemName:"photo.badge.exclamationmark").foregroundStyle(DS.Palette.text3)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius:DS.Layout.inset,style:.continuous))
+            .task(id:value) {
+                image=nil
+                failed=false
+                let next=await TimelineThumbnails.shared.thumbnail(value)
+                guard !Task.isCancelled else {return}
+                image=next
+                failed=next == nil
+            }
     }
 }

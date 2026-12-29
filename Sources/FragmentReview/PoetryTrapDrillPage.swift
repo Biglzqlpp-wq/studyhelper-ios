@@ -50,8 +50,8 @@ struct PoetryTrapDrillPage: View {
                subtitle: "专考每篇最容易写错偏旁丢 2 分的字，先在手写框真写一遍再掀开核对。",
                sideTop: "\(index + 1)/\(Self.bank.count)", sideBottom: "已稳 \(masteredIDs.count)", back: true) {
 
-            DSCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 12) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     HStack {
                         Text(current.title)
                             .font(DS.Typography.caption.weight(.bold))
@@ -64,7 +64,7 @@ struct PoetryTrapDrillPage: View {
                     }
 
                     Text(current.sentenceWithBlank)
-                        .font(.system(size: 19, weight: .bold))
+                        .font(DS.Typography.headline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                         .lineSpacing(6)
 
@@ -105,7 +105,7 @@ struct PoetryTrapDrillPage: View {
                     .frame(height: 160)
                     .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button("重写") {
                             strokes.removeAll()
                             activeStroke.removeAll()
@@ -122,7 +122,7 @@ struct PoetryTrapDrillPage: View {
                     }
 
                     if revealed {
-                        HStack(spacing: 14) {
+                        HStack(spacing: DS.Spacing.md) {
                             Text(current.answerChar)
                                 .font(.system(size: 46, weight: .bold))
                                 .foregroundStyle(DS.Palette.success)
@@ -130,7 +130,7 @@ struct PoetryTrapDrillPage: View {
                                 .background(DS.Palette.success.opacity(0.12))
                                 .overlay(Rectangle().stroke(DS.Palette.success.opacity(0.55), lineWidth: 1))
 
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("易混陷阱：常错写成「\(current.trapWrongChar)」")
                                     .font(DS.Typography.caption.weight(.bold))
                                     .foregroundStyle(DS.Palette.warning)
@@ -139,11 +139,11 @@ struct PoetryTrapDrillPage: View {
                                     .foregroundStyle(DS.Palette.text2)
                             }
                         }
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.card3)
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button("写错了，待会儿重考") {
                                 DSHaptics.tap()
                                 wrongIDs.insert(current.id)

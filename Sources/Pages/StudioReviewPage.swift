@@ -7,10 +7,10 @@ struct StudioSplitList: View {
     var save: ((Int) -> Void)? = nil
     var open: ((StudioDestination) -> Void)? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             ForEach(Array(record.splits.indices.reversed()), id: \.self) { i in
                 let x = record.splits[i]
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     HStack {
                         Text("第 \(x.number) \(record.isDrill ? "题" : "段") · \(x.label)").font(.subheadline.bold())
                             .foregroundStyle(x.mark == "ok" ? DS.Palette.text1 : DS.Palette.warning)
@@ -39,7 +39,7 @@ struct StudioSplitList: View {
     }
     private func question(_ q: StudioQuestion, result: StudioSplit) -> some View {
         DisclosureGroup("看原题") {
-            VStack(alignment:.leading, spacing:9) {
+            VStack(alignment:.leading, spacing:DS.Spacing.sm) {
                 Text(q.stem)
                 ForEach(q.options) { x in
                     Text(x.k + "　" + x.v)
@@ -52,7 +52,7 @@ struct StudioSplitList: View {
                     Button("回到地图") { open?(.geo(topic, q.atlasKey.flatMap { Int($0.suffix(1)) }, false)) }
                         .buttonStyle(LSButtonStyle(kind:.ghost))
                 }
-            }.padding(.vertical,8)
+            }.padding(.vertical,DS.Spacing.sm)
         }.tint(DS.Palette.brass).font(.footnote)
     }
 }
@@ -71,7 +71,7 @@ struct StudioReviewPage: View {
         NavigationStack {
             ScrollView {
                 if let s = studio.recent(store).first(where: { $0.id == recordID }) {
-                    VStack(alignment: .leading,spacing:15) {
+                    VStack(alignment: .leading,spacing:DS.Spacing.lg) {
                         Text(s.name).font(.title2.bold())
                         HStack {
                             Text("有效专注").font(.subheadline)
@@ -107,13 +107,13 @@ struct StudioReviewPage: View {
                         }
                         if !errorText.isEmpty { Text(errorText).font(.footnote).foregroundStyle(DS.Palette.warning) }
                         if !s.splits.isEmpty {
-                            DSCard(padding:14) {
+                            DSCard(padding:DS.Layout.gutter) {
                                 StudioSplitList(record:s,prior:studio.snapshot.records.first { $0.id == s.prior },
                                                 save: { i in reason = s.splits[i].note; selected = i },
                                                 open: { route = $0 })
                             }
                         }
-                    }.padding(18)
+                    }.padding(DS.Spacing.lg)
                 }
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
@@ -156,7 +156,7 @@ struct StudioMiniTimer: View {
         Group {
             if studio.presentedCount == 0 && !presenting && studio.scope == store.spaceFileToken,
                let text = current {
-                HStack(spacing:10) {
+                HStack(spacing:DS.Spacing.control) {
                     Button { presenting = true } label: {
                         VStack(alignment:.leading,spacing:1) {
                             if !compact { Text(text.title).font(.caption2).lineLimit(1).frame(maxWidth:144,alignment:.leading) }
@@ -171,7 +171,7 @@ struct StudioMiniTimer: View {
                         Image(systemName:compact ? "chevron.up" : "chevron.down").font(.caption).frame(width:23,height:36)
                     }.accessibilityLabel(compact ? "展开计时" : "收起计时")
                 }
-                .padding(.horizontal,10).padding(.vertical,4)
+                .padding(.horizontal,DS.Spacing.control).padding(.vertical,DS.Spacing.xs)
                 .background(DS.Palette.card, in: CutCornerShape(cut: 9))
                 .overlay(CutCornerShape(cut: 9).stroke(DS.Palette.brass.opacity(0.55)))
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
@@ -179,7 +179,7 @@ struct StudioMiniTimer: View {
                 .simultaneousGesture(DragGesture(minimumDistance:25).onEnded { x in
                     trailing = x.translation.width > 0
                 })
-                .padding(.horizontal,12).padding(.bottom,86)
+                .padding(.horizontal,DS.Spacing.md).padding(.bottom,86)
             } else { Color.clear.frame(width:0,height:0).allowsHitTesting(false) }
         }
         .frame(maxWidth:.infinity,alignment:trailing ? .trailing : .leading)

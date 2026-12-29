@@ -218,8 +218,8 @@ struct DocsPage: View {
 
     private var statusCard: some View {
         DSCard {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: DS.Spacing.control) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     LSCardHeader(kicker: "DOCS / 学习文档", tag: "SERVER")
                     Text("与网页端共用同一份文档列表。管理员把 PDF / DOCX 放进服务端 data\\docs 后，这里刷新即可看到。")
                         .font(DS.Typography.small)
@@ -231,7 +231,7 @@ struct DocsPage: View {
                     Task { await store.load() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(DS.Typography.caption.weight(.semibold))
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
             }
@@ -240,16 +240,16 @@ struct DocsPage: View {
 
     private var filterRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(store.subjects, id: \.self) { subject in
                     Button {
                         store.filter = subject
                     } label: {
                         Text(subject)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(store.filter == subject ? DS.Palette.text1 : DS.Palette.text4)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, DS.Spacing.control)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background {
                                 CutCornerShape(cut: 6)
                                     .fill(store.filter == subject ? DS.Palette.accentSoft : Color.clear)
@@ -272,9 +272,9 @@ struct DocsPage: View {
         Button {
             previewTarget = DocsPreviewTarget(item: item, format: item.preferredFormat)
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text(item.title)
                             .font(DS.Typography.bodyStrong)
                             .foregroundStyle(DS.Palette.text1)
@@ -293,20 +293,20 @@ struct DocsPage: View {
                         .font(DS.Typography.tag)
                         .tracking(0.8)
                         .foregroundStyle(item.hasPDF ? DS.Palette.accentBright : DS.Palette.cold)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, DS.Spacing.tight)
+                        .padding(.vertical, DS.Spacing.xxs)
                         .overlay {
                             Rectangle().stroke(DS.Palette.separator, lineWidth: 1)
                         }
                 }
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(item.formats, id: \.self) { format in
                         Text(format.uppercased())
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.text4)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, DS.Spacing.xs)
+                            .padding(.vertical, DS.Spacing.xxs)
                             .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }
                     }
                     Text([item.subject, item.dateText, item.sizeText].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -315,7 +315,7 @@ struct DocsPage: View {
                         .lineLimit(1)
                 }
             }
-            .padding(12)
+            .padding(DS.Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { CutCornerShape(cut: DS.Radius.cutSmall).fill(DS.Palette.card) }
             .overlay {
@@ -329,7 +329,7 @@ struct DocsPage: View {
 
     private var generateCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text("直接向 AI 提需求，服务端生成 PDF + DOCX 并自动归档。")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
@@ -337,9 +337,9 @@ struct DocsPage: View {
                 Button {
                     showCompose = true
                 } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Image(systemName: "wand.and.stars")
-                            .font(.system(size: 12))
+                            .font(DS.Typography.small)
                         Text("新建学习文档")
                     }
                     .frame(maxWidth: .infinity)
@@ -352,7 +352,7 @@ struct DocsPage: View {
 
     private var progressCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     Text(store.genError == nil ? "GENERATING / 生成中" : "FAILED / 生成失败")
                         .font(DS.Typography.label)
@@ -384,7 +384,7 @@ struct DocsPage: View {
 
     private func loadingCard(_ text: String) -> some View {
         DSCard {
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 ProgressView().tint(DS.Palette.accent)
                 Text(text)
                     .font(DS.Typography.small)
@@ -395,7 +395,7 @@ struct DocsPage: View {
 
     private func errorCard(_ message: String) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 Text(message)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
@@ -412,7 +412,7 @@ struct DocsPage: View {
 
     private var emptyCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Text("服务端还没有文档")
                     .font(DS.Typography.bodyStrong)
                     .foregroundStyle(DS.Palette.text2)
@@ -439,14 +439,14 @@ private struct DocsComposeSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     DSCard {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.control) {
                             fieldLabel("标题（可留空）")
                             TextField("例如：动量定理 · 复习讲义", text: $title)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .background(DS.Palette.card3)
                                 .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }
 
@@ -454,7 +454,7 @@ private struct DocsComposeSheet: View {
                             TextField("物理", text: $subject)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                                .padding(10)
+                                .padding(DS.Spacing.control)
                                 .background(DS.Palette.card3)
                                 .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }
 
@@ -469,11 +469,11 @@ private struct DocsComposeSheet: View {
                     }
 
                     DSCard {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             fieldLabel("具体需求")
                             TextEditor(text: $prompt)
                                 .frame(minHeight: 190)
-                                .padding(8)
+                                .padding(DS.Spacing.sm)
                                 .scrollContentBackground(.hidden)
                                 .background(DS.Palette.card3)
                                 .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }
@@ -555,19 +555,19 @@ struct DocsPreviewView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Spacing.md) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(DS.Typography.body.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel("返回")
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(target.item.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .lineLimit(1)
                 Text("\(target.format.uppercased()) · \(target.item.sizeText) · \(target.item.dateText)")
                     .font(DS.Typography.label)
@@ -580,15 +580,15 @@ struct DocsPreviewView: View {
                 Task { await share() }
             } label: {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(DS.Typography.caption.weight(.semibold))
                     .frame(width: 32, height: 32)
             }
             .accessibilityLabel("分享")
             .disabled(localURL == nil)
         }
         .foregroundStyle(DS.Palette.text1)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.sm)
         .background(Color(hex: 0x0A0B0E))
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -598,7 +598,7 @@ struct DocsPreviewView: View {
     @ViewBuilder
     private var content: some View {
         if loading {
-            VStack(spacing: 12) {
+            VStack(spacing: DS.Spacing.md) {
                 ProgressView().tint(DS.Palette.accent)
                 Text("正在下载文档…")
                     .font(DS.Typography.small)
@@ -606,7 +606,7 @@ struct DocsPreviewView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let errorText {
-            VStack(spacing: 14) {
+            VStack(spacing: DS.Spacing.md) {
                 Text(errorText)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text3)
@@ -619,7 +619,7 @@ struct DocsPreviewView: View {
                 }
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
-            .padding(24)
+            .padding(DS.Layout.section)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if target.format == "pdf", let pdfDocument {
             DocsPDFView(document: pdfDocument)
@@ -627,9 +627,9 @@ struct DocsPreviewView: View {
             DocsQuickLookView(url: localURL)
                 .background(Color.white)
         } else {
-            VStack(spacing: 10) {
+            VStack(spacing: DS.Spacing.control) {
                 Image(systemName: "doc")
-                    .font(.system(size: 32, weight: .light))
+                    .font(DS.Typography.feature.weight(.light))
                     .foregroundStyle(DS.Palette.text4)
                 Text("这份文档暂时没有可预览的格式")
                     .font(DS.Typography.bodyStrong)
@@ -640,16 +640,16 @@ struct DocsPreviewView: View {
     }
 
     private func errorBanner(_ message: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
+                .font(DS.Typography.micro)
                 .foregroundStyle(DS.Palette.danger)
             Text(message)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.danger.opacity(0.10))
     }
 

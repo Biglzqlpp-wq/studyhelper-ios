@@ -679,12 +679,12 @@ struct SprintPage: View {
     // MARK: 开局设定
 
     private var setupBody: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "SUBJECT / 科目",
                              tag: store.selectedSubject.isEmpty ? "未选" : store.selectedSubject)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(store.subjects) { subject in
                             Button {
                                 Task { await store.selectSubject(subject.name) }
@@ -698,7 +698,7 @@ struct SprintPage: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 HStack {
                     LSCardHeader(kicker: "RANGE / 范围", tag: "\(store.selectionCount) 项")
                     Spacer()
@@ -720,10 +720,10 @@ struct SprintPage: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "TIME / 时间", tag: store.useDeadline ? "截止" : "\(store.durationMin) 分钟")
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(store.durationsList, id: \.self) { minutes in
                             Button {
                                 store.durationMin = minutes
@@ -781,7 +781,7 @@ struct SprintPage: View {
     }
 
     private var pointPicker: some View {
-        DSCard(padding: 10) {
+        DSCard(padding: DS.Spacing.control) {
             VStack(spacing: 0) {
                 if store.points.isEmpty {
                     EmptyStateView(icon: "doc.text.magnifyingglass",
@@ -792,11 +792,11 @@ struct SprintPage: View {
                         Button {
                             store.togglePoint(row.name)
                         } label: {
-                            HStack(spacing: 9) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: store.selectedPoints.contains(row.name) ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 13))
+                                    .font(DS.Typography.caption)
                                     .foregroundStyle(store.selectedPoints.contains(row.name) ? DS.Palette.accent : DS.Palette.text5)
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(row.name)
                                         .font(DS.Typography.body)
                                         .foregroundStyle(DS.Palette.text1)
@@ -810,7 +810,7 @@ struct SprintPage: View {
                                     .font(DS.Typography.label)
                                     .foregroundStyle(row.empty || row.count == 0 ? DS.Palette.warning : DS.Palette.text4)
                             }
-                            .padding(.vertical, 8)
+                            .padding(.vertical, DS.Spacing.sm)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -824,7 +824,7 @@ struct SprintPage: View {
     }
 
     private var unitPicker: some View {
-        DSCard(padding: 10) {
+        DSCard(padding: DS.Spacing.control) {
             VStack(spacing: 0) {
                 if store.units.isEmpty {
                     EmptyStateView(icon: "text.book.closed",
@@ -835,11 +835,11 @@ struct SprintPage: View {
                         Button {
                             store.toggleUnit(unit.id)
                         } label: {
-                            HStack(spacing: 9) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: store.selectedUnits.contains(unit.id) ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 13))
+                                    .font(DS.Typography.caption)
                                     .foregroundStyle(store.selectedUnits.contains(unit.id) ? DS.Palette.accent : DS.Palette.text5)
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(unit.name)
                                         .font(DS.Typography.body)
                                         .foregroundStyle(DS.Palette.text1)
@@ -850,7 +850,7 @@ struct SprintPage: View {
                                 }
                                 Spacer(minLength: 4)
                             }
-                            .padding(.vertical, 9)
+                            .padding(.vertical, DS.Spacing.sm)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -867,11 +867,11 @@ struct SprintPage: View {
 
     private func sessionHeader(_ sprint: ExamSprint) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text(sprint.title)
-                            .font(.system(size: 16, weight: .bold))
+                            .font(DS.Typography.reading.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                         Text("\(sprint.subject) · 范围 \(sprint.scope.points.count) 考点 · 第 \(max(sprint.round, 0)) 轮")
                             .font(DS.Typography.label)
@@ -898,10 +898,10 @@ struct SprintPage: View {
     // MARK: 速览
 
     private func overviewBody(_ sprint: ExamSprint) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             LSSection(index: "01", title: "先过一遍", trailing: overviewSource(sprint.overview))
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Text(sprint.overview.text)
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text3)
@@ -917,9 +917,9 @@ struct SprintPage: View {
             if !sprint.overview.emptyPoints.isEmpty {
                 LSSection(index: "02", title: "题目待补", trailing: "\(sprint.overview.emptyPoints.count) 个")
                 DSCard {
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         ForEach(sprint.overview.emptyPoints) { point in
-                            HStack(spacing: 7) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 LSTag(text: "待补", tone: .rust)
                                 Text(point.name)
                                     .font(DS.Typography.small)
@@ -935,7 +935,7 @@ struct SprintPage: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     Task { await store.beginRound() }
                 } label: {
@@ -963,11 +963,11 @@ struct SprintPage: View {
     // MARK: 作答中
 
     private func testingBody(_ sprint: ExamSprint) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             if let round = store.latestRound {
                 LSSection(index: "01", title: "第 \(round.index) 轮", trailing: round.focusText)
                 DSCard {
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text(round.title)
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text1)
@@ -983,7 +983,7 @@ struct SprintPage: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     store.openPractice()
                 } label: {
@@ -1010,11 +1010,11 @@ struct SprintPage: View {
     // MARK: 复习中
 
     private func reviewingBody(_ sprint: ExamSprint) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             if let round = store.latestRound, round.submitted {
                 LSSection(index: "01", title: "本轮结果", trailing: "第 \(round.index) 轮")
                 DSCard {
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         LSStatStrip(items: [
                             .init(value: "\(round.objectiveCount)", label: "客观题"),
                             .init(value: "\(round.correct)", label: "答对"),
@@ -1027,7 +1027,7 @@ struct SprintPage: View {
                         }
                         let wrongItems = round.items.filter { $0.ok == false }
                         ForEach(wrongItems.prefix(5)) { item in
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text("第 \(item.no) 题 · \(item.point.isEmpty ? "未归类考点" : item.point)")
                                     .font(DS.Typography.small)
                                     .foregroundStyle(DS.Palette.text2)
@@ -1036,7 +1036,7 @@ struct SprintPage: View {
                                     .foregroundStyle(DS.Palette.danger)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }
@@ -1048,10 +1048,10 @@ struct SprintPage: View {
             if !sprint.weakPoints.isEmpty {
                 LSSection(index: "02", title: "要补的考点", trailing: "\(sprint.weakPoints.count) 个")
                 DSCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         ForEach(sprint.weakPoints) { point in
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(point.name)
                                         .font(DS.Typography.body)
                                         .foregroundStyle(DS.Palette.text1)
@@ -1068,7 +1068,7 @@ struct SprintPage: View {
                                 Spacer()
                                 LSTag(text: "重点", tone: .red)
                             }
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                         }
                         Text("下一轮会只围绕这些考点出题；做对后它们会自动退出薄弱名单。")
                             .font(DS.Typography.label)
@@ -1083,7 +1083,7 @@ struct SprintPage: View {
                     .lineSpacing(3)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     Task { await store.beginRound() }
                 } label: {
@@ -1107,11 +1107,11 @@ struct SprintPage: View {
     // MARK: 收尾小结
 
     private func summaryBody(_ sprint: ExamSprint) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             LSSection(index: "01", title: "收尾小结", trailing: sprint.summary?.source == "ai" ? "AI" : "本地")
             if let summary = sprint.summary {
                 DSCard {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         if !summary.text.isEmpty {
                             Text(summary.text)
                                 .font(DS.Typography.small)
@@ -1119,7 +1119,7 @@ struct SprintPage: View {
                                 .lineSpacing(4)
                         }
                         if !summary.advice.isEmpty {
-                            VStack(alignment: .leading, spacing: 5) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text("接下来怎么追")
                                     .font(DS.Typography.label)
                                     .tracking(1.4)
@@ -1139,8 +1139,8 @@ struct SprintPage: View {
                 DSCard {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(summary.coverage) { row in
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(row.name)
                                         .font(DS.Typography.small)
                                         .foregroundStyle(DS.Palette.text1)
@@ -1151,7 +1151,7 @@ struct SprintPage: View {
                                 Spacer()
                                 LSTag(text: coverageStatus(row), tone: coverageTone(row))
                             }
-                            .padding(.vertical, 8)
+                            .padding(.vertical, DS.Spacing.sm)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }
@@ -1162,9 +1162,9 @@ struct SprintPage: View {
                 if !summary.repeatedWrong.isEmpty {
                     LSSection(index: "03", title: "反复错的考点", trailing: "\(summary.repeatedWrong.count) 个")
                     DSCard {
-                        VStack(alignment: .leading, spacing: 7) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             ForEach(summary.repeatedWrong) { row in
-                                HStack(spacing: 7) {
+                                HStack(spacing: DS.Spacing.tight) {
                                     LSTag(text: "错 \(row.wrong)", tone: .red)
                                     Text(row.name)
                                         .font(DS.Typography.small)
@@ -1216,15 +1216,15 @@ struct SprintPage: View {
         Group {
             if sprint.rounds.count > 1 {
                 LSSection(index: "09", title: "轮次记录", trailing: "\(sprint.rounds.count) 轮")
-                DSCard(padding: 10) {
+                DSCard(padding: DS.Spacing.control) {
                     VStack(spacing: 0) {
                         ForEach(sprint.rounds.sorted { $0.index > $1.index }) { round in
-                            HStack(spacing: 9) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text("R\(round.index)")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                                     .foregroundStyle(DS.Palette.text5)
                                     .frame(width: 26, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 3) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text(round.focusText + " · \(round.count) 题")
                                         .font(DS.Typography.small)
                                         .foregroundStyle(DS.Palette.text2)
@@ -1234,7 +1234,7 @@ struct SprintPage: View {
                                 }
                                 Spacer()
                             }
-                            .padding(.vertical, 8)
+                            .padding(.vertical, DS.Spacing.sm)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }
@@ -1255,7 +1255,7 @@ struct SprintPage: View {
 
     private func loadingCard(_ text: String) -> some View {
         DSCard {
-            HStack(spacing: 9) {
+            HStack(spacing: DS.Spacing.sm) {
                 ProgressView().tint(DS.Palette.accent)
                 Text(text)
                     .font(DS.Typography.small)

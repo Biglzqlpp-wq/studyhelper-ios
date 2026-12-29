@@ -27,13 +27,12 @@ struct ShortVocabSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             TextEditor(text: $input)
-                .font(.system(size: 12, weight: .regular, design: .monospaced))
+                .font(DS.Typography.small.monospaced().weight(.regular))
                 .foregroundStyle(DS.Palette.text1)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 130)
-                .padding(8)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.sm)
+                .studyPanel(DS.Palette.card3)
 
             Button {
                 importWords()
@@ -53,15 +52,15 @@ struct ShortVocabSheet: View {
                 DSCard {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(words) { word in
-                            HStack(spacing: 8) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.sm) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                    HStack(spacing: DS.Spacing.tight) {
                                         Text(word.word)
-                                            .font(.system(size: 13, weight: .semibold))
+                                            .font(DS.Typography.caption.weight(.semibold))
                                             .foregroundStyle(DS.Palette.text1)
                                         if !word.phonetic.isEmpty {
                                             Text(word.phonetic)
-                                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                                .font(DS.Typography.micro.monospaced().weight(.medium))
                                                 .foregroundStyle(DS.Palette.text5)
                                         }
                                     }
@@ -75,13 +74,13 @@ struct ShortVocabSheet: View {
                                     remove(word)
                                 } label: {
                                     Image(systemName: "trash")
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(DS.Typography.small.weight(.medium))
                                         .foregroundStyle(DS.Palette.danger.opacity(0.85))
                                         .frame(width: 30, height: 30)
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.vertical, 6)
+                            .padding(.vertical, DS.Spacing.tight)
                             if let last = words.last, word.id != last.id {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)
                             }

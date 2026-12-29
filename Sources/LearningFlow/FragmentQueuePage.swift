@@ -150,11 +150,11 @@ struct FragmentQueuePage: View {
                         selection: $minutes)
 
             DSCard {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "QUEUE / 队列",
                                  tag: "\(done.count)/\(tasks.count) 今日完成")
                     LSProgressBar(value: tasks.isEmpty ? 0 : Double(done.count) / Double(tasks.count))
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Chip(text: "公式 \(tasks.filter { $0.kind == "公式" }.count)")
                         Chip(text: "单词 \(tasks.filter { $0.kind == "单词" }.count)")
                         Chip(text: "错题 \(tasks.filter { $0.kind == "错题" }.count)")
@@ -175,7 +175,7 @@ struct FragmentQueuePage: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     rotation += 1
                     tasks = FragmentQueueBuilder.build(store: store, rotation: rotation)
@@ -196,7 +196,7 @@ struct FragmentQueuePage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("怎么用")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -215,18 +215,18 @@ struct FragmentQueuePage: View {
         let isDone = done.contains(task.id)
         let isOpen = expanded.contains(task.id)
 
-        return DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        return DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Button {
                     if isOpen { expanded.remove(task.id) } else { expanded.insert(task.id) }
                 } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Text(task.kind)
                                 .font(DS.Typography.tag)
                                 .foregroundStyle(DS.Palette.accent)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 3)
+                                .padding(.horizontal, DS.Spacing.tight)
+                                .padding(.vertical, DS.Spacing.xxs)
                                 .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.5),
                                                             lineWidth: 1))
                             Text("\(task.minutes) 分钟")
@@ -258,13 +258,13 @@ struct FragmentQueuePage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text2)
                         .lineSpacing(4)
-                        .padding(9)
+                        .padding(DS.Spacing.sm)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.card3.opacity(0.35))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Button {
                         if isOpen { expanded.remove(task.id) } else { expanded.insert(task.id) }
                     } label: {
@@ -279,10 +279,10 @@ struct FragmentQueuePage: View {
                         done = FragmentQueueBuilder.doneIDs(store: store)
                     } label: {
                         Text(isDone ? "撤销完成" : "完成")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(isDone ? DS.Palette.text4 : .white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.md)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background(isDone ? DS.Palette.card3 : DS.Palette.accent)
                     }
                     .buttonStyle(.plain)

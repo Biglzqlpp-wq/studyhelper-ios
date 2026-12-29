@@ -562,7 +562,7 @@ struct BiliLocalPlayerView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: DS.Spacing.control) {
             Button {
                 player.pause()
                 dismiss()
@@ -571,12 +571,11 @@ struct BiliLocalPlayerView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(DS.Palette.text1)
                     .frame(width: 36, height: 36)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .studyPanel(DS.Palette.card3)
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text("本地原生播放器")
                     .font(DS.Typography.tag)
                     .foregroundStyle(DS.Palette.brass)
@@ -606,7 +605,7 @@ struct BiliLocalPlayerView: View {
                 }
             } label: {
                 let bv = curBVID
-                HStack(spacing: 4) {
+                HStack(spacing: DS.Spacing.xs) {
                     if offlineCache.downloadingBvid == bv {
                         ProgressView().scaleEffect(0.65)
                         Text("缓存中")
@@ -618,11 +617,10 @@ struct BiliLocalPlayerView: View {
                         Text("下载")
                     }
                 }
-                .font(.system(size: 10, weight: .semibold))
+                .font(DS.Typography.micro.weight(.semibold))
                 .foregroundStyle(offlineCache.isCached(bv) ? DS.Palette.success : DS.Palette.brass)
-                .padding(.horizontal, 8).padding(.vertical, 6)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.tight)
+                .studyPanel(DS.Palette.card3)
             }
             .buttonStyle(.plain)
             .disabled(activeStreamURL == nil && !offlineCache.isCached(curBVID))
@@ -632,16 +630,15 @@ struct BiliLocalPlayerView: View {
                 showWebFallback = true
             } label: {
                 Text("网页兜底")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
                     .foregroundStyle(DS.Palette.text2)
-                    .padding(.horizontal, 8).padding(.vertical, 6)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.tight)
+                    .studyPanel(DS.Palette.card3)
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, DS.Layout.gutter)
+        .padding(.vertical, DS.Spacing.sm)
         .background(DS.Palette.card)
         .overlay(alignment: .bottom) { Rectangle().fill(DS.Palette.separator).frame(height: 1) }
     }
@@ -694,9 +691,9 @@ struct BiliLocalPlayerView: View {
                     Text("▶▶ 2.0x 倍速快进中")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.black)
-                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.xs)
                         .background(DS.Palette.brass)
-                        .padding(.top, 14)
+                        .padding(.top, DS.Spacing.md)
                     Spacer()
                 }
                 .allowsHitTesting(false)
@@ -704,37 +701,37 @@ struct BiliLocalPlayerView: View {
 
             if let hint = dragSeekHint {
                 Text(hint)
-                    .font(.system(size: 15, weight: .bold, design: .monospaced))
+                    .font(DS.Typography.body.monospaced().weight(.bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .padding(.horizontal, DS.Layout.gutter).padding(.vertical, DS.Spacing.sm)
                     .background(Color.black.opacity(0.75))
                     .allowsHitTesting(false)
             }
 
             if loading {
-                VStack(spacing: 8) {
+                VStack(spacing: DS.Spacing.sm) {
                     ProgressView().tint(DS.Palette.brass)
                     Text("正在解析本地高清流与弹幕…")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.85))
                 }
-                .padding(14)
+                .padding(DS.Spacing.md)
                 .background(Color.black.opacity(0.65))
             }
 
             if let errorMsg, !loading {
-                VStack(spacing: 10) {
+                VStack(spacing: DS.Spacing.control) {
                     Text(errorMsg)
                         .font(.caption)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Button("重试解析") {
                             Task { await loadVideoAndPlay(seekTo: currentTime) }
                         }
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.black)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                         .background(DS.Palette.brass)
 
                         Button("使用内置网页播放") {
@@ -742,11 +739,11 @@ struct BiliLocalPlayerView: View {
                         }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                         .background(Color.white.opacity(0.2))
                     }
                 }
-                .padding(16)
+                .padding(DS.Layout.gutter)
                 .background(Color.black.opacity(0.78))
             }
 
@@ -759,7 +756,7 @@ struct BiliLocalPlayerView: View {
     private var controlsOverlay: some View {
         VStack(spacing: 0) {
             // 顶部控制条（全屏返回 + 清晰度 + 倍速 + 弹幕开关）
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 if isFullscreen {
                     Button {
                         withAnimation(.easeInOut(duration: 0.22)) { isFullscreen = false }
@@ -767,7 +764,7 @@ struct BiliLocalPlayerView: View {
                         Image(systemName: "chevron.backward")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
-                            .padding(8)
+                            .padding(DS.Spacing.sm)
                     }
                     Text(detail?.title ?? fallbackTitle)
                         .font(.caption.weight(.semibold))
@@ -781,13 +778,13 @@ struct BiliLocalPlayerView: View {
                     DSHaptics.tap()
                     danmakuEnabled.toggle()
                 } label: {
-                    HStack(spacing: 3) {
+                    HStack(spacing: DS.Spacing.xxs) {
                         Image(systemName: danmakuEnabled ? "captions.bubble.fill" : "captions.bubble")
                         Text(danmakuEnabled ? "弹幕开" : "弹幕关")
                     }
-                    .font(.system(size: 10, weight: .bold))
+                    .font(DS.Typography.micro.weight(.bold))
                     .foregroundStyle(danmakuEnabled ? DS.Palette.brass : .white.opacity(0.75))
-                    .padding(.horizontal, 7).padding(.vertical, 4)
+                    .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xs)
                     .background(Color.black.opacity(0.55))
                 }
                 .buttonStyle(.plain)
@@ -802,9 +799,9 @@ struct BiliLocalPlayerView: View {
                     }
                 } label: {
                     Text(String(format: "%.2gx", playbackRate))
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced().weight(.bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 7).padding(.vertical, 4)
+                        .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xs)
                         .background(Color.black.opacity(0.55))
                 }
 
@@ -821,14 +818,14 @@ struct BiliLocalPlayerView: View {
                         }
                     } label: {
                         Text(qualities.first(where: { $0.qn == currentQN })?.label ?? "清晰度")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 7).padding(.vertical, 4)
+                            .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xs)
                             .background(Color.black.opacity(0.55))
                     }
                 }
             }
-            .padding(.horizontal, 10).padding(.top, 8)
+            .padding(.horizontal, DS.Spacing.control).padding(.top, DS.Spacing.sm)
             .background(LinearGradient(colors: [Color.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom))
 
             Spacer()
@@ -837,16 +834,16 @@ struct BiliLocalPlayerView: View {
             HStack(spacing: 28) {
                 Button { seekBy(-10) } label: {
                     Image(systemName: "gobackward.10")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(DS.Typography.headline.weight(.semibold))
                         .foregroundStyle(.white)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(Color.black.opacity(0.45), in: Circle())
                 }
                 .buttonStyle(.plain)
 
                 Button { togglePlay() } label: {
                     Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 26, weight: .bold))
+                        .font(DS.Typography.display.weight(.bold))
                         .foregroundStyle(.black)
                         .frame(width: 52, height: 52)
                         .background(DS.Palette.brass, in: Circle())
@@ -855,9 +852,9 @@ struct BiliLocalPlayerView: View {
 
                 Button { seekBy(10) } label: {
                     Image(systemName: "goforward.10")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(DS.Typography.headline.weight(.semibold))
                         .foregroundStyle(.white)
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(Color.black.opacity(0.45), in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -866,7 +863,7 @@ struct BiliLocalPlayerView: View {
             Spacer()
 
             // 底部进度条 + 时间 + 画面比例 + 全屏
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Text(formatTime(currentTime))
                     .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
                     .foregroundStyle(.white)
@@ -890,7 +887,7 @@ struct BiliLocalPlayerView: View {
                     Image(systemName: fillMode == .resizeAspect ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.white)
-                        .padding(5)
+                        .padding(DS.Spacing.xs)
                 }
                 .buttonStyle(.plain)
 
@@ -901,11 +898,11 @@ struct BiliLocalPlayerView: View {
                     Image(systemName: isFullscreen ? "arrow.down.forward.and.arrow.up.backward" : "viewfinder")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
-                        .padding(5)
+                        .padding(DS.Spacing.xs)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 10).padding(.bottom, 8).padding(.top, 4)
+            .padding(.horizontal, DS.Spacing.control).padding(.bottom, DS.Spacing.sm).padding(.top, DS.Spacing.xs)
             .background(LinearGradient(colors: [.clear, Color.black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
         }
     }
@@ -950,14 +947,14 @@ struct BiliLocalPlayerView: View {
                 commentsScroll
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.md) {
                         // 标题与 UP 主信息
-                        DSCard(padding: 14) {
-                            VStack(alignment: .leading, spacing: 8) {
+                        DSCard(padding: DS.Layout.gutter) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                                 Text(detail?.title ?? fallbackTitle)
                                     .font(.subheadline.weight(.bold))
                                     .foregroundStyle(DS.Palette.text1)
-                                HStack(spacing: 10) {
+                                HStack(spacing: DS.Spacing.control) {
                                     Label(detail?.author ?? fallbackAuthor, systemImage: "person.circle.fill")
                                         .foregroundStyle(DS.Palette.brass)
                                     if let d = detail {
@@ -982,7 +979,7 @@ struct BiliLocalPlayerView: View {
                                     Text("弹幕 \(danmakuList.count)")
                                         .foregroundStyle(DS.Palette.cold)
                                 }
-                                .font(.system(size: 11, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced())
                                 .foregroundStyle(DS.Palette.text3)
 
                                 // 官方同款 4 列一键三连 + 分享互动条
@@ -1023,11 +1020,11 @@ struct BiliLocalPlayerView: View {
                                     }
                                     if let shareURL = URL(string: "https://www.bilibili.com/video/\(curBVID)") {
                                         ShareLink(item: shareURL) {
-                                            VStack(spacing: 4) {
+                                            VStack(spacing: DS.Spacing.xs) {
                                                 Image(systemName: "square.and.arrow.up")
-                                                    .font(.system(size: 16, weight: .semibold))
+                                                    .font(DS.Typography.reading.weight(.semibold))
                                                 Text("分享")
-                                                    .font(.system(size: 10, weight: .medium))
+                                                    .font(DS.Typography.micro.weight(.medium))
                                             }
                                             .foregroundStyle(DS.Palette.text2)
                                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -1035,11 +1032,11 @@ struct BiliLocalPlayerView: View {
                                         .buttonStyle(.plain)
                                     }
                                 }
-                                .padding(.top, 6)
+                                .padding(.top, DS.Spacing.tight)
 
                                 if let actionToast {
                                     Text(actionToast)
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(DS.Typography.micro.weight(.semibold))
                                         .foregroundStyle(DS.Palette.brass)
                                 }
 
@@ -1056,13 +1053,13 @@ struct BiliLocalPlayerView: View {
                         // 官方同款：相关推荐视频流（点击原地无缝切换播放）
                         if !relatedVideos.isEmpty {
                             LSSection(index: "02", title: "相关推荐", trailing: "\(relatedVideos.count) 条")
-                            VStack(spacing: 8) {
+                            VStack(spacing: DS.Spacing.sm) {
                                 ForEach(relatedVideos) { rv in
                                     Button {
                                         DSHaptics.tap()
                                         switchToVideo(rv)
                                     } label: {
-                                        HStack(alignment: .top, spacing: 10) {
+                                        HStack(alignment: .top, spacing: DS.Spacing.control) {
                                             AsyncImage(url: rv.coverURL) { phase in
                                                 if case .success(let img) = phase {
                                                     img.resizable().scaledToFill()
@@ -1074,28 +1071,27 @@ struct BiliLocalPlayerView: View {
                                             .clipped()
                                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 0.8))
 
-                                            VStack(alignment: .leading, spacing: 4) {
+                                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                                 Text(rv.title)
                                                     .font(.caption.weight(.semibold))
                                                     .foregroundStyle(DS.Palette.text1)
                                                     .lineLimit(2)
                                                     .multilineTextAlignment(.leading)
                                                 Text(rv.author)
-                                                    .font(.system(size: 10.5))
+                                                    .font(DS.Typography.micro)
                                                     .foregroundStyle(DS.Palette.text3)
                                                     .lineLimit(1)
-                                                HStack(spacing: 8) {
+                                                HStack(spacing: DS.Spacing.sm) {
                                                     Text("▶ \(rv.viewsText)")
                                                     Text(rv.durationText)
                                                 }
-                                                .font(.system(size: 10, design: .monospaced))
+                                                .font(DS.Typography.micro.monospaced())
                                                 .foregroundStyle(DS.Palette.text4)
                                             }
                                             Spacer(minLength: 0)
                                         }
-                                        .padding(8)
-                                        .background(DS.Palette.card)
-                                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                                        .padding(DS.Spacing.sm)
+                                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -1106,7 +1102,7 @@ struct BiliLocalPlayerView: View {
                         if let pages = detail?.pages, pages.count > 1 {
                             LSSection(index: "01", title: "分集选集", trailing: "共 \(pages.count) P")
                             ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     ForEach(pages) { ep in
                                         let active = (selectedEpisode?.cid == ep.cid)
                                         Button {
@@ -1114,9 +1110,9 @@ struct BiliLocalPlayerView: View {
                                             selectedEpisode = ep
                                             Task { await switchEpisode(ep) }
                                         } label: {
-                                            VStack(alignment: .leading, spacing: 2) {
+                                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                                 Text("P\(ep.page)")
-                                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                                    .font(DS.Typography.micro.monospaced().weight(.bold))
                                                     .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text3)
                                                 Text(ep.part)
                                                     .font(.caption.weight(.medium))
@@ -1124,7 +1120,7 @@ struct BiliLocalPlayerView: View {
                                                     .lineLimit(1)
                                             }
                                             .frame(maxWidth: 140, alignment: .leading)
-                                            .padding(.horizontal, 10).padding(.vertical, 8)
+                                            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.sm)
                                             .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
                                             .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                                         }
@@ -1135,7 +1131,7 @@ struct BiliLocalPlayerView: View {
                         }
                     }
                     .padding(.horizontal, DS.Spacing.page)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, DS.Spacing.md)
                 }
             }
         }
@@ -1143,14 +1139,13 @@ struct BiliLocalPlayerView: View {
 
     private var commentsScroll: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
+            LazyVStack(alignment: .leading, spacing: DS.Spacing.control) {
                 // 官方同款：发评论输入框
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     TextField(biliAuth.isLoggedIn ? "发一条友善的评论…" : "登录后可发表评论", text: $newCommentText)
                         .font(.caption)
-                        .padding(.horizontal, 10).frame(height: 36)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(.horizontal, DS.Spacing.control).frame(height: 36)
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                         .disabled(!biliAuth.isLoggedIn || sendingComment)
 
                     Button {
@@ -1175,7 +1170,7 @@ struct BiliLocalPlayerView: View {
                         Text(sendingComment ? "发送中" : "发送")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.black)
-                            .padding(.horizontal, 12).frame(height: 36)
+                            .padding(.horizontal, DS.Spacing.md).frame(height: 36)
                             .background(biliAuth.isLoggedIn && !newCommentText.trimmingCharacters(in: .whitespaces).isEmpty ? DS.Palette.brass : DS.Palette.card3)
                     }
                     .buttonStyle(.plain)
@@ -1190,7 +1185,7 @@ struct BiliLocalPlayerView: View {
                     }
                     .padding(.vertical, 30)
                 } else if comments.isEmpty {
-                    VStack(spacing: 8) {
+                    VStack(spacing: DS.Spacing.sm) {
                         Text("暂无评论或接口限流")
                             .font(.caption)
                             .foregroundStyle(DS.Palette.text3)
@@ -1206,9 +1201,9 @@ struct BiliLocalPlayerView: View {
                     .padding(.vertical, 32)
                 } else {
                     ForEach(comments) { c in
-                        DSCard(padding: 11) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 8) {
+                        DSCard(padding: DS.Spacing.control) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     AsyncImage(url: c.avatarURL) { phase in
                                         if case .success(let img) = phase {
                                             img.resizable().scaledToFill()
@@ -1223,34 +1218,34 @@ struct BiliLocalPlayerView: View {
                                         Text(c.author)
                                             .font(.caption.weight(.bold))
                                             .foregroundStyle(DS.Palette.brass)
-                                        HStack(spacing: 6) {
+                                        HStack(spacing: DS.Spacing.tight) {
                                             Text(c.timeText)
                                             if !c.location.isEmpty { Text(c.location) }
                                         }
-                                        .font(.system(size: 9.5))
+                                        .font(DS.Typography.micro)
                                         .foregroundStyle(DS.Palette.text4)
                                     }
                                     Spacer()
                                     Label("\(c.likes)", systemImage: "hand.thumbsup")
-                                        .font(.system(size: 10, design: .monospaced))
+                                        .font(DS.Typography.micro.monospaced())
                                         .foregroundStyle(DS.Palette.text3)
                                 }
 
                                 Text(c.content)
-                                    .font(.system(size: 13))
+                                    .font(DS.Typography.caption)
                                     .foregroundStyle(DS.Palette.text1)
                                     .lineSpacing(4)
 
                                 if !c.subReplies.isEmpty {
-                                    VStack(alignment: .leading, spacing: 4) {
+                                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                         ForEach(c.subReplies, id: \.self) { sub in
                                             Text(sub)
-                                                .font(.system(size: 11.5))
+                                                .font(DS.Typography.small)
                                                 .foregroundStyle(DS.Palette.text2)
                                                 .lineLimit(2)
                                         }
                                     }
-                                    .padding(8)
+                                    .padding(DS.Spacing.sm)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(DS.Palette.card3)
                                 }
@@ -1260,7 +1255,7 @@ struct BiliLocalPlayerView: View {
                 }
             }
             .padding(.horizontal, DS.Spacing.page)
-            .padding(.vertical, 12)
+            .padding(.vertical, DS.Spacing.md)
         }
     }
 
@@ -1283,11 +1278,11 @@ struct BiliLocalPlayerView: View {
             DSHaptics.tap()
             action()
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: DS.Spacing.xs) {
                 Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(DS.Typography.reading.weight(.semibold))
                 Text(label)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(DS.Typography.micro.weight(.medium))
             }
             .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text2)
             .frame(maxWidth: .infinity, minHeight: 44)

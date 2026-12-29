@@ -74,8 +74,8 @@ struct KnowledgeLibrary: View {
                 if let old = rows.first(where:{ $0.id == recent }), query.isEmpty, scope == "全部", subject == "全科" {
                     topicLink(old, prefix:"继续上次")
                 }
-                DSCard(padding:12) {
-                    VStack(alignment:.leading,spacing:10) {
+                DSCard(padding:DS.Spacing.md) {
+                    VStack(alignment:.leading,spacing:DS.Spacing.control) {
                         HStack {
                             Image(systemName:"magnifyingglass").foregroundStyle(DS.Palette.accent)
                             TextField("考点、单元或关键词",text:$query).submitLabel(.search)
@@ -101,7 +101,7 @@ struct KnowledgeLibrary: View {
                 }
                 NavigationLink { KnowledgeGridPage() } label: {
                     Label("查看同步的考点掌握记录",systemImage:"chart.bar.xaxis")
-                }.padding(.vertical,6)
+                }.padding(.vertical,DS.Spacing.tight)
             }
         }
         .task(id:reload) {
@@ -130,12 +130,12 @@ struct KnowledgeLibrary: View {
 
     private func filters(_ values: [String], selection: Binding<String>) -> some View {
         ScrollView(.horizontal,showsIndicators:false) {
-            HStack(spacing:6) {
+            HStack(spacing:DS.Spacing.tight) {
                 ForEach(values,id:\.self) { value in
                     let on = selection.wrappedValue == value
                     Button(value) { selection.wrappedValue = value }
                         .font(.subheadline.weight(.medium))
-                        .padding(.horizontal,10).frame(minHeight:38)
+                        .padding(.horizontal,DS.Spacing.control).frame(minHeight:38)
                         .foregroundStyle(on ? DS.Palette.accent : DS.Palette.text2)
                         .overlay(Rectangle().stroke(on ? DS.Palette.accent : DS.Palette.separator))
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -149,7 +149,7 @@ struct KnowledgeLibrary: View {
             NativeTopicPage(item:item,rows:rows,account:account)
         } label: {
             HStack {
-                VStack(alignment:.leading,spacing:6) {
+                VStack(alignment:.leading,spacing:DS.Spacing.tight) {
                     Text([prefix,item.subject,item.chapter].filter{ !$0.isEmpty }.joined(separator:"  /  "))
                         .font(.caption).foregroundStyle(DS.Palette.text3).lineLimit(2)
                     Text(item.title).font(.headline).foregroundStyle(DS.Palette.text1).multilineTextAlignment(.leading)
@@ -157,7 +157,7 @@ struct KnowledgeLibrary: View {
                 Spacer()
                 if saved.contains(item.id) { Image(systemName:"bookmark.fill").foregroundStyle(DS.Palette.accent) }
                 Image(systemName:"chevron.right").foregroundStyle(DS.Palette.text3)
-            }.padding(.vertical,13).contentShape(Rectangle())
+            }.padding(.vertical,DS.Spacing.md).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }

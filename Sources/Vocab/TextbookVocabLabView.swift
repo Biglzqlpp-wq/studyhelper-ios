@@ -367,15 +367,15 @@ struct TextbookVocabLabView: View {
     }
 
     private var selectorSection: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 12) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Text("1. 选择教材、册次与单元")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
 
                 // 教材版本
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ForEach(TextbookVocabCatalog.editions) { ed in
                             let on = ed.id == currentEdition.id
                             Button(ed.name) {
@@ -385,7 +385,7 @@ struct TextbookVocabLabView: View {
                             }
                             .font(.system(size: 12.5, weight: on ? .bold : .medium))
                             .foregroundStyle(on ? .white : DS.Palette.text2)
-                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                             .background(on ? DS.Palette.accent : DS.Palette.card3)
                             .clipShape(Capsule())
                         }
@@ -394,7 +394,7 @@ struct TextbookVocabLabView: View {
 
                 // 册次
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(currentEdition.volumes) { vol in
                             let on = vol.id == currentVolume.id
                             Button(vol.name) {
@@ -403,9 +403,9 @@ struct TextbookVocabLabView: View {
                             }
                             .font(.system(size: 12, weight: on ? .bold : .medium))
                             .foregroundStyle(on ? Color.black : DS.Palette.text2)
-                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                             .background(on ? DS.Palette.brass : DS.Palette.card3)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                     }
                 }
@@ -424,20 +424,20 @@ struct TextbookVocabLabView: View {
                         Spacer()
                         Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(DS.Palette.text3)
                     }
-                    .padding(11)
+                    .padding(DS.Spacing.control)
                     .background(DS.Palette.card3)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
 
                 // 认知组块大小（米勒 7±2 法则）
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     Text("单组词量").font(.caption.weight(.semibold)).foregroundStyle(DS.Palette.text3)
                     ForEach([(7, "7 词(推荐)"), (10, "10 词"), (99, "整单元")], id: \.0) { pair in
                         let on = chunkSize == pair.0
                         Button(pair.1) { chunkSize = pair.0 }
                             .font(.system(size: 11.5, weight: on ? .bold : .medium))
                             .foregroundStyle(on ? .white : DS.Palette.text2)
-                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.xs)
                             .background(on ? DS.Palette.accent : DS.Palette.card3)
                             .clipShape(Capsule())
                     }
@@ -454,7 +454,7 @@ struct TextbookVocabLabView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(.white)
                     .background(DS.Palette.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .buttonStyle(.plain)
 
@@ -472,7 +472,7 @@ struct TextbookVocabLabView: View {
                     .frame(maxWidth: .infinity, minHeight: 40)
                     .foregroundStyle(DS.Palette.brass)
                     .background(DS.Palette.card3)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .buttonStyle(.plain)
             }
@@ -480,8 +480,8 @@ struct TextbookVocabLabView: View {
     }
 
     private var unitPreviewSection: some View {
-        DSCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
+        DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     Text("本单元词表预习（轻点发音）").font(.subheadline.weight(.bold)).foregroundStyle(DS.Palette.text1)
                     Spacer()
@@ -491,16 +491,16 @@ struct TextbookVocabLabView: View {
                     Button {
                         SpeechPlayer.shared.speak(item.word, style: .word)
                     } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(item.word).font(.system(size: 14.5, weight: .bold)).foregroundStyle(DS.Palette.text1)
+                        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
+                            Text(item.word).font(DS.Typography.body.weight(.bold)).foregroundStyle(DS.Palette.text1)
                             if !item.phonetic.isEmpty {
-                                Text(item.phonetic).font(.system(size: 11)).foregroundStyle(DS.Palette.text4)
+                                Text(item.phonetic).font(DS.Typography.micro).foregroundStyle(DS.Palette.text4)
                             }
                             Spacer()
-                            Text(item.cn).font(.system(size: 12.5)).foregroundStyle(DS.Palette.text2).lineLimit(1)
+                            Text(item.cn).font(DS.Typography.small).foregroundStyle(DS.Palette.text2).lineLimit(1)
                             Image(systemName: "speaker.wave.2.fill").font(.caption2).foregroundStyle(DS.Palette.brass)
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, DS.Spacing.tight)
                     }
                     .buttonStyle(.plain)
                     Divider().opacity(0.25)
@@ -513,8 +513,8 @@ struct TextbookVocabLabView: View {
     private var testingSection: some View {
         if steps.indices.contains(cursor) {
             let step = steps[cursor]
-            DSCard(padding: 16) {
-                VStack(alignment: .leading, spacing: 14) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     testingHeader(step: step)
                     switch step.stage {
                     case .recognition:
@@ -526,12 +526,12 @@ struct TextbookVocabLabView: View {
                     }
                     if let fb = feedbackText {
                         Text(fb)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(DS.Typography.caption.weight(.semibold))
                             .foregroundStyle(feedbackOK ? DS.Palette.success : DS.Palette.danger)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background((feedbackOK ? DS.Palette.success : DS.Palette.danger).opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                 }
             }
@@ -547,7 +547,7 @@ struct TextbookVocabLabView: View {
             }
         }()
         let progress = Double(cursor) / Double(max(1, steps.count))
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             HStack {
                 Text(label).font(.caption.weight(.bold)).foregroundStyle(DS.Palette.brass)
                 Spacer()
@@ -559,9 +559,9 @@ struct TextbookVocabLabView: View {
     }
 
     private func recognitionStageView(step: PsychStep) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             HStack {
-                Text(step.item.word).font(.system(size: 26, weight: .bold)).foregroundStyle(DS.Palette.text1)
+                Text(step.item.word).font(DS.Typography.display.weight(.bold)).foregroundStyle(DS.Palette.text1)
                 Spacer()
                 Button { SpeechPlayer.shared.speak(step.item.word, style: .word) } label: {
                     Image(systemName: "speaker.wave.2.fill").font(.title3).foregroundStyle(DS.Palette.brass)
@@ -580,9 +580,9 @@ struct TextbookVocabLabView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(DS.Palette.text1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                        .padding(DS.Spacing.md)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .buttonStyle(.plain)
             }
@@ -590,9 +590,9 @@ struct TextbookVocabLabView: View {
     }
 
     private func jolStageView(step: PsychStep) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             HStack {
-                Text(step.item.cn).font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Palette.text1)
+                Text(step.item.cn).font(DS.Typography.title.weight(.bold)).foregroundStyle(DS.Palette.text1)
                 Spacer()
                 Button { SpeechPlayer.shared.speak(step.item.word, style: .word) } label: {
                     Label("听音", systemImage: "speaker.wave.2.fill").font(.caption.bold()).foregroundStyle(DS.Palette.brass)
@@ -602,25 +602,25 @@ struct TextbookVocabLabView: View {
                 .font(.caption).foregroundStyle(DS.Palette.text3)
 
             if jolChoice == nil {
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     jolButton(title: "很有把握", code: "high", tint: DS.Palette.success)
                     jolButton(title: "有点模糊", code: "mid", tint: DS.Palette.brass)
                     jolButton(title: "完全忘了", code: "low", tint: DS.Palette.danger)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("正确答案：\(step.item.word)").font(.title3.bold()).foregroundStyle(DS.Palette.brass)
                         if !step.item.example.isEmpty {
                             Text(step.item.example).font(.caption).foregroundStyle(DS.Palette.text3)
                         }
                     }
-                    .padding(12)
+                    .padding(DS.Spacing.md)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(DS.Palette.card3)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         Button("✓ 我刚才想对了") {
                             if jolChoice == "low" { scheduleRetest(item: step.item, reason: "低信心巩固") }
                             advanceStep()
@@ -628,7 +628,7 @@ struct TextbookVocabLabView: View {
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)
                         .background(DS.Palette.success)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
                         Button("✗ 其实想错了") {
                             if jolChoice == "high" && !overconfident.contains(step.item.word) {
@@ -641,7 +641,7 @@ struct TextbookVocabLabView: View {
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)
                         .background(DS.Palette.danger)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     .font(.subheadline.bold())
                     .buttonStyle(.plain)
@@ -658,18 +658,18 @@ struct TextbookVocabLabView: View {
                 SpeechPlayer.shared.speak(steps[cursor].item.word, style: .word)
             }
         }
-        .font(.system(size: 12.5, weight: .bold))
+        .font(DS.Typography.small.weight(.bold))
         .foregroundStyle(tint)
         .frame(maxWidth: .infinity, minHeight: 42)
         .background(tint.opacity(0.14))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
         .buttonStyle(.plain)
     }
 
     private func productionStageView(step: PsychStep) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             HStack {
-                Text(step.item.cn).font(.system(size: 22, weight: .bold)).foregroundStyle(DS.Palette.text1)
+                Text(step.item.cn).font(DS.Typography.title.weight(.bold)).foregroundStyle(DS.Palette.text1)
                 Spacer()
                 Button { SpeechPlayer.shared.speak(step.item.word, style: .word) } label: {
                     Label("再听一遍", systemImage: "speaker.wave.2.fill").font(.caption.bold()).foregroundStyle(DS.Palette.brass)
@@ -681,25 +681,25 @@ struct TextbookVocabLabView: View {
             TextField("输入完整英文拼写", text: $spellInput)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .padding(12)
+                .padding(DS.Spacing.md)
                 .background(DS.Palette.card3)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 .onSubmit { submitSpell(step: step) }
 
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Button("提交检验") { submitSpell(step: step) }
                     .font(.subheadline.bold())
                     .frame(maxWidth: .infinity, minHeight: 42)
                     .foregroundStyle(.white)
                     .background(DS.Palette.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
 
                 Button("忘了/看答案") { finishProduction(step: step, ok: false) }
                     .font(.subheadline.weight(.semibold))
                     .frame(width: 112, height: 42)
                     .foregroundStyle(DS.Palette.text2)
                     .background(DS.Palette.card3)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
             }
             .buttonStyle(.plain)
         }
@@ -707,21 +707,21 @@ struct TextbookVocabLabView: View {
 
     private var reportSection: some View {
         let avgRt = rtSamples.isEmpty ? "—" : String(format: "%.1fs", rtSamples.reduce(0, +) / Double(rtSamples.count))
-        return DSCard(padding: 16) {
-            VStack(alignment: .leading, spacing: 12) {
+        return DSCard(padding: DS.Layout.gutter) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 Text("心理学四阶记忆体检报告")
                     .font(.headline)
                     .foregroundStyle(DS.Palette.brass)
                 Text("\(currentEdition.name) · \(currentVolume.name) · \(currentUnit.name)")
                     .font(.caption).foregroundStyle(DS.Palette.text3)
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     reportStat(title: "本轮拼对", val: "\(passedWords.count)/\(sessionWords.count)")
                     reportStat(title: "平均提取耗时", val: avgRt)
                     reportStat(title: "眼熟陷阱词", val: "\(overconfident.count)")
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("• 熟悉感错觉（高信心却答错）：\(overconfident.isEmpty ? "无（元认知校准准确）" : overconfident.joined(separator: ", "))")
                     Text("• 可再巩固（按词长参考用时）：\(slowWords.isEmpty ? "无" : slowWords.joined(separator: ", "))")
                     Text("• 已排入遗忘曲线巩固：\(wrongWords.isEmpty ? "全部通过" : wrongWords.joined(separator: ", "))")
@@ -741,7 +741,7 @@ struct TextbookVocabLabView: View {
                     }
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     if !wrongWords.isEmpty {
                         Button("专项重测薄弱词 (\(wrongWords.count))") {
                             let weak = sessionWords.filter { wrongWords.contains($0.word) }
@@ -751,14 +751,14 @@ struct TextbookVocabLabView: View {
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(.white)
                         .background(DS.Palette.accent)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                     }
                     Button("返回选单元") { phase = .browse }
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(DS.Palette.text1)
                         .background(DS.Palette.card3)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                 }
                 .buttonStyle(.plain)
             }
@@ -766,14 +766,14 @@ struct TextbookVocabLabView: View {
     }
 
     private func reportStat(title: String, val: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11)).foregroundStyle(DS.Palette.text3)
-            Text(val).font(.system(size: 17, weight: .bold, design: .monospaced)).foregroundStyle(DS.Palette.text1)
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+            Text(title).font(DS.Typography.micro).foregroundStyle(DS.Palette.text3)
+            Text(val).font(DS.Typography.reading.monospaced().weight(.bold)).foregroundStyle(DS.Palette.text1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.card3)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
     }
 
     // MARK: - 检验状态机逻辑

@@ -206,6 +206,7 @@ final class CS2MatchStore: ObservableObject {
 
     private let cacheURL = URL.cachesDirectory.appendingPathComponent("study-cs2-matches-v2.json")
     private var lastAttempt: Date?
+    @Published private(set) var origin = "本机快照"
     private var gameStatsCache: [Int: (stats: [CS2PlayerStat], fetchedAt: Date)] = [:]
 
     private var statsIndex: (Date, [CS2MatchItem])?
@@ -222,11 +223,28 @@ final class CS2MatchStore: ObservableObject {
     }()
 
     private init() {
-        if let data = try? Data(contentsOf: cacheURL),
-           let saved = try? JSONDecoder().decode(CachedMatches.self, from: data) {
-            matches = saved.matches
-            lastUpdated = saved.updated
+        let path=cacheURL
+        Task {
+            let saved=await Task.detached(priority:.utility) { () -> CachedMatches? in
+                guard let data=try? Data(contentsOf:path),data.count<4_000_000 else {return nil}
+                return try? JSONDecoder().decode(CachedMatches.self,from:data)
+            }.value
+            if let saved, lastUpdated == nil {
+                matches=saved.matches
+                lastUpdated=saved.updated
+                if Date().timeIntervalSince(saved.updated)>180 {errorMessage="本机快照，比分可能已变化"}
+            }
         }
+    }
+
+    private func bulletin() async -> (rows:[CS2MatchItem], date:Date, origin:String)? {
+        guard let url=URL(string:"https://fxerly.asia:8443/cs2/schedule.json") else {return nil}
+        var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:2.5)
+        req.setValue("application/json",forHTTPHeaderField:"Accept")
+        guard let (data,response)=try? await Self.session.data(for:req),
+              (response as? HTTPURLResponse)?.statusCode==200, response.url?.host==url.host,
+              !Task.isCancelled else {return nil}
+        return MatchBulletin.parse(data,now:Date())
     }
 
     private struct CachedMatches: Codable {
@@ -243,8 +261,23 @@ final class CS2MatchStore: ObservableObject {
         errorMessage = nil
         defer { loading = false }
 
-        var merged = await fetchFrom5EPlay()
-        if merged.isEmpty && !Task.isCancelled { merged = await fetchFromBiliEsports() }
+        let relay = await bulletin()
+        let fresh = relay.map { now.timeIntervalSince($0.date) <= 180 } ?? false
+        var merged: [CS2MatchItem] = []
+        var observed = now
+        var label = "5EPlay"
+        if !fresh && !Task.isCancelled {
+            merged=await fetchFrom5EPlay()
+            if merged.isEmpty && !Task.isCancelled {
+                label="哔哩哔哩电竞"
+                merged=await fetchFromBiliEsports()
+            }
+        }
+        if merged.isEmpty, let feed=relay, feed.date >= (lastUpdated ?? .distantPast) {
+            merged=feed.rows
+            observed=feed.date
+            label=feed.origin
+        }
         if Task.isCancelled { lastAttempt = nil; return }
         var seen = Set<String>()
         merged = merged.filter { seen.insert($0.id).inserted }
@@ -261,10 +294,14 @@ final class CS2MatchStore: ObservableObject {
                 return a.timestamp > b.timestamp
             }
             matches = merged
-            lastUpdated = Date()
-            if let enc = try? JSONEncoder().encode(CachedMatches(matches: merged, updated: Date())) {
-                try? enc.write(to: cacheURL, options: .atomic)
-            }
+            lastUpdated = observed
+            origin = label
+            if now.timeIntervalSince(observed)>180 {errorMessage="赛程快照，比分可能已变化"}
+            let saved=CachedMatches(matches:merged, updated:observed)
+            let path=cacheURL
+            await Task.detached(priority:.utility) {
+                if let enc=try? JSONEncoder().encode(saved) {try? enc.write(to:path,options:.atomic)}
+            }.value
             return
         }
 
@@ -884,20 +921,20 @@ struct CS2MatchCenterView: View {
             }
 
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: DS.Spacing.md) {
                     kpiStrip(live: liveCount, upcoming: upcomingCount, finished: finishedCount)
                     HStack {
                         if let stamp = store.lastUpdated {
-                            Text("\(all.first?.id.hasPrefix("5e-") == true ? "5EPlay" : "赛事快照") · \(stamp.formatted(date: .abbreviated, time: .shortened))")
+                            Text("\(store.origin) · \(stamp.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.caption).foregroundStyle(DS.Palette.text2)
                         }
                         Spacer()
                         Button(store.loading ? "更新中…" : "刷新赛况") { Task { await store.refresh(manual: true) } }
                             .disabled(store.loading).foregroundStyle(DS.Palette.brass)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 ForEach(MatchFilter.allCases) { item in
                                     Button {
                                         DSHaptics.tap()
@@ -905,7 +942,7 @@ struct CS2MatchCenterView: View {
                                     } label: {
                                         Text(item.rawValue)
                                             .font(.caption.weight(.semibold))
-                                            .padding(.horizontal, 12).padding(.vertical, 7)
+                                            .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                                             .background(filter == item ? DS.Palette.brass.opacity(0.18) : DS.Palette.card)
                                             .foregroundStyle(filter == item ? DS.Palette.brass : DS.Palette.text2)
                                             .overlay(Rectangle().stroke(filter == item ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
@@ -921,7 +958,7 @@ struct CS2MatchCenterView: View {
                         } label: {
                             Text("S/A 大赛")
                                 .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                 .background(majorOnly ? DS.Palette.accent.opacity(0.16) : DS.Palette.card)
                                 .foregroundStyle(majorOnly ? DS.Palette.accentBright : DS.Palette.text3)
                                 .overlay(Rectangle().stroke(majorOnly ? DS.Palette.accent : DS.Palette.separator, lineWidth: 1))
@@ -936,7 +973,7 @@ struct CS2MatchCenterView: View {
                     }
 
                     if store.loading && all.isEmpty {
-                        VStack(spacing: 10) {
+                        VStack(spacing: DS.Spacing.control) {
                             ProgressView("正在同步全球 CS2 实时赛程与战绩…")
                                 .font(.subheadline)
                                 .foregroundStyle(DS.Palette.text2)
@@ -944,7 +981,7 @@ struct CS2MatchCenterView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 44)
                     } else if filtered.isEmpty {
-                        VStack(spacing: 8) {
+                        VStack(spacing: DS.Spacing.sm) {
                             Image(systemName: "trophy")
                                 .font(.title2)
                                 .foregroundStyle(DS.Palette.text3)
@@ -967,7 +1004,7 @@ struct CS2MatchCenterView: View {
                     }
                 }
                 .padding(.horizontal, DS.Spacing.page)
-                .padding(.vertical, 12)
+                .padding(.vertical, DS.Spacing.md)
             }
             .refreshable {
                 await store.refresh(manual: true)
@@ -991,12 +1028,12 @@ struct CS2MatchCenterView: View {
     }
 
     private func kpiStrip(live: Int, upcoming: Int, finished: Int) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             statCell(label: "LIVE 进行中", value: "\(live)", accent: live > 0 ? DS.Palette.accentBright : DS.Palette.text3)
             statCell(label: "即将开赛", value: "\(upcoming)", accent: DS.Palette.brass)
             statCell(label: "近期完赛", value: "\(finished)", accent: DS.Palette.text2)
         }
-        .padding(6)
+        .padding(DS.Spacing.tight)
         .frame(maxWidth: .infinity)
         .background {
             Color.clear
@@ -1015,16 +1052,16 @@ struct CS2MatchCenterView: View {
     }
 
     private func statCell(label: String, value: String, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
+                .font(DS.Typography.micro.weight(.semibold))
                 .foregroundStyle(DS.Palette.text3)
             Text(value)
                 .font(.system(size: 20, weight: .bold, design: .monospaced).monospacedDigit())
                 .foregroundStyle(accent)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 11).padding(.vertical, 9)
+        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.sm)
         .background(DS.Palette.card.opacity(0.92))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
         .overlay(alignment: .topLeading) { Rectangle().fill(accent).frame(width: 24, height: 2) }
@@ -1032,13 +1069,13 @@ struct CS2MatchCenterView: View {
 
     private func matchCard(_ m: CS2MatchItem, now: Date) -> some View {
         let st = m.status(at: now)
-        return VStack(spacing: 10) {
-            HStack(spacing: 6) {
+        return VStack(spacing: DS.Spacing.control) {
+            HStack(spacing: DS.Spacing.tight) {
                 if m.isHighlighted {
                     Text("MAJOR/S")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced().weight(.bold))
                         .foregroundStyle(Color.black)
-                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
                         .background(DS.Palette.brass)
                 }
                 Text(m.tournament)
@@ -1047,14 +1084,14 @@ struct CS2MatchCenterView: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Text(m.format)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.bold))
                     .foregroundStyle(DS.Palette.text2)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
                     .background(DS.Palette.card3)
                 statusBadge(st, date: m.timestamp, now: now)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 teamColumn(m.left, alignRight: true)
                 scoreCenter(m, status: st, now: now)
                 teamColumn(m.right, alignRight: false)
@@ -1064,17 +1101,17 @@ struct CS2MatchCenterView: View {
             let playedMaps = m.games.filter { $0.winnerScore > 0 || $0.loserScore > 0 }
             if !playedMaps.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(playedMaps) { g in
-                            HStack(spacing: 4) {
+                            HStack(spacing: DS.Spacing.xs) {
                                 Text(g.cleanMapName)
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(DS.Typography.micro.weight(.semibold))
                                     .foregroundStyle(DS.Palette.text2)
                                 Text(g.scoreline(left: m.left.name))
                                     .font(.system(size: 10, weight: .bold, design: .monospaced).monospacedDigit())
                                     .foregroundStyle(DS.Palette.brass)
                             }
-                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
                             .background(DS.Palette.card3)
                             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 0.7))
                         }
@@ -1089,14 +1126,14 @@ struct CS2MatchCenterView: View {
                     .lineLimit(1)
                 if m.stars > 0 {
                     Text(String(repeating: "★", count: min(5, m.stars)))
-                        .font(.system(size: 9))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.brass)
                 }
                 if m.hasParsedStats {
                     Text("完整战绩")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(DS.Palette.success)
-                        .padding(.horizontal, 4).padding(.vertical, 1)
+                        .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1)
                         .background(DS.Palette.success.opacity(0.14))
                 }
                 Spacer(minLength: 4)
@@ -1105,11 +1142,11 @@ struct CS2MatchCenterView: View {
                     .foregroundStyle(DS.Palette.text2)
                     .lineLimit(1)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
                     .foregroundStyle(DS.Palette.text4)
             }
         }
-        .padding(12)
+        .padding(DS.Spacing.md)
         .background(DS.Palette.card)
         .overlay(Rectangle().stroke(st == .live ? DS.Palette.accent.opacity(0.65) : DS.Palette.separator, lineWidth: 1))
         .overlay(alignment: .leading) {
@@ -1120,13 +1157,13 @@ struct CS2MatchCenterView: View {
     }
 
     private func teamColumn(_ side: CS2TeamSide, alignRight: Bool) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: DS.Spacing.tight) {
             if !alignRight { teamLogo(side) }
-            VStack(alignment: alignRight ? .trailing : .leading, spacing: 2) {
-                HStack(spacing: 4) {
+            VStack(alignment: alignRight ? .trailing : .leading, spacing: DS.Spacing.xxs) {
+                HStack(spacing: DS.Spacing.xs) {
                     if alignRight, let r = side.rank, r > 0 {
                         Text("#\(r)")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(DS.Palette.text3)
                     }
                     Text(side.shortName)
@@ -1135,13 +1172,13 @@ struct CS2MatchCenterView: View {
                         .lineLimit(1)
                     if !alignRight, let r = side.rank, r > 0 {
                         Text("#\(r)")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(DS.Palette.text3)
                     }
                 }
                 if side.name != side.shortName {
                     Text(side.name)
-                        .font(.system(size: 10))
+                        .font(DS.Typography.micro)
                         .foregroundStyle(DS.Palette.text3)
                         .lineLimit(1)
                 }
@@ -1168,21 +1205,20 @@ struct CS2MatchCenterView: View {
             }
         }
         .frame(width: 30, height: 30)
-        .padding(3)
-        .background(DS.Palette.card3)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .padding(DS.Spacing.xxs)
+        .studyPanel(DS.Palette.card3)
     }
 
     private func fallbackShield(_ name: String) -> some View {
         Text(String(name.prefix(2)).uppercased())
-            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .font(DS.Typography.micro.monospaced().weight(.bold))
             .foregroundStyle(DS.Palette.brass)
     }
 
     private func scoreCenter(_ m: CS2MatchItem, status: CS2MatchStatus, now: Date) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: DS.Spacing.xxs) {
             if !m.left.score.isEmpty || !m.right.score.isEmpty {
-                HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.xs) {
                     Text(m.left.score.isEmpty ? "—" : m.left.score)
                         .foregroundStyle(m.left.isWinner ? DS.Palette.brass : DS.Palette.text1)
                     Text(":")
@@ -1193,7 +1229,7 @@ struct CS2MatchCenterView: View {
                 .font(.system(size: 19, weight: .bold, design: .monospaced).monospacedDigit())
             } else {
                 Text("VS")
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .font(DS.Typography.caption.monospaced().weight(.bold))
                     .foregroundStyle(status == .live ? DS.Palette.accentBright : DS.Palette.text3)
             }
         }
@@ -1223,9 +1259,9 @@ struct CS2MatchCenterView: View {
             bg = DS.Palette.card3
         }
         return Text(text)
-            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .font(DS.Typography.micro.monospaced().weight(.bold))
             .foregroundStyle(fg)
-            .padding(.horizontal, 6).padding(.vertical, 2)
+            .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
             .background(bg)
     }
 }
@@ -1374,7 +1410,7 @@ private struct CS2MatchDetailSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     scoreboardHeader
 
                     // HLTV 风格地图 BP & 选图进程卡片
@@ -1389,7 +1425,7 @@ private struct CS2MatchDetailSheet: View {
 
                     // 完整选手战绩表
                     if loadingStats && activeStats.isEmpty {
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             ProgressView()
                             Text("正在加载选手 Rating / K-D / ADR / KAST 数据…")
                                 .font(.caption)
@@ -1397,10 +1433,9 @@ private struct CS2MatchDetailSheet: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 28)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     } else if groupedTeams.isEmpty {
-                        VStack(spacing: 8) {
+                        VStack(spacing: DS.Spacing.sm) {
                             Image(systemName: "chart.bar.doc.horizontal")
                                 .font(.title3)
                                 .foregroundStyle(DS.Palette.text3)
@@ -1412,20 +1447,19 @@ private struct CS2MatchDetailSheet: View {
                                 .multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(20)
-                        .background(DS.Palette.card)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .padding(DS.Spacing.airy)
+                        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     } else {
                         ForEach(groupedTeams, id: \.team) { group in
                             teamStatsTable(teamName: group.team, players: group.players)
                         }
                         Text("BO3.GG · 已匹配地图的选手统计。Rating、KAST 和 ADR 为各图算术平均值。")
-                            .font(.system(size: 10))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.text3)
                     }
 
                     // 快捷观赛、B 站实时直播间与预约联动
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.control) {
                         Text("客户端内观赛 · 预约联动与复盘")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
@@ -1437,19 +1471,19 @@ private struct CS2MatchDetailSheet: View {
                             watchBooking.toggle(match: match)
                             TodayDeepIntelligenceEngine.shared.recompute(store: store)
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Image(systemName: booked ? "bell.badge.fill" : "calendar.badge.clock")
                                 Text(booked ? "已预约，点此取消" : "预约本场 · 通知学习助手")
-                                    .font(.system(size: 12.5, weight: .bold))
+                                    .font(DS.Typography.small.weight(.bold))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
                             }
                             .foregroundStyle(booked ? .white : DS.Palette.accent)
                             .frame(maxWidth: .infinity, minHeight: 42)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, DS.Spacing.control)
                             .background(booked ? DS.Palette.accent : DS.Palette.accentSoft)
-                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.accent.opacity(0.5), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                         }
                         .buttonStyle(.plain)
                         }
@@ -1479,35 +1513,35 @@ private struct CS2MatchDetailSheet: View {
                         .buttonStyle(.plain)
 
                         if !cs2LiveRooms.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                                 Text("B 站 CS2 分区正在直播（点此直接在客户端内观看）")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(DS.Typography.micro.weight(.bold))
                                     .foregroundStyle(DS.Palette.success)
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 8) {
+                                    HStack(spacing: DS.Spacing.sm) {
                                         ForEach(cs2LiveRooms.prefix(6)) { room in
                                             Button {
                                                 DSHaptics.tap()
                                                 openingLiveTarget = CS2LiveRoomTarget(url: room.roomURL)
                                             } label: {
-                                                VStack(alignment: .leading, spacing: 3) {
-                                                    HStack(spacing: 4) {
+                                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                                                    HStack(spacing: DS.Spacing.xs) {
                                                         Circle().fill(DS.Palette.danger).frame(width: 6, height: 6)
                                                         Text(room.uname)
-                                                            .font(.system(size: 11.5, weight: .bold))
+                                                            .font(DS.Typography.small.weight(.bold))
                                                             .foregroundStyle(DS.Palette.text1)
                                                             .lineLimit(1)
                                                     }
                                                     Text(room.title)
-                                                        .font(.system(size: 10))
+                                                        .font(DS.Typography.micro)
                                                         .foregroundStyle(DS.Palette.text3)
                                                         .lineLimit(1)
                                                 }
                                                 .frame(width: 146, alignment: .leading)
-                                                .padding(8)
+                                                .padding(DS.Spacing.sm)
                                                 .background(DS.Palette.card)
-                                                .overlay(RoundedRectangle(cornerRadius: 7).stroke(DS.Palette.separator, lineWidth: 0.9))
-                                                .clipShape(RoundedRectangle(cornerRadius: 7))
+                                                .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(DS.Palette.separator, lineWidth: 0.9))
+                                                .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                                             }
                                             .buttonStyle(.plain)
                                         }
@@ -1529,7 +1563,7 @@ private struct CS2MatchDetailSheet: View {
                     }
                 }
                 .padding(.horizontal, DS.Spacing.page)
-                .padding(.vertical, 16)
+                .padding(.vertical, DS.Layout.gutter)
             }
             .background(DS.Palette.canvas.ignoresSafeArea())
             .navigationTitle("对阵与战绩")
@@ -1549,7 +1583,7 @@ private struct CS2MatchDetailSheet: View {
     }
 
     private var scoreboardHeader: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: DS.Spacing.md) {
             Text(match.tournament)
                 .font(.caption.weight(.bold))
                 .foregroundStyle(DS.Palette.brass)
@@ -1558,16 +1592,16 @@ private struct CS2MatchDetailSheet: View {
                 .font(.caption2)
                 .foregroundStyle(DS.Palette.text3)
 
-            HStack(spacing: 12) {
+            HStack(spacing: DS.Spacing.md) {
                 detailTeam(match.left)
-                VStack(spacing: 4) {
+                VStack(spacing: DS.Spacing.xs) {
                     if !match.left.score.isEmpty || !match.right.score.isEmpty {
                         Text("\(match.left.score.isEmpty ? "—" : match.left.score) : \(match.right.score.isEmpty ? "—" : match.right.score)")
                             .font(.system(size: 26, weight: .bold, design: .monospaced).monospacedDigit())
                             .foregroundStyle(DS.Palette.text1)
                     } else {
                         Text("VS")
-                            .font(.system(size: 20, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.headline.monospaced().weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
                     }
                     Text(CS2ChinaTime.fullLabel(for: match.timestamp))
@@ -1579,31 +1613,30 @@ private struct CS2MatchDetailSheet: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(16)
-        .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .padding(DS.Layout.gutter)
+        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
     }
 
     /// HLTV 风格地图池与选图进程卡片（清晰呈现各图选图顺序、比分、胜方与决胜图）
     private var mapVetoAndPoolCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             HStack {
                 Label("分图比分 · \(match.left.name) / \(match.right.name)", systemImage: "map.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
                 Spacer()
                 Text(match.format)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.bold))
                     .foregroundStyle(DS.Palette.text3)
             }
 
-            VStack(spacing: 6) {
+            VStack(spacing: DS.Spacing.tight) {
                 ForEach(match.games) { g in
                     let isPlayed = (g.winnerScore > 0 || g.loserScore > 0)
                     let isDecider = ("BO" + String(g.number) == match.format && g.number >= 3)
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(isDecider ? "决胜图" : "图 \(g.number)")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced().weight(.bold))
                             .foregroundStyle(isDecider ? DS.Palette.accentBright : DS.Palette.cold)
                             .frame(width: 42, alignment: .leading)
 
@@ -1614,7 +1647,7 @@ private struct CS2MatchDetailSheet: View {
 
                         if isPlayed {
                             Text(g.status == "finished" && g.winnerScore > g.loserScore ? "\(g.winnerName) 胜" : "待确认")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(DS.Typography.micro.weight(.semibold))
                                 .foregroundStyle(DS.Palette.success)
                                 .lineLimit(1)
                             Spacer(minLength: 4)
@@ -1623,15 +1656,15 @@ private struct CS2MatchDetailSheet: View {
                                 .foregroundStyle(DS.Palette.brass)
                         } else {
                             Text("未开打 / 已结束跳过")
-                                .font(.system(size: 10))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text4)
                             Spacer()
                             Text("— : —")
-                                .font(.system(size: 11, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced())
                                 .foregroundStyle(DS.Palette.text4)
                         }
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                     .background(selectedGameID == g.id ? DS.Palette.brass.opacity(0.14) : DS.Palette.card3)
                     .overlay(Rectangle().stroke(selectedGameID == g.id ? DS.Palette.brass : DS.Palette.separator, lineWidth: 0.8))
                     .onTapGesture {
@@ -1647,15 +1680,14 @@ private struct CS2MatchDetailSheet: View {
                 }
             }
         }
-        .padding(12)
-        .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .padding(DS.Spacing.md)
+        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
         .overlay(alignment: .leading) { Rectangle().fill(DS.Palette.cold).frame(width: 2.5) }
     }
 
     private var mapSelectorBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 mapChip(title: "全场总计", subtitle: "\(playedGames.count) 图", active: selectedGameID == nil) {
                     selectedGameID = nil
                 }
@@ -1677,7 +1709,7 @@ private struct CS2MatchDetailSheet: View {
             DSHaptics.tap()
             action()
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                 Text(title)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text1)
@@ -1685,7 +1717,7 @@ private struct CS2MatchDetailSheet: View {
                     .font(.system(size: 10, weight: .semibold, design: .monospaced).monospacedDigit())
                     .foregroundStyle(active ? DS.Palette.brass.opacity(0.9) : DS.Palette.text3)
             }
-            .padding(.horizontal, 11).padding(.vertical, 7)
+            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
             .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
             .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
         }
@@ -1695,7 +1727,7 @@ private struct CS2MatchDetailSheet: View {
     private func teamStatsTable(teamName: String, players: [CS2PlayerStat]) -> some View {
         VStack(spacing: 0) {
             // 队名与列头
-            HStack(spacing: 4) {
+            HStack(spacing: DS.Spacing.xs) {
                 Text(teamName)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(DS.Palette.brass)
@@ -1707,16 +1739,16 @@ private struct CS2MatchDetailSheet: View {
                 Text("KAST").frame(width: 42, alignment: .trailing)
                 Text("RT").frame(width: 40, alignment: .trailing)
             }
-            .font(.system(size: 10, weight: .bold, design: .monospaced))
+            .font(DS.Typography.micro.monospaced().weight(.bold))
             .foregroundStyle(DS.Palette.text3)
-            .padding(.horizontal, 10).padding(.vertical, 8)
+            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.sm)
             .background(DS.Palette.card3)
 
             ForEach(Array(players.enumerated()), id: \.element.id) { idx, p in
                 let isMVP = (p.id == mvpPlayerID)
-                HStack(spacing: 4) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
+                HStack(spacing: DS.Spacing.xs) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
+                        HStack(spacing: DS.Spacing.xs) {
                             Text(p.nickname)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text1)
@@ -1725,12 +1757,12 @@ private struct CS2MatchDetailSheet: View {
                                 Text("MVP")
                                     .font(.system(size: 8, weight: .black, design: .monospaced))
                                     .foregroundStyle(.black)
-                                    .padding(.horizontal, 4).padding(.vertical, 1)
+                                    .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1)
                                     .background(DS.Palette.brass)
                             }
                         }
                         Text("A:\(p.assists) · HS:\(p.hsPercent)% · FK:\(p.firstKills)")
-                            .font(.system(size: 9, design: .monospaced))
+                            .font(DS.Typography.micro.monospaced())
                             .foregroundStyle(DS.Palette.text3)
                             .lineLimit(1)
                     }
@@ -1761,7 +1793,7 @@ private struct CS2MatchDetailSheet: View {
                         .foregroundStyle(ratingColor(p.rating))
                         .frame(width: 40, alignment: .trailing)
                 }
-                .padding(.horizontal, 10).padding(.vertical, 8)
+                .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.sm)
                 .background(idx % 2 == 0 ? DS.Palette.card : DS.Palette.card.opacity(0.72))
 
                 if idx < players.count - 1 {
@@ -1783,7 +1815,7 @@ private struct CS2MatchDetailSheet: View {
     }
 
     private func detailTeam(_ side: CS2TeamSide) -> some View {
-        VStack(spacing: 5) {
+        VStack(spacing: DS.Spacing.xs) {
             if let url = side.logoURL {
                 AsyncImage(url: url) { phase in
                     if case .success(let img) = phase {
@@ -1808,7 +1840,7 @@ private struct CS2MatchDetailSheet: View {
                 .lineLimit(2)
             if let r = side.rank, r > 0 {
                 Text("世界排名 #\(r)")
-                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(DS.Palette.text3)
             }
         }

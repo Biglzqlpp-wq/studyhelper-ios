@@ -20,19 +20,19 @@ struct QRLaunchPage: View {
 
             LSSection(index: "01", title: "选择流程", trailing: "05")
 
-            VStack(spacing: 7) {
+            VStack(spacing: DS.Spacing.tight) {
                 ForEach(flows) { flow in
                     Button {
                         selected = flow
                         shareURL = nil
                         message = nil
                     } label: {
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             Image(systemName: flow.icon)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(selected == flow ? DS.Palette.accent : DS.Palette.text4)
                                 .frame(width: 24)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(flow.title)
                                     .font(DS.Typography.bodyStrong)
                                     .foregroundStyle(selected == flow ? DS.Palette.text1 : DS.Palette.text3)
@@ -47,7 +47,7 @@ struct QRLaunchPage: View {
                                     .foregroundStyle(DS.Palette.accent)
                             }
                         }
-                        .padding(11)
+                        .padding(DS.Spacing.control)
                         .background(selected == flow ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                         .overlay(Rectangle().stroke(selected == flow ? DS.Palette.accent.opacity(0.6) : DS.Palette.separator,
                                                     lineWidth: 1))
@@ -59,7 +59,7 @@ struct QRLaunchPage: View {
             LSSection(index: "02", title: "预览", trailing: "SCAN")
 
             DSCard {
-                VStack(spacing: 12) {
+                VStack(spacing: DS.Spacing.md) {
                     if let qrImage {
                         Image(uiImage: qrImage)
                             .interpolation(.none)
@@ -67,7 +67,7 @@ struct QRLaunchPage: View {
                             .scaledToFit()
                             .frame(width: 210, height: 210)
                             .background(Color.white)
-                            .padding(8)
+                            .padding(DS.Spacing.sm)
                     } else {
                         Text("二维码生成失败，请重试。")
                             .font(DS.Typography.small)
@@ -77,7 +77,7 @@ struct QRLaunchPage: View {
                         .font(DS.Typography.heroTitle)
                         .foregroundStyle(DS.Palette.text1)
                     Text(selected.url.absoluteString)
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced())
                         .foregroundStyle(DS.Palette.text4)
                         .textSelection(.enabled)
                     Text("用系统相机扫码；同尺寸打印后建议贴在书桌边缘，离屏幕 20–30cm 最稳。")
@@ -89,7 +89,7 @@ struct QRLaunchPage: View {
                 .frame(maxWidth: .infinity)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     printCard()
                 } label: {
@@ -107,16 +107,15 @@ struct QRLaunchPage: View {
 
             if let shareURL {
                 ShareLink(item: shareURL) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Image(systemName: "square.and.arrow.up")
                         Text("分享 / 保存到文件")
                     }
                     .frame(maxWidth: .infinity)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DS.Typography.small.weight(.semibold))
                     .foregroundStyle(DS.Palette.text2)
-                    .padding(.vertical, 11)
-                    .background(DS.Palette.card3)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(.vertical, DS.Spacing.control)
+                    .studyPanel(DS.Palette.card3)
                 }
                 .buttonStyle(.plain)
             }
@@ -125,11 +124,11 @@ struct QRLaunchPage: View {
                 Text(message)
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.success)
-                    .padding(.horizontal, 2)
+                    .padding(.horizontal, DS.Spacing.xxs)
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 7) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "HOW / 使用方式")
                     Text("1. 打印后贴桌面；2. 锁屏或主屏用系统相机扫码；3. App 会直接进入对应流程。\n\nWidget 里的二维码卡是同一套地址，屏幕亮度调高即可扫。")
                         .font(DS.Typography.small)
@@ -196,32 +195,32 @@ private struct PrintableQRCard: View {
     let qr: UIImage
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: DS.Layout.section) {
             Text("STUDY HELPER")
-                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .font(DS.Typography.small.monospaced().weight(.bold))
                 .tracking(5)
                 .foregroundStyle(.black.opacity(0.55))
             Text(flow.title)
-                .font(.system(size: 30, weight: .bold))
+                .font(DS.Typography.display.weight(.bold))
                 .foregroundStyle(.black)
             Text(flow.subtitle)
-                .font(.system(size: 12))
+                .font(DS.Typography.small)
                 .foregroundStyle(.black.opacity(0.6))
             Image(uiImage: qr)
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 360, height: 360)
-                .padding(16)
+                .padding(DS.Layout.gutter)
                 .background(Color.white)
                 .overlay(Rectangle().stroke(Color.black.opacity(0.15), lineWidth: 1))
             Text("扫码直接进入 · \(flow.url.absoluteString)")
-                .font(.system(size: 9, design: .monospaced))
+                .font(DS.Typography.micro.monospaced())
                 .foregroundStyle(.black.opacity(0.45))
             Spacer(minLength: 0)
             HStack {
                 Text("学习助手 · 系统集成")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
                     .foregroundStyle(.black.opacity(0.55))
                 Spacer()
                 Text("PRINT AT 100%")

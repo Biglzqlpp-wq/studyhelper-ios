@@ -146,7 +146,7 @@ struct BackpackPage: View {
     }
 
     private var routine: some View {
-        VStack(spacing:12) {
+        VStack(spacing:DS.Spacing.md) {
             Picker("出门日期",selection:Binding(get:{dayKey},set:{key in
                 guard matches else { return }
                 selected=key
@@ -217,7 +217,7 @@ struct BackpackPage: View {
 
             fixedCard.disabled(!matches || fixedDamaged)
 
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     generate()
                 } label: {
@@ -230,7 +230,7 @@ struct BackpackPage: View {
 
 
             DSCard {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("生成口径")
                         .font(DS.Typography.label)
                         .tracking(1.4)
@@ -253,9 +253,9 @@ struct BackpackPage: View {
 
     private var progressCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: dayKey == today ? "今天 · 06:35" : "明早 · 06:35", tag: shortDate(dayKey))
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
                     Text("\(packedCount)")
                         .font(DS.Typography.numeric)
                         .foregroundStyle(DS.Palette.accent)
@@ -272,7 +272,7 @@ struct BackpackPage: View {
                 .buttonStyle(LSButtonStyle(kind:.ghost,compact:true))
                 .disabled(!matches || items.isEmpty || packedCount==items.count || dayDamaged)
                 LSProgressBar(value: items.isEmpty ? 0 : Double(packedCount) / Double(items.count))
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Chip(text: "\(dayCourses.count) 节课")
                     Chip(text: "\(dayTasks.count) 项任务")
                     Chip(text: "\(dayExams.count) 场考试",
@@ -290,9 +290,9 @@ struct BackpackPage: View {
 
     private func categoryCard(_ category: String) -> some View {
         let rows = items.filter { $0.category == category }
-        return DSCard(padding: 12) {
+        return DSCard(padding: DS.Spacing.md) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(category)
                         .font(DS.Typography.label)
                         .tracking(1.6)
@@ -304,16 +304,16 @@ struct BackpackPage: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
                 }
-                .padding(.bottom, 4)
+                .padding(.bottom, DS.Spacing.xs)
 
                 ForEach(rows) { item in
                     Button {
                         toggle(item)
                     } label: {
-                        HStack(alignment: .top, spacing: 9) {
+                        HStack(alignment: .top, spacing: DS.Spacing.sm) {
                             LSTaskTick(state: item.checked ? .done : .todo)
                                 .padding(.top, 1)
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(item.name)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(item.checked ? DS.Palette.text4 : DS.Palette.text1)
@@ -328,7 +328,7 @@ struct BackpackPage: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 8)
+                        .padding(.vertical, DS.Spacing.sm)
                         .contentShape(Rectangle())
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -342,7 +342,7 @@ struct BackpackPage: View {
 
     private var fixedCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "FIXED / 长期固定物品", tag: "\(fixedItems.count)")
                 if fixedItems.isEmpty {
                     Text("把每天都带的东西加进来，之后每次生成都会自动带上。")
@@ -350,9 +350,9 @@ struct BackpackPage: View {
                         .foregroundStyle(DS.Palette.text4)
                 } else {
                     ForEach(fixedItems) { item in
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Image(systemName: "pin")
-                                .font(.system(size: 9))
+                                .font(DS.Typography.micro)
                                 .foregroundStyle(DS.Palette.text4)
                             Text(item.name)
                                 .font(DS.Typography.body)
@@ -367,7 +367,7 @@ struct BackpackPage: View {
                                 saveFixed(fixedItems.filter { $0.id != item.id })
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 9, weight: .bold))
+                                    .font(DS.Typography.micro.weight(.bold))
                                     .foregroundStyle(DS.Palette.text5)
                                     .frame(width: 26, height: 26)
                             }
@@ -379,11 +379,11 @@ struct BackpackPage: View {
                     }
                 }
 
-                HStack(spacing: 7) {
+                HStack(spacing: DS.Spacing.tight) {
                     TextField("例如：水杯 / 校牌 / 雨伞", text: $newFixed)
                         .textFieldStyle(.plain)
                         .font(DS.Typography.small)
-                        .padding(8)
+                        .padding(DS.Spacing.sm)
                         .background(DS.Palette.card3.opacity(0.4))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     Button {
@@ -395,7 +395,7 @@ struct BackpackPage: View {
                     .disabled(newFixed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
 
-                HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.xs) {
                     ForEach(["水杯", "校牌", "雨伞", "纸巾"], id: \.self) { name in
                         Button {
                             addFixed(name)
@@ -516,8 +516,12 @@ struct BackpackPage: View {
             if !e.subject.isEmpty && e.subject != "其他" { return e.subject }
             return ["语文","数学","英语","物理","化学","地理","历史","生物","政治"].first { e.title.contains($0) }
         }
-        let next = BackpackPlanner.plan(dayKey: dayKey, courses: dayCourses, tasks: dayTasks,
+        var next = BackpackPlanner.plan(dayKey: dayKey, courses: dayCourses, tasks: dayTasks,
                                         exams: dayExams, fixed: fixed, calendarSubjects: subjects)
+        let extra = TopicLab.lines(store,key:TopicLab.bagKey,date:dayKey)
+        for name in extra where !next.contains(where: { $0.name == name }) {
+            next.append(BackpackItem(id:"carry."+name,name:name,category:"任务",detail:"出门前核对",checked:false))
+        }
         return BackpackPlanner.mergeChecked(new: next, previous: items)
     }
 

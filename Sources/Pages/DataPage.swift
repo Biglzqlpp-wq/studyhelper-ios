@@ -57,8 +57,8 @@ struct DataPage: View {
             // 00 · 身体状况与健康趋势分析（与健康页 & 我的朋友圈三端实时联动）
             LSSection(index: "00", title: "身体状况与健康分析", trailing: bodyStore.entries.isEmpty ? "待记录" : "近 7 次")
 
-            DSCard(padding: 14) {
-                VStack(alignment: .leading, spacing: 12) {
+            DSCard(padding: DS.Layout.gutter) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     let isDay = (colorScheme == .light)
                     Color.clear
                         .overlay {
@@ -80,7 +80,7 @@ struct DataPage: View {
                         .frame(height: 64)
                         .overlay(alignment: .leading) {
                             HStack {
-                                VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                     Text("HEALTH TELEMETRY")
                                         .font(DS.Typography.tag)
                                         .foregroundStyle(DS.Palette.success)
@@ -93,12 +93,12 @@ struct DataPage: View {
                                     Text("去记录 ›")
                                         .font(.caption.weight(.bold))
                                         .foregroundStyle(Color.black)
-                                        .padding(.horizontal, 10).padding(.vertical, 6)
+                                        .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                         .background(DS.Palette.success)
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, DS.Spacing.md)
                         }
                         .clipShape(CutCornerShape(cut: 8))
 
@@ -108,7 +108,7 @@ struct DataPage: View {
                             .foregroundStyle(DS.Palette.text3)
                             .lineSpacing(3)
                     } else {
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             LSKPI(label: "AVG ENERGY / 均精力",
                                   value: String(format: "%.1f", bodyStore.averageEnergy7d),
                                   hot: bodyStore.averageEnergy7d < 5.5)
@@ -117,11 +117,11 @@ struct DataPage: View {
                         }
 
                         // 近 7 次精力柱状趋势
-                        HStack(alignment: .bottom, spacing: 8) {
+                        HStack(alignment: .bottom, spacing: DS.Spacing.sm) {
                             ForEach(Array(bodyStore.recent7Entries.reversed())) { item in
-                                VStack(spacing: 4) {
+                                VStack(spacing: DS.Spacing.xs) {
                                     Text("\(item.energyLevel)")
-                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .font(DS.Typography.micro.monospaced().weight(.bold))
                                         .foregroundStyle(item.status.accentColor)
                                     Rectangle()
                                         .fill(item.status.accentColor.opacity(0.85))
@@ -134,14 +134,14 @@ struct DataPage: View {
                             }
                         }
                         .frame(height: 92)
-                        .padding(.top, 4)
+                        .padding(.top, DS.Spacing.xs)
 
                         // 身体状态分布条
-                        VStack(spacing: 6) {
+                        VStack(spacing: DS.Spacing.tight) {
                             ForEach(bodyStore.statusDistribution.prefix(4), id: \.status.id) { row in
-                                HStack(spacing: 8) {
+                                HStack(spacing: DS.Spacing.sm) {
                                     Image(systemName: row.status.icon)
-                                        .font(.system(size: 11))
+                                        .font(DS.Typography.micro)
                                         .foregroundStyle(row.status.accentColor)
                                         .frame(width: 14)
                                     Text(row.status.rawValue)
@@ -150,7 +150,7 @@ struct DataPage: View {
                                         .frame(width: 56, alignment: .leading)
                                     LSProgressBar(value: row.ratio, tint: row.status.accentColor, height: 4)
                                     Text("\(row.count)次")
-                                        .font(.system(size: 10, design: .monospaced))
+                                        .font(DS.Typography.micro.monospaced())
                                         .foregroundStyle(DS.Palette.text3)
                                         .frame(width: 28, alignment: .trailing)
                                 }
@@ -161,7 +161,7 @@ struct DataPage: View {
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text2)
                             .lineSpacing(3)
-                            .padding(10)
+                            .padding(DS.Spacing.control)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(DS.Palette.card3)
                             .overlay(alignment: .leading) {
@@ -175,7 +175,7 @@ struct DataPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "SLEEP / 最近 7 天睡眠", tag: "小时")
 
                     if recentSleep.isEmpty {
@@ -183,13 +183,13 @@ struct DataPage: View {
                                        title: "还没有睡眠数据",
                                        message: "在「我的 → 健康」里连接 Apple 健康，或导入健康 App 导出的 XML。")
                     } else {
-                        HStack(alignment: .bottom, spacing: 7) {
+                        HStack(alignment: .bottom, spacing: DS.Spacing.tight) {
                             ForEach(recentSleep, id: \.date) { entry in
                                 sleepBar(entry)
                             }
                         }
                         .frame(height: 128)
-                        .padding(.top, 6)
+                        .padding(.top, DS.Spacing.tight)
 
                         HStack {
                             Text("低于 6.5 小时标红")
@@ -211,9 +211,9 @@ struct DataPage: View {
             LSSection(index: "01", title: "七科用时", trailing: hasSubjectData ? "近 7 天" : "待接入")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     ForEach(subjectUsage) { item in
-                        VStack(spacing: 5) {
+                        VStack(spacing: DS.Spacing.xs) {
                             HStack {
                                 Text(item.name)
                                     .font(DS.Typography.small)
@@ -231,7 +231,7 @@ struct DataPage: View {
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
                             .lineSpacing(3)
-                            .padding(.top, 2)
+                            .padding(.top, DS.Spacing.xxs)
                     }
                 }
             }
@@ -239,13 +239,13 @@ struct DataPage: View {
             LSSection(index: "02", title: "考点复习与成绩", trailing: "SM-2")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                    HStack(spacing: DS.Spacing.sm) {
                         LSKPI(label: "STRENGTH / 记忆强度", value: "\(review.averageStrength)", hot: review.averageStrength > 0)
                         LSKPI(label: "DUE / 今日到期",
                               value: "\(ReviewEngine.todayDueCount(review.doc, today: ReviewDate.key()))")
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         LSKPI(label: "REVIEW / 复习目标", value: "\(review.doc.targets.count)")
                         LSKPI(label: "SCORE / 已填科目", value: "\(placement.completedSubjects.count)/7")
                     }
@@ -254,7 +254,7 @@ struct DataPage: View {
                     }
 
                     // 三个次级入口保持单行；趋势页合并模拟卷与已有成绩档案。
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         NavigationLink {
                             ReviewDataPage()
                         } label: {
@@ -304,14 +304,14 @@ struct DataPage: View {
                         Text(lastError)
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.danger)
-                            .padding(.top, 8)
+                            .padding(.top, DS.Spacing.sm)
                     }
                     if let syncError = sync.lastError {
                         Text("同步失败：\(syncError)")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.danger)
                             .lineSpacing(3)
-                            .padding(.top, 8)
+                            .padding(.top, DS.Spacing.sm)
                     }
                 }
             }
@@ -321,7 +321,7 @@ struct DataPage: View {
     private func sleepBar(_ entry: SleepEntry) -> some View {
         let low = entry.hours < 6.5
         let ratio = min(1, entry.hours / maxHours)
-        return VStack(spacing: 5) {
+        return VStack(spacing: DS.Spacing.xs) {
             Text(String(format: "%.1f", entry.hours))
                 .font(.system(size: 7, weight: .medium, design: .monospaced))
                 .foregroundStyle(low ? DS.Palette.danger : DS.Palette.text4)
@@ -356,7 +356,7 @@ struct DataPage: View {
                 .font(DS.Typography.label)
                 .foregroundStyle(tint)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             if !last {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)

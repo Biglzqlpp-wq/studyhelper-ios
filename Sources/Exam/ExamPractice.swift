@@ -925,7 +925,7 @@ struct ExamPracticeSheet: View {
 
             if session.loadingResult {
                 DSCard {
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         ProgressView().tint(DS.Palette.accent)
                         Text("正在检查是否已经交过这份卷…")
                             .font(DS.Typography.small)
@@ -1007,12 +1007,12 @@ struct ExamPracticeSheet: View {
     }
 
     private var mockBriefing: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "BRIEFING / 考试说明", tag: "\(paper.minutes ?? 60) 分钟")
                     Text("开始后进入考试模式")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(DS.Typography.title.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                     Text("答案自动保存在本机；切后台或锁屏后，灵动岛与锁屏倒计时继续。到点后回到 App 会自动交卷。")
                         .font(DS.Typography.small)
@@ -1071,7 +1071,7 @@ struct ExamPracticeSheet: View {
     // MARK: - 作答
 
     private var answeringContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             if let error = session.errorText {
                 ErrorBanner(message: error, onRetry: {
                     Task {
@@ -1098,12 +1098,12 @@ struct ExamPracticeSheet: View {
 
     private var countdownCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "COUNTDOWN / 考试倒计时",
                              tag: session.paused ? "已暂停" : (session.deadlineExpired ? "已到点" : "进行中"))
                 HStack(alignment: .firstTextBaseline) {
                     Text(session.countdownText)
-                        .font(.system(size: 30, weight: .semibold, design: .monospaced))
+                        .font(DS.Typography.display.monospaced().weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(session.deadlineExpired ? DS.Palette.danger : DS.Palette.brass)
                     Spacer()
@@ -1140,26 +1140,26 @@ struct ExamPracticeSheet: View {
     }
 
     private var resumeBanner: some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Image(systemName: "arrow.counterclockwise")
-                .font(.system(size: 11))
+                .font(DS.Typography.micro)
                 .foregroundStyle(DS.Palette.cold)
             Text("已恢复上次进度：第 \(session.index + 1) 题，已答 \(session.answeredCount) 题。")
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(11)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.cold.opacity(0.07))
         .overlay(Rectangle().stroke(DS.Palette.cold.opacity(0.30), lineWidth: 1))
     }
 
     private var progressCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "PROGRESS / 进度",
                              tag: "\(session.index + 1)/\(session.questions.count)")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8),
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DS.Spacing.tight), count: 8),
                           spacing: 6) {
                     ForEach(Array(session.questions.enumerated()), id: \.element.id) { offset, question in
                         numberButton(offset: offset, question: question)
@@ -1181,7 +1181,7 @@ struct ExamPracticeSheet: View {
         } label: {
             ZStack(alignment: .topTrailing) {
                 Text("\(offset + 1)")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(current ? .white : (answered ? DS.Palette.accent : DS.Palette.text4))
                     .frame(maxWidth: .infinity, minHeight: 26)
                     .background(current ? DS.Palette.accent : (answered ? DS.Palette.accentSoft : .clear))
@@ -1192,7 +1192,7 @@ struct ExamPracticeSheet: View {
                     Image(systemName: "flag.fill")
                         .font(.system(size: 6))
                         .foregroundStyle(DS.Palette.brass)
-                        .padding(2)
+                        .padding(DS.Spacing.xxs)
                 }
             }
         }
@@ -1202,8 +1202,8 @@ struct ExamPracticeSheet: View {
 
     private func questionCard(_ question: ExamPaperQuestion) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("第 \(session.index + 1) 题")
                         .font(DS.Typography.label)
                         .tracking(1.2)
@@ -1215,7 +1215,7 @@ struct ExamPracticeSheet: View {
                         session.toggleMarked(question.id)
                     } label: {
                         Image(systemName: session.isMarked(question.id) ? "flag.fill" : "flag")
-                            .font(.system(size: 11))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(session.isMarked(question.id) ? DS.Palette.brass : DS.Palette.text5)
                     }
                     .buttonStyle(.plain)
@@ -1266,19 +1266,19 @@ struct ExamPracticeSheet: View {
     @ViewBuilder
     private func optionList(_ question: ExamPaperQuestion) -> some View {
         if question.type == "judge" {
-            HStack(spacing: 8) {
+            HStack(spacing: DS.Spacing.sm) {
                 judgeButton("对", value: "对", question: question)
                 judgeButton("错", value: "错", question: question)
             }
         } else if question.options.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 Text("本题缺少可选项，可直接在下方填写答案。")
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.warning)
                 fillEditor(question)
             }
         } else {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 ForEach(question.options) { option in
                     optionRow(option, question: question)
                 }
@@ -1296,9 +1296,9 @@ struct ExamPracticeSheet: View {
         return Button {
             session.selectOption(option.k, for: question)
         } label: {
-            HStack(alignment: .top, spacing: 9) {
+            HStack(alignment: .top, spacing: DS.Spacing.sm) {
                 Text(option.k.isEmpty ? "·" : option.k.uppercased())
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(DS.Typography.micro.monospaced().weight(.semibold))
                     .foregroundStyle(selected ? .white : DS.Palette.text3)
                     .frame(width: 20, height: 20)
                     .background(selected ? DS.Palette.accent : .clear)
@@ -1312,8 +1312,8 @@ struct ExamPracticeSheet: View {
                     .lineSpacing(3)
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 10)
+            .padding(.vertical, DS.Spacing.control)
+            .padding(.horizontal, DS.Spacing.control)
             .frame(minHeight: 44)
             .background(selected ? DS.Palette.accentSoft : .clear)
             .contentShape(Rectangle())
@@ -1343,7 +1343,7 @@ struct ExamPracticeSheet: View {
             .font(DS.Typography.small)
             .foregroundStyle(DS.Palette.text1)
             .lineLimit(2...5)
-            .padding(9)
+            .padding(DS.Spacing.sm)
             .background(DS.Palette.accent.opacity(0.03))
             .overlay(Rectangle().stroke(DS.Palette.hairline, lineWidth: 1))
     }
@@ -1355,13 +1355,13 @@ struct ExamPracticeSheet: View {
                 .foregroundStyle(DS.Palette.text1)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 130)
-                .padding(6)
+                .padding(DS.Spacing.tight)
             if (session.answers[question.id] ?? "").isEmpty {
                 Text("写出解答过程或关键步骤…")
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text5)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 14)
+                    .padding(.horizontal, DS.Spacing.control)
+                    .padding(.vertical, DS.Spacing.md)
                     .allowsHitTesting(false)
             }
         }
@@ -1417,7 +1417,7 @@ struct ExamPracticeSheet: View {
     // MARK: - 结果
 
     private func resultContent(_ result: ExamSubmitResult) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             scoreCard(result)
 
             if let diagnosis = session.diagnosis {
@@ -1440,9 +1440,9 @@ struct ExamPracticeSheet: View {
 
     private func scoreCard(_ result: ExamSubmitResult) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "RESULT / 交卷结果", tag: result.submitted.replacingOccurrences(of: "T", with: " "))
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
                     Text(formatted(result.score))
                         .font(DS.Typography.pageTitle)
                         .foregroundStyle(DS.Palette.accent)
@@ -1483,7 +1483,7 @@ struct ExamPracticeSheet: View {
                     .font(DS.Typography.label)
                     .foregroundStyle(DS.Palette.text5)
 
-                Divider().overlay(DS.Palette.separator).padding(.vertical, 4)
+                Divider().overlay(DS.Palette.separator).padding(.vertical, DS.Spacing.xs)
                 postExamNextSteps(result)
             }
         }
@@ -1492,7 +1492,7 @@ struct ExamPracticeSheet: View {
     @ViewBuilder
     private func progressiveHintBox(_ question: ExamPaperQuestion) -> some View {
         let lv = hintLevels[question.id] ?? 0
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             HStack {
                 Button {
                     DSHaptics.tap()
@@ -1529,7 +1529,7 @@ struct ExamPracticeSheet: View {
                     .foregroundStyle(DS.Palette.text3)
             }
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(DS.Palette.canvas)
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -1537,7 +1537,7 @@ struct ExamPracticeSheet: View {
 
     @ViewBuilder
     private func postExamNextSteps(_ result: ExamSubmitResult) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             Text("NEXT STEP · 下一步建议")
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.brass)
@@ -1545,7 +1545,7 @@ struct ExamPracticeSheet: View {
                 Text("本次有 \(result.wrongCount) 道错题，建议先趁热订正，不必立刻加刷整套新卷。")
                     .font(DS.Typography.caption)
                     .foregroundStyle(DS.Palette.text2)
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     NavigationLink {
                         MistakeBookPage()
                     } label: {
@@ -1572,7 +1572,7 @@ struct ExamPracticeSheet: View {
     /// 交卷后的策略诊断：逐题用时、跳过、改答案与检查标记。
     private func strategyCard(_ diagnosis: ExamStrategyDiagnosis) -> some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "STRATEGY / 策略诊断",
                              tag: ExamPracticeStore.clockText(Int(diagnosis.totalSeconds.rounded())))
                 LSStatStrip(items: [
@@ -1587,7 +1587,7 @@ struct ExamPracticeSheet: View {
                 }
                 ForEach(Array(diagnosis.advice.prefix(3).indices), id: \.self) { index in
                     let line = diagnosis.advice[index]
-                    HStack(alignment: .top, spacing: 7) {
+                    HStack(alignment: .top, spacing: DS.Spacing.tight) {
                         Text("\(index + 1)")
                             .font(DS.Typography.tag)
                             .foregroundStyle(DS.Palette.accent)
@@ -1607,11 +1607,11 @@ struct ExamPracticeSheet: View {
     }
 
     private func reviewCard(_ item: ExamSubmitResult.Item) -> some View {
-        DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
+        DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                HStack(spacing: DS.Spacing.tight) {
                     Image(systemName: resultIcon(item))
-                        .font(.system(size: 11, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                         .foregroundStyle(resultTint(item))
                     Text("第 \(item.no) 题")
                         .font(DS.Typography.label)
@@ -1626,7 +1626,7 @@ struct ExamPracticeSheet: View {
                     .font(DS.Typography.small)
                     .foregroundStyle(DS.Palette.text2)
                     .lineSpacing(3)
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     Text("你的答案")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -1637,7 +1637,7 @@ struct ExamPracticeSheet: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(item.given.isEmpty ? DS.Palette.text5 : DS.Palette.text2)
                 }
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
                     Text(item.pending ? "参考答案" : "正确答案")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
@@ -1647,7 +1647,7 @@ struct ExamPracticeSheet: View {
                         .foregroundStyle(item.answerMissing ? DS.Palette.warning : DS.Palette.success)
                 }
                 if !item.analysis.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         Text("解析")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text5)

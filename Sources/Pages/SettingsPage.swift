@@ -29,15 +29,15 @@ struct SettingsPage: View {
 
             // 顶部神圣齿轮星象白狐设置头卡 + 日/夜一键切换
             let isDay = (colorScheme == .light)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.md) {
+                HStack(spacing: DS.Spacing.control) {
                     Image("StarWolfFoxAvatar")
                         .resizable()
                         .scaledToFill()
                         .frame(width: 40, height: 40)
                         .clipShape(Circle())
                         .overlay(Circle().stroke(DS.Palette.brass.opacity(0.65), lineWidth: 1.2))
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text("TODAY OS · v\(appVersion)")
                             .font(DS.Typography.tag)
                             .foregroundStyle(isDay ? Color(hex: 0x8A5E0A) : DS.Palette.brass)
@@ -48,13 +48,13 @@ struct SettingsPage: View {
                     Spacer()
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     toneQuickButton(.night, icon: "moon.stars.fill", title: "深空夜")
                     toneQuickButton(.day, icon: "sun.max.fill", title: "雪原昼")
                     toneQuickButton(.system, icon: "circle.lefthalf.filled", title: "随系统")
                 }
             }
-            .padding(14)
+            .padding(DS.Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 Color.clear
@@ -81,13 +81,13 @@ struct SettingsPage: View {
             LSSection(index: "00", title: "账号与同步身份", trailing: "ACCOUNT")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     if auth.isSignedIn {
-                        HStack(spacing: 10) {
+                        HStack(spacing: DS.Spacing.control) {
                             AvatarButton(size: 40)
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                                 Text(auth.accountName)
-                                    .font(.system(size: 14, weight: .bold))
+                                    .font(DS.Typography.caption.weight(.bold))
                                     .foregroundStyle(DS.Palette.text1)
                                 Text("已登录")
                                     .font(DS.Typography.small)
@@ -102,7 +102,7 @@ struct SettingsPage: View {
                                 .foregroundStyle(DS.Palette.success)
                         }
 
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 showLogin = true
                             } label: {
@@ -140,7 +140,7 @@ struct SettingsPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(2)
-                        .padding(.top, 2)
+                        .padding(.top, DS.Spacing.xxs)
                 }
             }
 
@@ -148,7 +148,7 @@ struct SettingsPage: View {
 
             DSCard(padding: 0) {
                 VStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("按顺序探测，第一个能通的自动使用；走通过的地址会自动置顶。")
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.text5)
@@ -159,8 +159,8 @@ struct SettingsPage: View {
                             .lineSpacing(2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.vertical, DS.Spacing.control)
 
                     if sync.candidates.isEmpty {
                         rowDivider
@@ -168,7 +168,7 @@ struct SettingsPage: View {
                             .font(DS.Typography.small)
                             .foregroundStyle(DS.Palette.warning)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(13)
+                            .padding(DS.Spacing.md)
                     }
 
                     ForEach(sync.candidates, id: \.self) { address in
@@ -178,19 +178,19 @@ struct SettingsPage: View {
 
                     rowDivider
 
-                    VStack(alignment: .leading, spacing: 7) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("添加地址")
                             .font(DS.Typography.label)
                             .tracking(1.1)
                             .foregroundStyle(DS.Palette.text4)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             TextField("192.168.31.44:8000 或 https://fxerly.asia", text: $newAddress)
-                                .font(.system(size: 10.5, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced())
                                 .foregroundStyle(DS.Palette.text1)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
-                                .padding(9)
+                                .padding(DS.Spacing.sm)
                                 .background(DS.Palette.card3.opacity(0.5))
                                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                             Button {
@@ -207,8 +207,8 @@ struct SettingsPage: View {
                                 .foregroundStyle(DS.Palette.danger)
                         }
                     }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.vertical, DS.Spacing.control)
 
                     rowDivider
                     field("探测路径", text: $sync.probePath,
@@ -216,7 +216,7 @@ struct SettingsPage: View {
                     rowDivider
 
                     HStack {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             Text("本地网络权限")
                                 .font(DS.Typography.body)
                                 .foregroundStyle(DS.Palette.text2)
@@ -235,15 +235,15 @@ struct SettingsPage: View {
                         }
                         .buttonStyle(LSButtonStyle(kind: .ghost, compact: true))
                     }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, DS.Spacing.md)
+                    .padding(.vertical, DS.Spacing.control)
                 }
             }
 
             LSSection(index: "02", title: uiStyle == .bento ? "界面与外观" : "外观与工业配色", trailing: uiStyle == .bento ? "APPEARANCE" : "INDUSTRIAL THEME")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     Text("界面风格")
                         .font(DS.Typography.caption.weight(.semibold))
                         .foregroundStyle(DS.Palette.text2)
@@ -276,11 +276,11 @@ struct SettingsPage: View {
                     }.pickerStyle(.segmented)
 
                     if uiStyle == .classic && tone != .day {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                             Text("夜间工业艺术配色方案")
                                 .font(DS.Typography.caption.weight(.semibold))
                                 .foregroundStyle(DS.Palette.text2)
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 ForEach(IndustrialNightTheme.allCases) { item in
                                     let active = (industrialTheme.nightTheme == item)
                                     Button {
@@ -289,29 +289,29 @@ struct SettingsPage: View {
                                             industrialTheme.nightTheme = item
                                         }
                                     } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            HStack(spacing: 6) {
+                                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                                            HStack(spacing: DS.Spacing.tight) {
                                                 Circle()
                                                     .fill(Color(hex: item.swatchHex))
                                                     .frame(width: 10, height: 10)
                                                 Text(item.title)
-                                                    .font(.system(size: 11.5, weight: .bold))
+                                                    .font(DS.Typography.small.weight(.bold))
                                                     .foregroundStyle(active ? DS.Palette.text1 : DS.Palette.text3)
                                                     .lineLimit(1)
                                             }
                                             Text(item.subtitle)
-                                                .font(.system(size: 9.5))
+                                                .font(DS.Typography.micro)
                                                 .foregroundStyle(DS.Palette.text4)
                                                 .lineLimit(1)
                                         }
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 9).padding(.vertical, 8)
+                                        .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.sm)
                                         .background(active ? Color(hex: item.swatchHex, opacity: 0.16) : DS.Palette.card3)
                                         .overlay(
-                                            RoundedRectangle(cornerRadius: 6)
+                                            RoundedRectangle(cornerRadius: DS.Layout.control)
                                                 .stroke(active ? Color(hex: item.swatchHex, opacity: 0.78) : DS.Palette.separator, lineWidth: active ? 1.2 : 0.8)
                                         )
-                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                        .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -359,11 +359,11 @@ struct SettingsPage: View {
                             Text(error)
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.danger)
-                                .padding(.top, 7)
+                                .padding(.top, DS.Spacing.tight)
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                         ForEach(sync.diagnosticLines, id: \.self) { line in
                             Text(line)
                                 .font(DS.Typography.small)
@@ -374,16 +374,16 @@ struct SettingsPage: View {
                                 .font(DS.Typography.small)
                                 .foregroundStyle(DS.Palette.warning)
                                 .lineSpacing(2)
-                                .padding(.top, 2)
+                                .padding(.top, DS.Spacing.xxs)
                         }
                     }
-                    .padding(.top, 7)
+                    .padding(.top, DS.Spacing.tight)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task { await sync.probeAll() }
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Text("测试连接")
                                 if sync.isWorking {
                                     ProgressView().controlSize(.mini)
@@ -406,10 +406,10 @@ struct SettingsPage: View {
                         }
                         .buttonStyle(LSButtonStyle())
                     }
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
 
                     rowDivider
-                        .padding(.top, 10)
+                        .padding(.top, DS.Spacing.control)
 
                     kv("内容数据", content.summary,
                        tint: content.phase == .failed || content.phase == .partial
@@ -422,7 +422,7 @@ struct SettingsPage: View {
                     Button {
                         Task { await content.syncNow() }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Text("同步内容")
                             if content.phase == .syncing {
                                 ProgressView().controlSize(.mini)
@@ -432,14 +432,14 @@ struct SettingsPage: View {
                     }
                     .buttonStyle(LSButtonStyle(kind: .ghost))
                     .disabled(content.phase == .syncing)
-                    .padding(.top, 10)
+                    .padding(.top, DS.Spacing.control)
                 }
             }
 
             LSSection(index: "04", title: "双端路线", trailing: "DUAL-END")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Picker("双端路线", selection: Binding(
                         get: { syncV2.mode },
                         set: { syncV2.setMode($0) }
@@ -476,7 +476,7 @@ struct SettingsPage: View {
                            tint: syncV2.conflicts.isEmpty ? DS.Palette.success : DS.Palette.danger,
                            last: true)
                     }
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
 
                     if let error = syncV2.lastError {
                         Text(error)
@@ -485,11 +485,11 @@ struct SettingsPage: View {
                             .lineSpacing(2)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             Task { await syncV2.retryNow() }
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Text("立即同步")
                                 if syncV2.state == .syncing {
                                     ProgressView().controlSize(.mini)
@@ -502,7 +502,7 @@ struct SettingsPage: View {
                         Button {
                             Task { await syncV2.switchRoute(to: syncV2.mode) }
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: DS.Spacing.tight) {
                                 Text("切换并对账")
                                 if syncV2.isSwitching {
                                     ProgressView().controlSize(.mini)
@@ -520,18 +520,18 @@ struct SettingsPage: View {
                                icon: "arrow.triangle.branch") {
                         ConflictCenterPage()
                     }
-                    .padding(.top, 2)
+                    .padding(.top, DS.Spacing.xxs)
                 }
             }
 
             if let conflict = sync.pendingConflict {
                 LSSection(index: "05", title: "待处理", trailing: "CONFLICT")
                 DSCard {
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Text("电脑端 rev \(conflict.rev) 与本地改动冲突。")
                             .font(DS.Typography.body)
                             .foregroundStyle(DS.Palette.text2)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button {
                                 sync.acceptRemote()
                             } label: {
@@ -552,20 +552,20 @@ struct SettingsPage: View {
             LSSection(index: "06", title: "凭据", trailing: "TOKEN")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 9) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     Text("X-Fxly-Token")
                         .font(DS.Typography.label)
                         .tracking(1.2)
                         .foregroundStyle(DS.Palette.text4)
                     TextField("X-Fxly-Token", text: $auth.manualToken, axis: .vertical)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced())
                         .foregroundStyle(DS.Palette.text2)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .padding(10)
+                        .padding(DS.Spacing.control)
                         .background(DS.Palette.card3.opacity(0.5))
                         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             UIPasteboard.general.string = auth.manualToken
                             didCopy = true
@@ -602,13 +602,13 @@ struct SettingsPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
-                        .padding(.top, 8)
+                        .padding(.top, DS.Spacing.sm)
                 }
             }
 
             LSSection(index: "08", title: "健康", trailing: "HEALTHKIT")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 LSRouteRow(title: "健康数据",
                            subtitle: "先走 HealthKit 只读；签名不支持时改为导入 XML",
                            value: "查看", icon: "heart.text.square") {
@@ -627,13 +627,13 @@ struct SettingsPage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
-                        .padding(.top, 8)
+                        .padding(.top, DS.Spacing.sm)
                 }
             }
 
             LSSection(index: "10", title: "成绩", trailing: "TARGETS")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 LSRouteRow(title: "成绩目标",
                            subtitle: "设置各科目标线，例如英语 135",
                            value: "设置", icon: "target") {
@@ -643,7 +643,7 @@ struct SettingsPage: View {
 
             LSSection(index: "11", title: "更新日志", trailing: "CHANGELOG")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 LSRouteRow(title: "更新日志",
                            subtitle: "每次打包做了什么；离线显示上次缓存",
                            value: "查看", icon: "clock.arrow.circlepath") {
@@ -655,7 +655,7 @@ struct SettingsPage: View {
             if auth.isAdmin {
                 LSSection(index: "12", title: "管理员", trailing: "ADMIN")
 
-                DSCard(padding: 12) {
+                DSCard(padding: DS.Spacing.md) {
                     LSRouteRow(title: "管理员控制台",
                                subtitle: "审核入库、题库、成员、云盘、热更新、邀请码",
                                value: "进入", icon: "shield.lefthalf.filled") {
@@ -681,25 +681,25 @@ struct SettingsPage: View {
 
     /// 一条候选地址：地址 + 最近一次探测结果 + 置顶/删除。
     private func candidateRow(_ address: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+        HStack(alignment: .top, spacing: DS.Spacing.control) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                HStack(spacing: DS.Spacing.tight) {
                     if sync.activeAddress == address {
                         Circle()
                             .fill(DS.Palette.success)
                             .frame(width: 5, height: 5)
                     }
                     Text(address)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(DS.Typography.micro.monospaced())
                         .foregroundStyle(DS.Palette.text1)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
-                HStack(alignment: .top, spacing: 5) {
+                HStack(alignment: .top, spacing: DS.Spacing.xs) {
                     Image(systemName: statusIcon(address))
-                        .font(.system(size: 9, weight: .medium))
+                        .font(DS.Typography.micro.weight(.medium))
                         .padding(.top, 1)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                         Text(statusLine(address))
                         if let advice = failureAdvice(address) {
                             Text(advice)
@@ -728,15 +728,15 @@ struct SettingsPage: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(DS.Typography.small.weight(.semibold))
                     .foregroundStyle(DS.Palette.text3)
                     .frame(width: 30, height: 30)
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
                     .contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 9)
+        .padding(.horizontal, DS.Spacing.md)
+        .padding(.vertical, DS.Spacing.sm)
     }
 
     private func statusLine(_ address: String) -> String {
@@ -761,32 +761,32 @@ struct SettingsPage: View {
     }
 
     private var rowDivider: some View {
-        Rectangle().fill(DS.Palette.separator).frame(height: 1).padding(.leading, 13)
+        Rectangle().fill(DS.Palette.separator).frame(height: 1).padding(.leading, DS.Spacing.md)
     }
 
     @ViewBuilder
     private func field(_ label: String, text: Binding<String>, hint: String,
                        keyboard: UIKeyboardType = .default) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(label)
                 .font(DS.Typography.label)
                 .tracking(1.1)
                 .foregroundStyle(DS.Palette.text4)
             TextField(label, text: text)
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(DS.Typography.micro.monospaced())
                 .foregroundStyle(DS.Palette.text1)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(keyboard)
-                .padding(9)
+                .padding(DS.Spacing.sm)
                 .background(DS.Palette.card3.opacity(0.5))
                 .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
             Text(hint)
                 .font(DS.Typography.small)
                 .foregroundStyle(DS.Palette.text5)
         }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 10)
+        .padding(.horizontal, DS.Spacing.md)
+        .padding(.vertical, DS.Spacing.control)
     }
 
     private var entityStatus: String {
@@ -814,7 +814,7 @@ struct SettingsPage: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, DS.Spacing.tight)
         .overlay(alignment: .bottom) {
             if !last {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1).opacity(0.5)
@@ -828,7 +828,7 @@ struct SettingsPage: View {
             DSHaptics.tap()
             tone = target
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: DS.Spacing.xs) {
                 Image(systemName: icon)
                     .font(.caption.weight(.semibold))
                 Text(title)
@@ -837,8 +837,8 @@ struct SettingsPage: View {
             .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
             .frame(maxWidth: .infinity, minHeight: 36)
             .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card3)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Layout.control))
+            .overlay(RoundedRectangle(cornerRadius: DS.Layout.control).stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -867,7 +867,7 @@ private struct AppearanceIconPicker: View {
 
     var body: some View {
         if UIApplication.shared.supportsAlternateIcons {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Text("软件图标").font(DS.Typography.caption.weight(.semibold)).foregroundStyle(DS.Palette.text2)
                 Picker("软件图标", selection: Binding(get: { selected }, set: change)) {
                     Text("白狼 · 日").tag("")

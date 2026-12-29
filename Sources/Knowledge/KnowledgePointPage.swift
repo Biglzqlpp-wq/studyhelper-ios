@@ -71,12 +71,12 @@ struct KnowledgePointPage: View {
 
     private var summaryCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 LSCardHeader(kicker: "OVERVIEW / 概览",
                              tag: point.isPendingQuestions ? "题目待补" : "\(point.count) 题")
 
-                HStack(spacing: 8) {
-                    HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.sm) {
+                    HStack(spacing: DS.Spacing.xs) {
                         Rectangle()
                             .fill(masteryLevel.color)
                             .frame(width: 4, height: 12)
@@ -113,7 +113,7 @@ struct KnowledgePointPage: View {
 
     private var lessonCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
                 HStack {
                     LSCardHeader(kicker: "LESSON / 三层讲解",
                                  tag: selectedLesson == nil ? "待补" : level.code)
@@ -125,7 +125,7 @@ struct KnowledgePointPage: View {
                 if let lesson = selectedLesson {
                     if !lesson.title.isEmpty {
                         Text(lesson.title)
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(DS.Typography.reading.weight(.semibold))
                             .foregroundStyle(DS.Palette.text1)
                             .lineSpacing(4)
                     }
@@ -136,7 +136,7 @@ struct KnowledgePointPage: View {
                         .textSelection(.enabled)
 
                     if !lesson.examples.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                             Text("例题 · \(lesson.examples.count) 道")
                                 .font(DS.Typography.label)
                                 .tracking(1.2)
@@ -156,12 +156,12 @@ struct KnowledgePointPage: View {
     }
 
     private var levelPicker: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: DS.Spacing.tight) {
             ForEach(KnowledgeLesson.Level.allCases) { item in
                 Button {
                     withAnimation(.easeOut(duration: 0.16)) { level = item }
                 } label: {
-                    VStack(spacing: 4) {
+                    VStack(spacing: DS.Spacing.xs) {
                         Text(item.title)
                             .font(DS.Typography.bodyStrong)
                         Text(item.code)
@@ -170,7 +170,7 @@ struct KnowledgePointPage: View {
                     }
                     .foregroundStyle(level == item ? .white : DS.Palette.text3)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, DS.Spacing.sm)
                     .background(level == item ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                     .overlay {
                         Rectangle().stroke(level == item ? DS.Palette.accent : DS.Palette.separator,
@@ -183,7 +183,7 @@ struct KnowledgePointPage: View {
     }
 
     private func exampleCard(index: Int, example: KnowledgeExample) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text("EXAMPLE \(index + 1)")
                 .font(DS.Typography.label)
                 .tracking(1.2)
@@ -193,11 +193,11 @@ struct KnowledgePointPage: View {
                 .foregroundStyle(DS.Palette.text2)
                 .lineSpacing(5)
             if !example.solution.isEmpty {
-                HStack(alignment: .top, spacing: 6) {
+                HStack(alignment: .top, spacing: DS.Spacing.tight) {
                     Text("解析")
                         .font(DS.Typography.tag)
                         .foregroundStyle(DS.Palette.brass)
-                        .padding(.top, 2)
+                        .padding(.top, DS.Spacing.xxs)
                     Text(example.solution)
                         .font(DS.Typography.body)
                         .foregroundStyle(DS.Palette.text3)
@@ -205,7 +205,7 @@ struct KnowledgePointPage: View {
                 }
             }
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(DS.Palette.card3.opacity(0.45))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
@@ -215,8 +215,8 @@ struct KnowledgePointPage: View {
 
     private var bvCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 11) {
-                HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: DS.Spacing.control) {
+                HStack(spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "BILIBILI / 视频",
                                  tag: bvList.isEmpty ? "未绑定" : "\(bvList.count) 个")
                     Spacer()
@@ -233,7 +233,7 @@ struct KnowledgePointPage: View {
                         .foregroundStyle(DS.Palette.text4)
                         .lineSpacing(3)
                 } else {
-                    VStack(spacing: 8) {
+                    VStack(spacing: DS.Spacing.sm) {
                         ForEach(bvList, id: \.self) { bv in
                             bvRow(bv)
                         }
@@ -260,13 +260,13 @@ struct KnowledgePointPage: View {
         let record = knowledge.record(of: bv)
         let isLocalBinding = knowledge.binding(for: point.id) == bv
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack(spacing: DS.Spacing.sm) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text(bv)
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .font(DS.Typography.small.monospaced().weight(.semibold))
                         .foregroundStyle(DS.Palette.text1)
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         Text(record.map { "本机计时 " + KnowledgeBV.durationText($0.seconds) } ?? "尚未计时")
                             .font(DS.Typography.label)
                             .foregroundStyle(DS.Palette.text4)
@@ -287,7 +287,7 @@ struct KnowledgePointPage: View {
                 .buttonStyle(LSButtonStyle(compact: true))
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Button {
                     knowledge.toggleWatched(bv: bv, store: store)
                 } label: {
@@ -312,22 +312,22 @@ struct KnowledgePointPage: View {
                 Spacer()
             }
         }
-        .padding(10)
+        .padding(DS.Spacing.control)
         .background(DS.Palette.card3.opacity(0.45))
         .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
     }
 
     private var bindEditor: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+            HStack(spacing: DS.Spacing.sm) {
                 TextField("粘贴 BV 号或 bilibili 视频链接", text: $bvInput)
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, DS.Spacing.control)
+                    .padding(.vertical, DS.Spacing.control)
                     .background(DS.Palette.card3.opacity(0.5))
                     .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
@@ -351,7 +351,7 @@ struct KnowledgePointPage: View {
     // MARK: - 入口
 
     private var actionsCard: some View {
-        DSCard(padding: 12) {
+        DSCard(padding: DS.Spacing.md) {
             VStack(spacing: 0) {
                 Button {
                     review.prepare(store: store)
@@ -359,12 +359,12 @@ struct KnowledgePointPage: View {
                                autoSchedule: review.doc.settings.defaultMode == "auto")
                     reviewAdded = true
                 } label: {
-                    HStack(spacing: 9) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 14))
+                            .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.accent)
                             .frame(width: 22)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                             Text("加入考点复习")
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.text1)
@@ -377,7 +377,7 @@ struct KnowledgePointPage: View {
                             .font(DS.Typography.tag)
                             .foregroundStyle(reviewAdded ? DS.Palette.success : DS.Palette.text4)
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, DS.Spacing.control)
                     .contentShape(Rectangle())
                     .overlay(alignment: .bottom) {
                         Rectangle().fill(DS.Palette.separator).frame(height: 1)

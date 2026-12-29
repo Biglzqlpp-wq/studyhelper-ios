@@ -47,14 +47,14 @@ struct LedgerMonthView: View {
     var body: some View {
         let report = MonthSpending(rows:rows)
         let peak = max(1, report.days.max() ?? 1)
-        DSCard(padding:14) {
-            VStack(alignment:.leading,spacing:12) {
+        DSCard(padding:DS.Layout.gutter) {
+            VStack(alignment:.leading,spacing:DS.Spacing.md) {
                 HStack {
                     Text("近 30 天支出").font(.subheadline.bold())
                     Spacer()
                     Text(PersonalLedgerSummaryStore.formatYuan(report.total)).monospacedDigit()
                 }
-                HStack(spacing:22) {
+                HStack(spacing:DS.Layout.section) {
                     ZStack {
                         Circle().stroke(.secondary.opacity(0.15),lineWidth:12)
                         ForEach(report.groups.indices,id:\.self) { i in
@@ -62,8 +62,8 @@ struct LedgerMonthView: View {
                             Circle().trim(from:CGFloat(g.start),to:CGFloat(g.end))
                                 .stroke(colors[i % colors.count],lineWidth:12).rotationEffect(.degrees(-90))
                         }
-                    }.frame(width:84,height:84).padding(8)
-                    VStack(alignment:.leading,spacing:5) {
+                    }.frame(width:84,height:84).padding(DS.Spacing.sm)
+                    VStack(alignment:.leading,spacing:DS.Spacing.xs) {
                         if report.groups.isEmpty { Text("暂无支出") }
                         ForEach(report.groups.indices.prefix(6),id:\.self) { i in
                             let g = report.groups[i]
@@ -76,10 +76,10 @@ struct LedgerMonthView: View {
                         }
                     }.font(.caption)
                 }
-                HStack(alignment:.bottom,spacing:3) {
+                HStack(alignment:.bottom,spacing:DS.Spacing.xxs) {
                     ForEach(report.days.indices,id:\.self) { i in
                         let cost = report.days[i]
-                        RoundedRectangle(cornerRadius:3)
+                        RoundedRectangle(cornerRadius:DS.Layout.marker)
                             .fill(DS.Palette.cold.opacity(cost == 0 ? 0.16 : 0.95))
                             .frame(height:max(2,74 * CGFloat(cost) / CGFloat(peak)))
                             .accessibilityLabel("\(29-i) 天前支出 "+PersonalLedgerSummaryStore.formatYuan(cost))

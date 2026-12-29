@@ -3,6 +3,7 @@ import SwiftUI
 @main
 @MainActor
 struct StudyHelperApp: App {
+    @AppStorage("todayos.industrial.nightTheme") private var nightPalette = IndustrialNightTheme.blackGold
     @AppStorage("todayos.ui.style") private var uiStyle = StudyUIStyle.bento
     @AppStorage(StudyMotionChoice.storageKey) private var motionChoice = StudyMotionChoice.system
     @AppStorage(AppSettingKey.studyTone) private var tone = StudyTone.night
@@ -120,6 +121,7 @@ struct StudyHelperApp: App {
                         let boot = AppBootstrapCoordinator.shared
                         boot.update(progress: 0.14, status: "加载本地学习主档...")
                         store.bootstrap()
+                    TodayOSWallpaperStore.shared.activate(store.spaceFileToken)
                         MomentsStore.shared.loadLocal(from: store)
                         boot.localCount = store.todayTasks().count
                         StudyHabits.shared.activate(store)
@@ -173,6 +175,7 @@ struct StudyHelperApp: App {
                     }
                     // 切账号会换主存档空间：复习与成绩必须跟着换，避免串号。
                     .onChange(of: store.spaceID) { _, _ in
+                    TodayOSWallpaperStore.shared.activate(store.spaceFileToken)
                         KnowledgeRaidStore.shared.activate(store.spaceFileToken)
                         PersonalLedgerSummaryStore.shared.reload(spaceID:store.spaceID)
                         SchoolBudgetNotice.activate(store.spaceID)
@@ -211,6 +214,7 @@ struct StudyHelperApp: App {
             }
             .preferredColorScheme(tone.scheme)
             .environment(\.studyUIStyle, uiStyle)
+            .environment(\.studyNightPalette, nightPalette)
                 .environment(\.studyMotionChoice, motionChoice)
             .onChange(of: store.spaceID) { _, _ in
                 MomentsStore.shared.loadLocal(from: store)

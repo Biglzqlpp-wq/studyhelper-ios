@@ -76,7 +76,7 @@ struct PlanPage: View {
                     Spacer()
                     Text(store.completionHistory().summary).multilineTextAlignment(.trailing)
                     Image(systemName:"chevron.right")
-                }.font(DS.Typography.label).foregroundStyle(DS.Palette.brass).padding(.vertical,6)
+                }.font(DS.Typography.label).foregroundStyle(DS.Palette.brass).padding(.vertical,DS.Spacing.tight)
             }.buttonStyle(.plain)
             StageProgress()
             planActions
@@ -87,7 +87,7 @@ struct PlanPage: View {
                     scheduleActivity.clear(store: store)
                     selectedTaskID = nil
                 }
-                .padding(.bottom, 4)
+                .padding(.bottom, DS.Spacing.xs)
             }
 
             if visibleItems.isEmpty {
@@ -179,8 +179,8 @@ struct PlanPage: View {
     }
 
     private var planActions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack(spacing: DS.Spacing.sm) {
                 Button {
                     showAutoPlanSheet = true
                 } label: {
@@ -198,7 +198,7 @@ struct PlanPage: View {
                 .buttonStyle(LSButtonStyle(kind: .ghost))
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: DS.Spacing.control) {
                 Button { schoolOpen = true } label: {
                     Label("在校完成与打印", systemImage: "checklist").frame(minHeight: 40)
                 }
@@ -230,19 +230,19 @@ struct PlanPage: View {
     private var dateStrip: some View {
         ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 5) {
+            LazyHStack(spacing: DS.Spacing.xs) {
                 ForEach(dates, id: \.self) { key in
                     let active = key == selectedDate
                     Button {
                         withAnimation(.easeOut(duration: 0.18)) { selectedDate = key }
                     } label: {
-                        VStack(spacing: 5) {
+                        VStack(spacing: DS.Spacing.xs) {
                             Text(weekday(of: key))
                                 .font(.system(size: 7, weight: .medium, design: .monospaced))
                                 .tracking(1)
                                 .foregroundStyle(active ? DS.Palette.accent : DS.Palette.text5)
                             Text(dayNumber(of: key))
-                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                .font(DS.Typography.small.monospaced().weight(.semibold))
                                 .foregroundStyle(active ? .white : DS.Palette.text3)
                             Rectangle()
                                 .fill(active ? DS.Palette.accent : DS.Palette.text5)
@@ -250,7 +250,7 @@ struct PlanPage: View {
                                 .rotationEffect(.degrees(45))
                         }
                         .frame(width: 40)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, DS.Spacing.sm)
                         .background(active ? DS.Palette.accentSoft : Color.white.opacity(0.015))
                         .overlay {
                             Rectangle()
@@ -264,7 +264,7 @@ struct PlanPage: View {
         }
         .onAppear { proxy.scrollTo(selectedDate,anchor:.center) }
         .onChange(of:selectedDate) { _, day in proxy.scrollTo(day,anchor:.center) }
-        .padding(.bottom, 2)
+        .padding(.bottom, DS.Spacing.xxs)
         }
     }
 
@@ -274,8 +274,8 @@ struct PlanPage: View {
     private func taskCard(_ task: PlanTask) -> some View {
         let status = store.status(for: task.id)
         let timer = store.timer(for: task.id)
-        DSCard(padding: 11) {
-            HStack(alignment: .top, spacing: 9) {
+        DSCard(padding: DS.Spacing.control) {
+            HStack(alignment: .top, spacing: DS.Spacing.sm) {
                 Button {
                     toggleDone(task)
                 } label: {
@@ -286,7 +286,7 @@ struct PlanPage: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(status == "done" ? "取消完成 \(task.name)" : "标记完成 \(task.name)")
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     TaskSubjectMenu(task:task,owner:store.spaceID)
                     if task.vocabBatch != nil {
                         NavigationLink { VocabDrillPage(task:task,owner:store.spaceID) } label: {
@@ -302,7 +302,7 @@ struct PlanPage: View {
                     if let day = task.dueDate {
                         Text("截止 " + day + " " + (task.dueTime ?? "")).font(DS.Typography.label).foregroundStyle(DS.Palette.brass)
                     }
-                    HStack(spacing: 5) {
+                    HStack(spacing: DS.Spacing.xs) {
                         if let time = task.time, !time.isEmpty { Chip(text: time) }
                         if let minutes = task.plannedMinutes { Chip(text: "\(minutes)m") }
                         Chip(text: statusText(status), tint: statusColor(status))
@@ -314,7 +314,7 @@ struct PlanPage: View {
                     }
                 }
                 Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 6) {
+                VStack(alignment: .trailing, spacing: DS.Spacing.tight) {
                     if timer.elapsedMs > 0 {
                         Text("\(timer.elapsedMs / 60_000)m")
                             .font(DS.Typography.label)
@@ -328,8 +328,8 @@ struct PlanPage: View {
                               systemImage: selectedTaskID == task.id ? "timer.fill" : "timer")
                             .font(DS.Typography.label)
                             .foregroundStyle(selectedTaskID == task.id ? DS.Palette.brass : DS.Palette.text4)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 6)
+                            .padding(.horizontal, DS.Spacing.tight)
+                            .padding(.vertical, DS.Spacing.tight)
                             .background(selectedTaskID == task.id ? DS.Palette.accentSoft : Color.white.opacity(0.02))
                             .overlay(Rectangle().stroke(selectedTaskID == task.id ? DS.Palette.brass : DS.Palette.separator,
                                                          lineWidth: 1))
@@ -458,11 +458,11 @@ struct AddTaskSheet: View {
         Result { try StagePlan.preview(store, name:name, start:start, due:due, total:Int(total) ?? 0, daily:Int(daily) ?? 0) }
     }
     @ViewBuilder private var goalEditor: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             Text("持续").font(.subheadline)
             TextField("天数", text: Binding(get: { goalDays }, set: setGoalDays))
                 .keyboardType(.numberPad).multilineTextAlignment(.center).monospacedDigit()
-                .padding(.vertical, 8).frame(width: 56).background(DS.Palette.card)
+                .padding(.vertical, DS.Spacing.sm).frame(width: 56).background(DS.Palette.card)
                 .overlay(Rectangle().stroke(DS.Palette.separator))
                 .accessibilityLabel("持续天数")
             Text("天").font(.subheadline)
@@ -471,7 +471,7 @@ struct AddTaskSheet: View {
                 Button("\(n) 天") { setGoalDays(String(n)) }
                     .font(.caption.weight(.semibold)).buttonStyle(.plain)
                     .foregroundStyle(validDays == n ? DS.Palette.accent : DS.Palette.text3)
-                    .padding(.horizontal, 6).frame(minHeight: 36)
+                    .padding(.horizontal, DS.Spacing.tight).frame(minHeight: 36)
                     .overlay(Rectangle().stroke(validDays == n ? DS.Palette.accent : DS.Palette.separator))
             }
         }
@@ -523,7 +523,7 @@ struct AddTaskSheet: View {
         ZStack {
             LSBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: DS.Layout.gutter) {
                     HStack {
                         Button("取消") { dismiss() }
                             .font(DS.Typography.label)
@@ -535,14 +535,14 @@ struct AddTaskSheet: View {
                             .foregroundStyle(DS.Palette.accent)
                         Spacer()
                         Button("保存") { save() }
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(DS.Typography.small.weight(.semibold))
                             .foregroundStyle(isValid ? DS.Palette.accent : DS.Palette.text5)
                             .disabled(!isValid)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, DS.Spacing.sm)
 
                     Text("新增任务")
-                        .font(.system(size: 25, weight: .bold))
+                        .font(DS.Typography.display.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
 
                     Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -555,12 +555,12 @@ struct AddTaskSheet: View {
                     DatePicker(isGoal ? "从哪天开始" : "日期",selection:$start,displayedComponents:.date)
                     if isGoal { goalEditor }
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("时段")
                             .font(DS.Typography.label)
                             .tracking(1.4)
                             .foregroundStyle(DS.Palette.text4)
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(slots, id: \.self) { value in
                                 Button {
                                     slot = value
@@ -569,7 +569,7 @@ struct AddTaskSheet: View {
                                         .font(DS.Typography.label)
                                         .tracking(1)
                                         .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
+                                        .padding(.vertical, DS.Spacing.sm)
                                         .foregroundStyle(slot == value ? .white : DS.Palette.text3)
                                         .background(slot == value ? DS.Palette.accent : Color.white.opacity(0.02))
                                         .overlay {
@@ -586,7 +586,7 @@ struct AddTaskSheet: View {
                     if mode == "短期任务" { field("类型", text: $type, placeholder: "自主学习 / 教辅 / 生活") }
                     TaskDurationHint(name:name,kind:mode=="作业" ? "作业" : type,subject:selectedSubject,slot:slot,
                                      day:TaskDate.dayKey(for:start),minutes:$minutes)
-                    HStack(spacing: 10) {
+                    HStack(spacing: DS.Spacing.control) {
                         field("预计分钟", text: $minutes, placeholder: "45", keyboard: .numberPad)
                         field("时间（HH:mm）", text: $time, placeholder: "18:30")
                     }
@@ -602,9 +602,9 @@ struct AddTaskSheet: View {
                         if hasDeadline { DatePicker("截止",selection:$deadline,displayedComponents:[.date,.hourAndMinute]) }
                     }
                     field(isGoal && splitGoal ? "每段验收标准" : "保底", text: $floor, placeholder: "至少独立做完 5 题")
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                         Toggle(isOn: $reminderEnabled) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
                                 Text(isGoal && splitGoal ? "每个阶段按计划提醒" : "到点提醒")
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text1)
@@ -619,12 +619,11 @@ struct AddTaskSheet: View {
                             field("单独提醒时间（可选）", text:$reminderTime, placeholder:time.isEmpty ? "跟随作息" : time)
                         }
                     }
-                    .padding(11)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(DS.Spacing.control)
+                    .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
                     if !issue.isEmpty { Text(issue).foregroundStyle(DS.Palette.accent) }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button {
                             dismiss()
                         } label: {
@@ -641,9 +640,9 @@ struct AddTaskSheet: View {
                         .disabled(!isValid)
                         .opacity(isValid ? 1 : 0.4)
                     }
-                    .padding(.top, 4)
+                    .padding(.top, DS.Spacing.xs)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, DS.Layout.gutter)
                 .padding(.bottom, 30)
             }
             .scrollIndicators(.hidden)
@@ -683,7 +682,7 @@ struct AddTaskSheet: View {
     @ViewBuilder
     private func field(_ label: String, text: Binding<String>, placeholder: String,
                        keyboard: UIKeyboardType = .default) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             Text(label)
                 .font(DS.Typography.label)
                 .tracking(1.4)
@@ -692,9 +691,8 @@ struct AddTaskSheet: View {
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.text1)
                 .keyboardType(keyboard)
-                .padding(10)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(DS.Spacing.control)
+                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
         }
     }
 
@@ -777,7 +775,7 @@ struct AddTaskSheet: View {
 
     private var subjectSelectorView: some View {
         let options = [""] + QuickWeekEngine.knownSubjects + ["其他"]
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: DS.Spacing.tight) {
             HStack {
                 Text("科目")
                     .font(DS.Typography.label)
@@ -785,11 +783,11 @@ struct AddTaskSheet: View {
                     .foregroundStyle(DS.Palette.text4)
                 Spacer()
                 Text(selectedSubject.isEmpty ? "自动识别 · \(detectedSubject)" : "已指定 · \(selectedSubject)")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(DS.Typography.micro.weight(.semibold))
                     .foregroundStyle(detectedSubject == "其他" && selectedSubject.isEmpty ? DS.Palette.text4 : DS.Palette.accent)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(options, id: \.self) { opt in
                         let isSelected = selectedSubject == opt
                         let label = opt.isEmpty ? "自动" : opt
@@ -798,8 +796,8 @@ struct AddTaskSheet: View {
                         } label: {
                             Text(label)
                                 .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, DS.Spacing.control)
+                                .padding(.vertical, DS.Spacing.tight)
                                 .foregroundStyle(isSelected ? .white : DS.Palette.text3)
                                 .background(isSelected ? DS.Palette.accent : Color.white.opacity(0.02))
                                 .overlay {

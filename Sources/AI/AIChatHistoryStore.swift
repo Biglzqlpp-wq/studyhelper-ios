@@ -392,15 +392,15 @@ struct AIChatHistorySheet: View {
                     Text("还没有历史对话，问过一次就会自动保存在这里。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
-                        .padding(24)
+                        .padding(DS.Layout.section)
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 6) {
+                        LazyVStack(spacing: DS.Spacing.tight) {
                             ForEach(store.conversations) { conversation in
                                 row(conversation)
                             }
                         }
-                        .padding(14)
+                        .padding(DS.Spacing.md)
                     }
                 }
             }
@@ -435,7 +435,7 @@ struct AIChatHistorySheet: View {
                             }
                         }
                     }
-                    .font(.footnote).padding(10)
+                    .font(.footnote).padding(DS.Spacing.control)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -462,8 +462,8 @@ struct AIChatHistorySheet: View {
             onPick(conversation)
             dismiss()
         } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text(conversation.title)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -478,7 +478,7 @@ struct AIChatHistorySheet: View {
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text5)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("\(conversation.messages.count) 条")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -489,7 +489,7 @@ struct AIChatHistorySheet: View {
                     Spacer(minLength: 0)
                 }
             }
-            .padding(11)
+            .padding(DS.Spacing.control)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(DS.Palette.card)
             .overlay { Rectangle().stroke(DS.Palette.separator, lineWidth: 1) }

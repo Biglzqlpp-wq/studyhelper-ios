@@ -12,7 +12,7 @@ struct NextReminderLink: View {
 
     var body: some View {
         NavigationLink { ReminderCenterPage() } label: {
-            HStack(spacing:10) {
+            HStack(spacing:DS.Spacing.control) {
                 Image(systemName:enabled && scheduler.authorized ? "bell.badge" : "bell.slash")
                     .foregroundStyle(DS.Palette.brass)
                 Text("计划提醒").foregroundStyle(DS.Palette.text1)
@@ -27,9 +27,8 @@ struct NextReminderLink: View {
             }
             .font(DS.Typography.label)
             .foregroundStyle(DS.Palette.text3)
-            .padding(.horizontal,12).padding(.vertical,13)
-            .background(DS.Palette.card)
-            .overlay(Rectangle().stroke(DS.Palette.separator,lineWidth:1))
+            .padding(.horizontal,DS.Spacing.md).padding(.vertical,DS.Spacing.md)
+            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
         }.buttonStyle(.plain)
     }
 }
@@ -63,7 +62,7 @@ struct ReminderTasksPage: View {
             }
             ForEach(tasks) { task in
                 DSCard {
-                    VStack(alignment:.leading,spacing:10) {
+                    VStack(alignment:.leading,spacing:DS.Spacing.control) {
                         Text(task.name).font(DS.Typography.body).foregroundStyle(DS.Palette.text1)
                         Text([task.fullDate ?? task.date, task.slot, task.time ?? "", task.type ?? "",
                               task.plannedMinutes.map { "\($0) 分钟" } ?? ""].filter { !$0.isEmpty }.joined(separator:" · "))
@@ -119,11 +118,11 @@ struct EditTaskReminder: View {
         NavigationStack {
             LSPage(no:"04", en:"NOTIFY", title:"调整提醒",sideTop:task.date,sideBottom:task.slot,back:true) {
                 DSCard {
-                    VStack(alignment:.leading,spacing:12) {
+                    VStack(alignment:.leading,spacing:DS.Spacing.md) {
                         Toggle(task.name,isOn:$enabled).tint(DS.Palette.accent)
                         if enabled {
                             TextField("HH:mm，留空跟随任务或作息",text:$time)
-                                .padding(12).overlay(Rectangle().stroke(DS.Palette.separator,lineWidth:1))
+                                .padding(DS.Spacing.md).overlay(Rectangle().stroke(DS.Palette.separator,lineWidth:1))
                             if !task.studySegments.isEmpty { Text("自定时间只改第一段，其余按各段开始时间提醒。").font(DS.Typography.label) }
                         }
                         if !errorText.isEmpty { Text(errorText).foregroundStyle(DS.Palette.accent) }

@@ -28,7 +28,7 @@ struct PlacementPage: View {
 
             LSSection(index: "01", title: "分科填报", trailing: "填分数 / 可选卷子")
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     ForEach(KnowledgeSubject.allCases) { subject in
                         subjectRow(subject.rawValue)
@@ -58,7 +58,7 @@ struct PlacementPage: View {
                 .foregroundStyle(DS.Palette.accent)
             }
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 if placement.visibleRecords.isEmpty {
                     Text("还没有成绩记录。")
                         .font(DS.Typography.small)
@@ -89,10 +89,10 @@ struct PlacementPage: View {
 
     private var summaryCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "SUMMARY / 档案状态",
                              tag: placement.canGenerateAdvice ? "可出攻略" : "\(placement.completedSubjects.count)/7")
-                HStack(spacing: 8) {
+                HStack(spacing: DS.Spacing.sm) {
                     LSKPI(label: "SUBJECTS / 已填", value: "\(placement.completedSubjects.count)", hot: placement.canGenerateAdvice)
                     LSKPI(label: "PENDING / 待传", value: "\(placement.pendingCount)")
                 }
@@ -111,11 +111,11 @@ struct PlacementPage: View {
         return Button {
             target = EditorTarget(subject: subject, record: record)
         } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: DS.Spacing.sm) {
                 Rectangle()
                     .fill(DS.Palette.subject(subject))
                     .frame(width: 3, height: 26)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                     Text(subject)
                         .font(DS.Typography.bodyStrong)
                         .foregroundStyle(DS.Palette.text1)
@@ -131,7 +131,7 @@ struct PlacementPage: View {
                         .foregroundStyle(DS.Palette.text2)
                     if record.image != nil {
                         Image(systemName: "photo")
-                            .font(.system(size: 10))
+                            .font(DS.Typography.micro)
                             .foregroundStyle(DS.Palette.brass)
                     }
                 } else {
@@ -140,10 +140,10 @@ struct PlacementPage: View {
                         .foregroundStyle(DS.Palette.accent)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(DS.Palette.text5)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, DS.Spacing.control)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {
                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
@@ -153,8 +153,8 @@ struct PlacementPage: View {
     }
 
     private func recordRow(_ record: PlacementRecord) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text("\(record.subject) · \(Self.number(record.score)) / \(Self.number(record.fullScore))")
                     .font(DS.Typography.body)
                     .foregroundStyle(DS.Palette.text1)
@@ -173,12 +173,12 @@ struct PlacementPage: View {
                 target = EditorTarget(subject: record.subject, record: record)
             } label: {
                 Image(systemName: "pencil")
-                    .font(.system(size: 11))
+                    .font(DS.Typography.micro)
                     .foregroundStyle(DS.Palette.text4)
             }
             .buttonStyle(.plain)
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, DS.Spacing.sm)
         .overlay(alignment: .bottom) {
             Rectangle().fill(DS.Palette.separator).frame(height: 1)
         }
@@ -231,9 +231,9 @@ struct PlacementEditorPage: View {
                sideTop: record == nil ? "NEW" : "EDIT",
                sideBottom: "LOCAL + CLOUD") {
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     LSCardHeader(kicker: "SCORE / 分数")
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         field("分数", text: $score, placeholder: "如 112")
                         Text("/")
                             .font(DS.Typography.numericSmall)
@@ -247,7 +247,7 @@ struct PlacementEditorPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "EXAM / 考试信息", tag: "可选")
                     field("考试名称", text: $examName, placeholder: "如 高二上期中")
                     field("考试日期", text: $examDate, placeholder: "2026-11-20")
@@ -255,7 +255,7 @@ struct PlacementEditorPage: View {
             }
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "PAPER / 卷子图片",
                                  tag: displayImage == nil ? "未选" : "已选")
                     if let ui = displayImage {
@@ -329,7 +329,7 @@ struct PlacementEditorPage: View {
     }
 
     private func field(_ label: String, text: Binding<String>, placeholder: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(label)
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.text4)
@@ -337,10 +337,9 @@ struct PlacementEditorPage: View {
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.text1)
                 .keyboardType(label == "考试名称" || label == "考试日期" ? .default : .decimalPad)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
-                .background(DS.Palette.card3)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(.horizontal, DS.Spacing.sm)
+                .padding(.vertical, DS.Spacing.sm)
+                .studyPanel(DS.Palette.card3)
         }
     }
 
@@ -395,7 +394,7 @@ struct PlacementOnboardingView: View {
                subtitle: "不用做题。填最近一次考试分数，攻略才有依据。",
                sideTop: "7 SUBJECTS", sideBottom: "2 MIN") {
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "HOW / 怎么用", tag: "可跳过")
                     Text("只填分数就行；卷子图片可以之后在成绩档案里补。至少 3 科、且包含语文/数学/英语之一，才会生成综合攻略。")
                         .font(DS.Typography.body)
@@ -404,10 +403,10 @@ struct PlacementOnboardingView: View {
                 }
             }
 
-            DSCard(padding: 12) {
+            DSCard(padding: DS.Spacing.md) {
                 VStack(spacing: 0) {
                     ForEach(KnowledgeSubject.allCases) { subject in
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Text(subject.rawValue)
                                 .font(DS.Typography.bodyStrong)
                                 .foregroundStyle(DS.Palette.subject(subject.rawValue))
@@ -417,8 +416,8 @@ struct PlacementOnboardingView: View {
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 64)
-                                .padding(.vertical, 7)
-                                .padding(.horizontal, 6)
+                                .padding(.vertical, DS.Spacing.tight)
+                                .padding(.horizontal, DS.Spacing.tight)
                                 .background(DS.Palette.card3)
                             Text("/")
                                 .font(DS.Typography.body)
@@ -428,12 +427,12 @@ struct PlacementOnboardingView: View {
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 56)
-                                .padding(.vertical, 7)
-                                .padding(.horizontal, 6)
+                                .padding(.vertical, DS.Spacing.tight)
+                                .padding(.horizontal, DS.Spacing.tight)
                                 .background(DS.Palette.card3)
                             Spacer(minLength: 2)
                         }
-                        .padding(.vertical, 6)
+                        .padding(.vertical, DS.Spacing.tight)
                         .overlay(alignment: .bottom) {
                             Rectangle().fill(DS.Palette.separator).frame(height: 1)
                         }

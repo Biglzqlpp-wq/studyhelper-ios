@@ -296,7 +296,7 @@ struct BiliNativePage: View {
     }
 
     private var topSearchBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DS.Spacing.sm) {
             if showCloseButton {
                 Button {
                     dismiss()
@@ -305,13 +305,12 @@ struct BiliNativePage: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(DS.Palette.text1)
                         .frame(width: 36, height: 36)
-                        .background(DS.Palette.card3)
-                        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                        .studyPanel(DS.Palette.card3)
                 }
                 .buttonStyle(.plain)
             }
 
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 Image(systemName: "play.rectangle.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(DS.Palette.accent)
@@ -330,10 +329,9 @@ struct BiliNativePage: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, DS.Spacing.control)
             .frame(height: 36)
-            .background(DS.Palette.card)
-            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
 
             Button {
                 submitSearch()
@@ -341,7 +339,7 @@ struct BiliNativePage: View {
                 Text("搜索")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color.black)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, DS.Spacing.control)
                     .frame(height: 36)
                     .background(DS.Palette.brass)
             }
@@ -355,7 +353,7 @@ struct BiliNativePage: View {
                     showQRLogin = true
                 }
             } label: {
-                HStack(spacing: 5) {
+                HStack(spacing: DS.Spacing.xs) {
                     if biliAuth.isLoggedIn, let face = biliAuth.credentials?.faceURL, let url = URL(string: face) {
                         AsyncImage(url: url) { ph in
                             if case .success(let im) = ph { im.resizable().scaledToFill() }
@@ -365,7 +363,7 @@ struct BiliNativePage: View {
                         .clipShape(Circle())
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Lv\(biliAuth.level)")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.micro.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.accent)
                             Text(String(format: "🪙%.0f", biliAuth.coinCount))
                                 .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
@@ -376,11 +374,11 @@ struct BiliNativePage: View {
                             .fill(DS.Palette.text4)
                             .frame(width: 6, height: 6)
                         Text("登录")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.text1)
                     }
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, DS.Spacing.sm)
                 .frame(height: 36)
                 .background(DS.Palette.card3)
                 .overlay(Rectangle().stroke(biliAuth.isLoggedIn ? DS.Palette.brass.opacity(0.55) : DS.Palette.separator, lineWidth: 1))
@@ -388,14 +386,14 @@ struct BiliNativePage: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, DS.Spacing.page)
-        .padding(.vertical, 10)
+        .padding(.vertical, DS.Spacing.control)
         .background(DS.Palette.card)
         .overlay(alignment: .bottom) { Rectangle().fill(DS.Palette.separator).frame(height: 1) }
     }
 
     private var channelStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: DS.Spacing.tight) {
                 ForEach(BiliFeedChannel.allCases) { item in
                     let active = (channel == item)
                     Button {
@@ -405,7 +403,7 @@ struct BiliNativePage: View {
                         Text(item.rawValue)
                             .font(.caption.weight(active ? .bold : .semibold))
                             .foregroundStyle(active ? DS.Palette.brass : DS.Palette.text2)
-                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .padding(.horizontal, DS.Spacing.md).padding(.vertical, DS.Spacing.tight)
                             .background(active ? DS.Palette.brass.opacity(0.16) : DS.Palette.card)
                             .overlay(Rectangle().stroke(active ? DS.Palette.brass : DS.Palette.separator, lineWidth: 1))
                     }
@@ -419,15 +417,14 @@ struct BiliNativePage: View {
                         Text(sec.rawValue)
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(DS.Palette.cold)
-                            .padding(.horizontal, 11).padding(.vertical, 7)
-                            .background(DS.Palette.card)
-                            .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
+                            .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, DS.Spacing.page)
-            .padding(.vertical, 8)
+            .padding(.vertical, DS.Spacing.sm)
         }
     }
 
@@ -436,10 +433,10 @@ struct BiliNativePage: View {
         let isLoading = feedStore.loading.contains(channel)
 
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: DS.Spacing.md) {
                 // 快捷学习/放松主题胶囊
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         quickTag("高考数学压轴", kw: "高考数学压轴题")
                         quickTag("CS2 集锦", kw: "CS2 职业比赛 集锦")
                         quickTag("英语听力精讲", kw: "高考英语听力")
@@ -458,13 +455,12 @@ struct BiliNativePage: View {
                         .font(.caption.weight(.bold))
                         .foregroundStyle(DS.Palette.brass)
                     }
-                    .padding(10)
-                    .background(DS.Palette.card)
-                    .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                    .padding(DS.Spacing.control)
+                    .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
                 }
 
                 if isLoading && items.isEmpty {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         ProgressView("正在拉取 B 站原生推荐流…")
                             .font(.subheadline)
                             .foregroundStyle(DS.Palette.text2)
@@ -472,7 +468,7 @@ struct BiliNativePage: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 48)
                 } else if items.isEmpty {
-                    VStack(spacing: 10) {
+                    VStack(spacing: DS.Spacing.control) {
                         Text("当前频道暂无视频")
                             .font(.subheadline)
                             .foregroundStyle(DS.Palette.text2)
@@ -497,7 +493,7 @@ struct BiliNativePage: View {
                 }
             }
             .padding(.horizontal, DS.Spacing.page)
-            .padding(.bottom, 24)
+            .padding(.bottom, DS.Layout.section)
         }
         .refreshable {
             await feedStore.refresh(channel, manual: true)
@@ -512,17 +508,16 @@ struct BiliNativePage: View {
             }
         } label: {
             Text("# \(label)")
-                .font(.system(size: 11, weight: .medium))
+                .font(DS.Typography.micro.weight(.medium))
                 .foregroundStyle(DS.Palette.text2)
-                .padding(.horizontal, 9).padding(.vertical, 5)
-                .background(DS.Palette.card)
-                .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
+                .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
         }
         .buttonStyle(.plain)
     }
 
     private func videoCard(_ v: BiliFeedVideo) -> some View {
-        HStack(alignment: .top, spacing: 11) {
+        HStack(alignment: .top, spacing: DS.Spacing.control) {
             ZStack(alignment: .bottomTrailing) {
                 Group {
                     if let url = v.coverURL {
@@ -548,25 +543,25 @@ struct BiliNativePage: View {
                 Text(v.durationText)
                     .font(.system(size: 9, weight: .bold, design: .monospaced).monospacedDigit())
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
                     .background(Color.black.opacity(0.75))
-                    .padding(4)
+                    .padding(DS.Spacing.xs)
             }
             .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 Text(v.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(DS.Palette.text1)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     if !v.tag.isEmpty {
                         Text(v.tag)
-                            .font(.system(size: 9, weight: .bold))
+                            .font(DS.Typography.micro.weight(.bold))
                             .foregroundStyle(DS.Palette.brass)
-                            .padding(.horizontal, 5).padding(.vertical, 1.5)
+                            .padding(.horizontal, DS.Spacing.xs).padding(.vertical, 1.5)
                             .background(DS.Palette.brass.opacity(0.14))
                     }
                     Text(v.author)
@@ -577,21 +572,20 @@ struct BiliNativePage: View {
 
                 Spacer(minLength: 0)
 
-                HStack(spacing: 10) {
+                HStack(spacing: DS.Spacing.control) {
                     Label(v.viewsText, systemImage: "play.circle")
                     Label(v.likesText, systemImage: "hand.thumbsup")
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(DS.Typography.micro.weight(.bold))
                 }
                 .font(.system(size: 10, design: .monospaced).monospacedDigit())
                 .foregroundStyle(DS.Palette.text3)
             }
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
         }
-        .padding(10)
-        .background(DS.Palette.card)
-        .overlay(Rectangle().stroke(DS.Palette.separator, lineWidth: 1))
+        .padding(DS.Spacing.control)
+        .studyPanel(DS.Palette.card,radius:DS.Layout.tile)
         .overlay(alignment: .leading) {
             Rectangle().fill(DS.Palette.accent.opacity(0.78)).frame(width: 2.5)
         }

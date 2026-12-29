@@ -119,7 +119,7 @@ struct ExamStrategyPage: View {
 
     private var infoCard: some View {
         DSCard {
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                 LSCardHeader(kicker: "HOW / 怎么记录")
                 Text("作答时自动累计每题用时；改答案、跳过、点检查标记都会单独计数。交卷后按题型算平均耗时与正确率，给出耗时题型和跳题建议。")
                     .font(DS.Typography.small)
@@ -135,24 +135,24 @@ struct ExamStrategyPage: View {
     private func diagnosisCard(_ diagnosis: ExamStrategyDiagnosis) -> some View {
         let open = expanded.contains(diagnosis.id)
         return DSCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Button {
                     withAnimation(.easeOut(duration: 0.18)) {
                         if open { expanded.remove(diagnosis.id) } else { expanded.insert(diagnosis.id) }
                     }
                 } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
+                        HStack(spacing: DS.Spacing.tight) {
                             Text(diagnosis.title)
                                 .font(DS.Typography.cardTitle)
                                 .foregroundStyle(DS.Palette.text1)
                                 .lineLimit(2)
                             Spacer(minLength: 0)
                             Image(systemName: open ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(DS.Typography.micro.weight(.bold))
                                 .foregroundStyle(DS.Palette.text4)
                         }
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             if !diagnosis.subject.isEmpty { Chip(text: diagnosis.subject) }
                             Chip(text: diagnosis.at)
                             Chip(text: clock(diagnosis.totalSeconds))
@@ -168,7 +168,7 @@ struct ExamStrategyPage: View {
                     .init(value: "\(diagnosis.editCount)", label: "改答案")
                 ])
 
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     Text("平均每题 \(Int(diagnosis.averageSeconds.rounded())) 秒")
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.text4)
@@ -187,7 +187,7 @@ struct ExamStrategyPage: View {
                         .foregroundStyle(DS.Palette.text4)
                     ForEach(Array(diagnosis.advice.indices), id: \.self) { index in
                         let line = diagnosis.advice[index]
-                        HStack(alignment: .top, spacing: 7) {
+                        HStack(alignment: .top, spacing: DS.Spacing.tight) {
                             Text("\(index + 1)")
                                 .font(DS.Typography.tag)
                                 .foregroundStyle(DS.Palette.accent)
@@ -205,9 +205,9 @@ struct ExamStrategyPage: View {
                             .font(DS.Typography.label)
                             .tracking(1.4)
                             .foregroundStyle(DS.Palette.text4)
-                            .padding(.top, 2)
+                            .padding(.top, DS.Spacing.xxs)
                         ForEach(diagnosis.stats) { stat in
-                            HStack(spacing: 8) {
+                            HStack(spacing: DS.Spacing.sm) {
                                 Text(stat.type)
                                     .font(DS.Typography.body)
                                     .foregroundStyle(DS.Palette.text2)
@@ -230,7 +230,7 @@ struct ExamStrategyPage: View {
                                         .foregroundStyle(DS.Palette.danger)
                                 }
                             }
-                            .padding(.vertical, 5)
+                            .padding(.vertical, DS.Spacing.xs)
                             .overlay(alignment: .bottom) {
                                 Rectangle().fill(DS.Palette.separator).frame(height: 1)
                             }

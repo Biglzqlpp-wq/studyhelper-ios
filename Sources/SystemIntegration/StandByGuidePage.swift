@@ -15,7 +15,7 @@ struct StandByGuidePage: View {
             LSSection(index: "01", title: "预览", trailing: "SMALL")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: DS.Spacing.md) {
                     HStack {
                         Text("STUDY DESK / 作战台")
                             .font(DS.Typography.label)
@@ -32,7 +32,7 @@ struct StandByGuidePage: View {
                             .font(DS.Typography.cardTitle)
                             .foregroundStyle(DS.Palette.text1)
                             .lineLimit(1)
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.sm) {
                             Text(countdown)
                                 .font(DS.Typography.numericLarge)
                                 .foregroundStyle(snapshot.focusPaused ? DS.Palette.warning : DS.Palette.accent)
@@ -51,13 +51,13 @@ struct StandByGuidePage: View {
                             .foregroundStyle(DS.Palette.text4)
                     }
 
-                    VStack(spacing: 5) {
+                    VStack(spacing: DS.Spacing.xs) {
                         LSProgressBar(value: snapshot.taskProgress)
                         LSProgressMeta(left: "今日完成 \(snapshot.todayDone)/\(snapshot.todayTotal)",
                                        right: "到期 \(snapshot.dueReviewCount) 考点")
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         deskMetric("词 \(snapshot.dueVocabCount)", icon: "textformat.abc")
                         deskMetric("错题 \(snapshot.dueMistakeCount)", icon: "exclamationmark.bubble")
                         deskMetric("三题 \(snapshot.quizDone)/3", icon: "3.circle")
@@ -69,7 +69,7 @@ struct StandByGuidePage: View {
             LSSection(index: "02", title: "怎么用", trailing: "3 STEPS")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     step("1", "把 iPhone 接上充电器，锁屏后横放。")
                     step("2", "StandBy 会显示小组件；长按进入编辑，添加「学习助手」的「桌面作战台」。")
                     step("3", "点专注按钮开始 / 暂停；点完成按钮结算下一项任务。")
@@ -77,14 +77,14 @@ struct StandByGuidePage: View {
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text5)
                         .lineSpacing(3)
-                        .padding(.top, 2)
+                        .padding(.top, DS.Spacing.xxs)
                 }
             }
 
             LSSection(index: "03", title: "依赖", trailing: "NONE")
 
             DSCard {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("• 不需要新 target，也不需要额外 entitlement；使用现有 WidgetKit 扩展。\n• 需要 iOS 17+ 的交互式小组件；本工程部署目标为 iOS 26。\n• 小组件按钮先写 App Group 命令队列，回到 App 后结算；这是沙盒限制下的可靠做法。")
                         .font(DS.Typography.small)
                         .foregroundStyle(DS.Palette.text4)
@@ -109,20 +109,20 @@ struct StandByGuidePage: View {
     }
 
     private func deskMetric(_ text: String, icon: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 9))
+        HStack(spacing: DS.Spacing.xs) {
+            Image(systemName: icon).font(DS.Typography.micro)
             Text(text).font(DS.Typography.small)
         }
         .foregroundStyle(DS.Palette.text3)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.horizontal, DS.Spacing.sm)
+        .padding(.vertical, DS.Spacing.tight)
         .background(Color.white.opacity(0.025))
     }
 
     private func step(_ number: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .top, spacing: DS.Spacing.sm) {
             Text(number)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .font(DS.Typography.micro.monospaced().weight(.bold))
                 .foregroundStyle(DS.Palette.accent)
                 .frame(width: 18, height: 18)
                 .overlay(Rectangle().stroke(DS.Palette.accent.opacity(0.4), lineWidth: 1))

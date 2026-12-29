@@ -29,18 +29,18 @@ struct TodayOSInlineBanner: View {
         let pool = dec.core + dec.optional
         let nextPick = pool.isEmpty ? nil : pool[swapIndex % pool.count]
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.control) {
             // 1. 欢迎回来无内疚重启横幅
             if os.showReturnBanner {
-                DSCard(padding: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                DSCard(padding: DS.Spacing.md) {
+                    VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                         Text("欢迎回来 · 不用补完过去所有计划")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(DS.Typography.caption.weight(.bold))
                             .foregroundStyle(DS.Palette.success)
                         Text("距离上次打开已过去 \(os.daysSinceLastVisit) 天，历史记录已安全保留，从今天的一个 5 分钟小步重新开始。")
                             .font(DS.Typography.caption)
                             .foregroundStyle(DS.Palette.text2)
-                        HStack(spacing: 8) {
+                        HStack(spacing: DS.Spacing.sm) {
                             Button("5 分钟轻量重启") {
                                 os.showReturnBanner = false
                                 begin5MinStart(taskName: nextPick?.name ?? "5 分钟轻量启动")
@@ -54,16 +54,16 @@ struct TodayOSInlineBanner: View {
             }
 
             // 2. 4 合 1 工作方式切换条
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "TODAY OS 2.1 · WORKSTYLE", tag: dec.scene.label)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(TodayWorkstyle.allCases) { ws in
                                 let on = os.workstyle == ws
                                 Button(ws.title) { os.setWorkstyle(ws) }
                                     .font(.system(size: 11.5, weight: on ? .bold : .medium))
-                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
                                     .background(on ? DS.Palette.accent : DS.Palette.card3)
                                     .foregroundStyle(on ? Color.white : DS.Palette.text2)
                             }
@@ -71,10 +71,10 @@ struct TodayOSInlineBanner: View {
                     }
 
                     // 状态条
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(ev.active.label)
-                            .font(.system(size: 11, weight: .bold))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .font(DS.Typography.micro.weight(.bold))
+                            .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xxs)
                             .background(DS.Palette.accentSoft)
                             .foregroundStyle(DS.Palette.brass)
                         Text(ev.why)
@@ -85,11 +85,11 @@ struct TodayOSInlineBanner: View {
 
                     // 私人助理输入栏（③ 模式展开）
                     if os.workstyle == .assist {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             TextField("说需求：如今晚剩25分钟、物理作业没写…", text: $assistPrompt)
                                 .textFieldStyle(.plain)
                                 .font(DS.Typography.body)
-                                .padding(8)
+                                .padding(DS.Spacing.sm)
                                 .background(DS.Palette.canvas)
                                 .foregroundStyle(DS.Palette.text1)
                             Button(assistBusy ? "思考中…" : "安排") {
@@ -119,7 +119,7 @@ struct TodayOSInlineBanner: View {
                     if start5Active {
                         HStack {
                             Text("5 分钟轻量启动中 · 剩余 \(start5SecLeft / 60):\(String(format: "%02d", start5SecLeft % 60))")
-                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .font(DS.Typography.small.monospaced().weight(.bold))
                                 .foregroundStyle(DS.Palette.success)
                             Spacer()
                             Button("完成/提前结束") {
@@ -127,28 +127,28 @@ struct TodayOSInlineBanner: View {
                                 os.logAction(mode: "5min", task: nextPick?.name ?? "轻量启动", durationMin: max(1, (300 - start5SecLeft) / 60), outcome: "done")
                                 start5DoneSheet = true
                             }
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(DS.Typography.micro.weight(.semibold))
                             .foregroundStyle(DS.Palette.brass)
                         }
-                        .padding(8).background(DS.Palette.canvas)
+                        .padding(DS.Spacing.sm).background(DS.Palette.canvas)
                     }
 
                     // 唯一优先任务 + 不知道下一步做什么
                     if let pk = nextPick {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             Text("推荐下一步：\(pk.name)")
-                                .font(.system(size: 13.5, weight: .bold))
+                                .font(DS.Typography.caption.weight(.bold))
                                 .foregroundStyle(DS.Palette.text1)
                             Text("约 \(pk.planMin) 分钟 · \(pk.reason)（\(pk.source)）")
                                 .font(DS.Typography.caption)
                                 .foregroundStyle(DS.Palette.text3)
                         }
-                        .padding(9)
+                        .padding(DS.Spacing.sm)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(DS.Palette.canvas)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button("5 分钟轻量启动") {
                             begin5MinStart(taskName: nextPick?.name ?? "5 分钟轻量启动")
                         }
@@ -163,7 +163,7 @@ struct TodayOSInlineBanner: View {
                             TodayOSFullCenterView()
                         } label: {
                             Text(os.workstyle == .workbench ? "工作台全量中心 ›" : "状态/决策/手表 ›")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(DS.Typography.small.weight(.semibold))
                                 .foregroundStyle(DS.Palette.brass)
                         }
                     }
@@ -251,7 +251,7 @@ struct TodayOSFullCenterView: View {
                sideTop: "OFFLINE", sideBottom: "READY", back: true) {
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: DS.Spacing.tight) {
                     tabChip("01 状态/手表", 0)
                     tabChip("02 决策/审计", 1)
                     tabChip("03 多科成绩", 2)
@@ -287,7 +287,7 @@ struct TodayOSFullCenterView: View {
         let on = tab == idx
         return Button(title) { tab = idx; os.recordPageVisit("center_tab_\(idx)") }
             .font(.system(size: 11.5, weight: on ? .bold : .medium))
-            .padding(.horizontal, 10).padding(.vertical, 7)
+            .padding(.horizontal, DS.Spacing.control).padding(.vertical, DS.Spacing.tight)
             .background(on ? DS.Palette.accent : DS.Palette.card3)
             .foregroundStyle(on ? Color.white : DS.Palette.text2)
     }
@@ -295,9 +295,9 @@ struct TodayOSFullCenterView: View {
     // MARK: 01 状态检测 + Apple Watch 协同
     private var stateAndWatchSection: some View {
         let ev = os.evaluateState()
-        return VStack(spacing: 12) {
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 10) {
+        return VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.control) {
                     LSCardHeader(kicker: "STATE ENGINE · 20秒轻量检测", tag: ev.active.label)
                     Text("所有主观项均可跳过，数据缺失不视为状态差，不做临床心理诊断。").font(DS.Typography.caption).foregroundStyle(DS.Palette.text3)
 
@@ -305,7 +305,7 @@ struct TodayOSFullCenterView: View {
                         Text("精力(1-5):").font(DS.Typography.caption).foregroundStyle(DS.Palette.text2)
                         ForEach(1...5, id: \.self) { v in
                             Button("\(v)") { os.saveState { $0.energy = ($0.energy == v) ? nil : v } }
-                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(os.stateSnap.energy == v ? DS.Palette.accent : DS.Palette.card3)
                                 .foregroundStyle(.white)
                         }
@@ -314,16 +314,16 @@ struct TodayOSFullCenterView: View {
                         Text("心情(1-5):").font(DS.Typography.caption).foregroundStyle(DS.Palette.text2)
                         ForEach(1...5, id: \.self) { v in
                             Button("\(v)") { os.saveState { $0.mood = ($0.mood == v) ? nil : v } }
-                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(os.stateSnap.mood == v ? DS.Palette.accent : DS.Palette.card3)
                                 .foregroundStyle(.white)
                         }
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("睡眠(h)", text: $manualSleep).keyboardType(.decimalPad)
-                            .padding(6).background(DS.Palette.canvas)
+                            .padding(DS.Spacing.tight).background(DS.Palette.canvas)
                         TextField("可用(分)", text: $manualAvail).keyboardType(.numberPad)
-                            .padding(6).background(DS.Palette.canvas)
+                            .padding(DS.Spacing.tight).background(DS.Palette.canvas)
                         Button("保存") {
                             os.saveState {
                                 $0.sleepHours = Double(manualSleep)
@@ -331,11 +331,11 @@ struct TodayOSFullCenterView: View {
                             }
                         }.buttonStyle(LSButtonStyle(kind: .primary))
                     }
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(StudyModeKind.allCases) { m in
                             Button(m.label) { os.saveState { $0.manualMode = m } }
-                                .font(.system(size: 10.5))
-                                .padding(.horizontal, 7).padding(.vertical, 5)
+                                .font(DS.Typography.micro)
+                                .padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xs)
                                 .background(os.stateSnap.manualMode == m ? DS.Palette.brass : DS.Palette.card3)
                                 .foregroundStyle(os.stateSnap.manualMode == m ? Color.black : DS.Palette.text2)
                         }
@@ -344,14 +344,14 @@ struct TodayOSFullCenterView: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "APPLE WATCH · 健康与心率协同", tag: os.healthSnap != nil ? "已同步" : "待同步")
                     TextField("Win 端地址（局域网或 https://fxerly.asia）", text: $watchEndpoint)
-                        .font(DS.Typography.caption).padding(7).background(DS.Palette.canvas)
-                    HStack(spacing: 8) {
+                        .font(DS.Typography.caption).padding(DS.Spacing.tight).background(DS.Palette.canvas)
+                    HStack(spacing: DS.Spacing.sm) {
                         TextField("心率 bpm(选填)", text: $manualHr).keyboardType(.numberPad)
-                            .padding(6).background(DS.Palette.canvas)
+                            .padding(DS.Spacing.tight).background(DS.Palette.canvas)
                         Button("读取手表并协同") {
                             Task { watchStatus = await os.fetchHealthKitAndSync(endpointBase: watchEndpoint) }
                         }.buttonStyle(LSButtonStyle(kind: .primary))
@@ -368,19 +368,19 @@ struct TodayOSFullCenterView: View {
     // MARK: 02 决策引擎 + 离线纸质单 + 审计日志
     private var decisionAndAuditSection: some View {
         let dec = os.computeDecision(tasks: store.todayTasks())
-        return VStack(spacing: 12) {
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+        return VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "DECISION ENGINE · 双场景与保护", tag: "BUDGET \(dec.budget)m")
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(StudySceneKind.allCases) { sc in
                                 Button(sc.label) {
                                     os.scenePref = sc
                                     UserDefaults.standard.set(sc.rawValue, forKey: "fx.ios.scene.v1")
                                 }
-                                .font(.system(size: 11))
-                                .padding(.horizontal, 8).padding(.vertical, 5)
+                                .font(DS.Typography.micro)
+                                .padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(os.scenePref == sc ? DS.Palette.accent : DS.Palette.card3)
                                 .foregroundStyle(.white)
                             }
@@ -390,23 +390,23 @@ struct TodayOSFullCenterView: View {
                         .font(DS.Typography.caption).foregroundStyle(DS.Palette.brass)
 
                     ForEach(dec.core) { it in
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                             HStack {
-                                Text(it.name).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(DS.Palette.text1)
+                                Text(it.name).font(DS.Typography.small.weight(.semibold)).foregroundStyle(DS.Palette.text1)
                                 Spacer()
-                                Text("P=\(String(format: "%.2f", it.priority))·\(it.confidence)").font(.system(size: 10, design: .monospaced)).foregroundStyle(DS.Palette.brass)
+                                Text("P=\(String(format: "%.2f", it.priority))·\(it.confidence)").font(DS.Typography.micro.monospaced()).foregroundStyle(DS.Palette.brass)
                             }
                             Text("\(it.subject) · \(it.planMin)分 · \(it.reason)｜\(it.factorsText)").font(DS.Typography.caption).foregroundStyle(DS.Palette.text3)
-                            HStack(spacing: 8) {
-                                Button("延后") { os.overrideTask(id: it.id, action: "deferred", name: it.name) }.font(.system(size: 10.5))
-                                Button("跳过") { os.overrideTask(id: it.id, action: "skipped", name: it.name) }.font(.system(size: 10.5))
+                            HStack(spacing: DS.Spacing.sm) {
+                                Button("延后") { os.overrideTask(id: it.id, action: "deferred", name: it.name) }.font(DS.Typography.micro)
+                                Button("跳过") { os.overrideTask(id: it.id, action: "skipped", name: it.name) }.font(DS.Typography.micro)
                                 Button("完成补录") {
                                     os.overrideTask(id: it.id, action: "done", name: it.name)
                                     os.recordLearningEvent(type: "independent_correct", subject: it.subject, result: "correct", assisted: false)
-                                }.font(.system(size: 10.5)).foregroundStyle(DS.Palette.success)
+                                }.font(DS.Typography.micro).foregroundStyle(DS.Palette.success)
                             }
                         }
-                        .padding(8).background(DS.Palette.canvas)
+                        .padding(DS.Spacing.sm).background(DS.Palette.canvas)
                     }
 
                     Button("复制离线纸质手写清单") {
@@ -419,15 +419,15 @@ struct TodayOSFullCenterView: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "AUDIT LOG · 算法决策审计", tag: "\(os.auditLogs.count) 条")
                     if os.auditLogs.isEmpty {
                         Text("暂无审计记录，操作任务后自动生成可回放日志。").font(DS.Typography.caption).foregroundStyle(DS.Palette.text3)
                     } else {
                         ForEach(os.auditLogs.prefix(8)) { log in
                             Text("[\(log.at) · \(log.kind)] \(log.summary)")
-                                .font(.system(size: 10.5)).foregroundStyle(DS.Palette.text2)
+                                .font(DS.Typography.micro).foregroundStyle(DS.Palette.text2)
                         }
                     }
                 }
@@ -437,43 +437,43 @@ struct TodayOSFullCenterView: View {
 
     // MARK: 03 多科批量成绩（含校次/班次，完全离线）
     private var multiScoreSection: some View {
-        VStack(spacing: 12) {
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "MULTI-SCORE · 多科批量录入（校次/班次）", tag: exType)
-                    TextField("考试名（如 12月月考）", text: $exName).padding(7).background(DS.Palette.canvas)
-                    HStack(spacing: 6) {
+                    TextField("考试名（如 12月月考）", text: $exName).padding(DS.Spacing.tight).background(DS.Palette.canvas)
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(["正式月考", "摸底", "模拟卷", "日常练习"], id: \.self) { t in
                             Button(t) { exType = t }
-                                .font(.system(size: 10.5)).padding(.horizontal, 7).padding(.vertical, 4)
+                                .font(DS.Typography.micro).padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xs)
                                 .background(exType == t ? DS.Palette.accent : DS.Palette.card3).foregroundStyle(.white)
                         }
                     }
-                    HStack(spacing: 6) {
-                        TextField("总校次", text: $exGradeRank).keyboardType(.numberPad).padding(6).background(DS.Palette.canvas)
-                        TextField("总班次", text: $exClassRank).keyboardType(.numberPad).padding(6).background(DS.Palette.canvas)
-                        TextField("总人数", text: $exCohort).keyboardType(.numberPad).padding(6).background(DS.Palette.canvas)
+                    HStack(spacing: DS.Spacing.tight) {
+                        TextField("总校次", text: $exGradeRank).keyboardType(.numberPad).padding(DS.Spacing.tight).background(DS.Palette.canvas)
+                        TextField("总班次", text: $exClassRank).keyboardType(.numberPad).padding(DS.Spacing.tight).background(DS.Palette.canvas)
+                        TextField("总人数", text: $exCohort).keyboardType(.numberPad).padding(DS.Spacing.tight).background(DS.Palette.canvas)
                     }
                     ForEach(subjects, id: \.self) { sub in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                Text(sub).frame(width: 34, alignment: .leading).foregroundStyle(DS.Palette.brass).font(.system(size: 12, weight: .bold))
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                            HStack(spacing: DS.Spacing.tight) {
+                                Text(sub).frame(width: 34, alignment: .leading).foregroundStyle(DS.Palette.brass).font(DS.Typography.small.weight(.bold))
                                 TextField("得分(\(sub == "语文" || sub == "数学" || sub == "英语" ? "150" : "100"))", text: Binding(
                                     get: { subScores[sub] ?? "" },
                                     set: { subScores[sub] = $0 }
-                                )).keyboardType(.decimalPad).font(.system(size: 11.5)).padding(5).background(DS.Palette.canvas)
+                                )).keyboardType(.decimalPad).font(DS.Typography.small).padding(DS.Spacing.xs).background(DS.Palette.canvas)
                                 TextField("赋分", text: Binding(
                                     get: { subScaled[sub] ?? "" },
                                     set: { subScaled[sub] = $0 }
-                                )).keyboardType(.decimalPad).font(.system(size: 11.5)).padding(5).background(DS.Palette.canvas)
+                                )).keyboardType(.decimalPad).font(DS.Typography.small).padding(DS.Spacing.xs).background(DS.Palette.canvas)
                                 TextField("科校次", text: Binding(
                                     get: { subGradeRanks[sub] ?? "" },
                                     set: { subGradeRanks[sub] = $0 }
-                                )).keyboardType(.numberPad).font(.system(size: 11.5)).padding(5).background(DS.Palette.canvas)
+                                )).keyboardType(.numberPad).font(DS.Typography.small).padding(DS.Spacing.xs).background(DS.Palette.canvas)
                                 TextField("科班次", text: Binding(
                                     get: { subClassRanks[sub] ?? "" },
                                     set: { subClassRanks[sub] = $0 }
-                                )).keyboardType(.numberPad).font(.system(size: 11.5)).padding(5).background(DS.Palette.canvas)
+                                )).keyboardType(.numberPad).font(DS.Typography.small).padding(DS.Spacing.xs).background(DS.Palette.canvas)
                             }
                         }
                     }
@@ -500,19 +500,19 @@ struct TodayOSFullCenterView: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "RECORDS · 分口径成绩档案", tag: "\(os.scores.count) 条")
                     ForEach(os.scores.prefix(15)) { sc in
                         HStack {
                             Text("[\(sc.examType)] \(sc.subject) \(sc.examName)")
-                                .font(.system(size: 11.5)).foregroundStyle(DS.Palette.text1)
+                                .font(DS.Typography.small).foregroundStyle(DS.Palette.text1)
                             Spacer()
                             let gr = sc.subGradeRank ?? sc.gradeRank
                             let cr = sc.subClassRank ?? sc.classRank
                             let scTxt = sc.scaled != nil ? "\(Int(sc.score))(赋\(Int(sc.scaled!)))" : "\(Int(sc.score))"
                             Text("\(scTxt)/\(Int(sc.full))" + (gr != nil ? " 校\(gr!)" : "") + (cr != nil ? " 班\(cr!)" : ""))
-                                .font(.system(size: 11, design: .monospaced)).foregroundStyle(DS.Palette.brass)
+                                .font(DS.Typography.micro.monospaced()).foregroundStyle(DS.Palette.brass)
                         }
                     }
                 }
@@ -527,11 +527,11 @@ struct TodayOSFullCenterView: View {
         let indepOk = indep.filter { $0.result == "correct" || $0.type == "spaced_correct" || $0.type == "independent_correct" }
         let startCnt = os.actionLogs.count
         let doneCnt = os.actionLogs.filter { $0.outcome == "done" || $0.outcome == "extended" }.count
-        return VStack(spacing: 12) {
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+        return VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "REVIEW & EFFECTIVENESS · 独立证据与归因", tag: "\(evts.count) EVENTS")
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button("记一次独立重做答对") { os.recordLearningEvent(type: "spaced_correct", subject: "综合", result: "correct", assisted: false) }
                             .buttonStyle(LSButtonStyle(kind: .primary))
                         Button("记一次看答案重做") { os.recordLearningEvent(type: "redo_after_answer", subject: "综合", result: "assisted", assisted: true) }
@@ -544,8 +544,8 @@ struct TodayOSFullCenterView: View {
                 }
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "14-DAY SELF-EVALUATION · 产品自我评估", tag: "无假分")
                     Text("1. 实际学习收益：\(indep.count >= 5 ? "独立正确 \(Int(Double(indepOk.count)/Double(indep.count)*100))%" : "数据不足")").font(DS.Typography.caption)
                     Text("2. 任务启动成功率：\(startCnt >= 5 ? "\(Int(Double(doneCnt)/Double(startCnt)*100))%（\(doneCnt)/\(startCnt)）" : "数据不足")").font(DS.Typography.caption)
@@ -554,11 +554,11 @@ struct TodayOSFullCenterView: View {
                 }.foregroundStyle(DS.Palette.text2)
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "GROWTH TIMELINE · 长期成长档案", tag: "\(os.milestones.count) ITEMS")
                     HStack {
-                        TextField("记录一个真实突破或兴趣成果…", text: $msText).padding(6).background(DS.Palette.canvas)
+                        TextField("记录一个真实突破或兴趣成果…", text: $msText).padding(DS.Spacing.tight).background(DS.Palette.canvas)
                         Button("记入") { os.addMilestone(kind: msKind, text: msText); msText = "" }
                             .buttonStyle(LSButtonStyle(kind: .primary))
                     }
@@ -573,65 +573,65 @@ struct TodayOSFullCenterView: View {
     // MARK: 05 AI 五角色 + 成本与质量管理
     private var aiRouterSection: some View {
         let m = os.aiMetrics
-        return DSCard(padding: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        return DSCard(padding: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 LSCardHeader(kicker: "AI ROLES & MODEL ROUTER", tag: m.route.uppercased())
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: DS.Spacing.tight) {
                         ForEach(AIRoleKind.allCases) { r in
                             Button(r.title) { aiRole = r }
-                                .font(.system(size: 10.5)).padding(.horizontal, 8).padding(.vertical, 5)
+                                .font(DS.Typography.micro).padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(aiRole == r ? DS.Palette.accent : DS.Palette.card3).foregroundStyle(.white)
                         }
                     }
                 }
                 Text("今日调用 \(m.calls) · 估算 \(m.tokens) tok (¥\(String(format: "%.4f", m.costYuan))) · 降级 \(m.fallbacks) · 好评 \(m.up)/\(m.up + m.down)")
-                    .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(DS.Palette.brass)
-                HStack(spacing: 6) {
+                    .font(DS.Typography.micro.monospaced()).foregroundStyle(DS.Palette.brass)
+                HStack(spacing: DS.Spacing.tight) {
                     ForEach(["auto", "deepseek", "local_only"], id: \.self) { rt in
                         Button(rt == "local_only" ? "¥0 离线" : rt) { os.setAIRoute(rt) }
-                            .font(.system(size: 10.5)).padding(.horizontal, 8).padding(.vertical, 4)
+                            .font(DS.Typography.micro).padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                             .background(m.route == rt ? DS.Palette.brass : DS.Palette.card3)
                             .foregroundStyle(m.route == rt ? Color.black : DS.Palette.text2)
                     }
                 }
                 DeepSeekKeySettings(space: store.spaceID).id(store.spaceID)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     Text("生成参数 & 自定义规则（预设：\(os.aiGenConfig.presetName)）")
-                        .font(.system(size: 10.5, weight: .semibold)).foregroundStyle(DS.Palette.brass)
+                        .font(DS.Typography.micro.weight(.semibold)).foregroundStyle(DS.Palette.brass)
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach(["默认学习", "长文创作", "极简直答", "自定义"], id: \.self) { pn in
                                 Button(pn) {
                                     os.applyAIPreset(pn)
                                     aiPromptDraft = os.aiGenConfig.customSystemPrompt
                                     aiConfigMsg = "已切换预设：\(pn)"
                                 }
-                                .font(.system(size: 10.5)).padding(.horizontal, 8).padding(.vertical, 4)
+                                .font(DS.Typography.micro).padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(os.aiGenConfig.presetName == pn ? DS.Palette.accent : DS.Palette.card3)
                                 .foregroundStyle(.white)
                             }
                         }
                     }
-                    HStack(spacing: 6) {
-                        Text("模型:").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
+                    HStack(spacing: DS.Spacing.tight) {
+                        Text("模型:").font(DS.Typography.micro).foregroundStyle(DS.Palette.text3)
                         ForEach(["deepseek-chat", "deepseek-reasoner"], id: \.self) { mdl in
                             Button(StudyChatOptions.label(mdl)) {
                                 os.updateAIGenConfig { $0.model = mdl }
                             }
-                            .font(.system(size: 10)).padding(.horizontal, 7).padding(.vertical, 3)
+                            .font(DS.Typography.micro).padding(.horizontal, DS.Spacing.tight).padding(.vertical, DS.Spacing.xxs)
                             .background(os.aiGenConfig.model == mdl ? DS.Palette.brass : DS.Palette.card3)
                             .foregroundStyle(os.aiGenConfig.model == mdl ? Color.black : DS.Palette.text2)
                         }
                         Spacer()
                         }
-                        HStack(spacing: 6) {
-                        Text("上限").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text3)
+                        HStack(spacing: DS.Spacing.tight) {
+                        Text("上限").font(DS.Typography.micro).foregroundStyle(DS.Palette.text3)
                         ForEach([900, 2048, 4096, 8192], id: \.self) { tk in
                             Button("\(tk)") {
                                 os.updateAIGenConfig { $0.maxTokens = tk }
                             }
-                            .font(.system(size: 10, design: .monospaced)).padding(.horizontal, 5).padding(.vertical, 3)
+                            .font(DS.Typography.micro.monospaced()).padding(.horizontal, DS.Spacing.xs).padding(.vertical, DS.Spacing.xxs)
                             .background(os.aiGenConfig.maxTokens == tk ? DS.Palette.brass : DS.Palette.card3)
                             .foregroundStyle(os.aiGenConfig.maxTokens == tk ? Color.black : DS.Palette.text2)
                         }
@@ -646,17 +646,17 @@ struct TodayOSFullCenterView: View {
                             }
                         }.pickerStyle(.segmented)
                     } else {
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(String(format: "温度 %.1f", os.aiGenConfig.temperature))
-                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
+                            .font(DS.Typography.micro.monospaced()).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
                         Slider(value: Binding(
                             get: { os.aiGenConfig.temperature },
                             set: { val in os.updateAIGenConfig { $0.temperature = (val * 10).rounded() / 10 } }
                         ), in: 0.0...1.5, step: 0.1)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Text(String(format: "TopP %.2f", os.aiGenConfig.topP))
-                            .font(.system(size: 10, design: .monospaced)).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
+                            .font(DS.Typography.micro.monospaced()).foregroundStyle(DS.Palette.text2).frame(width: 56, alignment: .leading)
                         Slider(value: Binding(
                             get: { os.aiGenConfig.topP },
                             set: { val in os.updateAIGenConfig { $0.topP = (val * 20).rounded() / 20 } }
@@ -667,18 +667,18 @@ struct TodayOSFullCenterView: View {
                         get: { os.aiGenConfig.overrideDefaultPrompt },
                         set: { v in os.updateAIGenConfig { $0.overrideDefaultPrompt = v; $0.presetName = "自定义" } }
                     )) {
-                        Text("用自定义 System Prompt 替换默认学习人设").font(.system(size: 10.5)).foregroundStyle(DS.Palette.text2)
+                        Text("用自定义 System Prompt 替换默认学习人设").font(DS.Typography.micro).foregroundStyle(DS.Palette.text2)
                     }.toggleStyle(.switch)
                     TextEditor(text: $aiPromptDraft)
                         .frame(minHeight: 64, maxHeight: 110)
                         .scrollContentBackground(.hidden)
                         .background(DS.Palette.canvas)
                         .foregroundStyle(DS.Palette.text1)
-                        .font(.system(size: 11))
+                        .font(DS.Typography.micro)
                         .onAppear {
                             if aiPromptDraft.isEmpty { aiPromptDraft = os.aiGenConfig.customSystemPrompt }
                         }
-                    HStack(spacing: 8) {
+                    HStack(spacing: DS.Spacing.sm) {
                         Button("保存规则") {
                             os.updateAIGenConfig {
                                 $0.customSystemPrompt = aiPromptDraft
@@ -692,12 +692,12 @@ struct TodayOSFullCenterView: View {
                             aiConfigMsg = "已恢复默认生成参数"
                         }.buttonStyle(LSButtonStyle(kind: .ghost))
                         if !aiConfigMsg.isEmpty {
-                            Text(aiConfigMsg).font(.system(size: 10)).foregroundStyle(DS.Palette.success)
+                            Text(aiConfigMsg).font(DS.Typography.micro).foregroundStyle(DS.Palette.success)
                         }
                     }
-                }.padding(8).background(DS.Palette.card3.opacity(0.45))
+                }.padding(DS.Spacing.sm).background(DS.Palette.card3.opacity(0.45))
                 HStack {
-                    TextField("输入问题（自动脱敏手机号/证件号/邮箱）", text: $aiQuestion).padding(6).background(DS.Palette.canvas)
+                    TextField("输入问题（自动脱敏手机号/证件号/邮箱）", text: $aiQuestion).padding(DS.Spacing.tight).background(DS.Palette.canvas)
                     Button(aiBusy ? "发送中…" : "发送") {
                         answerReader.stop()
                         let q = aiQuestion
@@ -716,11 +716,11 @@ struct TodayOSFullCenterView: View {
                     }.disabled(aiBusy).buttonStyle(LSButtonStyle(kind: .primary))
                 }
                 if !aiReply.isEmpty {
-                    StudyAnswerView(text: aiReply).padding(8).background(DS.Palette.card3)
+                    StudyAnswerView(text: aiReply).padding(DS.Spacing.sm).background(DS.Palette.card3)
                         AnswerPlayback(reader: answerReader, id: aiRequest, text: aiReply)
                     HStack {
-                        Button("👍 有用") { os.recordAIFeedback(up: true) }.font(.system(size: 11))
-                        Button("👎 不太准") { os.recordAIFeedback(up: false) }.font(.system(size: 11))
+                        Button("👍 有用") { os.recordAIFeedback(up: true) }.font(DS.Typography.micro)
+                        Button("👎 不太准") { os.recordAIFeedback(up: false) }.font(DS.Typography.micro)
                     }
                 }
             }
@@ -729,9 +729,9 @@ struct TodayOSFullCenterView: View {
 
     // MARK: 06 数据可信度中心 + Life Center（私人日记独立隔离）
     private var integrityAndLifeSection: some View {
-        VStack(spacing: 12) {
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: DS.Spacing.md) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.tight) {
                     LSCardHeader(kicker: "DATA INTEGRITY CENTER · 只读体检", tag: "READ ONLY")
                     Text("• 多科成绩记录：\(os.scores.count) 条（绝不擅自改动原始记录）").font(DS.Typography.caption)
                     Text("• 知识掌握样本：\(os.learningEvents.count) 条（\(os.learningEvents.count >= 5 ? "可信" : "样本不足")）").font(DS.Typography.caption)
@@ -740,17 +740,17 @@ struct TodayOSFullCenterView: View {
                 }.foregroundStyle(DS.Palette.text2)
             }
 
-            DSCard(padding: 12) {
-                VStack(alignment: .leading, spacing: 8) {
+            DSCard(padding: DS.Spacing.md) {
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                     LSCardHeader(kicker: "LIFE CENTER · 个人成长中心", tag: lcTab == "private" ? "严格隔离" : "可选")
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: DS.Spacing.tight) {
                             ForEach([("edu", "升学事务"), ("longterm", "长期发展"), ("private", "私人记录(隔离)"), ("support", "现实支持"), ("hobby", "兴趣生活")], id: \.0) { k, lbl in
                                 Button(lbl) {
                                     lcTab = k
                                     lcDraft = (k == "private") ? os.lifePrivate : (os.lifePublic[k] ?? "")
                                 }
-                                .font(.system(size: 10.5)).padding(.horizontal, 8).padding(.vertical, 5)
+                                .font(DS.Typography.micro).padding(.horizontal, DS.Spacing.sm).padding(.vertical, DS.Spacing.xs)
                                 .background(lcTab == k ? DS.Palette.accent : DS.Palette.card3).foregroundStyle(.white)
                             }
                         }
